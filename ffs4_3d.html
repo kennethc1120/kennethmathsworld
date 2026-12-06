@@ -167,7 +167,7 @@ function toggleMute() {
 // 素材 (Three.js 貼圖)
 // ==========================================================
 const texFiles = {
-    bg: 'bg_forest.png', player: 'character.png', ground: 'ground.png', wall: 'tree.png', grass: 'grass.png',
+    bg: 'bg_forest.png', player: 'character.png', ground: 'ground.png', grass: 'grass.png',
     playerDead: 'player_dead.png', monsterDead: 'monster_dead.png',
     monster1: 'monster1.png', monster2: 'monster2.png', monster3: 'monster3.png',
     boss1: 'boss1.png', bossMap1: 'toround2.png'
@@ -247,7 +247,7 @@ const levelConfigs = {
         name: "上學期之森",
         mapGrid: mapLevel1,
         startX: 1, startY: 1,
-        tex: { bg: 'bg', ground: 'ground', wall: 'wall', grass: 'grass', bossMap: 'bossMap1' },
+        tex: { bg: 'bg', ground: 'ground', grass: 'grass', bossMap: 'bossMap1' },
         monsterName: "方程小王子", monsterHp: 150, monsterAtk: 25, monsterTex: 'boss1', bossScale: 3.4,
         mobs: [
             { name: "數學小兵", hp: 100, atk: 12, tex: 'monster1' },
@@ -321,6 +321,12 @@ function buildMapScene(cfg, grid) {
     scene.fog = new THREE.Fog(0x0d1f14, 10, 24);
     const rows = grid.length, cols = grid[0].length;
 
+    // 3D 森林打光（讓立體樹木有明暗與層次感）
+    scene.add(new THREE.HemisphereLight(0xe8f8f5, 0x1e3c24, 0.9));
+    const sun = new THREE.DirectionalLight(0xfff4d6, 0.85);
+    sun.position.set(12, 22, 14);
+    scene.add(sun);
+
     const gt = T[cfg.tex.ground].clone();
     gt.wrapS = gt.wrapT = THREE.RepeatWrapping;
     gt.repeat.set(cols, rows);
@@ -332,8 +338,8 @@ function buildMapScene(cfg, grid) {
 
     const tileGeo = new THREE.PlaneGeometry(1, 1);
     const grassMat = new THREE.MeshBasicMaterial({ map: T[cfg.tex.grass] });
-    const wallMat = new THREE.SpriteMaterial({ map: T[cfg.tex.wall], transparent: true, alphaTest: 0.3 });
     mapObjs = { boss: null };
+    const wallCoords = [];
 
     for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
@@ -344,10 +350,7 @@ function buildMapScene(cfg, grid) {
                 m.position.set(c, 0.01, r);
                 scene.add(m);
             } else if (t === 1) {
-                const s = new THREE.Sprite(wallMat);
-                s.scale.set(1.25, 1.5, 1);
-                s.position.set(c, 0.72, r);
-                scene.add(s);
+                wallCoords.push([r, c]);
             } else if (t === 4) {
                 const bs = new THREE.Sprite(new THREE.SpriteMaterial({ map: T[cfg.tex.bossMap], transparent: true, alphaTest: 0.05 }));
                 setSpriteSize(bs, T[cfg.tex.bossMap], 1.5);
@@ -360,6 +363,78 @@ function buildMapScene(cfg, grid) {
                 mapObjs.boss = { sprite: bs, ring: ring, r: r, c: c };
             }
         }
+    }
+
+    // 用 InstancedMesh 繪製真正的 3D 立體低多邊形松樹（取代原本方塊卡紙）
+    const count = wallCoords.length;
+    if (count > 0) {
+        const shadowGeo = new THREE.CircleGeometry(0.42, 12);
+        shadowGeo.rotateX(-Math.PI / 2);
+        const trunkGeo = new THREE.CylinderGeometry(0.11, 0.17, 0.52, 7);
+        const crownBotGeo = new THREE.ConeGeometry(0.48, 0.74, 7);
+        const crownTopGeo = new THREE.ConeGeometry(0.35, 0.62, 7);
+
+        const shadowMesh = new THREE.InstancedMesh(shadowGeo,
+            new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.32 }), count);
+        const trunkMesh = new THREE.InstancedMesh(trunkGeo,
+            new THREE.MeshLambertMaterial({ color: 0x6b4226, flatShading: true }), count);
+        const crownBotMesh = new THREE.InstancedMesh(crownBotGeo,
+            new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), count);
+        const crownTopMesh = new THREE.InstancedMesh(crownTopGeo,
+            new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), count);
+
+        const botPalette = [0x1f6b3a, 0x247a42, 0x2b8a4a];
+        const topPalette = [0x2ecc71, 0x27ae60, 0x35b868];
+        const dummy = new THREE.Object3D();
+        const colObj = new THREE.Color();
+
+        wallCoords.forEach(([r, c], i) => {
+            const h = Math.abs(Math.sin(r * 127.1 + c * 311.7) * 43758.5453) % 1;
+            const h2 = Math.abs(Math.sin(r * 269.5 + c * 183.3) * 43758.5453) % 1;
+            const sc = 0.88 + h * 0.26;
+            const jx = (h - 0.5) * 0.10;
+            const jz = (h2 - 0.5) * 0.10;
+            const ry = h * Math.PI * 2;
+            const px = c + jx, pz = r + jz;
+
+            // 樹影
+            dummy.position.set(px, 0.015, pz);
+            dummy.rotation.set(0, 0, 0);
+            dummy.scale.set(sc, 1, sc);
+            dummy.updateMatrix();
+            shadowMesh.setMatrixAt(i, dummy.matrix);
+
+            // 樹幹
+            dummy.position.set(px, 0.26 * sc, pz);
+            dummy.rotation.set(0, ry, 0);
+            dummy.scale.set(sc, sc, sc);
+            dummy.updateMatrix();
+            trunkMesh.setMatrixAt(i, dummy.matrix);
+
+            // 下層樹冠
+            dummy.position.set(px, 0.78 * sc, pz);
+            dummy.rotation.set(0, ry, 0);
+            dummy.scale.set(sc, sc, sc);
+            dummy.updateMatrix();
+            crownBotMesh.setMatrixAt(i, dummy.matrix);
+            colObj.setHex(botPalette[Math.floor(h * botPalette.length)]);
+            crownBotMesh.setColorAt(i, colObj);
+
+            // 上層樹冠
+            dummy.position.set(px, 1.18 * sc, pz);
+            dummy.rotation.set(0, ry + 0.5, 0);
+            dummy.scale.set(sc, sc, sc);
+            dummy.updateMatrix();
+            crownTopMesh.setMatrixAt(i, dummy.matrix);
+            colObj.setHex(topPalette[Math.floor(h2 * topPalette.length)]);
+            crownTopMesh.setColorAt(i, colObj);
+        });
+
+        [shadowMesh, trunkMesh, crownBotMesh, crownTopMesh].forEach(m => {
+            m.instanceMatrix.needsUpdate = true;
+            if (m.instanceColor) m.instanceColor.needsUpdate = true;
+            scene.add(m);
+        });
     }
 
     // 主角 (面向鏡頭的立牌) + 影子
