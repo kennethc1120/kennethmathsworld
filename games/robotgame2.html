@@ -2,66 +2,93 @@
 <html lang="zh-Hant">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Math SRW: EVA Tactical Interface (Level System Update)</title>
-    <!-- 引入 Tailwind CSS CDN -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Math SRW: EVA 陽電子炮戰術模擬</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- 引入 React, ReactDOM 與 Babel -->
     <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
     <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
     <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
-    <!-- 引入 Math.js -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/11.8.0/math.js"></script>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@900&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@700;900&display=swap');
 
-        body { background-color: #050505; margin: 0; overflow-x: hidden; font-family: 'Noto Sans TC', sans-serif; color: #fb923c; }
+        body {
+            background-color: #050505;
+            margin: 0;
+            overflow-x: hidden;
+            font-family: 'Noto Sans TC', sans-serif;
+            color: #fb923c;
+        }
         canvas { image-rendering: auto; cursor: crosshair; }
         ::-webkit-scrollbar { display: none; }
-        
+
         .eva-panel {
-            background: linear-gradient(180deg, rgba(251, 146, 60, 0.1) 0%, rgba(0, 0, 0, 0.9) 100%);
+            background: linear-gradient(180deg, rgba(251, 146, 60, 0.12) 0%, rgba(0, 0, 0, 0.94) 100%);
             border-top: 2px solid #fb923c;
         }
-
         .eva-input {
-            background: rgba(0, 0, 0, 0.7);
-            border: 1px solid #fb923c;
+            background: rgba(0, 0, 0, 0.78);
+            border: 1.5px solid #fb923c;
             color: #fb923c;
-            text-shadow: 0 0 10px #fb923c;
+            text-shadow: 0 0 8px rgba(251, 146, 60, 0.6);
         }
-
         .eva-button {
             background-color: #fb923c;
             color: #000;
-            clip-path: polygon(10% 0, 100% 0, 90% 100%, 0% 100%);
+            clip-path: polygon(8% 0, 100% 0, 92% 100%, 0% 100%);
             transition: all 0.2s;
             font-weight: 900;
         }
-
-        .eva-button:hover {
+        .eva-button:hover:not(:disabled) {
             background-color: #fff;
             box-shadow: 0 0 20px #fb923c;
         }
-
-        .emergency-blink {
-            animation: blink 0.5s infinite;
+        .key-btn {
+            background: rgba(251, 146, 60, 0.12);
+            border: 1px solid rgba(251, 146, 60, 0.45);
+            color: #fed7aa;
+            font-weight: 900;
+            border-radius: 4px;
+            padding: 6px 10px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: 0.12s;
+            user-select: none;
         }
+        .key-btn:hover { background: rgba(251, 146, 60, 0.35); color: #fff; }
+        .key-btn:active { transform: scale(0.94); }
 
+        .lvl-btn {
+            border: 1px solid rgba(251, 146, 60, 0.35);
+            background: rgba(20, 12, 5, 0.85);
+            color: #fb923c;
+            font-size: 12px;
+            font-weight: 900;
+            padding: 4px 9px;
+            cursor: pointer;
+            transition: 0.15s;
+        }
+        .lvl-btn.active {
+            background: #fb923c;
+            color: #000;
+            border-color: #fb923c;
+            box-shadow: 0 0 10px rgba(251, 146, 60, 0.6);
+        }
+        .lvl-btn.cleared { border-color: #4ade80; color: #86efac; }
+        .lvl-btn.active.cleared { color: #000; }
+
+        .emergency-blink { animation: blink 0.5s infinite; }
         @keyframes blink {
-            0% { opacity: 1; }
+            0%, 100% { opacity: 1; }
             50% { opacity: 0.3; }
-            100% { opacity: 1; }
         }
-
-        .vertical-text {
-            writing-mode: vertical-rl;
-            text-orientation: upright;
-        }
+        .vertical-text { writing-mode: vertical-rl; text-orientation: upright; }
 
         .canvas-container {
             width: 100%;
-            aspect-ratio: 16 / 9;
+            aspect-ratio: 16 / 10;
+            min-height: 290px;
+            max-height: 540px;
             position: relative;
         }
     </style>
@@ -72,523 +99,765 @@
     <script type="text/babel">
         const { useState, useEffect, useRef } = React;
 
-        const BG_IMAGE_URL = 'https://images.unsplash.com/photo-1446776811953-b23d57bd21aa?auto=format&fit=crop&w=1200&q=80';
-        const ENEMY_IMAGE_URL = '../assets/img/enemy.png'; 
-        const ALLY_IMAGE_URL = '../assets/img/alliance.png'; 
+        const ENEMY_IMAGE_URL = '../assets/img/enemy.png';
+        const ALLY_IMAGE_URL = '../assets/img/alliance.png';
+
+        // ======================================================
+        // 9 個戰術關卡定義（含基礎直線、二次函數、頂點平移、防禦網、進階交點式與三角波浪炮）
+        // ======================================================
+        const LEVEL_DATA = {
+            1: {
+                title: "對稱拋物線",
+                enemies: [
+                    { id: 1, x: 2, y: 4, alive: true, label: '第3使徒' },
+                    { id: 2, x: -2, y: 4, alive: true, label: '第4使徒' }
+                ],
+                allies: [],
+                hint: "雙重目標對稱於 Y 軸，請輸入「二次函數」（例如 x^2）。",
+                typeReq: "quadratic",
+                errorMsg: "ERROR: 武器不符！本關必須使用「二次函數」(a≠0)。"
+            },
+            2: {
+                title: "斜率精準射擊",
+                enemies: [
+                    { id: 3, x: 4, y: 2, alive: true, label: '第5使徒' },
+                    { id: 4, x: -4, y: -2, alive: true, label: '第6使徒' }
+                ],
+                allies: [
+                    { id: 101, x: -2, y: 2, label: '支援機A' },
+                    { id: 102, x: 2, y: -2, label: '支援機B' },
+                    { id: 103, x: 0, y: 3, label: '運輸艦' }
+                ],
+                hint: "目標呈過原點直線排列，請輸入正確斜率的「線性函數」。",
+                typeReq: "linear",
+                errorMsg: "ERROR: 武器不符！此空域僅限使用「線性函數」。"
+            },
+            3: {
+                title: "開口反轉打擊",
+                enemies: [
+                    { id: 5, x: 3, y: -4, alive: true, label: '第7使徒' },
+                    { id: 6, x: -3, y: -4, alive: true, label: '第8使徒' }
+                ],
+                allies: [
+                    { id: 104, x: 0, y: 0, label: '初號機' },
+                    { id: 105, x: 0, y: -2, label: '零號機' },
+                    { id: 106, x: 2, y: 0, label: '二號機' },
+                    { id: 107, x: -2, y: 0, label: '防衛陣地' }
+                ],
+                hint: "目標在下方，友軍在原點附近！試著反轉開口並提高截距（例如 -x^2 + c）。",
+                typeReq: "quadratic",
+                errorMsg: "ERROR: 武器不符！本關必須使用「二次函數」。"
+            },
+            4: {
+                title: "頂點平移穿透",
+                enemies: [
+                    { id: 7, x: 4, y: 3, alive: true, label: '第9使徒' },
+                    { id: 8, x: 2, y: 3, alive: true, label: '第10使徒' }
+                ],
+                allies: [
+                    { id: 108, x: 3, y: 0, label: '總部' },
+                    { id: 109, x: 3, y: 1, label: '發射台' },
+                    { id: 110, x: 1, y: 4, label: '巡洋艦' },
+                    { id: 111, x: 5, y: 4, label: '驅逐艦' }
+                ],
+                hint: "對稱軸在 x = 3！請使用頂點式 a(x-3)^2 + k 避開友軍並擊中兩目標。",
+                typeReq: "quadratic",
+                errorMsg: "ERROR: 武器不符！本關必須使用「二次函數」。"
+            },
+            5: {
+                title: "赤道防禦網",
+                enemies: [
+                    { id: 9, x: 2, y: 3, alive: true, label: '第11使徒' },
+                    { id: 10, x: -2, y: 3, alive: true, label: '第12使徒' }
+                ],
+                allies: [{ id: 112, x: 0, y: 1, label: '初號機' }],
+                forbidden: { y: 0, label: '赤道防禦網 (y=0)' },
+                hint: "軌跡不可觸碰 y=0 且須避開 (0,1)！調整開口寬度與頂點高度（如 0.25x^2 + 2）。",
+                typeReq: "quadratic",
+                errorMsg: "ERROR: 武器不符！本關必須使用「二次函數」。"
+            },
+            6: {
+                title: "高空封鎖線",
+                enemies: [
+                    { id: 11, x: 3, y: -3, alive: true, label: '第13使徒' },
+                    { id: 12, x: -3, y: -3, alive: true, label: '第14使徒' }
+                ],
+                allies: [{ id: 113, x: 0, y: -5, label: 'NERV總部' }],
+                forbidden: { y: 2, label: '高空防禦網 (y=2)' },
+                hint: "避開上方防禦網 (y=2) 與下方總部 (0,-5)，精準打擊 (±3, -3)！",
+                typeReq: "quadratic",
+                errorMsg: "ERROR: 武器不符！本關必須使用「二次函數」。"
+            },
+            7: {
+                title: "進階：斜截式直線",
+                enemies: [
+                    { id: 13, x: -4, y: 0, alive: true, label: '第15使徒' },
+                    { id: 14, x: 2, y: 3, alive: true, label: '第16使徒' }
+                ],
+                allies: [
+                    { id: 114, x: 0, y: 0, label: '中繼站' },
+                    { id: 115, x: 0, y: -2, label: '初號機' },
+                    { id: 116, x: -2, y: 3, label: '支援艦' }
+                ],
+                hint: "進階直線任務：求出通過 (-4, 0) 與 (2, 3) 的斜截式 y = mx + c！",
+                typeReq: "linear",
+                errorMsg: "ERROR: 武器不符！本關限定「線性函數」y = mx + c。"
+            },
+            8: {
+                title: "進階：三點雙根拋物線",
+                enemies: [
+                    { id: 15, x: -1, y: 0, alive: true, label: '根部使徒A' },
+                    { id: 16, x: 3, y: 0, alive: true, label: '根部使徒B' },
+                    { id: 17, x: 1, y: 4, alive: true, label: '頂點核心' }
+                ],
+                allies: [
+                    { id: 117, x: 1, y: -2, label: '初號機' },
+                    { id: 118, x: -2, y: 2, label: '防衛塔L' },
+                    { id: 119, x: 4, y: 2, label: '防衛塔R' }
+                ],
+                hint: "三目標鎖定！已知 x 軸截距為 -1 與 3，頂點在 (1, 4)。可用交點式 a(x+1)(x-3) 或頂點式！",
+                typeReq: "quadratic",
+                errorMsg: "ERROR: 武器不符！本關必須使用「二次函數」。"
+            },
+            9: {
+                title: "最終：三角波浪炮 (S.5/M2)",
+                enemies: [
+                    { id: 18, x: -Math.PI / 2, y: -3, alive: true, label: '波動使徒A', coordText: '(-π/2, -3)' },
+                    { id: 19, x: Math.PI / 2, y: 3, alive: true, label: '波動使徒B', coordText: '(π/2, 3)' },
+                    { id: 20, x: 1.5 * Math.PI, y: -3, alive: true, label: '波動使徒C', coordText: '(3π/2, -3)' }
+                ],
+                allies: [
+                    { id: 120, x: 0, y: 3, label: '高空衛星' },
+                    { id: 121, x: 0, y: -3, label: '海底基地' },
+                    { id: 122, x: Math.PI, y: 3, label: '軌道站', coordText: '(π, 3)' }
+                ],
+                hint: "最終波浪作戰！使用三角函數（如 A*sin(x) 或 A*cos(x)）穿過三個波峰／波谷使徒！",
+                typeReq: "trig",
+                errorMsg: "ERROR: 武器不符！最終關卡請使用三角函數（包含 sin 或 cos）。"
+            }
+        };
+
+        const TOTAL_LEVELS = Object.keys(LEVEL_DATA).length;
+
+        // 預先生成離線星空背景點（不依賴外部圖片）
+        const BG_STARS = Array.from({ length: 70 }, (_, i) => ({
+            rx: (Math.sin(i * 12.9898) * 43758.5453) % 1,
+            ry: (Math.sin(i * 78.233) * 43758.5453) % 1,
+            r: 0.7 + (i % 3) * 0.6,
+            a: 0.25 + (i % 5) * 0.12
+        })).map(s => ({ ...s, rx: Math.abs(s.rx), ry: Math.abs(s.ry) }));
+
+        // 智慧標準化學生輸入的公式
+        function prepareFormula(raw) {
+            let s = raw
+                .replace(/＋/g, '+').replace(/－/g, '-').replace(/−/g, '-')
+                .replace(/[×＊]/g, '*').replace(/[÷／]/g, '/')
+                .replace(/（/g, '(').replace(/）/g, ')')
+                .replace(/＾/g, '^').replace(/²/g, '^2').replace(/π/g, 'pi')
+                .replace(/\s+/g, '')
+                .toLowerCase();
+            // 支援隱式乘法：2x、2(x-3)、(x+1)(x-3)、3sin(x)、(x-1)x
+            s = s.replace(/(\d)(x|\(|sin|cos|tan|pi)/g, '$1*$2');
+            s = s.replace(/(x|\))(\()/g, '$1*$2');
+            s = s.replace(/(\))(x|\d|sin|cos|tan|pi)/g, '$1*$2');
+            s = s.replace(/(x)(sin|cos|tan|pi)/g, '$1*$2');
+            return s;
+        }
+
+        // 用數學特性精準驗證函數類型（不再能用 x^3 或 0*x^2 騙過）
+        function validateFunctionType(typeReq, cleanInput, code) {
+            if (typeReq === 'trig') {
+                return /(sin|cos|tan)/.test(cleanInput);
+            }
+            const xs = [-2, -1, 0, 1, 2];
+            const ys = xs.map(x => code.evaluate({ x }));
+            if (ys.some(y => typeof y !== 'number' || !isFinite(y))) return false;
+
+            const d1 = [ys[1] - ys[0], ys[2] - ys[1], ys[3] - ys[2], ys[4] - ys[3]];
+            const d2 = [d1[1] - d1[0], d1[2] - d1[1], d1[3] - d1[2]];
+
+            if (typeReq === 'linear') {
+                return d2.every(v => Math.abs(v) < 1e-5);
+            }
+            if (typeReq === 'quadratic') {
+                const a2 = d2[0];
+                return Math.abs(a2) > 1e-5 && d2.every(v => Math.abs(v - a2) < 1e-4);
+            }
+            return true;
+        }
 
         const App = () => {
             const canvasRef = useRef(null);
             const containerRef = useRef(null);
+            const inputRef = useRef(null);
             const enemyImgRef = useRef(null);
             const allyImgRef = useRef(null);
-            const bgImgRef = useRef(null);
-            
+
             const [level, setLevel] = useState(1);
             const [userInput, setUserInput] = useState('');
             const [message, setMessage] = useState('MAGI 系統已連線。等待指令。');
-            const [isAssetsLoaded, setIsAssetsLoaded] = useState(false);
             const [isFiring, setIsFiring] = useState(false);
-            const [internalPower, setInternalPower] = useState(100);
-            
-            const [canvasSize, setCanvasSize] = useState({ width: 800, height: 450 });
-            const gridScale = 40; 
+            const [attempts, setAttempts] = useState(0);
+            const [clearedStars, setClearedStars] = useState({});
+            const [canvasSize, setCanvasSize] = useState({ width: 800, height: 500 });
 
-            // 關卡數據定義 (包含防禦網 forbidden line)
-            const levelData = {
-                1: {
-                    enemies: [{ id: 1, x: 2, y: 4, alive: true, label: '第3使徒' }, { id: 2, x: -2, y: 4, alive: true, label: '第4使徒' }],
-                    allies: [],
-                    hint: "雙重目標鎖定。請運用「二次函數」的對稱特性進行打擊。",
-                    typeReq: "quadratic",
-                    errorMsg: "ERROR: 武器不符！指揮部要求使用「二次函數」(需包含 ^2)。"
-                },
-                2: {
-                    enemies: [{ id: 3, x: 4, y: 2, alive: true, label: '第5使徒' }, { id: 4, x: -4, y: -2, alive: true, label: '第6使徒' }],
-                    allies: [{ id: 101, x: -2, y: 2, label: '支援機A' }, { id: 102, x: 2, y: -2, label: '支援機B' }, { id: 103, x: 0, y: 3, label: '運輸艦' }],
-                    hint: "目標呈傾斜直線排列。請設定正確斜率的「線性函數」。",
-                    typeReq: "linear",
-                    errorMsg: "ERROR: 武器不符！此空域僅限使用「線性函數」(不可包含 ^2)。"
-                },
-                3: {
-                    enemies: [{ id: 5, x: 3, y: -4, alive: true, label: '第7使徒' }, { id: 6, x: -3, y: -4, alive: true, label: '第8使徒' }],
-                    allies: [{ id: 104, x: 0, y: 0, label: '初號機' }, { id: 105, x: 0, y: -2, label: '零號機' }, { id: 106, x: 2, y: 0, label: '二號機' }, { id: 107, x: -2, y: 0, label: '防衛陣地' }],
-                    hint: "目標位於下方空域，友軍在原點附近。請反轉「二次函數」的開口方向。",
-                    typeReq: "quadratic",
-                    errorMsg: "ERROR: 武器不符！指揮部要求使用「二次函數」(需包含 ^2)。"
-                },
-                4: {
-                    enemies: [{ id: 7, x: 4, y: 3, alive: true, label: '第9使徒' }, { id: 8, x: 2, y: 3, alive: true, label: '第10使徒' }],
-                    allies: [{ id: 108, x: 3, y: 0, label: '總部' }, { id: 109, x: 3, y: 1, label: '發射台' }, { id: 110, x: 1, y: 4, label: '巡洋艦' }, { id: 111, x: 5, y: 4, label: '驅逐艦' }],
-                    hint: "目標偏向右側。請平移「二次函數」的頂點，精準穿透防線。",
-                    typeReq: "quadratic",
-                    errorMsg: "ERROR: 武器不符！指揮部要求使用「二次函數」(需包含 ^2)。"
-                },
-                5: {
-                    enemies: [{ id: 9, x: 2, y: 3, alive: true, label: '第11使徒' }, { id: 10, x: -2, y: 3, alive: true, label: '第12使徒' }],
-                    allies: [{ id: 112, x: 0, y: 1, label: '初號機' }],
-                    forbidden: { y: 0, label: '赤道防禦網 (y=0)' },
-                    hint: "新增絕對防禦網 (y=0)。武器軌跡不可觸碰此直線！",
-                    typeReq: "quadratic",
-                    errorMsg: "ERROR: 武器不符！指揮部要求使用「二次函數」(需包含 ^2)。"
-                },
-                6: {
-                    enemies: [{ id: 11, x: 3, y: -3, alive: true, label: '第13使徒' }, { id: 12, x: -3, y: -3, alive: true, label: '第14使徒' }],
-                    allies: [{ id: 113, x: 0, y: -5, label: 'NERV總部' }],
-                    forbidden: { y: 2, label: '高空防禦網 (y=2)' },
-                    hint: "最終作戰：避開上方防禦網 (y=2) 與下方友軍，精準打擊目標！",
-                    typeReq: "quadratic",
-                    errorMsg: "ERROR: 武器不符！指揮部要求使用「二次函數」(需包含 ^2)。"
-                }
-            };
-
-            const [enemies, setEnemies] = useState(levelData[1].enemies);
-            const [allies, setAllies] = useState(levelData[1].allies);
+            const [enemies, setEnemies] = useState(() => LEVEL_DATA[1].enemies.map(e => ({ ...e })));
+            const [allies, setAllies] = useState(() => LEVEL_DATA[1].allies || []);
             const [explosions, setExplosions] = useState([]);
 
-            const animationRef = useRef(null);
+            // 用 ref 保存即時光束與上一發殘影，避免 React 重繪把光束擦掉
+            const activeBeamRef = useRef([]);
+            const ghostBeamRef = useRef([]);
+            const animRef = useRef(null);
+            const timeoutRef = useRef(null);
+
+            // 動態縮放：確保 x ∈ [-6.5, 6.5], y ∈ [-5.8, 5.8] 在手機與電腦都完整入鏡
+            const gridScale = Math.max(22, Math.min(canvasSize.width / 13.5, canvasSize.height / 11.8));
+
+            const clearTimers = () => {
+                if (animRef.current) { cancelAnimationFrame(animRef.current); animRef.current = null; }
+                if (timeoutRef.current) { clearTimeout(timeoutRef.current); timeoutRef.current = null; }
+            };
+
+            const loadLevel = (lvl, keepGhost = false) => {
+                clearTimers();
+                const cfg = LEVEL_DATA[lvl];
+                if (!cfg) return;
+                setLevel(lvl);
+                setEnemies(cfg.enemies.map(e => ({ ...e, alive: true })));
+                setAllies(cfg.allies || []);
+                setExplosions([]);
+                setIsFiring(false);
+                activeBeamRef.current = [];
+                if (!keepGhost) {
+                    ghostBeamRef.current = [];
+                    setUserInput('');
+                    setAttempts(0);
+                }
+                setMessage(`LEVEL ${lvl}【${cfg.title}】- ${cfg.hint}`);
+            };
 
             useEffect(() => {
-                const current = levelData[level];
-                if (current) {
-                    setEnemies(current.enemies);
-                    setAllies(current.allies || []);
-                    setMessage(`關卡 ${level} - ${current.hint}`);
-                    setUserInput(''); // 每關開始清空輸入
-                }
-            }, [level]);
+                loadLevel(1, false);
+                return clearTimers;
+            }, []);
 
             useEffect(() => {
                 const handleResize = () => {
                     if (containerRef.current) {
                         const { clientWidth, clientHeight } = containerRef.current;
-                        setCanvasSize({ width: clientWidth, height: clientHeight });
+                        if (clientWidth > 0 && clientHeight > 0) {
+                            setCanvasSize({ width: clientWidth, height: clientHeight });
+                        }
                     }
                 };
-                const resizeObserver = new ResizeObserver(handleResize);
-                if (containerRef.current) resizeObserver.observe(containerRef.current);
+                const ro = new ResizeObserver(handleResize);
+                if (containerRef.current) ro.observe(containerRef.current);
                 handleResize();
-                return () => resizeObserver.disconnect();
+                return () => ro.disconnect();
             }, []);
 
             useEffect(() => {
-                let loadedCount = 0;
-                const checkAllLoaded = () => {
-                    loadedCount++;
-                    if (loadedCount >= 3) setIsAssetsLoaded(true);
-                };
-                
-                const eImg = new Image(); eImg.src = ENEMY_IMAGE_URL; 
-                eImg.onload = () => { enemyImgRef.current = eImg; checkAllLoaded(); };
-                eImg.onerror = checkAllLoaded;
+                const eImg = new Image();
+                eImg.src = ENEMY_IMAGE_URL;
+                eImg.onload = () => { enemyImgRef.current = eImg; redraw(); };
 
-                const aImg = new Image(); aImg.src = ALLY_IMAGE_URL; 
-                aImg.onload = () => { allyImgRef.current = aImg; checkAllLoaded(); };
-                aImg.onerror = checkAllLoaded;
-
-                const bImg = new Image(); bImg.src = BG_IMAGE_URL; 
-                bImg.onload = () => { bgImgRef.current = bImg; checkAllLoaded(); };
-                bImg.onerror = checkAllLoaded;
-                
-                const timer = setInterval(() => {
-                    setInternalPower(prev => prev > 0 ? prev - 0.05 : 0);
-                }, 1000);
-                return () => clearInterval(timer);
+                const aImg = new Image();
+                aImg.src = ALLY_IMAGE_URL;
+                aImg.onload = () => { allyImgRef.current = aImg; redraw(); };
             }, []);
 
-            const drawFrame = (ctx, currentEnemies, currentAllies, currentExplosions, width, height) => {
+            const drawPolyline = (ctx, points, centerX, centerY, style, lineWidth, dashed, glow) => {
+                if (!points || points.length < 2) return;
+                ctx.save();
+                ctx.strokeStyle = style;
+                ctx.lineWidth = lineWidth;
+                if (dashed) ctx.setLineDash([8, 6]);
+                if (glow) { ctx.shadowBlur = 16; ctx.shadowColor = glow; }
+                ctx.beginPath();
+                let started = false;
+                for (let i = 0; i < points.length; i++) {
+                    const p = points[i];
+                    const sx = centerX + p.x * gridScale;
+                    const sy = centerY - p.y * gridScale;
+                    if (!isFinite(sy) || Math.abs(sy) > 3000) { started = false; continue; }
+                    if (!started) { ctx.moveTo(sx, sy); started = true; }
+                    else ctx.lineTo(sx, sy);
+                }
+                ctx.stroke();
+                ctx.restore();
+            };
+
+            const drawFrame = (ctx, curEnemies, curAllies, curExps, width, height) => {
                 const centerX = width / 2;
                 const centerY = height / 2;
 
-                ctx.clearRect(0, 0, width, height);
+                // 1. 離線深空戰術背景
+                const bgGrad = ctx.createRadialGradient(centerX, centerY, 20, centerX, centerY, width * 0.7);
+                bgGrad.addColorStop(0, '#120b05');
+                bgGrad.addColorStop(1, '#040509');
+                ctx.fillStyle = bgGrad;
+                ctx.fillRect(0, 0, width, height);
 
-                if (bgImgRef.current) {
-                    const img = bgImgRef.current;
-                    const scale = Math.max(width / img.width, height / img.height);
-                    const x = (width / 2) - (img.width / 2) * scale;
-                    const y = (height / 2) - (img.height / 2) * scale;
-                    ctx.drawImage(img, x, y, img.width * scale, img.height * scale);
-                    ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
-                    ctx.fillRect(0, 0, width, height);
-                }
+                BG_STARS.forEach(st => {
+                    ctx.fillStyle = `rgba(255, 220, 180, ${st.a})`;
+                    ctx.beginPath();
+                    ctx.arc(st.rx * width, st.ry * height, st.r, 0, Math.PI * 2);
+                    ctx.fill();
+                });
 
-                ctx.strokeStyle = 'rgba(251, 146, 60, 0.15)';
+                // 2. 網格線
+                ctx.strokeStyle = 'rgba(251, 146, 60, 0.14)';
                 ctx.lineWidth = 1;
-                for (let x = centerX % gridScale; x < width; x += gridScale) {
-                    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke();
+                const maxUnitX = Math.ceil(width / 2 / gridScale);
+                const maxUnitY = Math.ceil(height / 2 / gridScale);
+                for (let gx = -maxUnitX; gx <= maxUnitX; gx++) {
+                    const sx = centerX + gx * gridScale;
+                    ctx.beginPath(); ctx.moveTo(sx, 0); ctx.lineTo(sx, height); ctx.stroke();
                 }
-                for (let y = centerY % gridScale; y < height; y += gridScale) {
-                    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke();
+                for (let gy = -maxUnitY; gy <= maxUnitY; gy++) {
+                    const sy = centerY - gy * gridScale;
+                    ctx.beginPath(); ctx.moveTo(0, sy); ctx.lineTo(width, sy); ctx.stroke();
                 }
 
+                // 3. 座標軸 + 數字刻度
                 ctx.strokeStyle = '#fb923c';
                 ctx.lineWidth = 2;
                 ctx.beginPath(); ctx.moveTo(0, centerY); ctx.lineTo(width, centerY); ctx.stroke();
                 ctx.beginPath(); ctx.moveTo(centerX, 0); ctx.lineTo(centerX, height); ctx.stroke();
-                
-                // 繪製不可觸碰的防禦線
-                const currentLevelData = levelData[level];
-                if (currentLevelData && currentLevelData.forbidden) {
-                    const fbY = centerY - currentLevelData.forbidden.y * gridScale;
-                    ctx.strokeStyle = '#ff00ff'; // 紫紅色警告線
-                    ctx.lineWidth = 3;
-                    ctx.setLineDash([15, 10]);
+
+                ctx.fillStyle = 'rgba(251, 146, 60, 0.78)';
+                ctx.font = 'bold 11px sans-serif';
+                ctx.textAlign = 'center';
+                for (let gx = -maxUnitX; gx <= maxUnitX; gx++) {
+                    if (gx === 0) continue;
+                    const sx = centerX + gx * gridScale;
+                    ctx.fillText(String(gx), sx, centerY + 14);
+                }
+                ctx.textAlign = 'right';
+                for (let gy = -maxUnitY; gy <= maxUnitY; gy++) {
+                    if (gy === 0) continue;
+                    const sy = centerY - gy * gridScale;
+                    ctx.fillText(String(gy), centerX - 6, sy + 4);
+                }
+                ctx.fillText('0', centerX - 6, centerY + 14);
+                ctx.textAlign = 'left';
+
+                // 4. 不可觸碰的防禦線
+                const cfg = LEVEL_DATA[level];
+                if (cfg && cfg.forbidden) {
+                    const fbY = centerY - cfg.forbidden.y * gridScale;
+                    ctx.save();
+                    ctx.strokeStyle = '#ff00ff';
+                    ctx.lineWidth = 2.5;
+                    ctx.setLineDash([12, 8]);
                     ctx.beginPath(); ctx.moveTo(0, fbY); ctx.lineTo(width, fbY); ctx.stroke();
-                    ctx.setLineDash([]);
-                    
-                    ctx.fillStyle = '#ff00ff';
-                    ctx.font = '900 12px sans-serif';
-                    ctx.fillText(`WARNING: ${currentLevelData.forbidden.label}`, 20, fbY - 10);
+                    ctx.restore();
+                    ctx.fillStyle = '#ff66ff';
+                    ctx.font = '900 11px sans-serif';
+                    ctx.fillText(`WARNING: ${cfg.forbidden.label}`, 12, fbY - 8);
                 }
 
-                currentEnemies.forEach(en => {
+                // 5. 上一發軌跡殘影（幫助學生看偏差調整公式）
+                if (ghostBeamRef.current.length > 1) {
+                    drawPolyline(ctx, ghostBeamRef.current, centerX, centerY, 'rgba(148, 163, 184, 0.45)', 2.5, true, null);
+                }
+
+                // 6. 目前發射中的陽電子炮光束（不會因命中重繪而被擦掉）
+                if (activeBeamRef.current.length > 1) {
+                    drawPolyline(ctx, activeBeamRef.current, centerX, centerY, '#fb923c', 5, false, '#ff3300');
+                    drawPolyline(ctx, activeBeamRef.current, centerX, centerY, '#fff7ed', 2, false, null);
+                }
+
+                const iconScale = Math.max(0.75, Math.min(1, gridScale / 36));
+
+                // 7. 繪製使徒目標
+                curEnemies.forEach(en => {
                     if (!en.alive) return;
                     const sx = centerX + en.x * gridScale;
                     const sy = centerY - en.y * gridScale;
-                    
+                    const r = 18 * iconScale;
+
                     if (enemyImgRef.current) {
-                        ctx.drawImage(enemyImgRef.current, sx - 18, sy - 18, 36, 36);
+                        ctx.drawImage(enemyImgRef.current, sx - r, sy - r, r * 2, r * 2);
                     } else {
                         ctx.fillStyle = '#ff4400';
-                        ctx.beginPath(); ctx.arc(sx, sy, 15, 0, Math.PI*2); ctx.fill();
+                        ctx.beginPath(); ctx.arc(sx, sy, r * 0.8, 0, Math.PI * 2); ctx.fill();
                     }
-                    
                     ctx.strokeStyle = '#ff4400';
                     ctx.lineWidth = 2;
-                    ctx.beginPath(); ctx.arc(sx, sy, 25, 0, Math.PI*2); ctx.stroke();
-                    
-                    ctx.fillStyle = '#ff4400';
+                    ctx.beginPath(); ctx.arc(sx, sy, r + 5, 0, Math.PI * 2); ctx.stroke();
+
+                    ctx.fillStyle = '#ff6b4a';
                     ctx.font = '900 10px sans-serif';
-                    ctx.fillText(`TARGET: ${en.label}`, sx + 30, sy - 2);
-                    ctx.fillText(`COORD: (${en.x}, ${en.y})`, sx + 30, sy + 10);
+                    const coordStr = en.coordText || `(${en.x}, ${en.y})`;
+                    const labelOffset = sx > width - 110 ? -(r + 74) : (r + 8);
+                    ctx.fillText(en.label, sx + labelOffset, sy - 3);
+                    ctx.fillText(coordStr, sx + labelOffset, sy + 10);
                 });
 
-                currentAllies.forEach(al => {
+                // 8. 繪製友軍
+                curAllies.forEach(al => {
                     const sx = centerX + al.x * gridScale;
                     const sy = centerY - al.y * gridScale;
-                    
+                    const r = 15 * iconScale;
+
                     if (allyImgRef.current) {
-                        ctx.drawImage(allyImgRef.current, sx - 16, sy - 16, 32, 32);
+                        ctx.drawImage(allyImgRef.current, sx - r, sy - r, r * 2, r * 2);
                     } else {
                         ctx.fillStyle = '#00ffff';
-                        ctx.beginPath(); ctx.arc(sx, sy, 12, 0, Math.PI*2); ctx.fill();
+                        ctx.beginPath(); ctx.arc(sx, sy, r * 0.75, 0, Math.PI * 2); ctx.fill();
                     }
-                    
+                    ctx.save();
                     ctx.strokeStyle = '#00ffff';
-                    ctx.lineWidth = 2;
-                    ctx.beginPath(); ctx.setLineDash([5, 3]); ctx.arc(sx, sy, 22, 0, Math.PI*2); ctx.stroke();
-                    ctx.setLineDash([]);
-                    
-                    ctx.fillStyle = '#00ffff';
+                    ctx.lineWidth = 1.8;
+                    ctx.setLineDash([5, 3]);
+                    ctx.beginPath(); ctx.arc(sx, sy, r + 4, 0, Math.PI * 2); ctx.stroke();
+                    ctx.restore();
+
+                    ctx.fillStyle = '#67e8f9';
                     ctx.font = '900 10px sans-serif';
-                    ctx.fillText(`ALLY: ${al.label}`, sx + 25, sy - 2);
-                    ctx.fillText(`COORD: (${al.x}, ${al.y})`, sx + 25, sy + 10);
+                    const coordStr = al.coordText || `(${al.x}, ${al.y})`;
+                    const labelOffset = sx > width - 105 ? -(r + 68) : (r + 7);
+                    ctx.fillText(al.label, sx + labelOffset, sy - 2);
+                    ctx.fillText(coordStr, sx + labelOffset, sy + 10);
                 });
 
-                currentExplosions.forEach(exp => {
+                // 9. 爆炸特效
+                curExps.forEach(exp => {
                     const sx = centerX + exp.x * gridScale;
                     const sy = centerY - exp.y * gridScale;
-                    const radius = exp.frame * 2.5;
-                    const alpha = 1 - (exp.frame / 20);
-                    
+                    const radius = exp.frame * 2.2 * iconScale;
+                    const alpha = Math.max(0, 1 - exp.frame / 20);
                     ctx.save();
                     ctx.beginPath(); ctx.arc(sx, sy, radius, 0, Math.PI * 2);
-                    
-                    // 根據引爆類型給予不同顏色的爆炸
-                    let outerColor = `rgba(255, 80, 0, ${alpha})`;
-                    let innerColor = `rgba(255, 200, 0, ${alpha})`;
-                    if (exp.type === 'ally') {
-                        outerColor = `rgba(0, 255, 255, ${alpha})`;
-                        innerColor = `rgba(200, 255, 255, ${alpha})`;
-                    } else if (exp.type === 'forbidden') {
-                        outerColor = `rgba(255, 0, 255, ${alpha})`;
-                        innerColor = `rgba(255, 150, 255, ${alpha})`;
-                    }
-
-                    ctx.fillStyle = outerColor;
+                    ctx.fillStyle = exp.type === 'ally'
+                        ? `rgba(0, 255, 255, ${alpha})`
+                        : exp.type === 'forbidden'
+                            ? `rgba(255, 0, 255, ${alpha})`
+                            : `rgba(255, 90, 0, ${alpha})`;
                     ctx.fill();
-                    
-                    ctx.beginPath(); ctx.arc(sx, sy, radius * 0.7, 0, Math.PI * 2);
-                    ctx.fillStyle = innerColor;
+                    ctx.beginPath(); ctx.arc(sx, sy, radius * 0.65, 0, Math.PI * 2);
+                    ctx.fillStyle = `rgba(255, 240, 180, ${alpha})`;
                     ctx.fill();
                     ctx.restore();
                 });
             };
 
+            const redraw = () => {
+                if (!canvasRef.current) return;
+                const ctx = canvasRef.current.getContext('2d');
+                drawFrame(ctx, enemies, allies, explosions, canvasSize.width, canvasSize.height);
+            };
+
             useEffect(() => {
-                if (isAssetsLoaded && canvasRef.current) {
-                    const ctx = canvasRef.current.getContext('2d');
-                    drawFrame(ctx, enemies, allies, explosions, canvasSize.width, canvasSize.height);
-                }
-            }, [enemies, allies, explosions, isAssetsLoaded, canvasSize]);
+                redraw();
+            }, [enemies, allies, explosions, canvasSize, level]);
 
             useEffect(() => {
                 if (explosions.length > 0) {
-                    const timer = requestAnimationFrame(() => {
+                    const id = requestAnimationFrame(() => {
                         setExplosions(prev => prev
                             .map(exp => ({ ...exp, frame: exp.frame + 1 }))
                             .filter(exp => exp.frame < 20)
                         );
                     });
-                    return () => cancelAnimationFrame(timer);
+                    return () => cancelAnimationFrame(id);
                 }
             }, [explosions]);
 
+            const insertToken = (tok) => {
+                if (isFiring) return;
+                if (tok === 'BKSP') {
+                    setUserInput(prev => prev.slice(0, -1));
+                } else if (tok === 'CLR') {
+                    setUserInput('');
+                } else {
+                    setUserInput(prev => prev + tok);
+                }
+                if (inputRef.current) inputRef.current.focus();
+            };
+
             const handleFire = () => {
                 if (isFiring || !userInput.trim()) return;
-                
-                // --- 武器要求驗證 ---
-                const currentLevelData = levelData[level];
-                const cleanInput = userInput.replace(/\s/g, '').toLowerCase();
-                const isQuadratic = cleanInput.includes('^2') || cleanInput.includes('x*x') || cleanInput.includes('xx') || cleanInput.includes('x^');
-                
-                if (currentLevelData.typeReq === 'quadratic' && !isQuadratic) {
-                    setMessage(currentLevelData.errorMsg);
-                    return;
-                }
-                if (currentLevelData.typeReq === 'linear' && isQuadratic) {
-                    setMessage(currentLevelData.errorMsg);
-                    return;
-                }
-                // -------------------
+                const cfg = LEVEL_DATA[level];
+                const prepared = prepareFormula(userInput);
 
-                const canvas = canvasRef.current;
-                const ctx = canvas.getContext('2d');
-                let isTerminated = false;
-
+                let code;
                 try {
-                    const preparedInput = userInput.replace(/(\d)(x)/g, '$1*$2');
-                    const node = math.parse(preparedInput);
-                    const code = node.compile();
-                    
-                    // 測試公式是否能正常計算
-                    code.evaluate({ x: 0 }); 
+                    const node = math.parse(prepared);
+                    code = node.compile();
+                    const testVal = code.evaluate({ x: 0 });
+                    if (typeof testVal !== 'number' || !isFinite(testVal)) throw new Error('NaN');
+                } catch {
+                    setMessage('ERROR: 無法解析公式，請檢查括號或運算符號（例如 2(x-3)^2 + 1）。');
+                    return;
+                }
 
-                    setIsFiring(true);
-                    setMessage('同步率上升。陽電子炮發射！');
+                if (!validateFunctionType(cfg.typeReq, prepared, code)) {
+                    setMessage(cfg.errorMsg);
+                    return;
+                }
 
-                    let currentScreenX = 0;
-                    const centerX = canvasSize.width / 2;
-                    const centerY = canvasSize.height / 2;
+                clearTimers();
+                const shotNumber = attempts + 1;
+                setAttempts(shotNumber);
+                setIsFiring(true);
+                setMessage('同步率上升。陽電子炮發射！');
 
-                    const animate = () => {
-                        if (isTerminated) return;
+                // 重置目標存活狀態並開始細步長掃描
+                let localEnemies = cfg.enemies.map(e => ({ ...e, alive: true }));
+                setEnemies(localEnemies);
+                activeBeamRef.current = [];
 
-                        if (currentScreenX > canvasSize.width) {
-                            setIsFiring(false);
-                            // 檢查是否成功擊破「所有」敵人
-                            setEnemies(prev => {
-                                const allDead = prev.every(e => !e.alive);
-                                if (allDead) {
-                                    if (level < 6) {
-                                        setMessage(`>> 目標消滅。準備進入 LEVEL ${level + 1}。`);
-                                        setTimeout(() => setLevel(l => l + 1), 2000);
-                                    } else {
-                                        setMessage('>> 最終目標沈默。所有作戰任務完全達成！');
-                                    }
-                                } else {
-                                    // 若未能一擊全滅，則任務失敗並重置
-                                    setMessage('!!! 警報 !!! 未能一擊殲滅所有目標。任務失敗，系統重置。');
-                                    setTimeout(() => {
-                                        resetGame();
-                                    }, 2000);
-                                }
-                                return prev;
-                            });
-                            return;
-                        }
-                        
-                        ctx.strokeStyle = '#fb923c';
-                        ctx.lineWidth = 6;
-                        ctx.shadowBlur = 20;
-                        ctx.shadowColor = '#ff3300';
-                        
-                        const step = 25;
-                        const startX = currentScreenX;
-                        const endX = currentScreenX + step;
-                        
-                        const calcY = (screenX) => {
-                            const mathX = (screenX - centerX) / gridScale;
-                            const mathY = code.evaluate({ x: mathX });
-                            return centerY - mathY * gridScale;
-                        };
+                const xMin = -(canvasSize.width / 2) / gridScale;
+                const xMax = (canvasSize.width / 2) / gridScale;
+                const stepMath = 0.05;
+                const stepsPerFrame = 8;
+                let curX = xMin;
+                let prevY = null;
+                let terminated = false;
 
-                        const y1 = calcY(startX);
-                        const y2 = calcY(endX);
+                const finishWithFailure = (failMsg, keepCurrentAsGhost = true) => {
+                    terminated = true;
+                    if (keepCurrentAsGhost) ghostBeamRef.current = [...activeBeamRef.current];
+                    setMessage(failMsg);
+                    timeoutRef.current = setTimeout(() => {
+                        activeBeamRef.current = [];
+                        setEnemies(cfg.enemies.map(e => ({ ...e, alive: true })));
+                        setIsFiring(false);
+                    }, 1400);
+                };
 
-                        if (!isNaN(y1) && !isNaN(y2)) {
-                            ctx.beginPath(); ctx.moveTo(startX, y1); ctx.lineTo(endX, y2); ctx.stroke();
-                            
-                            // 檢查是否觸碰絕對防禦網 (Forbidden Line)
-                            if (currentLevelData.forbidden) {
-                                const fScreenY = centerY - currentLevelData.forbidden.y * gridScale;
-                                // 若 y1 和 y2 在防禦線的兩側或剛好觸碰，則判定為碰撞
-                                if ((y1 - fScreenY) * (y2 - fScreenY) <= 0) {
-                                    const hitX = startX + (endX - startX) / 2;
-                                    setExplosions(exps => [...exps, { x: (hitX - centerX)/gridScale, y: currentLevelData.forbidden.y, frame: 0, type: 'forbidden' }]);
-                                    setMessage(`!!! 警報 !!! 武器觸碰 ${currentLevelData.forbidden.label}！任務失敗。系統重置。`);
-                                    isTerminated = true;
-                                    setTimeout(() => {
-                                        resetGame();
-                                        setIsFiring(false);
-                                    }, 1500);
+                const animate = () => {
+                    if (terminated) return;
+
+                    for (let s = 0; s < stepsPerFrame; s++) {
+                        if (curX > xMax) break;
+                        let y;
+                        try { y = code.evaluate({ x: curX }); } catch { y = NaN; }
+
+                        if (typeof y === 'number' && isFinite(y)) {
+                            activeBeamRef.current.push({ x: curX, y });
+
+                            // 1. 檢查絕對防禦網 (Forbidden Line)
+                            if (cfg.forbidden && prevY !== null) {
+                                const fy = cfg.forbidden.y;
+                                if ((prevY - fy) * (y - fy) <= 0 || Math.abs(y - fy) < 0.06) {
+                                    setExplosions(exps => [...exps, { x: curX, y: fy, frame: 0, type: 'forbidden' }]);
+                                    finishWithFailure(`!!! 警報 !!! 光束觸碰 ${cfg.forbidden.label}（在 x ≈ ${curX.toFixed(1)}）！請調整公式再試。`);
+                                    break;
                                 }
                             }
+
+                            // 2. 檢查是否擊中友軍
+                            for (const al of (cfg.allies || [])) {
+                                if (Math.abs(curX - al.x) <= stepMath * 1.2) {
+                                    const ay = code.evaluate({ x: al.x });
+                                    if (Math.abs(ay - al.y) < 0.45) {
+                                        setExplosions(exps => [...exps, { x: al.x, y: al.y, frame: 0, type: 'ally' }]);
+                                        finishWithFailure(`!!! 警報 !!! 誤擊友軍 ${al.label} (${al.x}, ${al.y})！任務失敗。`);
+                                        break;
+                                    }
+                                }
+                            }
+                            if (terminated) break;
+
+                            // 3. 檢查是否擊中使徒
+                            let hitAny = false;
+                            localEnemies = localEnemies.map(en => {
+                                if (!en.alive) return en;
+                                if (Math.abs(curX - en.x) <= stepMath * 1.2) {
+                                    const ey = code.evaluate({ x: en.x });
+                                    if (Math.abs(ey - en.y) < 0.48) {
+                                        hitAny = true;
+                                        setExplosions(exps => [...exps, { x: en.x, y: en.y, frame: 0, type: 'enemy' }]);
+                                        return { ...en, alive: false };
+                                    }
+                                }
+                                return en;
+                            });
+                            if (hitAny) setEnemies(localEnemies);
+                            prevY = y;
+                        } else {
+                            prevY = null;
                         }
-                        ctx.shadowBlur = 0;
-                        
-                        if (isTerminated) return;
-                        
-                        const mathXCurrent = (endX - centerX) / gridScale;
-                        
-                        // 檢查是否擊中友軍
-                        allies.forEach(al => {
-                            try {
-                                const weaponY = code.evaluate({ x: al.x });
-                                if (Math.abs(mathXCurrent - al.x) < 0.35 && Math.abs(weaponY - al.y) < 0.6) {
-                                    setExplosions(exps => [...exps, { x: al.x, y: al.y, frame: 0, type: 'ally' }]);
-                                    setMessage(`!!! 警報 !!! 擊中友軍 ${al.label}！任務失敗。系統重置。`);
-                                    isTerminated = true;
-                                    setTimeout(() => {
-                                        resetGame();
-                                        setIsFiring(false);
-                                    }, 1500);
-                                }
-                            } catch(e) {}
-                        });
+                        curX += stepMath;
+                    }
 
-                        if (isTerminated) return;
+                    // 重繪當幀（包含完整光束）
+                    if (canvasRef.current) {
+                        const ctx = canvasRef.current.getContext('2d');
+                        drawFrame(ctx, localEnemies, cfg.allies || [], explosions, canvasSize.width, canvasSize.height);
+                    }
 
-                        // 檢查擊中敵人
-                        setEnemies(prev => prev.map(en => {
-                            if (!en.alive) return en;
-                            try {
-                                const targetY = code.evaluate({ x: en.x });
-                                if (Math.abs(mathXCurrent - en.x) < 0.35 && Math.abs(targetY - en.y) < 0.6) {
-                                    setExplosions(exps => [...exps, { x: en.x, y: en.y, frame: 0, type: 'enemy' }]);
-                                    return { ...en, alive: false };
-                                }
-                            } catch(e) {}
-                            return en;
-                        }));
+                    if (terminated) return;
 
-                        currentScreenX += step;
-                        animationRef.current = requestAnimationFrame(animate);
-                    };
-                    animate();
-                } catch (err) {
-                    setMessage('ERROR: 無法解析路徑公式。');
-                    setIsFiring(false);
-                }
+                    if (curX > xMax) {
+                        const missed = localEnemies.filter(e => e.alive);
+                        if (missed.length === 0) {
+                            const stars = shotNumber === 1 ? 3 : shotNumber <= 2 ? 2 : 1;
+                            setClearedStars(prev => ({ ...prev, [level]: Math.max(prev[level] || 0, stars) }));
+                            ghostBeamRef.current = [];
+                            setIsFiring(false);
+                            if (level < TOTAL_LEVELS) {
+                                setMessage(`>> 目標全數殲滅！評價 ${'★'.repeat(stars)} — 準備進入 LEVEL ${level + 1}...`);
+                                timeoutRef.current = setTimeout(() => loadLevel(level + 1, false), 1900);
+                            } else {
+                                setMessage(`>> 全 ${TOTAL_LEVELS} 關作戰任務完全達成！評價 ${'★'.repeat(stars)}，你是真正的函數王牌駕駛員！`);
+                            }
+                        } else {
+                            // 給出具體數學誤差提示，幫助學生修正係數
+                            const m = missed[0];
+                            let actualY = NaN;
+                            try { actualY = code.evaluate({ x: m.x }); } catch {}
+                            const xDisp = m.coordText ? m.coordText : `(${m.x}, ${m.y})`;
+                            const diffTip = isFinite(actualY)
+                                ? `（在目標 ${xDisp} 處，你的 f(x) ≈ ${actualY.toFixed(2)}，目標高度為 ${m.y}）`
+                                : '';
+                            finishWithFailure(`!!! 未能全滅 !!! 灰色虛線為剛才軌跡${diffTip}，調整公式再發射！`);
+                        }
+                        return;
+                    }
+
+                    animRef.current = requestAnimationFrame(animate);
+                };
+
+                animRef.current = requestAnimationFrame(animate);
             };
 
-            const resetGame = () => {
-                const current = levelData[level];
-                setEnemies(current.enemies.map(e => ({...e, alive: true})));
-                setAllies(current.allies || []);
-                setExplosions([]);
-                setInternalPower(100);
-                setMessage(`系統重啟。Level ${level}: ${current.hint}`);
-                if (animationRef.current) cancelAnimationFrame(animationRef.current);
-                setIsFiring(false);
-            };
+            const cfg = LEVEL_DATA[level];
+            const keys = cfg.typeReq === 'trig'
+                ? ['sin(', 'cos(', 'x', 'pi', '^2', '(', ')', '+', '-', '*', '/', '.', 'BKSP', 'CLR']
+                : ['x', '^2', '(', ')', '+', '-', '*', '/', '.', 'BKSP', 'CLR'];
 
             return (
-                <div className="flex flex-col items-center justify-start min-h-screen p-2 md:p-6 select-none bg-[#050505]">
-                    <div className="w-full max-w-5xl flex justify-between items-end mb-2 border-b-4 border-orange-500 pb-2">
-                        <div className="text-4xl md:text-6xl font-black italic tracking-tighter">NERV <span className="text-xl not-italic font-normal tracking-widest ml-4 hidden md:inline">TACTICAL MONITOR</span></div>
-                        <div className="text-right flex items-center gap-6">
+                <div className="flex flex-col items-center justify-start min-h-screen p-2 md:p-5 select-none bg-[#050505]">
+                    {/* 頂部 NERV 標題與關卡選擇列 */}
+                    <div className="w-full max-w-5xl flex flex-wrap justify-between items-end gap-2 mb-2 border-b-4 border-orange-500 pb-2">
+                        <div>
+                            <div className="text-3xl md:text-5xl font-black italic tracking-tighter">
+                                NERV <span className="text-base md:text-xl not-italic font-normal tracking-widest ml-2 hidden sm:inline">MATH TACTICAL MONITOR</span>
+                            </div>
+                        </div>
+                        <div className="flex items-center gap-4">
                             <div className="text-right">
-                                <div className="text-[10px] uppercase font-bold text-orange-700">Level Progression</div>
-                                <div className="text-2xl font-black">{level} / 6</div>
+                                <div className="text-[10px] uppercase font-bold text-orange-700">Shots</div>
+                                <div className="text-xl font-black">{attempts}</div>
                             </div>
                             <div className="text-right">
-                                <div className="text-[10px] uppercase font-bold text-orange-700">Internal Power</div>
-                                <div className="text-2xl font-black">{internalPower.toFixed(1)}%</div>
+                                <div className="text-[10px] uppercase font-bold text-orange-700">Level</div>
+                                <div className="text-xl font-black">{level} / {TOTAL_LEVELS}</div>
                             </div>
                         </div>
                     </div>
 
+                    {/* 自由關卡選單 */}
+                    <div className="w-full max-w-5xl flex flex-wrap items-center gap-1.5 mb-2">
+                        <span className="text-[11px] font-black text-orange-600 mr-1">STAGE:</span>
+                        {Object.keys(LEVEL_DATA).map(k => {
+                            const n = Number(k);
+                            const st = clearedStars[n] || 0;
+                            return (
+                                <button
+                                    key={n}
+                                    onClick={() => loadLevel(n, false)}
+                                    className={`lvl-btn ${level === n ? 'active' : ''} ${st > 0 ? 'cleared' : ''}`}
+                                    title={`Level ${n}: ${LEVEL_DATA[n].title}`}
+                                >
+                                    L{n}{st > 0 ? ` ${'★'.repeat(st)}` : ''}
+                                </button>
+                            );
+                        })}
+                    </div>
+
+                    {/* 戰術畫布 */}
                     <div className="relative w-full max-w-5xl flex gap-2">
-                        <div className="hidden lg:flex flex-col gap-2 w-12 text-[10px] bg-orange-500/10 p-1 border border-orange-500/30">
-                            <div className="vertical-text h-full text-center py-2 text-orange-500/60 font-bold">MONITORING_SYSTEM_ACTIVE</div>
-                            <div className="bg-orange-500 text-black font-black p-1 text-center">{level.toString().padStart(2, '0')}</div>
+                        <div className="hidden lg:flex flex-col gap-2 w-11 text-[10px] bg-orange-500/10 p-1 border border-orange-500/30">
+                            <div className="vertical-text h-full text-center py-2 text-orange-500/60 font-bold">POSITRON_CANNON_ONLINE</div>
+                            <div className="bg-orange-500 text-black font-black p-1 text-center">{String(level).padStart(2, '0')}</div>
                         </div>
 
                         <div ref={containerRef} className="canvas-container border-4 border-orange-500 overflow-hidden bg-black flex-1">
-                            <canvas 
-                                ref={canvasRef} 
-                                width={canvasSize.width} 
-                                height={canvasSize.height} 
+                            <canvas
+                                ref={canvasRef}
+                                width={canvasSize.width}
+                                height={canvasSize.height}
                                 className="w-full h-full block"
                             />
-                            
+
                             {isFiring && (
-                                <div className="absolute inset-0 pointer-events-none flex items-center justify-center border-[20px] border-red-600/30 emergency-blink">
-                                    <div className="bg-red-600 text-white px-8 py-2 font-black text-4xl rotate-[-5deg] shadow-2xl">EMERGENCY</div>
+                                <div className="absolute inset-0 pointer-events-none flex items-center justify-center border-[12px] border-red-600/30 emergency-blink">
+                                    <div className="bg-red-600 text-white px-6 py-1 font-black text-2xl md:text-4xl rotate-[-5deg] shadow-2xl">FIRING</div>
                                 </div>
                             )}
 
-                            <div className="absolute top-2 left-2 text-[10px] text-orange-400 font-bold">SYNC_RATE: 41.3%</div>
-                            <div className="absolute bottom-2 right-2 text-[10px] text-cyan-400 font-bold bg-cyan-950/50 px-2 flex flex-col items-end">
+                            <div className="absolute top-2 left-2 text-[10px] text-orange-300 font-bold bg-black/60 px-2 py-0.5">
+                                {cfg.title}
+                            </div>
+                            <div className="absolute bottom-2 right-2 text-[10px] text-cyan-400 font-bold bg-cyan-950/60 px-2 py-0.5 flex flex-col items-end">
                                 <span>FRIENDLY_FIRE: PROHIBITED</span>
-                                {levelData[level].forbidden && <span className="text-[#ff00ff]">DEFENSE_NET: AVOID {levelData[level].forbidden.y}</span>}
+                                {cfg.forbidden && <span className="text-[#ff66ff]">AVOID: {cfg.forbidden.label}</span>}
                             </div>
                         </div>
                     </div>
 
-                    <div className="w-full max-w-5xl eva-panel p-4 md:p-8 border-2 border-orange-600/50">
-                        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-end">
+                    {/* 底部控制面板 */}
+                    <div className="w-full max-w-5xl eva-panel p-3 md:p-6 border-2 border-orange-600/50">
+                        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-end">
                             <div className="lg:col-span-8">
                                 <div className="flex justify-between mb-1">
-                                    <span className="text-xs font-black tracking-widest text-orange-500 uppercase">Weaponry Path Analysis // LEVEL {level}</span>
-                                    <span className="text-xs text-orange-800 font-bold">SCALE: 1 UNIT = {gridScale} PX</span>
+                                    <span className="text-xs font-black tracking-widest text-orange-500 uppercase">
+                                        Weaponry Formula // LEVEL {level} ({cfg.typeReq.toUpperCase()})
+                                    </span>
+                                    <span className="text-xs text-orange-700 font-bold">ENTER 可直接發射</span>
                                 </div>
                                 <div className="relative flex items-center">
-                                    <span className="absolute left-4 text-2xl font-black italic text-orange-600">f(x)=</span>
+                                    <span className="absolute left-3 text-xl md:text-2xl font-black italic text-orange-500">f(x)=</span>
                                     <input
+                                        ref={inputRef}
                                         type="text"
                                         value={userInput}
                                         onChange={(e) => setUserInput(e.target.value)}
+                                        onKeyDown={(e) => { if (e.key === 'Enter') handleFire(); }}
                                         disabled={isFiring}
-                                        className="eva-input w-full pl-20 pr-4 py-4 text-3xl font-black italic focus:outline-none"
-                                        placeholder="INPUT FORMULA"
+                                        className="eva-input w-full pl-16 md:pl-20 pr-4 py-3 text-2xl md:text-3xl font-black italic focus:outline-none"
+                                        placeholder={cfg.typeReq === 'trig' ? '例：3sin(x)' : cfg.typeReq === 'linear' ? '例：0.5x + 2' : '例：-(x-3)^2 + 4'}
                                     />
+                                </div>
+                                {/* 手機／快速數學符號鍵盤 */}
+                                <div className="flex flex-wrap gap-1.5 mt-2">
+                                    {keys.map(k => (
+                                        <button key={k} type="button" onClick={() => insertToken(k)} className="key-btn">
+                                            {k === 'BKSP' ? '⌫' : k === 'CLR' ? '清除' : k}
+                                        </button>
+                                    ))}
                                 </div>
                             </div>
 
-                            <div className="lg:col-span-4 flex gap-4">
+                            <div className="lg:col-span-4 flex gap-3">
                                 <button
                                     onClick={handleFire}
                                     disabled={isFiring}
-                                    className={`eva-button flex-1 py-5 text-2xl tracking-[0.2em] ${isFiring ? 'opacity-50 grayscale cursor-not-allowed' : ''}`}
+                                    className={`eva-button flex-1 py-4 text-xl md:text-2xl tracking-[0.2em] ${isFiring ? 'opacity-50 grayscale cursor-not-allowed' : ''}`}
                                 >
-                                    {isFiring ? 'BUSY' : '發射'}
+                                    {isFiring ? 'FIRING' : '發射'}
                                 </button>
                                 <button
-                                    onClick={resetGame}
-                                    className="px-6 py-5 bg-black border border-orange-950 text-orange-900 font-bold text-xs hover:text-orange-500 transition-colors"
+                                    onClick={() => loadLevel(level, false)}
+                                    className="px-4 py-4 bg-black border border-orange-800 text-orange-500 font-bold text-xs hover:bg-orange-950 transition-colors"
                                 >
                                     RESET
                                 </button>
                             </div>
                         </div>
 
-                        <div className="mt-6 grid grid-cols-1 md:grid-cols-4 gap-4 items-center border-t border-orange-500/20 pt-4">
-                            <div className="md:col-span-3 flex items-center gap-4">
-                                <div className="bg-orange-600 text-black px-2 py-1 text-xs font-black">SYSTEM_MSG</div>
-                                <div className={`font-bold tracking-widest text-sm overflow-hidden whitespace-nowrap ${message.includes('ERROR') || message.includes('警報') ? 'text-red-500 animate-pulse' : 'text-orange-200'}`}>
-                                    {message}
-                                </div>
-                            </div>
-                            <div className="flex justify-end gap-2 text-[9px] text-orange-900 font-black uppercase">
-                                <span>MAGI_CASPER_LEVEL_{level}</span>
+                        <div className="mt-4 flex items-start gap-3 border-t border-orange-500/20 pt-3">
+                            <div className="bg-orange-600 text-black px-2 py-0.5 text-xs font-black shrink-0">MAGI</div>
+                            <div className={`font-bold text-sm leading-relaxed ${message.includes('ERROR') || message.includes('警報') || message.includes('未能') ? 'text-red-400' : 'text-orange-100'}`}>
+                                {message}
                             </div>
                         </div>
-                    </div>
-
-                    <div className="mt-4 w-full max-w-5xl text-[8px] md:text-[10px] text-orange-900 flex justify-between px-2 uppercase font-bold">
-                        <div>Top Secret // Classified Tactical Logic</div>
-                        <div>(c) 2026 NERV Tech Labs // Pilot Training Protocol</div>
                     </div>
                 </div>
             );
