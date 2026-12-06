@@ -1,171 +1,177 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="zh-Hant">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>Trig-Beat: 化簡三角函數 100 秒挑戰</title>
     <style>
-        body { 
-            margin: 0; padding: 0; color: white; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; overflow: hidden; 
+        body {
+            margin: 0; padding: 0; color: white;
+            font-family: 'Segoe UI', 'Microsoft JhengHei', sans-serif;
+            overflow: hidden;
             background-image: url('../assets/img/trigame_bg.jpg');
             background-size: cover;
             background-position: center;
-            /* 👇 新增：讓內容在超大螢幕上強制置中 👇 */
             display: flex;
             justify-content: center;
             align-items: center;
-            height: 100vh;
+            height: 100dvh;
             width: 100vw;
         }
-
         body::before {
-            content: "";
-            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-            background-color: rgba(15, 23, 42, 0.75); 
+            content: ""; position: absolute; inset: 0;
+            background-color: rgba(15, 23, 42, 0.78);
             z-index: -1;
         }
 
-        #game-container { 
-            position: relative; 
-            /* 👇 新增：限制最大寬高，鎖定手機比例 👇 */
-            width: 100%; 
-            max-width: 450px; 
-            height: 100%; 
-            max-height: 850px; 
-            background-color: rgba(15, 23, 42, 0.85); /* 補上底色遮擋背景 */
-            box-shadow: 0 0 30px rgba(0,0,0,0.8); /* 讓它在電腦上有立體邊框感 */
-            display: flex; flex-direction: column; z-index: 1; 
+        #game-container {
+            position: relative;
+            width: 100%; max-width: 450px;
+            height: 100%; max-height: 850px;
+            background-color: rgba(15, 23, 42, 0.86);
+            box-shadow: 0 0 30px rgba(0,0,0,0.8);
+            display: flex; flex-direction: column; z-index: 1;
+            box-sizing: border-box;
         }
-        
-        /* ... 中間保留你原本的 #header, #timer 等樣式 ... */
 
-
-        #header { display: flex; justify-content: space-between; padding: 15px 30px; background-color: rgba(22, 33, 62, 0.8); font-size: 24px; font-weight: bold; z-index: 10; border-bottom: 2px solid #e94560; backdrop-filter: blur(5px); }
+        #header {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 14px 20px;
+            background-color: rgba(22, 33, 62, 0.88);
+            font-size: 21px; font-weight: bold; z-index: 10;
+            border-bottom: 2px solid #e94560;
+            backdrop-filter: blur(5px);
+        }
         #timer { color: #e94560; text-shadow: 0 0 10px #e94560; }
-        #combo { color: #f9a826; text-shadow: 0 0 10px #f9a826; }
-        
+        #timer.danger-timer { animation: danger-blink 0.5s infinite; color: #ff5c77; text-shadow: 0 0 18px #ff5c77; }
+        #combo-display { color: #f9a826; text-shadow: 0 0 10px #f9a826; transition: opacity 0.2s; }
+
+        #mute-btn {
+            position: absolute; top: 68px; left: 12px; z-index: 15;
+            background: rgba(15, 23, 42, 0.82); color: #fff;
+            border: 1.5px solid rgba(67, 235, 218, 0.6); border-radius: 999px;
+            padding: 5px 10px; font-size: 14px; cursor: pointer;
+        }
+
         #play-area { flex-grow: 1; position: relative; overflow: hidden; }
-        
         #play-area::after {
             content: ""; position: absolute; bottom: 20px; left: 0; width: 100%; height: 2px;
-            background-color: rgba(67, 235, 218, 0.5); box-shadow: 0 0 10px #43ebda; z-index: 0;
+            background-color: rgba(67, 235, 218, 0.6); box-shadow: 0 0 10px #43ebda; z-index: 0;
         }
 
-        /* 移除了 transition 解決亂飄問題 */
-        .falling-question { position: absolute; left: 50%; transform: translateX(-50%); background-color: rgba(15, 52, 96, 0.9); border: 2px solid #43ebda; border-radius: 10px; padding: 15px 30px; font-size: 32px; font-weight: bold; box-shadow: 0 0 15px #43ebda; text-align: center; white-space: nowrap; z-index: 5; }
-        .danger { border-color: #e94560; box-shadow: 0 0 20px #e94560; background-color: rgba(90, 15, 30, 0.9); }
+        .falling-question {
+            position: absolute; left: 50%; transform: translateX(-50%);
+            background-color: rgba(15, 52, 96, 0.92);
+            border: 2px solid #43ebda; border-radius: 10px;
+            padding: 14px 28px; font-size: 30px; font-weight: bold;
+            box-shadow: 0 0 15px #43ebda; text-align: center;
+            white-space: nowrap; z-index: 5;
+        }
+        .danger { border-color: #e94560; box-shadow: 0 0 22px #e94560; background-color: rgba(90, 15, 30, 0.94); }
 
-        #controls { height: 200px; background-color: rgba(22, 33, 62, 0.9); display: flex; padding: 10px; gap: 10px; z-index: 10; backdrop-filter: blur(10px); border-top: 2px solid #43ebda; }
+        #controls {
+            height: 195px;
+            padding: 10px 10px calc(10px + env(safe-area-inset-bottom));
+            background-color: rgba(22, 33, 62, 0.94);
+            display: flex; gap: 10px; z-index: 10;
+            backdrop-filter: blur(10px); border-top: 2px solid #43ebda;
+            box-sizing: border-box;
+        }
         .control-group { flex: 1; display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-content: center; }
-        .btn { flex: 1 1 40%; height: 60px; font-size: 24px; font-weight: bold; border: 2px solid #2a2a4a; border-radius: 8px; cursor: pointer; transition: 0.1s; background-color: rgba(42, 42, 74, 0.8); color: white; text-shadow: 1px 1px 2px black; }
+        .btn {
+            flex: 1 1 40%; height: 60px; font-size: 22px; font-weight: bold;
+            border: 2px solid #2a2a4a; border-radius: 8px; cursor: pointer;
+            transition: 0.1s; background-color: rgba(42, 42, 74, 0.85);
+            color: white; text-shadow: 1px 1px 2px black; touch-action: manipulation;
+        }
         .btn:active { transform: scale(0.95); }
         .btn.selected { background-color: #e94560; color: white; border-color: #ff5c77; box-shadow: 0 0 15px #e94560; }
-        
-        #flash-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0; transition: opacity 0.1s; z-index: 20; }
+
+        #flash-overlay { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.1s; z-index: 20; }
         .flash-red { background-color: rgba(233, 69, 96, 0.4); opacity: 1 !important; }
         .flash-green { background-color: rgba(67, 235, 218, 0.3); opacity: 1 !important; }
 
-        /* 開始/結束畫面與排行榜樣式 */
-                /* 👇 修改開始/結束畫面，讓它跟著遊戲容器一樣大小並置中 👇 */
-        #overlay-screen { 
-            position: absolute; 
-            top: 50%; left: 50%; 
-            transform: translate(-50%, -50%); /* 確保絕對置中 */
-            width: 100%; 
-            max-width: 450px; 
-            height: 100%; 
-            max-height: 850px; 
-            background-color: rgba(15, 23, 42, 0.95); backdrop-filter: blur(8px); display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 30; overflow-y: auto; padding: 20px;
-            box-sizing: border-box; /* 避免 padding 撐破比例 */
+        #overlay-screen {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            width: 100%; max-width: 450px; height: 100%; max-height: 850px;
+            background-color: rgba(15, 23, 42, 0.96); backdrop-filter: blur(8px);
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            z-index: 30; overflow-y: auto; padding: 20px; box-sizing: border-box;
         }
-        .desc-box { background: rgba(0,0,0,0.5); padding: 15px 30px; border-radius: 10px; margin-bottom: 20px; text-align: center; font-size: 18px; line-height: 1.5; border: 1px solid rgba(67, 235, 218, 0.3);}
-        
-        /* 姓名輸入框 */
-        #player-name { padding: 12px 20px; font-size: 20px; font-weight: bold; border-radius: 8px; border: 2px solid #43ebda; background-color: rgba(15, 52, 96, 0.8); color: white; text-align: center; margin-bottom: 20px; width: 250px; outline: none; }
+        #screen-title { margin: 0 0 10px; text-align: center; color: #43ebda; text-shadow: 0 0 14px rgba(67,235,218,0.5); }
+        .desc-box {
+            background: rgba(0,0,0,0.5); padding: 14px 22px; border-radius: 10px;
+            margin-bottom: 16px; text-align: center; font-size: 16px; line-height: 1.55;
+            border: 1px solid rgba(67, 235, 218, 0.35); width: 100%; max-width: 340px; box-sizing: border-box;
+        }
+        #player-name {
+            padding: 11px 18px; font-size: 18px; font-weight: bold; border-radius: 8px;
+            border: 2px solid #43ebda; background-color: rgba(15, 52, 96, 0.85);
+            color: white; text-align: center; margin-bottom: 14px; width: 250px; outline: none;
+        }
         #player-name:focus { box-shadow: 0 0 15px #43ebda; }
 
-        .start-btn { padding: 15px 50px; font-size: 28px; font-weight: bold; background: linear-gradient(45deg, #e94560, #ff5c77); color: white; border: none; border-radius: 50px; cursor: pointer; box-shadow: 0 5px 15px rgba(233, 69, 96, 0.5); transition: transform 0.2s; margin-bottom: 20px; }
-        .start-btn:hover { transform: scale(1.05); }
+        .start-btn {
+            padding: 13px 44px; font-size: 24px; font-weight: bold;
+            background: linear-gradient(45deg, #e94560, #ff5c77); color: white;
+            border: none; border-radius: 50px; cursor: pointer;
+            box-shadow: 0 5px 15px rgba(233, 69, 96, 0.5); transition: transform 0.2s; margin-bottom: 16px;
+        }
+        .start-btn:hover:not(:disabled) { transform: scale(1.04); }
+        .start-btn:disabled { opacity: 0.6; cursor: not-allowed; }
 
-        /* 龍虎榜樣式 */
-        #leaderboard { background-color: rgba(22, 33, 62, 0.9); border: 2px solid #f9a826; border-radius: 10px; padding: 15px 25px; width: 300px; box-shadow: 0 0 15px rgba(249, 168, 38, 0.5); }
-        #leaderboard h2 { margin: 0 0 10px 0; color: #f9a826; text-align: center; font-size: 24px; text-shadow: 0 0 5px #f9a826; }
-        .lb-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.1); font-size: 18px; }
+        #leaderboard {
+            background-color: rgba(22, 33, 62, 0.9); border: 2px solid #f9a826;
+            border-radius: 10px; padding: 14px 22px; width: 100%; max-width: 320px;
+            box-shadow: 0 0 15px rgba(249, 168, 38, 0.45); box-sizing: border-box;
+        }
+        #leaderboard h2 { margin: 0 0 8px 0; color: #f9a826; text-align: center; font-size: 21px; }
+        .lb-row { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid rgba(255,255,255,0.1); font-size: 16px; }
         .lb-row:last-child { border-bottom: none; }
-        .lb-rank-1 { color: #ffd700; font-weight: bold; } /* 金 */
-        .lb-rank-2 { color: #c0c0c0; font-weight: bold; } /* 銀 */
-        .lb-rank-3 { color: #cd7f32; font-weight: bold; } /* 銅 */
+        .lb-rank-1 { color: #ffd700; font-weight: bold; }
+        .lb-rank-2 { color: #c0c0c0; font-weight: bold; }
+        .lb-rank-3 { color: #cd7f32; font-weight: bold; }
 
-/* 打擊文字動畫 */
-.hit-text {
-    position: absolute;
-    font-size: 40px;
-    font-weight: bold;
-    pointer-events: none;
-    animation: hit-float 0.6s ease-out forwards;
-    z-index: 100;
-    text-shadow: 0 0 10px white;
-}
+        .hit-text {
+            position: absolute; font-size: 32px; font-weight: bold; pointer-events: none;
+            animation: hit-float 0.85s ease-out forwards; z-index: 100;
+            text-shadow: 0 0 10px rgba(0,0,0,0.9); white-space: nowrap;
+        }
+        @keyframes hit-float {
+            0% { transform: translate(-50%, 0) scale(0.7); opacity: 0; }
+            25% { transform: translate(-50%, -24px) scale(1.1); opacity: 1; }
+            100% { transform: translate(-50%, -78px) scale(1); opacity: 0; }
+        }
+        .particle {
+            position: absolute; width: 8px; height: 8px; background-color: #43ebda;
+            border-radius: 50%; pointer-events: none; z-index: 99;
+        }
 
-@keyframes hit-float {
-    0% { transform: translate(-50%, 0) scale(0.5); opacity: 0; }
-    50% { transform: translate(-50%, -50px) scale(1.2); opacity: 1; }
-    100% { transform: translate(-50%, -100px) scale(1); opacity: 0; }
-}
+        @keyframes fever-glow {
+            0%, 100% { box-shadow: inset 0 0 20px #e94560; }
+            50% { box-shadow: inset 0 0 60px #ff5c77; }
+        }
+        .fever-mode { animation: fever-glow 0.5s infinite; border: 4px solid #ff5c77 !important; }
 
-/* 粒子爆炸特效 */
-.particle {
-    position: absolute;
-    width: 8px;
-    height: 8px;
-    background-color: #43ebda;
-    border-radius: 50%;
-    pointer-events: none;
-    z-index: 99;
-}
+        @keyframes final-rush-blink {
+            0%, 100% { background-color: rgba(233, 69, 96, 0); }
+            50% { background-color: rgba(233, 69, 96, 0.16); }
+        }
+        .final-rush-active { animation: final-rush-blink 1s infinite; }
 
-/* 狂熱模式邊框閃爍 */
-@keyframes fever-glow {
-    0% { box-shadow: inset 0 0 20px #e94560; }
-    50% { box-shadow: inset 0 0 60px #ff5c77; }
-    100% { box-shadow: inset 0 0 20px #e94560; }
-}
+        @keyframes danger-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
 
-.fever-mode {
-    animation: fever-glow 0.5s infinite;
-    border: 4px solid #ff5c77 !important;
-}
-/* Final Rush 螢幕閃爍 */
-@keyframes final-rush-blink {
-    0% { background-color: rgba(233, 69, 96, 0); }
-    50% { background-color: rgba(233, 69, 96, 0.15); }
-    100% { background-color: rgba(233, 69, 96, 0); }
-}
-
-.final-rush-active {
-    animation: final-rush-blink 1s infinite;
-}
-
-#final-rush-text {
-    position: absolute;
-    top: 40%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    font-size: 80px;
-    font-weight: bold;
-    color: #ff5c77;
-    text-shadow: 0 0 20px #ff5c77;
-    z-index: 100;
-    pointer-events: none;
-    display: none;
-    opacity: 0;
-}
-
-@keyframes rush-appear {
-    0% { transform: translate(-50%, -50%) scale(5); opacity: 0; }
-    50% { opacity: 1; }
-    100% { transform: translate(-50%, -50%) scale(1); opacity: 0; }
-}       
+        #final-rush-text {
+            position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%);
+            font-size: 62px; font-weight: bold; color: #ff5c77;
+            text-shadow: 0 0 20px #ff5c77; z-index: 100; pointer-events: none;
+            display: none; opacity: 0; white-space: nowrap;
+        }
+        @keyframes rush-appear {
+            0% { transform: translate(-50%, -50%) scale(3.5); opacity: 0; }
+            45% { opacity: 1; }
+            100% { transform: translate(-50%, -50%) scale(1); opacity: 0; }
+        }
     </style>
 </head>
 <body>
@@ -178,6 +184,8 @@
         <div id="combo-display" style="opacity: 0;">Combo: 0</div>
         <div id="timer">100 s</div>
     </div>
+
+    <button id="mute-btn" onclick="toggleMute()" title="切換音樂靜音">🔊</button>
 
     <div id="play-area">
         <div id="final-rush-text">FINAL RUSH!!</div>
@@ -196,55 +204,55 @@
             <button class="btn func-btn" data-val="cot">1 / tan x</button>
         </div>
     </div>
-    
+
     <div id="flash-overlay"></div>
 </div>
 
 <div id="overlay-screen">
     <h1 id="screen-title">TRIG-BEAT<br>化簡三角函數</h1>
-    
+
     <div id="screen-desc" class="desc-box">
-        👉 先選正負號，再選函數。<br>
+        👉 先選正負號，再選函數（支援鍵盤 A/D 與 1–4）。<br>
         👉 記住「正負睇象限，單變雙唔變」！<br>
-        掉落到底部或答錯將扣 50 分！
+        掉落到底部或答錯扣 50 分，錯題會以紅框重現特訓！
     </div>
 
-    <input type="text" id="player-name" placeholder="請輸入你的暱稱..." maxlength="10">
-    
-    <button class="start-btn" onclick="startGame()" id="action-btn">開始挑戰</button>
+    <input type="text" id="player-name" placeholder="請輸入你的暱稱..." maxlength="12">
+    <button class="start-btn" id="action-btn">開始挑戰</button>
 
     <div id="leaderboard">
         <h2>🏆 龍虎榜 Top 5 🏆</h2>
-        <div id="leaderboard-list">
-            </div>
+        <div id="leaderboard-list"></div>
     </div>
 </div>
 
 <script>
-    // 遊戲變數
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbx-89FN4ZOHRo-kqVhGBQ2V_rWRtrZtqcFUU7VkVSUjseyEpqj7vO2YILNRDtEknrnU/exec";
+
     let score = 0;
     let combo = 0;
     let timeLeft = 100;
-    let gameInterval;
-    let fallInterval;
+    let gameInterval = null;
+    let rafId = null;
+    let lastFrameTime = 0;
     let isPlaying = false;
+    let isMuted = false;
     let currentPlayerName = "無名戰士";
-    
+    let pendingUpload = null;
+
+    let currentMeta = null;
     let currentAnsSign = '';
     let currentAnsFunc = '';
-    let questionY = -100;
-    let fallSpeed = 2;
+    let questionY = -90;
+    let fallSpeedPx = 65; // 每秒像素 (與螢幕更新率無關)
 
     let selectedSign = null;
     let selectedFunc = null;
-    // 👇 新增這個錯題本變數 👇
-    let wrongQuestions = {};
-    
+    let wrongQuestions = {}; // { qText: { count, func, angle, op, ansText } }
+
     const funcs = ['sin', 'cos', 'tan'];
-    const angles = [90, 180, 270, 360];
     const operators = ['+', '-'];
 
-    // DOM 元素
     const scoreEl = document.getElementById('score-display');
     const comboEl = document.getElementById('combo-display');
     const timerEl = document.getElementById('timer');
@@ -254,132 +262,126 @@
     const bgMusic = document.getElementById('bg-music');
     const playerNameInput = document.getElementById('player-name');
     const leaderboardList = document.getElementById('leaderboard-list');
+    const playArea = document.getElementById('play-area');
+    const actionBtn = document.getElementById('action-btn');
 
     bgMusic.volume = 0.4;
 
-// --- 排行榜 (Google Sheet) 系統 ---
-    
-    // 【重要】：請把下面這串引號裡的網址，換成你剛剛在步驟二複製的「網頁應用程式網址」
-    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbx-89FN4ZOHRo-kqVhGBQ2V_rWRtrZtqcFUU7VkVSUjseyEpqj7vO2YILNRDtEknrnU/exec"; 
+    function toggleMute() {
+        isMuted = !isMuted;
+        bgMusic.muted = isMuted;
+        document.getElementById('mute-btn').textContent = isMuted ? '🔇' : '🔊';
+    }
 
-    // 從 Google Sheet 讀取排行榜
+    function escapeHTML(str) {
+        return String(str).replace(/[&<>'"]/g, c => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+        }[c]));
+    }
+
+    function formatAnsLabel(sign, fn) {
+        const fnText = fn === 'cot' ? '1 / tan x' : `${fn} x`;
+        return `${sign === '-' ? '-' : '+'}${fnText}`;
+    }
+
+    // --- 排行榜 (防 XSS，且上傳失敗按鈕可真正重試上傳) ---
     async function loadLeaderboard() {
         leaderboardList.innerHTML = '<div style="text-align:center; color:#ccc;">📡 正在連線雲端榜單...</div>';
         try {
             const response = await fetch(SCRIPT_URL);
             const board = await response.json();
             updateLeaderboardUI(board);
-        } catch(e) {
+        } catch (e) {
             leaderboardList.innerHTML = '<div style="text-align:center; color:#e94560;">連線失敗，請檢查網路</div>';
             console.error(e);
         }
     }
 
-// 將新分數寫入 Google Sheet (已加入 CORS 防護設定)
     async function saveScoreToLeaderboard(name, finalScore) {
-        document.getElementById('action-btn').innerText = "☁️ 正在上傳成績...";
-        document.getElementById('action-btn').disabled = true;
+        pendingUpload = { name, score: finalScore };
+        actionBtn.textContent = "☁️ 正在上傳成績...";
+        actionBtn.disabled = true;
 
         try {
             await fetch(SCRIPT_URL, {
                 method: 'POST',
-                // 加入 headers，告訴瀏覽器這是純文字，避免觸發嚴格的 CORS 檢查
-                headers: {
-                    'Content-Type': 'text/plain;charset=utf-8',
-                },
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                 body: JSON.stringify({ name: name, score: finalScore })
             });
-            
-            // 寫入後等待 1 秒讓 Google Sheet 處理，再重新讀取榜單
+            pendingUpload = null;
             setTimeout(async () => {
                 await loadLeaderboard();
-                document.getElementById('action-btn').innerText = "再來一局";
-                document.getElementById('action-btn').disabled = false;
-            }, 1000);
-
-        } catch(e) {
+                actionBtn.textContent = "再來一局";
+                actionBtn.disabled = false;
+            }, 900);
+        } catch (e) {
             console.error("上傳失敗", e);
-            document.getElementById('action-btn').innerText = "上傳失敗，點此重試";
-            document.getElementById('action-btn').disabled = false;
+            actionBtn.textContent = "上傳失敗，點此重試";
+            actionBtn.disabled = false;
         }
     }
 
-    // 更新畫面上的排行榜清單
+    actionBtn.addEventListener('click', () => {
+        if (pendingUpload) {
+            saveScoreToLeaderboard(pendingUpload.name, pendingUpload.score);
+        } else {
+            startGame();
+        }
+    });
+
     function updateLeaderboardUI(board) {
-        leaderboardList.innerHTML = ''; 
-        
-        if (board.length === 0) {
+        leaderboardList.innerHTML = '';
+        if (!Array.isArray(board) || board.length === 0) {
             leaderboardList.innerHTML = '<div style="text-align:center; color:#ccc;">尚無紀錄，快來搶首殺！</div>';
             return;
         }
-
         board.forEach((entry, index) => {
             const row = document.createElement('div');
             row.className = 'lb-row';
-            
-            let rankClass = '';
-            if(index === 0) rankClass = 'lb-rank-1';
-            else if(index === 1) rankClass = 'lb-rank-2';
-            else if(index === 2) rankClass = 'lb-rank-3';
+            const rankClass = index === 0 ? 'lb-rank-1' : index === 1 ? 'lb-rank-2' : index === 2 ? 'lb-rank-3' : '';
 
-            row.innerHTML = `<span class="${rankClass}">#${index + 1} ${entry.name}</span><span class="${rankClass}">${entry.score}</span>`;
+            const left = document.createElement('span');
+            left.className = rankClass;
+            left.textContent = `#${index + 1} ${entry.name}`;
+
+            const right = document.createElement('span');
+            right.className = rankClass;
+            right.textContent = entry.score;
+
+            row.append(left, right);
             leaderboardList.appendChild(row);
         });
     }
 
-    // 網頁一打開時，先載入一次雲端排行榜
     loadLeaderboard();
 
-
-    // --- 遊戲邏輯 ---
-function generateQuestion() {
-        // --- 💀 斯巴達特訓系統 (30% 機率出現錯過的題目) ---
+    // --- 出題與斯巴達特訓 ---
+    function generateQuestion() {
         let isSpartan = false;
-        let sFunc, sAngle, sOp;
-        let wrongKeys = Object.keys(wrongQuestions);
-        
-        // 如果有錯題，且隨機抽籤抽中 30% 的機率
+        let baseFunc, angleBase, operator;
+        const wrongKeys = Object.keys(wrongQuestions);
+
         if (wrongKeys.length > 0 && Math.random() < 0.3) {
-            let randomWrongQ = wrongKeys[Math.floor(Math.random() * wrongKeys.length)];
-            // 利用 Regex 解析字串 (例如 "sin(180° + x)")
-            let match = randomWrongQ.match(/([a-z]{3})\((\d+)° ([+-]) x\)/);
-            if (match) {
-                sFunc = match[1];
-                sAngle = parseInt(match[2]);
-                sOp = match[3];
-                isSpartan = true;
-            }
-        }
-
-        // 如果觸發斯巴達模式就用錯題，否則正常隨機產生
-        const baseFunc = isSpartan ? sFunc : funcs[Math.floor(Math.random() * funcs.length)];
-        const operator = isSpartan ? sOp : operators[Math.floor(Math.random() * operators.length)];
-        
-        // --- 角度多樣化邏輯 ---
-        let availableAngles;
-        if (timeLeft > 70) {
-            availableAngles = [180, 360];
-        } else if (timeLeft > 30) {
-            availableAngles = [90, 180, 270, 360];
+            const pickedKey = wrongKeys[Math.floor(Math.random() * wrongKeys.length)];
+            const info = wrongQuestions[pickedKey];
+            baseFunc = info.func;
+            angleBase = info.angle;
+            operator = info.op;
+            isSpartan = true;
         } else {
-            availableAngles = [90, 90, 270, 270, 180, 360]; 
+            baseFunc = funcs[Math.floor(Math.random() * funcs.length)];
+            operator = operators[Math.floor(Math.random() * operators.length)];
+            let availableAngles;
+            if (timeLeft > 70) availableAngles = [180, 360];
+            else if (timeLeft > 30) availableAngles = [90, 180, 270, 360];
+            else availableAngles = [90, 90, 270, 270, 180, 360];
+            angleBase = availableAngles[Math.floor(Math.random() * availableAngles.length)];
         }
 
-        const angleBase = isSpartan ? sAngle : availableAngles[Math.floor(Math.random() * availableAngles.length)];
-        
-        questionBox.innerText = `${baseFunc}(${angleBase}° ${operator} x)`;
-        
-        // 移除舊的 danger 邏輯，改為純內部判斷
-        questionBox.classList.remove('danger');
-        
-        // 如果是斯巴達錯題，讓方塊變成紅色警告玩家！
-        if (isSpartan) {
-            questionBox.classList.add('danger');
-        }
+        const qText = `${baseFunc}(${angleBase}° ${operator} x)`;
+        questionBox.textContent = qText;
+        questionBox.classList.toggle('danger', isSpartan);
 
-        // ... 底下保留原本計算答案 (testAngle) 與落下速度的程式碼 ...
-
-        // 答案邏輯不變
         let testAngle = operator === '+' ? angleBase + 30 : angleBase - 30;
         testAngle = (testAngle + 360) % 360;
 
@@ -397,31 +399,24 @@ function generateQuestion() {
             else if (baseFunc === 'tan') currentAnsFunc = 'cot';
         }
 
-        questionY = -100;
-        
-// --- 速度計算：溫和加速版 ---
-        let timeElapsed = 100 - timeLeft; // 計算遊戲已經經過了幾秒 (0 ~ 100)
-        
-        // 1. 基礎起步速度維持不變
-        let baseSpeed = 1.0; 
-        
-        // 2. 時間加速幅度稍微調降（0.05 -> 0.03）
-        let timeBonus = timeElapsed * 0.03; 
-        
-        // 3. Final Rush 階段的壓力稍微減輕（2.5 -> 1.0）
-        if (timeLeft <= 30) {
-            timeBonus += 1.0; 
-        }
-        
-        // 4. Combo 加成維持
-        let comboBonus = combo * 0.75;
-        
-        // 總和計算
-        fallSpeed = baseSpeed + comboBonus + timeBonus; 
-        
-        // 5. 限制最高速（從 8 降到 6.5，確保方塊不會快到像閃現）
-        if (fallSpeed > 4.5) fallSpeed = 4.5;
-        
+        currentMeta = {
+            qText,
+            func: baseFunc,
+            angle: angleBase,
+            op: operator,
+            ansText: formatAnsLabel(currentAnsSign, currentAnsFunc)
+        };
+
+        questionY = -75;
+        questionBox.style.top = questionY + 'px';
+
+        // 平滑遞進的速度曲線（像素/秒）
+        const elapsed = 100 - timeLeft;
+        const basePx = 58;
+        const timeBonus = elapsed * 1.35 + (timeLeft <= 30 ? 40 : 0);
+        const comboBonus = Math.min(combo * 6, 72);
+        fallSpeedPx = Math.min(240, basePx + timeBonus + comboBonus);
+
         resetSelection();
     }
 
@@ -431,43 +426,38 @@ function generateQuestion() {
         document.querySelectorAll('.btn').forEach(b => b.classList.remove('selected'));
     }
 
-   function checkAnswer() {
-        if (selectedSign && selectedFunc) {
-            if (selectedSign === currentAnsSign && selectedFunc === currentAnsFunc) {
-                // 觸發特效
-                spawnHitText(questionY, combo >= 10 ? 'PERFECT!' : 'GREAT!');
-                spawnParticles(questionY);
-                
-                combo++;
-                checkFeverMode(); // 檢查是否進入狂熱
+    function checkAnswer() {
+        if (!selectedSign || !selectedFunc) return;
+        if (selectedSign === currentAnsSign && selectedFunc === currentAnsFunc) {
+            spawnHitText(Math.max(40, questionY), combo >= 10 ? 'PERFECT!' : 'GREAT!', combo >= 10 ? '#f9a826' : '#43ebda');
+            spawnParticles(Math.max(40, questionY));
+            combo++;
+            checkFeverMode();
 
-                let points = 100;
-                if (combo >= 5) points = 120;
-                if (combo >= 10) points = 150;
-                score += points;
-                
-                comboEl.style.opacity = 1;
-                comboEl.innerText = `Combo: ${combo} 🔥`;
-                updateScore();
-                triggerFlash('flash-green');
-                generateQuestion();
-            } else {
-                handleWrongAnswer();
-            }
+            const points = combo >= 10 ? 150 : combo >= 5 ? 120 : 100;
+            score += points;
+            comboEl.style.opacity = 1;
+            comboEl.textContent = `Combo: ${combo} 🔥`;
+            updateScore();
+            triggerFlash('flash-green');
+            generateQuestion();
+        } else {
+            handleWrongAnswer();
         }
     }
 
-   function handleWrongAnswer() {
-        // 👇 新增這段：記錄出錯的公式 👇
-        const currentQ = questionBox.innerText;
-        if (wrongQuestions[currentQ]) {
-            wrongQuestions[currentQ]++; // 錯第二次以上，次數 +1
-        } else {
-            wrongQuestions[currentQ] = 1; // 第一次錯，記為 1 次
+    function handleWrongAnswer() {
+        if (currentMeta) {
+            const key = currentMeta.qText;
+            if (wrongQuestions[key]) wrongQuestions[key].count++;
+            else wrongQuestions[key] = { ...currentMeta, count: 1 };
+
+            // 答錯立即飄出正確答案，強化記憶
+            const popupY = Math.min(Math.max(50, questionY), playArea.offsetHeight - 70);
+            spawnHitText(popupY, `✗ 正解：${currentMeta.ansText}`, '#ff6b81');
         }
-        // 👆 ---------------------- 👆
         combo = 0;
-        checkFeverMode(); // 移除狂熱邊框
+        checkFeverMode();
         score -= 50;
         comboEl.style.opacity = 0;
         updateScore();
@@ -475,93 +465,89 @@ function generateQuestion() {
         generateQuestion();
     }
 
-    function updateScore() {
-        scoreEl.innerText = `分數: ${score}`;
-    }
+    function updateScore() { scoreEl.textContent = `分數: ${score}`; }
 
     function triggerFlash(className) {
         flashOverlay.className = '';
         flashOverlay.classList.add(className);
-        setTimeout(() => {
-            flashOverlay.className = '';
-        }, 150);
+        setTimeout(() => { flashOverlay.className = ''; }, 150);
     }
 
-    function updateGameLoop() {
+    function gameLoop(now) {
         if (!isPlaying) return;
-        questionY += fallSpeed;
+        const dt = Math.min((now - lastFrameTime) / 1000, 0.08);
+        lastFrameTime = now;
+
+        questionY += fallSpeedPx * dt;
         questionBox.style.top = questionY + 'px';
 
-        const playAreaHeight = document.getElementById('play-area').offsetHeight;
-        const boxHeight = questionBox.offsetHeight;
-
-        // 【精準判定修正】方塊底部碰到軌道線才算Miss
-        if ((questionY + boxHeight) > (playAreaHeight - 20)) {
+        const limitY = playArea.offsetHeight - 20;
+        if (questionY + questionBox.offsetHeight > limitY) {
             handleWrongAnswer();
         }
-    }
- // 1. 產生打擊文字 (PERFECT / GREAT)
-    function spawnHitText(y, type) {
-        const text = document.createElement('div');
-        text.className = 'hit-text';
-        text.innerText = type;
-        text.style.left = '50%';
-        text.style.top = y + 'px';
-        text.style.color = (type === 'PERFECT!') ? '#f9a826' : '#43ebda';
-        document.getElementById('play-area').appendChild(text);
-        setTimeout(() => text.remove(), 600);
+        rafId = requestAnimationFrame(gameLoop);
     }
 
-    // 2. 產生粒子爆炸
+    function spawnHitText(y, text, color) {
+        const el = document.createElement('div');
+        el.className = 'hit-text';
+        el.textContent = text;
+        el.style.left = '50%';
+        el.style.top = y + 'px';
+        el.style.color = color;
+        playArea.appendChild(el);
+        setTimeout(() => el.remove(), 850);
+    }
+
     function spawnParticles(y) {
-        const container = document.getElementById('play-area');
+        const particles = [];
         for (let i = 0; i < 12; i++) {
             const p = document.createElement('div');
             p.className = 'particle';
             p.style.left = '50%';
             p.style.top = y + 'px';
-            
-            const angle = Math.random() * Math.PI * 2;
-            const velocity = 2 + Math.random() * 5;
-            const vx = Math.cos(angle) * velocity;
-            const vy = Math.sin(angle) * velocity;
-            
-            container.appendChild(p);
-
-            let posX = 0;
-            let posY = 0;
-            let opacity = 1;
-
-            const moveParticle = setInterval(() => {
-                posX += vx;
-                posY += vy;
-                opacity -= 0.05;
-                p.style.transform = `translate(${posX}px, ${posY}px)`;
-                p.style.opacity = opacity;
-                if (opacity <= 0) {
-                    clearInterval(moveParticle);
-                    p.remove();
-                }
-            }, 16);
+            playArea.appendChild(p);
+            const ang = Math.random() * Math.PI * 2;
+            const spd = 2.5 + Math.random() * 4.5;
+            particles.push({ el: p, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, x: 0, y: 0, op: 1 });
         }
+        function step() {
+            let alive = false;
+            particles.forEach(pt => {
+                if (pt.op <= 0) return;
+                pt.x += pt.vx; pt.y += pt.vy; pt.op -= 0.05;
+                pt.el.style.transform = `translate(${pt.x}px, ${pt.y}px)`;
+                pt.el.style.opacity = Math.max(0, pt.op);
+                if (pt.op <= 0) pt.el.remove();
+                else alive = true;
+            });
+            if (alive) requestAnimationFrame(step);
+        }
+        requestAnimationFrame(step);
     }
 
-    // 3. 檢查並觸發狂熱模式
     function checkFeverMode() {
-        const container = document.getElementById('game-container');
-        if (combo >= 10) {
-            container.classList.add('fever-mode');
-        } else {
-            container.classList.remove('fever-mode');
-        }
+        document.getElementById('game-container').classList.toggle('fever-mode', combo >= 10);
     }
+
+    function triggerFinalRush() {
+        const rushText = document.getElementById('final-rush-text');
+        const container = document.getElementById('game-container');
+        rushText.style.display = 'block';
+        rushText.style.animation = 'rush-appear 1.5s forwards';
+        container.classList.add('final-rush-active');
+        bgMusic.playbackRate = 1.3;
+        if (window.navigator.vibrate) window.navigator.vibrate(400);
+    }
+
     function startGame() {
-        // 抓取玩家姓名，沒輸入則給預設值
+        if (gameInterval) clearInterval(gameInterval);
+        if (rafId) cancelAnimationFrame(rafId);
+
         const inputName = playerNameInput.value.trim();
         currentPlayerName = inputName !== "" ? inputName : "無名戰士";
-        // 👇 新增這行：清空上一局的錯題紀錄 👇
-        wrongQuestions = {}; 
-        
+        wrongQuestions = {};
+        pendingUpload = null;
 
         overlayScreen.style.display = 'none';
         score = 0;
@@ -570,146 +556,106 @@ function generateQuestion() {
         isPlaying = true;
         updateScore();
         comboEl.style.opacity = 0;
-        
-        // 👇--- 新增這段：重置 Final Rush 狀態 ---👇
-        document.getElementById('game-container').classList.remove('final-rush-active');
+        timerEl.textContent = "100 s";
+        timerEl.classList.remove('danger-timer');
+
+        const container = document.getElementById('game-container');
+        container.classList.remove('final-rush-active', 'fever-mode');
         const rushText = document.getElementById('final-rush-text');
-        if(rushText) {
-            rushText.style.display = 'none';
-            rushText.style.animation = 'none';
-        }
-        bgMusic.playbackRate = 1.0; // 恢復正常音樂速度
-        // 👆-----------------------------------👆
-        
+        rushText.style.display = 'none';
+        rushText.style.animation = 'none';
+
+        bgMusic.playbackRate = 1.0;
         bgMusic.currentTime = 0;
-        bgMusic.play().catch(e => console.log("等待點擊播放"));
+        bgMusic.play().catch(() => {});
 
         generateQuestion();
 
-gameInterval = setInterval(() => {
+        gameInterval = setInterval(() => {
             timeLeft--;
-            timerEl.innerText = `${timeLeft} s`;
-
-            // 觸發 Final Rush 特效
-            if (timeLeft === 30) {
-                triggerFinalRush();
-            }
-
-            if (timeLeft <= 0) {
-                endGame();
-            }
+            timerEl.textContent = `${timeLeft} s`;
+            if (timeLeft <= 10) timerEl.classList.add('danger-timer');
+            if (timeLeft === 30) triggerFinalRush();
+            if (timeLeft <= 0) endGame();
         }, 1000);
 
-    function triggerFinalRush() {
-        const rushText = document.getElementById('final-rush-text');
-        const container = document.getElementById('game-container');
-        
-        // 顯示大文字動畫
-        rushText.style.display = 'block';
-        rushText.style.animation = 'rush-appear 1.5s forwards';
-        
-        // 螢幕開始閃爍
-        container.classList.add('final-rush-active');
-        
-        // 音樂加速 (HTML5 Audio 支援 playbackRate)
-        bgMusic.playbackRate = 1.3; 
-        
-        // 震動 (若設備支援)
-        if (window.navigator.vibrate) window.navigator.vibrate(500);
+        lastFrameTime = performance.now();
+        rafId = requestAnimationFrame(gameLoop);
     }
 
-        fallInterval = setInterval(updateGameLoop, 16);
-    }
-
-function endGame() {
+    function endGame() {
         isPlaying = false;
-        clearInterval(gameInterval);
-        clearInterval(fallInterval);
+        if (gameInterval) { clearInterval(gameInterval); gameInterval = null; }
+        if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
         bgMusic.pause();
-        
-        // --- 1. 計算稱號段位 ---
-        let title = "";
-        let titleColor = "";
-        if (score <= 1000) {
-            title = "🌱 三角初學小朋友";
-            titleColor = "#a8e6cf";
-        } else if (score <= 3000) {
-            title = "⚔️ 三角恆定式修行者";
-            titleColor = "#ffd3b6";
-        } else if (score <= 5000) {
-            title = "🧙‍♂️ sin cos tan 大師";
-            titleColor = "#ff8b94";
-        } else {
-            title = "👑 三角函數之神";
-            titleColor = "#f9a826";
-        }
+        timerEl.classList.remove('danger-timer');
+        document.getElementById('game-container').classList.remove('fever-mode', 'final-rush-active');
 
-        // --- 2. 結算最常出錯的公式 (最多顯示 3 題) ---
-        // 將錯題本轉換成陣列並照錯誤次數排序 (由多到少)
-        let wrongArray = Object.entries(wrongQuestions).sort((a, b) => b[1] - a[1]);
+        let title, titleColor;
+        if (score <= 1000) { title = "🌱 三角初學小朋友"; titleColor = "#a8e6cf"; }
+        else if (score <= 3000) { title = "⚔️ 三角恆等式修行者"; titleColor = "#ffd3b6"; }
+        else if (score <= 5000) { title = "🧙‍♂️ sin cos tan 大師"; titleColor = "#ff8b94"; }
+        else { title = "👑 三角函數之神"; titleColor = "#f9a826"; }
+
+        const wrongArray = Object.values(wrongQuestions).sort((a, b) => b.count - a.count);
         let wrongHTML = "";
-        
         if (wrongArray.length > 0) {
-            wrongHTML = `
-                <div style='margin-top: 15px; font-size: 16px; color: #ff5c77; text-align: left; background: rgba(0,0,0,0.4); padding: 10px; border-radius: 8px; border: 1px solid rgba(255, 92, 119, 0.5);'>
-                    <strong>💀 弱點回顧 (出錯次數)：</strong><br>
-            `;
-            let maxDisplay = Math.min(3, wrongArray.length);
-            for (let i = 0; i < maxDisplay; i++) {
-                wrongHTML += `• ${wrongArray[i][0]} (錯了 ${wrongArray[i][1]} 次)<br>`;
-            }
-            wrongHTML += "</div>";
+            wrongHTML = `<div style="margin-top:12px;font-size:15px;color:#ff5c77;text-align:left;background:rgba(0,0,0,0.45);padding:10px 12px;border-radius:8px;border:1px solid rgba(255,92,119,0.5);">
+                <strong>💀 弱點回顧（附正解）：</strong><br>`;
+            wrongArray.slice(0, 4).forEach(item => {
+                wrongHTML += `• ${escapeHTML(item.qText)} = <b style="color:#43ebda;">${escapeHTML(item.ansText)}</b>（錯 ${item.count} 次）<br>`;
+            });
+            wrongHTML += `</div>`;
         } else {
-            // 如果玩家很強都沒錯
-            wrongHTML = "<div style='margin-top: 15px; font-size: 18px; color: #43ebda; text-shadow: 0 0 5px #43ebda;'>太神啦！一題都沒錯！🎉</div>";
+            wrongHTML = `<div style="margin-top:12px;font-size:17px;color:#43ebda;">太神啦！一題都沒錯！🎉</div>`;
         }
 
-        // --- 3. 更新畫面文字 ---
-        document.getElementById('screen-title').innerText = "時間到！";
+        document.getElementById('screen-title').textContent = "時間到！";
         document.getElementById('screen-desc').innerHTML = `
-            玩家 <b>${currentPlayerName}</b><br>
-            獲得稱號：<span style="color:${titleColor}; font-weight:bold; font-size:24px;">${title}</span><br>
-            最終分數：<strong style="color:#f9a826; font-size:48px; display:block; margin: 10px 0;">${score}</strong>
+            玩家 <b>${escapeHTML(currentPlayerName)}</b><br>
+            獲得稱號：<span style="color:${titleColor}; font-weight:bold; font-size:22px;">${title}</span><br>
+            最終分數：<strong style="color:#f9a826; font-size:44px; display:block; margin: 6px 0;">${score}</strong>
             ${wrongHTML}
         `;
-        
-        // 隱藏姓名輸入框
-        playerNameInput.style.display = 'none'; 
-        
-        // 顯示結束畫面與排行榜
+        playerNameInput.style.display = 'block';
         overlayScreen.style.display = 'flex';
-
-        // 上傳成績
         saveScoreToLeaderboard(currentPlayerName, score);
     }
-    // --- 按鈕點擊事件監聽 ---
+
     document.querySelectorAll('.sign-btn').forEach(btn => {
-        btn.addEventListener('click', (e) => {
-            if (!isPlaying) return; // 遊戲沒開始就不能按
-            // 切換選中狀態
+        btn.addEventListener('click', () => {
+            if (!isPlaying) return;
             document.querySelectorAll('.sign-btn').forEach(b => b.classList.remove('selected'));
             btn.classList.add('selected');
             selectedSign = btn.getAttribute('data-val');
-            
-            // 如果函數也選好了，就判定
             if (selectedFunc) checkAnswer();
         });
     });
 
     document.querySelectorAll('.func-btn').forEach(btn => {
-        btn.addEventListener('click', (e) => {
-            if (!isPlaying) return; // 遊戲沒開始就不能按
-            // 切換選中狀態
+        btn.addEventListener('click', () => {
+            if (!isPlaying) return;
             document.querySelectorAll('.func-btn').forEach(b => b.classList.remove('selected'));
             btn.classList.add('selected');
             selectedFunc = btn.getAttribute('data-val');
-            
-            // 如果正負號也選好了，就判定
             if (selectedSign) checkAnswer();
         });
     });
-</script>
 
+    // 鍵盤快速鍵支援（A/D 或 ←/→ 選正負，1-4 選函數）
+    window.addEventListener('keydown', (e) => {
+        if (!isPlaying) return;
+        if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+            document.querySelector('.sign-btn[data-val="+"]').click();
+        } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+            document.querySelector('.sign-btn[data-val="-"]').click();
+        }
+        const funcMap = { '1': 'sin', '2': 'cos', '3': 'tan', '4': 'cot' };
+        if (funcMap[e.key]) {
+            document.querySelector(`.func-btn[data-val="${funcMap[e.key]}"]`).click();
+        }
+    });
+</script>
 <script src="../shared/mathsland-nav.js" data-pos="below-header" data-home="../index.html"></script>
 </body>
 </html>

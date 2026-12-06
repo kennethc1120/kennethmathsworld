@@ -1,153 +1,181 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="zh-Hant">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Trig-Beat: 化簡三角函數 100 秒太空挑戰 (M2版) </title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Trig-Beat: 化簡三角函數 100 秒太空挑戰 (M2版)</title>
     <style>
-        body { 
-        margin: 0; padding: 0; color: white; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; overflow: hidden; 
-        /* 這裡改成黑色背景，當螢幕比例不符時會顯示為黑邊 */
-        background-color: #000; 
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        height: 100vh;
-        width: 100vw;
+        body {
+            margin: 0; padding: 0; color: white;
+            font-family: 'Segoe UI', 'Microsoft JhengHei', sans-serif;
+            overflow: hidden; background-color: #000;
+            display: flex; justify-content: center; align-items: center;
+            height: 100dvh; width: 100vw;
         }
-
         body::before {
-            content: ""; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            content: ""; position: absolute; inset: 0;
             background-color: rgba(5, 5, 15, 0.85); z-index: -1;
         }
-        
         body::after {
-            content: ""; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            content: ""; position: absolute; inset: 0;
             background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.2) 50%),
                         linear-gradient(90deg, rgba(255, 0, 0, 0.05), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.05));
             background-size: 100% 4px, 100% 100%; z-index: -1; pointer-events: none; opacity: 0.2;
         }
 
-        #game-container { 
-            position: relative; 
-            /* 換成你指定的新比例 */
-            width: 450px; 
-            height: 850px; 
-            display: flex; 
-            flex-direction: column; 
-            z-index: 1; 
+        #game-container {
+            position: relative;
+            width: 450px; height: 850px;
+            display: flex; flex-direction: column; z-index: 1;
             background-image: url('../assets/img/trigameM2_bg.jpg');
-            background-size: cover;
-            background-position: center;
-            transform-origin: center center; 
-            overflow: hidden;
-            box-shadow: 0 0 50px rgba(67, 235, 218, 0.2); 
+            background-size: cover; background-position: center;
+            transform-origin: center center; overflow: hidden;
+            box-shadow: 0 0 50px rgba(67, 235, 218, 0.2);
+            box-sizing: border-box;
         }
-        #header { display: flex; justify-content: space-between; padding: 15px 30px; background-color: rgba(10, 10, 20, 0.85); font-size: 24px; font-weight: bold; z-index: 10; border-bottom: 2px solid #43ebda; backdrop-filter: blur(5px); box-shadow: 0 0 20px #43ebda; }
-        
+        #header {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 15px 22px; background-color: rgba(10, 10, 20, 0.88);
+            font-size: 22px; font-weight: bold; z-index: 10;
+            border-bottom: 2px solid #43ebda; backdrop-filter: blur(5px);
+            box-shadow: 0 0 20px #43ebda;
+        }
         #timer { color: #ff004c; text-shadow: 0 0 10px #ff004c; }
         #timer.danger-timer { animation: danger-blink 0.5s infinite; color: #ff5c77; text-shadow: 0 0 20px #ff5c77; }
-        
-        #combo { color: #f9a826; text-shadow: 0 0 10px #f9a826; }
-        
-        #play-area { flex-grow: 1; position: relative; overflow: hidden; }
-        
-        #play-area::after {
-            content: ""; position: absolute; bottom: 20px; left: 0; width: 100%; height: 2px;
-            background-color: rgba(168, 218, 220, 0.5); box-shadow: 0 0 20px #a8dadc; z-index: 0;
+        #combo-display { color: #f9a826; text-shadow: 0 0 10px #f9a826; transition: opacity 0.2s; }
+
+        #mute-btn {
+            position: absolute; top: 70px; left: 12px; z-index: 15;
+            background: rgba(10, 14, 28, 0.85); color: #fff;
+            border: 1.5px solid rgba(67, 235, 218, 0.65); border-radius: 999px;
+            padding: 5px 10px; font-size: 14px; cursor: pointer;
         }
 
-        .falling-question { position: absolute; left: 50%; transform: translateX(-50%); background-color: rgba(15, 30, 60, 0.9); border: 2px solid #43ebda; border-radius: 10px; padding: 15px 30px; font-size: 32px; font-weight: bold; box-shadow: 0 0 20px #43ebda; text-align: center; white-space: nowrap; z-index: 5; font-family: 'Arial', 'Helvetica', sans-serif;}
-        
-        .danger { border-color: #ff004c; box-shadow: 0 0 30px #ff004c; background-color: rgba(80, 10, 20, 0.9); }
+        #play-area { flex-grow: 1; position: relative; overflow: hidden; }
+        #play-area::after {
+            content: ""; position: absolute; bottom: 20px; left: 0; width: 100%; height: 2px;
+            background-color: rgba(168, 218, 220, 0.6); box-shadow: 0 0 20px #a8dadc; z-index: 0;
+        }
 
-        #controls { padding: 15px; background-color: rgba(10, 10, 20, 0.95); display: flex; gap: 15px; z-index: 10; backdrop-filter: blur(10px); border-top: 2px solid #a8dadc; box-shadow: 0 0 20px #a8dadc; align-items: stretch; }
-        
+        .falling-question {
+            position: absolute; left: 50%; transform: translateX(-50%);
+            background-color: rgba(15, 30, 60, 0.92);
+            border: 2px solid #43ebda; border-radius: 10px;
+            padding: 15px 28px; font-size: 32px; font-weight: bold;
+            box-shadow: 0 0 20px #43ebda; text-align: center;
+            white-space: nowrap; z-index: 5;
+        }
+        .danger { border-color: #ff004c; box-shadow: 0 0 30px #ff004c; background-color: rgba(80, 10, 20, 0.94); }
+
+        #controls {
+            padding: 14px; background-color: rgba(10, 10, 20, 0.95);
+            display: flex; gap: 14px; z-index: 10;
+            backdrop-filter: blur(10px); border-top: 2px solid #a8dadc;
+            box-shadow: 0 0 20px #a8dadc; align-items: stretch;
+        }
         .control-group { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-content: center; }
         .sign-group { flex: 0.5; flex-direction: column; }
         .func-group { flex: 2.5; }
-        
-        .btn { font-weight: bold; border: 2px solid #4a5a7a; border-radius: 8px; cursor: pointer; transition: 0.1s, border-color 0.2s, box-shadow 0.2s; background-color: rgba(25, 35, 65, 0.6); color: white; text-shadow: 1px 1px 2px black; position: relative; overflow: hidden; display: flex; justify-content: center; align-items: center; }
-        
+
+        .btn {
+            font-weight: bold; border: 2px solid #4a5a7a; border-radius: 8px;
+            cursor: pointer; transition: 0.1s, border-color 0.2s, box-shadow 0.2s;
+            background-color: rgba(25, 35, 65, 0.7); color: white;
+            text-shadow: 1px 1px 2px black; display: flex; justify-content: center; align-items: center;
+            touch-action: manipulation;
+        }
         .sign-group .btn { flex: 1; width: 100%; font-size: 32px; min-height: 60px; }
         .func-group .btn { flex: 1 1 30%; height: 60px; font-size: 22px; }
-        
-        .btn::before {
-            content: ""; position: absolute; top: -50%; left: -50%; width: 200%; height: 200%;
-            background: radial-gradient(circle, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0) 70%);
-            transition: opacity 0.2s; opacity: 0; pointer-events: none;
-        }
-        
-        .btn:hover::before { opacity: 1; }
         .btn:hover { border-color: #43ebda; box-shadow: 0 0 15px #43ebda; }
         .btn:active { transform: scale(0.95); }
-        
-        .btn.selected { background-color: #ff004c; color: white; border-color: #ff5c77; box-shadow: 0 0 20px #ff004c; text-shadow: 0 0 5px white; }
-        
-        #flash-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0; transition: opacity 0.1s; z-index: 20; }
-        .flash-red { background-color: rgba(255, 0, 76, 0.3); opacity: 1 !important; }
-        .flash-green { background-color: rgba(67, 235, 218, 0.2); opacity: 1 !important; }
+        .btn.selected { background-color: #ff004c; color: white; border-color: #ff5c77; box-shadow: 0 0 20px #ff004c; }
 
-        #overlay-screen { position: absolute; top: 0; left: 0; width: 100%; height: 100%;box-sizing: border-box; background-color: rgba(5, 5, 15, 0.95); background-image: radial-gradient(rgba(67, 235, 218, 0.05) 1px, transparent 1px); background-size: 20px 20px; backdrop-filter: blur(8px); display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 30; overflow-y: auto; padding: 20px;}
-        
-        h1 { font-size: 56px; color: #43ebda; margin-bottom: 10px; text-align: center; text-shadow: 0 0 30px #43ebda, 0 0 10px #43ebda; letter-spacing: 4px; }
-        
-        .desc-box { background: rgba(10, 20, 40, 0.6); padding: 15px 30px; border-radius: 10px; margin-bottom: 20px; text-align: center; font-size: 18px; line-height: 1.5; border: 1px solid rgba(67, 235, 218, 0.4); box-shadow: 0 0 15px rgba(67, 235, 218, 0.2); }
-        
-        #player-name { padding: 12px 20px; font-size: 20px; font-weight: bold; border-radius: 8px; border: 2px solid #a8dadc; background-color: rgba(10, 20, 40, 0.8); color: white; text-align: center; margin-bottom: 20px; width: 250px; outline: none; box-shadow: 0 0 10px rgba(168, 218, 220, 0.3); }
-        #player-name:focus { box-shadow: 0 0 20px #a8dadc; border-color: #43ebda; }
+        #flash-overlay { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.1s; z-index: 20; }
+        .flash-red { background-color: rgba(255, 0, 76, 0.35); opacity: 1 !important; }
+        .flash-green { background-color: rgba(67, 235, 218, 0.25); opacity: 1 !important; }
 
-        .start-btn { padding: 15px 50px; font-size: 28px; font-weight: bold; background: linear-gradient(45deg, #ff004c, #ff5c77, #8338ec, #43ebda); background-size: 300% 300%; animation: start-btn-glow 3s infinite; color: white; border: none; border-radius: 50px; cursor: pointer; box-shadow: 0 5px 25px rgba(255, 0, 76, 0.6); transition: transform 0.2s, box-shadow 0.2s; margin-bottom: 20px; text-shadow: 0 0 5px white; }
-        .start-btn:hover { transform: scale(1.05); box-shadow: 0 5px 35px rgba(255, 0, 76, 0.8); }
-
-        #leaderboard { background-color: rgba(10, 10, 20, 0.95); border: 2px solid #a8dadc; border-radius: 10px; padding: 15px 25px; width: 300px; box-shadow: 0 0 20px #a8dadc; }
-        #leaderboard h2 { margin: 0 0 10px 0; color: #f9a826; text-align: center; font-size: 24px; text-shadow: 0 0 10px #f9a826; }
-        .lb-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid rgba(168, 218, 220, 0.2); font-size: 18px; }
-        .lb-row:last-child { border-bottom: none; }
-        .lb-rank-1 { color: #ffd700; font-weight: bold; text-shadow: 0 0 5px #ffd700; } 
-        .lb-rank-2 { color: #c0c0c0; font-weight: bold; text-shadow: 0 0 5px #c0c0c0; } 
-        .lb-rank-3 { color: #cd7f32; font-weight: bold; text-shadow: 0 0 5px #cd7f32; } 
-
-        .hit-text { position: absolute; font-size: 40px; font-weight: bold; pointer-events: none; animation: hit-float 0.6s ease-out forwards; z-index: 100; text-shadow: 0 0 15px white, 0 0 5px white; }
-        @keyframes hit-float {
-            0% { transform: translate(-50%, 0) scale(0.5); opacity: 0; }
-            50% { transform: translate(-50%, -50px) scale(1.2); opacity: 1; }
-            100% { transform: translate(-50%, -100px) scale(1); opacity: 0; }
+        #overlay-screen {
+            position: absolute; inset: 0; box-sizing: border-box;
+            background-color: rgba(5, 5, 15, 0.96);
+            background-image: radial-gradient(rgba(67, 235, 218, 0.06) 1px, transparent 1px);
+            background-size: 20px 20px; backdrop-filter: blur(8px);
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            z-index: 30; overflow-y: auto; padding: 20px;
         }
+        h1 { font-size: 38px; color: #43ebda; margin: 0 0 10px; text-align: center; text-shadow: 0 0 24px #43ebda; letter-spacing: 2px; line-height: 1.25; }
+        .desc-box {
+            background: rgba(10, 20, 40, 0.65); padding: 14px 22px; border-radius: 10px;
+            margin-bottom: 16px; text-align: center; font-size: 16px; line-height: 1.55;
+            border: 1px solid rgba(67, 235, 218, 0.4); width: 100%; max-width: 340px; box-sizing: border-box;
+        }
+        #player-name {
+            padding: 11px 18px; font-size: 18px; font-weight: bold; border-radius: 8px;
+            border: 2px solid #a8dadc; background-color: rgba(10, 20, 40, 0.85);
+            color: white; text-align: center; margin-bottom: 14px; width: 250px; outline: none;
+        }
+        #player-name:focus { box-shadow: 0 0 18px #a8dadc; border-color: #43ebda; }
 
+        .start-btn {
+            padding: 13px 44px; font-size: 24px; font-weight: bold;
+            background: linear-gradient(45deg, #ff004c, #ff5c77, #8338ec, #43ebda);
+            background-size: 300% 300%; animation: start-btn-glow 3s infinite;
+            color: white; border: none; border-radius: 50px; cursor: pointer;
+            box-shadow: 0 5px 25px rgba(255, 0, 76, 0.6); transition: transform 0.2s; margin-bottom: 16px;
+        }
+        .start-btn:hover:not(:disabled) { transform: scale(1.04); }
+        .start-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+        #leaderboard {
+            background-color: rgba(10, 10, 20, 0.95); border: 2px solid #a8dadc;
+            border-radius: 10px; padding: 14px 22px; width: 100%; max-width: 320px;
+            box-shadow: 0 0 20px rgba(168,218,220,0.4); box-sizing: border-box;
+        }
+        #leaderboard h2 { margin: 0 0 8px 0; color: #f9a826; text-align: center; font-size: 21px; }
+        .lb-row { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid rgba(168, 218, 220, 0.2); font-size: 16px; }
+        .lb-row:last-child { border-bottom: none; }
+        .lb-rank-1 { color: #ffd700; font-weight: bold; }
+        .lb-rank-2 { color: #c0c0c0; font-weight: bold; }
+        .lb-rank-3 { color: #cd7f32; font-weight: bold; }
+
+        .hit-text {
+            position: absolute; font-size: 32px; font-weight: bold; pointer-events: none;
+            animation: hit-float 0.85s ease-out forwards; z-index: 100;
+            text-shadow: 0 0 12px rgba(0,0,0,0.9); white-space: nowrap;
+        }
+        @keyframes hit-float {
+            0% { transform: translate(-50%, 0) scale(0.7); opacity: 0; }
+            25% { transform: translate(-50%, -24px) scale(1.1); opacity: 1; }
+            100% { transform: translate(-50%, -78px) scale(1); opacity: 0; }
+        }
         .particle { position: absolute; width: 8px; height: 8px; background-color: #43ebda; border-radius: 50%; pointer-events: none; z-index: 99; box-shadow: 0 0 10px #43ebda; }
 
         @keyframes fever-glow {
-            0% { box-shadow: inset 0 0 20px #ff004c; border-color: #ff004c; }
+            0%, 100% { box-shadow: inset 0 0 20px #ff004c; border-color: #ff004c; }
             50% { box-shadow: inset 0 0 70px #8338ec; border-color: #8338ec; }
-            100% { box-shadow: inset 0 0 20px #ff004c; border-color: #ff004c; }
         }
         .fever-mode { animation: fever-glow 0.5s infinite; border: 4px solid #ff004c !important; }
-        
+
         @keyframes final-rush-blink {
-            0% { background-color: rgba(255, 0, 76, 0); }
-            50% { background-color: rgba(255, 0, 76, 0.25); }
-            100% { background-color: rgba(255, 0, 76, 0); }
+            0%, 100% { background-color: rgba(255, 0, 76, 0); }
+            50% { background-color: rgba(255, 0, 76, 0.22); }
         }
         .final-rush-active { animation: final-rush-blink 1s infinite; }
 
-        #final-rush-text { position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%); font-size: 80px; font-weight: bold; color: #ff004c; text-shadow: 0 0 30px #ff004c, 0 0 10px #ff004c; z-index: 100; pointer-events: none; display: none; opacity: 0; }
+        #final-rush-text {
+            position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%);
+            font-size: 62px; font-weight: bold; color: #ff004c;
+            text-shadow: 0 0 30px #ff004c; z-index: 100; pointer-events: none;
+            display: none; opacity: 0; white-space: nowrap;
+        }
         @keyframes rush-appear {
-            0% { transform: translate(-50%, -50%) scale(5); opacity: 0; }
-            50% { opacity: 1; }
+            0% { transform: translate(-50%, -50%) scale(3.5); opacity: 0; }
+            45% { opacity: 1; }
             100% { transform: translate(-50%, -50%) scale(1); opacity: 0; }
         }
-        
-        @keyframes danger-blink {
-            0% { opacity: 1; }
-            50% { opacity: 0.3; }
-            100% { opacity: 1; }
-        }
-        
+        @keyframes danger-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
         @keyframes start-btn-glow {
-            0% { background-position: 0% 50%; box-shadow: 0 5px 25px rgba(255, 0, 76, 0.6); }
-            50% { background-position: 100% 50%; box-shadow: 0 5px 35px rgba(67, 235, 218, 0.7); }
-            100% { background-position: 0% 50%; box-shadow: 0 5px 25px rgba(255, 0, 76, 0.6); }
+            0%, 100% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
         }
     </style>
 </head>
@@ -161,6 +189,8 @@
         <div id="combo-display" style="opacity: 0;">Combo: 0</div>
         <div id="timer">100 s</div>
     </div>
+
+    <button id="mute-btn" onclick="toggleMute()" title="切換音樂靜音">🔊</button>
 
     <div id="play-area">
         <div id="final-rush-text">FINAL RUSH!!</div>
@@ -181,85 +211,63 @@
             <button class="btn func-btn" data-val="csc">csc x</button>
         </div>
     </div>
-    
+
     <div id="flash-overlay"></div>
 </div>
 
 <div id="overlay-screen">
-    <h1 id="screen-title">TRIG-BEAT<br>化簡三角函數<br>太空挑戰<br>(M2版) </h1>
-    
+    <h1 id="screen-title">TRIG-BEAT<br>太空挑戰 (M2 弧度版)</h1>
+
     <div id="screen-desc" class="desc-box">
-        👉 先選正負號，再選函數。<br>
+        👉 先選正負號，再選六大函數（鍵盤 A/D 與 1–6）。<br>
         👉 記住「正負看象限，奇變偶不變」！<br>
-        掉落到底部或答錯將扣 50 分！
+        掉落到底部或答錯扣 50 分，錯題會以紅框重現特訓！
     </div>
 
-    <input type="text" id="player-name" placeholder="請輸入你的暱稱..." maxlength="10">
-    
-    <button class="start-btn" onclick="startGame()" id="action-btn">開始挑戰</button>
+    <input type="text" id="player-name" placeholder="請輸入你的暱稱..." maxlength="12">
+    <button class="start-btn" id="action-btn">開始挑戰</button>
 
     <div id="leaderboard">
-        <h2>🏆 🏆 Top 5 🏆 🏆</h2>
-        <div id="leaderboard-list">
-        </div>
+        <h2>🏆 M2 龍虎榜 Top 5 🏆</h2>
+        <div id="leaderboard-list"></div>
     </div>
 </div>
 
 <script>
-// ====== 畫面自動等比例縮放系統 ======
-function resizeGame() {
-    const gameContainer = document.getElementById('game-container');
-    const windowWidth = window.innerWidth;
-    const windowHeight = window.innerHeight;
-    
-    // 配合 CSS 的設定，更新基準大小
-    const baseWidth = 450;
-    const baseHeight = 850;
-    
-    const scaleX = windowWidth / baseWidth;
-    const scaleY = windowHeight / baseHeight;
-    const scale = Math.min(scaleX, scaleY);
-    
-    gameContainer.style.transform = `scale(${scale})`;
-}
+    function resizeGame() {
+        const gameContainer = document.getElementById('game-container');
+        const scale = Math.min(window.innerWidth / 450, window.innerHeight / 850);
+        gameContainer.style.transform = `scale(${scale})`;
+    }
+    window.addEventListener('resize', resizeGame);
+    resizeGame();
 
-// 監聽視窗大小改變事件 (例如手機旋轉、電腦拉視窗)
-window.addEventListener('resize', resizeGame);
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzMqhh9aH9fEYMfoIEmZrbxtUnIivdKemFya1XAX3abZJbD6ZSCcIp1Ci10MOlIJhc7og/exec";
 
-// 網頁一載入就先執行一次，把大小調好
-resizeGame();
-    
-    // 遊戲變數
     let score = 0;
     let combo = 0;
     let timeLeft = 100;
-    let gameInterval;
-    let fallInterval;
+    let gameInterval = null;
+    let rafId = null;
+    let lastFrameTime = 0;
     let isPlaying = false;
+    let isMuted = false;
     let currentPlayerName = "無名戰士";
-    
+    let pendingUpload = null;
+
+    let currentMeta = null;
     let currentAnsSign = '';
     let currentAnsFunc = '';
-    let questionY = -100;
-    let fallSpeed = 2;
+    let questionY = -90;
+    let fallSpeedPx = 50;
 
     let selectedSign = null;
     let selectedFunc = null;
-    let wrongQuestions = {};
+    let wrongQuestions = {}; // { qText: { count, func, angle, op, ansText } }
 
-    let cachedPlayAreaHeight = 0;
-    let cachedBoxHeight = 0;
-    
     const funcs = ['sin', 'cos', 'tan', 'cot', 'sec', 'csc'];
-    const angles = [90, 180, 270, 360];
     const operators = ['+', '-'];
-
-    const radianMap = {
-        90: 'π/2',
-        180: 'π',
-        270: '3π/2',
-        360: '2π'
-    };
+    const radianMap = { 90: 'π/2', 180: 'π', 270: '3π/2', 360: '2π' };
 
     const scoreEl = document.getElementById('score-display');
     const comboEl = document.getElementById('combo-display');
@@ -271,38 +279,39 @@ resizeGame();
     const playerNameInput = document.getElementById('player-name');
     const leaderboardList = document.getElementById('leaderboard-list');
     const playArea = document.getElementById('play-area');
+    const actionBtn = document.getElementById('action-btn');
 
     bgMusic.volume = 0.4;
 
-    function sanitizeHTML(str) {
-        return str.replace(/[&<>'"]/g, 
-            tag => ({
-                '&': '&amp;',
-                '<': '&lt;',
-                '>': '&gt;',
-                "'": '&#39;',
-                '"': '&quot;'
-            }[tag] || tag)
-        );
+    function toggleMute() {
+        isMuted = !isMuted;
+        bgMusic.muted = isMuted;
+        document.getElementById('mute-btn').textContent = isMuted ? '🔇' : '🔊';
     }
 
-    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzMqhh9aH9fEYMfoIEmZrbxtUnIivdKemFya1XAX3abZJbD6ZSCcIp1Ci10MOlIJhc7og/exec"; 
+    function escapeHTML(str) {
+        return String(str).replace(/[&<>'"]/g, c => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+        }[c]));
+    }
 
+    // --- 排行榜（不再雙重轉義，且上傳失敗可重試） ---
     async function loadLeaderboard() {
         leaderboardList.innerHTML = '<div style="text-align:center; color:#ccc;">📡 正在連線雲端榜單...</div>';
         try {
             const response = await fetch(SCRIPT_URL);
             const board = await response.json();
             updateLeaderboardUI(board);
-        } catch(e) {
+        } catch (e) {
             leaderboardList.innerHTML = '<div style="text-align:center; color:#ff004c;">連線失敗，請檢查網路</div>';
             console.error(e);
         }
     }
 
     async function saveScoreToLeaderboard(name, finalScore) {
-        document.getElementById('action-btn').innerText = "☁️ 正在上傳成績...";
-        document.getElementById('action-btn').disabled = true;
+        pendingUpload = { name, score: finalScore };
+        actionBtn.textContent = "☁️ 正在上傳成績...";
+        actionBtn.disabled = true;
 
         try {
             await fetch(SCRIPT_URL, {
@@ -310,53 +319,79 @@ resizeGame();
                 headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                 body: JSON.stringify({ name: name, score: finalScore })
             });
+            pendingUpload = null;
             setTimeout(async () => {
                 await loadLeaderboard();
-                document.getElementById('action-btn').innerText = "再來一局";
-                document.getElementById('action-btn').disabled = false;
-            }, 1000);
-        } catch(e) {
+                actionBtn.textContent = "再來一局";
+                actionBtn.disabled = false;
+            }, 900);
+        } catch (e) {
             console.error("上傳失敗", e);
-            document.getElementById('action-btn').innerText = "上傳失敗 (點此再來一局)";
-            document.getElementById('action-btn').disabled = false;
+            actionBtn.textContent = "上傳失敗，點此重試";
+            actionBtn.disabled = false;
         }
     }
 
+    actionBtn.addEventListener('click', () => {
+        if (pendingUpload) {
+            saveScoreToLeaderboard(pendingUpload.name, pendingUpload.score);
+        } else {
+            startGame();
+        }
+    });
+
     function updateLeaderboardUI(board) {
-        leaderboardList.innerHTML = ''; 
-        if (board.length === 0) {
+        leaderboardList.innerHTML = '';
+        if (!Array.isArray(board) || board.length === 0) {
             leaderboardList.innerHTML = '<div style="text-align:center; color:#ccc;">尚無紀錄，快來搶首殺！</div>';
             return;
         }
         board.forEach((entry, index) => {
             const row = document.createElement('div');
             row.className = 'lb-row';
-            let rankClass = index === 0 ? 'lb-rank-1' : index === 1 ? 'lb-rank-2' : index === 2 ? 'lb-rank-3' : '';
-            row.innerHTML = `<span class="${rankClass}">#${index + 1} ${sanitizeHTML(entry.name)}</span><span class="${rankClass}">${entry.score}</span>`;
+            const rankClass = index === 0 ? 'lb-rank-1' : index === 1 ? 'lb-rank-2' : index === 2 ? 'lb-rank-3' : '';
+
+            const left = document.createElement('span');
+            left.className = rankClass;
+            left.textContent = `#${index + 1} ${entry.name}`;
+
+            const right = document.createElement('span');
+            right.className = rankClass;
+            right.textContent = entry.score;
+
+            row.append(left, right);
             leaderboardList.appendChild(row);
         });
     }
 
     loadLeaderboard();
 
+    // --- 出題與斯巴達錯題特訓（30% 機率紅框重出錯題） ---
     function generateQuestion() {
-        const baseFunc = funcs[Math.floor(Math.random() * funcs.length)];
-        const operator = operators[Math.floor(Math.random() * operators.length)];
-        
-        let availableAngles;
-        if (timeLeft > 70) availableAngles = [180, 360];
-        else if (timeLeft > 30) availableAngles = [90, 180, 270, 360];
-        else availableAngles = [90, 90, 270, 270, 180, 360]; 
+        let isSpartan = false;
+        let baseFunc, angleBase, operator;
+        const wrongKeys = Object.keys(wrongQuestions);
 
-        const angleBase = availableAngles[Math.floor(Math.random() * availableAngles.length)];
-        
-        questionBox.innerText = `${baseFunc}(${radianMap[angleBase]} ${operator} x)`;
-        questionBox.classList.remove('danger');
+        if (wrongKeys.length > 0 && Math.random() < 0.3) {
+            const pickedKey = wrongKeys[Math.floor(Math.random() * wrongKeys.length)];
+            const info = wrongQuestions[pickedKey];
+            baseFunc = info.func;
+            angleBase = info.angle;
+            operator = info.op;
+            isSpartan = true;
+        } else {
+            baseFunc = funcs[Math.floor(Math.random() * funcs.length)];
+            operator = operators[Math.floor(Math.random() * operators.length)];
+            let availableAngles;
+            if (timeLeft > 70) availableAngles = [180, 360];
+            else if (timeLeft > 30) availableAngles = [90, 180, 270, 360];
+            else availableAngles = [90, 90, 270, 270, 180, 360];
+            angleBase = availableAngles[Math.floor(Math.random() * availableAngles.length)];
+        }
 
-        setTimeout(() => {
-            cachedPlayAreaHeight = playArea.offsetHeight;
-            cachedBoxHeight = questionBox.offsetHeight;
-        }, 0);
+        const qText = `${baseFunc}(${radianMap[angleBase]} ${operator} x)`;
+        questionBox.textContent = qText;
+        questionBox.classList.toggle('danger', isSpartan);
 
         let testAngle = operator === '+' ? angleBase + 30 : angleBase - 30;
         testAngle = (testAngle + 360) % 360;
@@ -369,39 +404,29 @@ resizeGame();
 
         currentAnsSign = isPositive ? '+' : '-';
         currentAnsFunc = baseFunc;
-        
         if (angleBase === 90 || angleBase === 270) {
-            if (baseFunc === 'sin') currentAnsFunc = 'cos';
-            else if (baseFunc === 'cos') currentAnsFunc = 'sin';
-            else if (baseFunc === 'tan') currentAnsFunc = 'cot';
-            else if (baseFunc === 'cot') currentAnsFunc = 'tan';
-            else if (baseFunc === 'sec') currentAnsFunc = 'csc';
-            else if (baseFunc === 'csc') currentAnsFunc = 'sec';
+            const swap = { sin: 'cos', cos: 'sin', tan: 'cot', cot: 'tan', sec: 'csc', csc: 'sec' };
+            currentAnsFunc = swap[baseFunc];
         }
 
-        questionY = -100;
-        
-// ====== 速度調整區塊 ======
-let timeElapsed = 100 - timeLeft; 
+        currentMeta = {
+            qText,
+            func: baseFunc,
+            angle: angleBase,
+            op: operator,
+            ansText: `${currentAnsSign === '-' ? '-' : '+'}${currentAnsFunc} x`
+        };
 
-// 1. 初始基本速度 (原本是 1.0，調慢成 0.6)
-let baseSpeed = 0.6; 
+        questionY = -75;
+        questionBox.style.top = questionY + 'px';
 
-// 2. 隨時間增加的難度 (原本乘 0.03，調降成 0.01，讓它慢慢變快)
-let timeBonus = timeElapsed * 0.02; 
+        // 平滑遞進速度（像素/秒）
+        const elapsed = 100 - timeLeft;
+        const basePx = 48;
+        const timeBonus = elapsed * 1.15 + (timeLeft <= 30 ? 35 : 0);
+        const comboBonus = Math.min(combo * 5.5, 65);
+        fallSpeedPx = Math.min(220, basePx + timeBonus + comboBonus);
 
-// 3. 最後 30 秒 (Final Rush) 的額外加速 (原本加 1.0，調降成只加 0.5)
-if (timeLeft <= 30) timeBonus += 1.0; 
-
-// 4. 連擊帶來的加速 (原本乘 0.1，調降成 0.05)
-let comboBonus = combo * 0.1;
-
-// 計算總速度
-fallSpeed = baseSpeed + comboBonus + timeBonus; 
-
-// 5. 最高速度限制！(原本高達 6.5，現在限制最高只能到 3.0)
-if (fallSpeed > 4.5) fallSpeed = 4.5;
-        
         resetSelection();
     }
 
@@ -412,39 +437,36 @@ if (fallSpeed > 4.5) fallSpeed = 4.5;
     }
 
     function checkAnswer() {
-        if (selectedSign && selectedFunc) {
-            if (selectedSign === currentAnsSign && selectedFunc === currentAnsFunc) {
-                spawnHitText(questionY, combo >= 10 ? 'PERFECT!' : 'GREAT!');
-                spawnParticles(questionY);
-                
-                combo++;
-                checkFeverMode();
+        if (!selectedSign || !selectedFunc) return;
+        if (selectedSign === currentAnsSign && selectedFunc === currentAnsFunc) {
+            spawnHitText(Math.max(40, questionY), combo >= 10 ? 'PERFECT!' : 'GREAT!', combo >= 10 ? '#f9a826' : '#43ebda');
+            spawnParticles(Math.max(40, questionY));
+            combo++;
+            checkFeverMode();
 
-                let points = 100;
-                if (combo >= 5) points = 120;
-                if (combo >= 10) points = 150;
-                score += points;
-                
-                comboEl.style.opacity = 1;
-                comboEl.innerText = `Combo: ${combo} 🔥`;
-                updateScore();
-                triggerFlash('flash-green');
-                generateQuestion();
-            } else {
-                handleWrongAnswer();
-            }
+            const points = combo >= 10 ? 150 : combo >= 5 ? 120 : 100;
+            score += points;
+            comboEl.style.opacity = 1;
+            comboEl.textContent = `Combo: ${combo} 🔥`;
+            updateScore();
+            triggerFlash('flash-green');
+            generateQuestion();
+        } else {
+            handleWrongAnswer();
         }
     }
 
     function handleWrongAnswer() {
-        const currentQ = questionBox.innerText;
-        if (wrongQuestions[currentQ]) {
-            wrongQuestions[currentQ]++; 
-        } else {
-            wrongQuestions[currentQ] = 1; 
+        if (currentMeta) {
+            const key = currentMeta.qText;
+            if (wrongQuestions[key]) wrongQuestions[key].count++;
+            else wrongQuestions[key] = { ...currentMeta, count: 1 };
+
+            const popupY = Math.min(Math.max(50, questionY), playArea.offsetHeight - 70);
+            spawnHitText(popupY, `✗ 正解：${currentMeta.ansText}`, '#ff5c77');
         }
         combo = 0;
-        checkFeverMode(); 
+        checkFeverMode();
         score -= 50;
         comboEl.style.opacity = 0;
         updateScore();
@@ -452,83 +474,90 @@ if (fallSpeed > 4.5) fallSpeed = 4.5;
         generateQuestion();
     }
 
-    function updateScore() {
-        scoreEl.innerText = `分數: ${score}`;
-    }
+    function updateScore() { scoreEl.textContent = `分數: ${score}`; }
 
     function triggerFlash(className) {
         flashOverlay.className = '';
         flashOverlay.classList.add(className);
-        setTimeout(() => flashOverlay.className = '', 150);
+        setTimeout(() => { flashOverlay.className = ''; }, 150);
     }
 
-function updateGameLoop() {
-    if (!isPlaying) return;
-    questionY += fallSpeed;
-    questionBox.style.top = questionY + 'px';
+    // 精準以底部判定線判斷 Miss（不再寫死 630）
+    function gameLoop(now) {
+        if (!isPlaying) return;
+        const dt = Math.min((now - lastFrameTime) / 1000, 0.08);
+        lastFrameTime = now;
 
-    // 高度拉長到 850 後，Y 大約大於 680 就算觸底失敗
-    if (questionY > 630) {
-        handleWrongAnswer();
+        questionY += fallSpeedPx * dt;
+        questionBox.style.top = questionY + 'px';
+
+        const limitY = playArea.offsetHeight - 20;
+        if (questionY + questionBox.offsetHeight > limitY) {
+            handleWrongAnswer();
+        }
+        rafId = requestAnimationFrame(gameLoop);
     }
-}
 
-    function spawnHitText(y, type) {
-        const text = document.createElement('div');
-        text.className = 'hit-text';
-        text.innerText = type;
-        text.style.left = '50%';
-        text.style.top = y + 'px';
-        text.style.color = (type === 'PERFECT!') ? '#f9a826' : '#43ebda';
-        playArea.appendChild(text);
-        setTimeout(() => text.remove(), 600);
+    function spawnHitText(y, text, color) {
+        const el = document.createElement('div');
+        el.className = 'hit-text';
+        el.textContent = text;
+        el.style.left = '50%';
+        el.style.top = y + 'px';
+        el.style.color = color;
+        playArea.appendChild(el);
+        setTimeout(() => el.remove(), 850);
     }
 
     function spawnParticles(y) {
+        const particles = [];
         for (let i = 0; i < 12; i++) {
             const p = document.createElement('div');
             p.className = 'particle';
             p.style.left = '50%';
             p.style.top = y + 'px';
-            
-            const angle = Math.random() * Math.PI * 2;
-            const velocity = 2 + Math.random() * 5;
-            const vx = Math.cos(angle) * velocity;
-            const vy = Math.sin(angle) * velocity;
-            
             playArea.appendChild(p);
-
-            let posX = 0;
-            let posY = 0;
-            let opacity = 1;
-
-            const moveParticle = setInterval(() => {
-                posX += vx;
-                posY += vy;
-                opacity -= 0.05;
-                p.style.transform = `translate(${posX}px, ${posY}px)`;
-                p.style.opacity = opacity;
-                if (opacity <= 0) {
-                    clearInterval(moveParticle);
-                    p.remove();
-                }
-            }, 16);
+            const ang = Math.random() * Math.PI * 2;
+            const spd = 2.5 + Math.random() * 4.5;
+            particles.push({ el: p, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, x: 0, y: 0, op: 1 });
         }
+        function step() {
+            let alive = false;
+            particles.forEach(pt => {
+                if (pt.op <= 0) return;
+                pt.x += pt.vx; pt.y += pt.vy; pt.op -= 0.05;
+                pt.el.style.transform = `translate(${pt.x}px, ${pt.y}px)`;
+                pt.el.style.opacity = Math.max(0, pt.op);
+                if (pt.op <= 0) pt.el.remove();
+                else alive = true;
+            });
+            if (alive) requestAnimationFrame(step);
+        }
+        requestAnimationFrame(step);
     }
 
     function checkFeverMode() {
+        document.getElementById('game-container').classList.toggle('fever-mode', combo >= 10);
+    }
+
+    function triggerFinalRush() {
+        const rushText = document.getElementById('final-rush-text');
         const container = document.getElementById('game-container');
-        if (combo >= 10) container.classList.add('fever-mode');
-        else container.classList.remove('fever-mode');
+        rushText.style.display = 'block';
+        rushText.style.animation = 'rush-appear 1.5s forwards';
+        container.classList.add('final-rush-active');
+        bgMusic.playbackRate = 1.3;
+        if (window.navigator.vibrate) window.navigator.vibrate(400);
     }
 
     function startGame() {
-        clearInterval(gameInterval);
-        clearInterval(fallInterval);
+        if (gameInterval) clearInterval(gameInterval);
+        if (rafId) cancelAnimationFrame(rafId);
 
         const inputName = playerNameInput.value.trim();
-        currentPlayerName = inputName !== "" ? sanitizeHTML(inputName) : "無名戰士";
-        wrongQuestions = {}; 
+        currentPlayerName = inputName !== "" ? inputName : "無名戰士";
+        wrongQuestions = {};
+        pendingUpload = null;
 
         overlayScreen.style.display = 'none';
         score = 0;
@@ -537,136 +566,99 @@ function updateGameLoop() {
         isPlaying = true;
         updateScore();
         comboEl.style.opacity = 0;
-        
-        document.getElementById('game-container').classList.remove('final-rush-active');
-        const rushText = document.getElementById('final-rush-text');
-        if(rushText) {
-            rushText.style.display = 'none';
-            rushText.style.animation = 'none';
-        }
+        timerEl.textContent = "100 s";
         timerEl.classList.remove('danger-timer');
-        bgMusic.playbackRate = 1.0; 
-        
+
+        const container = document.getElementById('game-container');
+        container.classList.remove('final-rush-active', 'fever-mode');
+        const rushText = document.getElementById('final-rush-text');
+        rushText.style.display = 'none';
+        rushText.style.animation = 'none';
+
+        bgMusic.playbackRate = 1.0;
         bgMusic.currentTime = 0;
-        bgMusic.play().catch(e => console.log("等待點擊播放"));
+        bgMusic.play().catch(() => {});
 
         generateQuestion();
 
         gameInterval = setInterval(() => {
             timeLeft--;
-            timerEl.innerText = `${timeLeft} s`;
-            
-            if (timeLeft < 10) timerEl.classList.add('danger-timer');
+            timerEl.textContent = `${timeLeft} s`;
+            if (timeLeft <= 10) timerEl.classList.add('danger-timer');
             if (timeLeft === 30) triggerFinalRush();
             if (timeLeft <= 0) endGame();
         }, 1000);
 
-        function triggerFinalRush() {
-            const rushText = document.getElementById('final-rush-text');
-            const container = document.getElementById('game-container');
-            rushText.style.display = 'block';
-            rushText.style.animation = 'rush-appear 1.5s forwards';
-            container.classList.add('final-rush-active');
-            bgMusic.playbackRate = 1.3; 
-            if (window.navigator.vibrate) window.navigator.vibrate(500);
-        }
-
-        fallInterval = setInterval(updateGameLoop, 16);
+        lastFrameTime = performance.now();
+        rafId = requestAnimationFrame(gameLoop);
     }
 
     function endGame() {
         isPlaying = false;
-        clearInterval(gameInterval);
-        clearInterval(fallInterval);
+        if (gameInterval) { clearInterval(gameInterval); gameInterval = null; }
+        if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
         bgMusic.pause();
         timerEl.classList.remove('danger-timer');
-        
-        let title = "";
-        let titleColor = "";
-        if (score <= 1000) {
-            title = "🌱 三角初學小朋友";
-            titleColor = "#a8e6cf";
-        } else if (score <= 3000) {
-            title = "⚔️ 三角恆定式修行者";
-            titleColor = "#ffd3b6";
-        } else if (score <= 5000) {
-            title = "🧙‍♂️ 弧度與函數大師";
-            titleColor = "#ff8b94";
-        } else {
-            title = "👑 宇宙三角函數之神";
-            titleColor = "#f9a826";
-        }
+        document.getElementById('game-container').classList.remove('fever-mode', 'final-rush-active');
 
-        let wrongArray = Object.entries(wrongQuestions).sort((a, b) => b[1] - a[1]);
+        let title, titleColor;
+        if (score <= 1000) { title = "🌱 三角初學小朋友"; titleColor = "#a8e6cf"; }
+        else if (score <= 3000) { title = "⚔️ 三角恆等式修行者"; titleColor = "#ffd3b6"; }
+        else if (score <= 5000) { title = "🧙‍♂️ 弧度與函數大師"; titleColor = "#ff8b94"; }
+        else { title = "👑 宇宙三角函數之神"; titleColor = "#f9a826"; }
+
+        const wrongArray = Object.values(wrongQuestions).sort((a, b) => b.count - a.count);
         let wrongHTML = "";
-        
         if (wrongArray.length > 0) {
-            wrongHTML = `
-                <div style='margin-top: 15px; font-size: 16px; color: #ff5c77; text-align: left; background: rgba(0,0,0,0.4); padding: 10px; border-radius: 8px; border: 1px solid rgba(255, 92, 119, 0.5); box-shadow: 0 0 10px rgba(255, 92, 119, 0.3);'>
-                    <strong>💀 💀 弱點回顧 (出錯次數)：💀 💀</strong><br>
-            `;
-            let maxDisplay = Math.min(3, wrongArray.length);
-            for (let i = 0; i < maxDisplay; i++) {
-                wrongHTML += `• ${wrongArray[i][0]} (錯了 ${wrongArray[i][1]} 次)<br>`;
-            }
-            wrongHTML += "</div>";
+            wrongHTML = `<div style="margin-top:12px;font-size:15px;color:#ff5c77;text-align:left;background:rgba(0,0,0,0.45);padding:10px 12px;border-radius:8px;border:1px solid rgba(255,92,119,0.5);">
+                <strong>💀 弱點回顧（附正解）：</strong><br>`;
+            wrongArray.slice(0, 4).forEach(item => {
+                wrongHTML += `• ${escapeHTML(item.qText)} = <b style="color:#43ebda;">${escapeHTML(item.ansText)}</b>（錯 ${item.count} 次）<br>`;
+            });
+            wrongHTML += `</div>`;
         } else {
-            wrongHTML = "<div style='margin-top: 15px; font-size: 18px; color: #43ebda; text-shadow: 0 0 10px #43ebda;'>太神啦！一題都沒錯！🎉 🎉</div>";
+            wrongHTML = `<div style="margin-top:12px;font-size:17px;color:#43ebda;">太神啦！一題都沒錯！🎉</div>`;
         }
 
-        document.getElementById('screen-title').innerText = "時間到！";
+        document.getElementById('screen-title').textContent = "時間到！";
         document.getElementById('screen-desc').innerHTML = `
-            玩家 <b>${currentPlayerName}</b><br>
-            獲得稱號：<span style="color:${titleColor}; font-weight:bold; font-size:24px; text-shadow: 0 0 5px ${titleColor};">${title}</span><br>
-            最終分數：<strong style="color:#f9a826; font-size:48px; display:block; margin: 10px 0; text-shadow: 0 0 15px #f9a826;">${score}</strong>
+            玩家 <b>${escapeHTML(currentPlayerName)}</b><br>
+            獲得稱號：<span style="color:${titleColor}; font-weight:bold; font-size:22px;">${title}</span><br>
+            最終分數：<strong style="color:#f9a826; font-size:44px; display:block; margin: 6px 0;">${score}</strong>
             ${wrongHTML}
         `;
-        
-        playerNameInput.style.display = 'none'; 
+        playerNameInput.style.display = 'block';
         overlayScreen.style.display = 'flex';
         saveScoreToLeaderboard(currentPlayerName, score);
     }
 
-    // 螢幕大小變更時，重新計算快取高度，避免破圖或判定異常
-    window.addEventListener('resize', () => {
-        if (playArea && questionBox) {
-            cachedPlayAreaHeight = playArea.offsetHeight;
-            cachedBoxHeight = questionBox.offsetHeight;
-        }
-    });
-
-    // 綁定正負號按鈕事件
     document.querySelectorAll('.sign-btn').forEach(btn => {
-        btn.addEventListener('click', (e) => {
+        btn.addEventListener('click', () => {
             if (!isPlaying) return;
             document.querySelectorAll('.sign-btn').forEach(b => b.classList.remove('selected'));
-            e.target.classList.add('selected');
-            selectedSign = e.target.getAttribute('data-val');
+            btn.classList.add('selected');
+            selectedSign = btn.getAttribute('data-val');
             checkAnswer();
         });
     });
 
-    // 綁定函數按鈕事件
     document.querySelectorAll('.func-btn').forEach(btn => {
-        btn.addEventListener('click', (e) => {
+        btn.addEventListener('click', () => {
             if (!isPlaying) return;
             document.querySelectorAll('.func-btn').forEach(b => b.classList.remove('selected'));
-            e.target.classList.add('selected');
-            selectedFunc = e.target.getAttribute('data-val');
+            btn.classList.add('selected');
+            selectedFunc = btn.getAttribute('data-val');
             checkAnswer();
         });
     });
 
-    // 鍵盤快速鍵支援
     window.addEventListener('keydown', (e) => {
         if (!isPlaying) return;
-        
         if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
             document.querySelector('.sign-btn[data-val="+"]').click();
         } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
             document.querySelector('.sign-btn[data-val="-"]').click();
         }
-        
         const funcMap = { '1': 'sin', '2': 'cos', '3': 'tan', '4': 'cot', '5': 'sec', '6': 'csc' };
         if (funcMap[e.key]) {
             document.querySelector(`.func-btn[data-val="${funcMap[e.key]}"]`).click();
