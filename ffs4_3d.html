@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>Final Exam Fantasy 3D (S.4) - 第1關試玩版</title>
+    <title>Final Exam Fantasy 3D (S.4)</title>
     <style>
         :root { --accent: #4ecca3; }
         html, body { margin: 0; padding: 0; }
@@ -48,16 +48,36 @@
             width: 100%; flex-shrink: 0; box-sizing: border-box; padding: 10px;
             padding-bottom: calc(10px + env(safe-area-inset-bottom));
             background-color: #1a1e36; border-top: 1px solid rgba(255, 255, 255, 0.2);
-            min-height: 250px; display: none;
+            min-height: 250px; max-height: 55dvh; overflow-y: auto; display: none;
         }
-        #question { font-size: 20px; color: var(--accent); min-height: 60px; text-align: center; font-weight: bold; line-height: 1.4; }
-        .option-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 15px; }
-        .opt-btn { background: #0f3460; color: #fff; border: 1px solid var(--accent); padding: 15px; cursor: pointer; border-radius: 8px; font-size: 16px; transition: 0.3s; }
+        #question { font-size: 20px; color: var(--accent); min-height: 52px; text-align: center; font-weight: bold; line-height: 1.4; }
+        .option-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+        .opt-btn { background: #0f3460; color: #fff; border: 1px solid var(--accent); padding: 13px; cursor: pointer; border-radius: 8px; font-size: 16px; transition: 0.25s; }
         .opt-btn:hover:not(:disabled) { background: var(--accent); color: #1a1a2e; }
-        .opt-btn:disabled { opacity: 0.5; }
-        #battleLog { font-size: 14px; color: #aaa; margin-top: 15px; text-align: center; min-height: 20px; }
+        .opt-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+        .opt-btn.eliminated { opacity: 0.2 !important; text-decoration: line-through; border-color: #555; }
+        #battleLog { font-size: 14px; color: #aaa; margin-top: 12px; text-align: center; min-height: 20px; }
         @keyframes glow { 0% { box-shadow: 0 0 5px #9b59b6; } 50% { box-shadow: 0 0 20px #9b59b6; } 100% { box-shadow: 0 0 5px #9b59b6; } }
         #ult-atk-btn, #ult-heal-btn { animation: glow 1.5s infinite; font-weight: bold; color: white; }
+
+        /* ===== 道具與解題筆記 ===== */
+        #quiz-toolbar { display: flex; justify-content: flex-end; margin-bottom: 6px; }
+        #hint-btn {
+            background: #2c3e50; color: #ffd54f; border: 1px solid #ffd54f;
+            border-radius: 6px; padding: 6px 12px; font-size: 13px; font-weight: bold; cursor: pointer;
+        }
+        #hint-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+        #explain-box {
+            display: none; margin-top: 12px; padding: 12px 14px; border-radius: 8px;
+            background: rgba(15, 52, 96, 0.9); border: 1px solid #ffd54f; text-align: left; font-size: 14px; line-height: 1.55;
+        }
+        #explain-box .exp-title { color: #ffd54f; font-weight: bold; margin-bottom: 4px; }
+        #explain-box .exp-ans { color: #2ecc71; font-weight: bold; margin-bottom: 4px; }
+        #explain-box .exp-body { color: #e2e8f0; }
+        #continue-btn {
+            margin-top: 10px; width: 100%; padding: 10px; font-size: 15px; font-weight: bold;
+            background: #e74c3c; color: #fff; border: none; border-radius: 6px; cursor: pointer;
+        }
 
         /* ===== 虛擬方向鍵 ===== */
         #dpad-container { position: fixed; bottom: 40px; left: 20px; z-index: 1000; display: none; flex-direction: column; align-items: center; }
@@ -81,7 +101,7 @@
 <div id="start-screen">
     <img src="./img/ff/heading.png" alt="開場圖" id="splash-art-image">
     <h1>Final Exam Fantasy 3D (S.4)</h1>
-    <div class="sub">3D 試玩版 · 第 1 關：上學期之森</div>
+    <div class="sub">3D 立體版 · 全 3 關（含升級、道具與解題筆記）</div>
     <div id="leaderboard" style="background: rgba(0,0,0,0.5); padding: 15px; border-radius: 10px; margin: 10px 0 20px 0; min-width: 250px; text-align: left;">
         <h3 style="color: gold; text-align: center; margin-top: 0;">🏆 勇士龍虎榜 Top 10</h3>
         <ol id="leaderboard-list" style="color: white; padding-left: 20px; font-size: 14px;"><li>資料載入中...</li></ol>
@@ -106,6 +126,7 @@
             <div class="option-grid">
                 <button class="opt-btn" onclick="selectAction('attack')">⚔️ 普通攻擊</button>
                 <button class="opt-btn" onclick="selectAction('defend')">🛡️ 進入防禦</button>
+                <button id="potion-btn" class="opt-btn" onclick="usePotion()" style="grid-column: span 2; background: #145a32; border-color: #2ecc71;">🧪 回血藥水 (x2) — 回復 50% HP</button>
                 <div id="ult-container" style="display: none; grid-column: span 2; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 5px;">
                     <button id="ult-atk-btn" class="opt-btn" onclick="selectAction('ult')" style="background: #9b59b6; border-color: #d1a3e0;">🔥 極限運算</button>
                     <button id="ult-heal-btn" class="opt-btn" onclick="selectAction('heal')" style="background: #27ae60; border-color: #2ecc71;">💖 無限治癒</button>
@@ -113,8 +134,17 @@
             </div>
         </div>
         <div id="quiz-area" style="display: none;">
+            <div id="quiz-toolbar">
+                <button id="hint-btn" onclick="useHintCard()">💡 50/50 提示卡 (x2)</button>
+            </div>
             <div id="question">題目載入中...</div>
             <div class="option-grid" id="optionsContainer"></div>
+            <div id="explain-box">
+                <div class="exp-title">📘 解題筆記</div>
+                <div class="exp-ans" id="explain-ans"></div>
+                <div class="exp-body" id="explain-body"></div>
+                <button id="continue-btn" onclick="continueAfterWrong()">▶ 明白，繼續戰鬥</button>
+            </div>
         </div>
         <div id="battleLog">準備出發！</div>
     </div>
@@ -167,10 +197,20 @@ function toggleMute() {
 // 素材 (Three.js 貼圖)
 // ==========================================================
 const texFiles = {
-    bg: 'bg_forest.png', player: 'character.png', ground: 'ground.png', grass: 'grass.png',
-    playerDead: 'player_dead.png', monsterDead: 'monster_dead.png',
+    // 共用
+    player: 'character.png', playerDead: 'player_dead.png', monsterDead: 'monster_dead.png',
+    // 第 1 關：上學期之森
+    bg: 'bg_forest.png', ground: 'ground.png', grass: 'grass.png',
     monster1: 'monster1.png', monster2: 'monster2.png', monster3: 'monster3.png',
-    boss1: 'boss1.png', bossMap1: 'toround2.png'
+    boss1: 'boss1.png', bossMap1: 'toround2.png',
+    // 第 2 關：下學期遺跡
+    bg2: 'bg_cave.png', ground2: 'ground2.png', grass2: 'moss.png',
+    monster1b: 'monster1b.png', monster2b: 'monster2b.png', monster3b: 'monster3b.png',
+    boss2: 'boss2.png', bossMap2: 'toround3.png',
+    // 第 3 關：Kenneth Land
+    bg3: 'bg_island.png', ground3: 'ground3.png', grass3: 'sea.png',
+    monster1c: 'monster1c.png', monster2c: 'monster2c.png', monster3c: 'monster3c.png',
+    boss3: 'boss3.png', bossMap3: 'toround4.png'
 };
 const T = {};
 const texFailed = [];
@@ -242,9 +282,67 @@ const mapLevel1 = [
     [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
 ];
 
+const mapLevel2 = [
+    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    [1, 0, 0, 0, 1, 2, 2, 2, 1, 2, 2, 2, 1, 3, 2, 2, 1, 0, 0, 0, 1],
+    [1, 0, 0, 0, 1, 2, 0, 2, 1, 2, 0, 2, 0, 2, 0, 3, 0, 0, 4, 0, 1],
+    [1, 0, 0, 0, 1, 2, 2, 2, 1, 2, 3, 2, 1, 2, 2, 2, 1, 0, 0, 0, 1],
+    [1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1],
+    [1, 2, 2, 2, 1, 2, 2, 3, 1, 2, 2, 3, 1, 2, 2, 2, 1, 2, 2, 2, 1],
+    [1, 2, 0, 3, 0, 2, 0, 2, 1, 2, 0, 2, 0, 2, 0, 2, 1, 2, 0, 2, 1],
+    [1, 2, 2, 2, 1, 2, 2, 2, 1, 2, 2, 3, 1, 2, 2, 2, 1, 2, 3, 2, 1],
+    [1, 1, 0, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1],
+    [1, 2, 2, 2, 1, 2, 2, 2, 1, 2, 2, 2, 1, 2, 3, 2, 1, 3, 2, 3, 1],
+    [1, 2, 0, 2, 1, 2, 0, 3, 0, 2, 0, 2, 1, 3, 0, 2, 1, 2, 0, 2, 1],
+    [1, 2, 2, 2, 1, 2, 2, 2, 1, 2, 3, 2, 1, 2, 3, 2, 1, 3, 2, 3, 1],
+    [1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1],
+    [1, 2, 3, 2, 1, 2, 2, 2, 1, 2, 2, 2, 1, 3, 3, 3, 1, 3, 2, 2, 1],
+    [1, 2, 0, 2, 1, 3, 0, 2, 0, 2, 0, 2, 1, 2, 0, 3, 1, 2, 0, 2, 1],
+    [1, 2, 2, 2, 1, 2, 2, 2, 1, 2, 2, 2, 1, 2, 3, 3, 1, 2, 2, 2, 1],
+    [1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1],
+    [1, 2, 2, 2, 1, 3, 2, 2, 1, 2, 2, 2, 1, 2, 2, 3, 1, 2, 2, 2, 1],
+    [1, 2, 0, 2, 0, 2, 0, 2, 1, 2, 0, 2, 1, 2, 0, 2, 0, 2, 0, 2, 1],
+    [1, 2, 2, 2, 1, 2, 2, 2, 1, 2, 2, 2, 1, 0, 2, 2, 1, 2, 2, 2, 1],
+    [1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1],
+    [1, 2, 2, 2, 1, 2, 2, 2, 1, 2, 2, 3, 1, 2, 2, 2, 1, 2, 3, 2, 1],
+    [1, 2, 0, 2, 0, 2, 0, 2, 1, 2, 0, 2, 1, 2, 0, 2, 1, 2, 0, 2, 1],
+    [1, 2, 2, 3, 1, 2, 3, 2, 1, 3, 2, 2, 1, 2, 2, 2, 1, 2, 2, 2, 1],
+    [1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1],
+    [1, 2, 2, 2, 1, 2, 2, 2, 1, 2, 2, 3, 1, 2, 2, 2, 1, 2, 2, 2, 1],
+    [1, 2, 0, 2, 1, 2, 0, 2, 1, 2, 0, 2, 0, 2, 0, 2, 0, 3, 0, 2, 1],
+    [1, 2, 2, 2, 1, 2, 2, 2, 1, 2, 2, 2, 1, 2, 2, 2, 1, 2, 2, 2, 1],
+    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+];
+
+const mapLevel3 = [
+    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+    [1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1],
+    [1, 0, 1, 2, 2, 3, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 0, 1],
+    [1, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 3, 1, 0, 1],
+    [1, 0, 1, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 1, 0, 1],
+    [1, 0, 1, 2, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 2, 1, 0, 1],
+    [1, 0, 1, 2, 1, 0, 1, 3, 2, 2, 2, 3, 2, 1, 0, 1, 2, 1, 0, 1],
+    [1, 0, 1, 2, 1, 0, 1, 2, 1, 2, 2, 1, 2, 1, 0, 1, 2, 1, 0, 1],
+    [1, 0, 1, 2, 1, 0, 1, 2, 1, 0, 0, 1, 2, 1, 0, 1, 2, 1, 0, 1],
+    [1, 0, 1, 2, 1, 0, 1, 2, 1, 0, 4, 1, 2, 1, 0, 1, 2, 1, 0, 1],
+    [1, 0, 1, 2, 1, 0, 1, 2, 1, 1, 1, 1, 2, 1, 0, 1, 2, 1, 0, 1],
+    [1, 0, 1, 2, 1, 0, 1, 2, 3, 2, 2, 2, 3, 1, 0, 1, 2, 1, 0, 1],
+    [1, 0, 1, 2, 1, 0, 1, 0, 1, 1, 1, 1, 1, 1, 0, 1, 2, 1, 0, 1],
+    [1, 0, 1, 2, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 1, 0, 1],
+    [1, 0, 1, 3, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 0, 1],
+    [1, 0, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 0, 1],
+    [1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 0, 1],
+    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1],
+    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+];
+
 const levelConfigs = {
     1: {
         name: "上學期之森",
+        wallStyle: "forest",
+        fogColor: 0x0d1f14,
+        platformSide: 0x3a2f22,
         mapGrid: mapLevel1,
         startX: 1, startY: 1,
         tex: { bg: 'bg', ground: 'ground', grass: 'grass', bossMap: 'bossMap1' },
@@ -254,8 +352,37 @@ const levelConfigs = {
             { name: "HCF Buddy", hp: 120, atk: 14, tex: 'monster2' },
             { name: "多項式 惡魔", hp: 150, atk: 10, tex: 'monster3' }
         ]
+    },
+    2: {
+        name: "下學期遺跡",
+        wallStyle: "ruins",
+        fogColor: 0x1b1626,
+        platformSide: 0x3c3648,
+        mapGrid: mapLevel2,
+        startX: 1, startY: 1,
+        tex: { bg: 'bg2', ground: 'ground2', grass: 'grass2', bossMap: 'bossMap2' },
+        monsterName: "Log女王", monsterHp: 210, monsterAtk: 35, monsterTex: 'boss2', bossScale: 3.5,
+        mobs: [
+            { name: "指數兵", hp: 130, atk: 20, tex: 'monster1b' },
+            { name: "方程巨石", hp: 180, atk: 18, tex: 'monster2b' },
+            { name: "變分蛟龍", hp: 200, atk: 15, tex: 'monster3b' }
+        ]
+    },
+    3: {
+        name: "Kenneth Land",
+        wallStyle: "island",
+        fogColor: 0x0e2a3b,
+        platformSide: 0x8c7355,
+        mapGrid: mapLevel3,
+        startX: 1, startY: 1,
+        tex: { bg: 'bg3', ground: 'ground3', grass: 'grass3', bossMap: 'bossMap3' },
+        monsterName: "Kenneth海盜王", monsterHp: 300, monsterAtk: 48, monsterTex: 'boss3', bossScale: 3.7,
+        mobs: [
+            { name: "MC怪", hp: 180, atk: 25, tex: 'monster1c' },
+            { name: "短答神獸", hp: 200, atk: 22, tex: 'monster2c' },
+            { name: "長答猿猴", hp: 240, atk: 20, tex: 'monster3c' }
+        ]
     }
-    // 第 2、3 關：確認 3D 手感後再加入
 };
 
 // ==========================================================
@@ -272,12 +399,16 @@ let isBusy = false;
 let currentQ = null;
 let currentAction = 'attack';
 let currentCorrectIndex = 0;
+let currentCorrectText = "";
+let hintUsedThisQuestion = false;
 let transitionTime = 0;
 let lastMove = 0;
 
 const player = {
-    name: "勇者", maxHp: 150, hp: 150, displayHp: 150, atk: 40, baseAtk: 40,
-    sp: 0, isDefending: false, mapX: 1, mapY: 1, visX: 1, visZ: 1, facingRight: true
+    name: "勇者", lv: 1, exp: 0, nextExp: 100,
+    maxHp: 150, hp: 150, displayHp: 150, atk: 40, baseAtk: 40,
+    sp: 0, isDefending: false, mapX: 1, mapY: 1, visX: 1, visZ: 1, facingRight: true,
+    items: { potion: 2, hint: 2 }
 };
 const monster = { name: "", maxHp: 100, hp: 100, displayHp: 100, atk: 10, baseAtk: 10, sp: 0, isDefending: false };
 
@@ -313,19 +444,190 @@ function resizeIfNeeded() {
 }
 
 // ----------------------------------------------------------
+// 關卡專屬 3D 立體牆壁（森林松樹 / 遺跡石柱 / 海島椰子樹）
+// ----------------------------------------------------------
+function buildThemedWalls(scene, style, wallCoords) {
+    const count = wallCoords.length;
+    if (count === 0) return;
+
+    const dummy = new THREE.Object3D();
+    const colObj = new THREE.Color();
+    const shadowGeo = new THREE.CircleGeometry(0.44, 12);
+    shadowGeo.rotateX(-Math.PI / 2);
+    const shadowMesh = new THREE.InstancedMesh(shadowGeo,
+        new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.32 }), count);
+
+    if (style === 'ruins') {
+        // 第 2 關：遺跡多面石柱 + 頂蓋石板 + 青苔裝飾
+        const baseGeo = new THREE.BoxGeometry(0.92, 0.24, 0.92);
+        const pillarGeo = new THREE.CylinderGeometry(0.36, 0.42, 1.15, 6);
+        const capGeo = new THREE.BoxGeometry(0.84, 0.18, 0.84);
+
+        const baseMesh = new THREE.InstancedMesh(baseGeo, new THREE.MeshLambertMaterial({ color: 0x5c5468, flatShading: true }), count);
+        const pillarMesh = new THREE.InstancedMesh(pillarGeo, new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), count);
+        const capMesh = new THREE.InstancedMesh(capGeo, new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), count);
+        const stonePal = [0x787085, 0x6b6378, 0x857d92];
+        const capPal = [0x6a7d5c, 0x7c7488, 0x5d7052];
+
+        wallCoords.forEach(([r, c], i) => {
+            const h = Math.abs(Math.sin(r * 127.1 + c * 311.7) * 43758.5453) % 1;
+            const h2 = Math.abs(Math.sin(r * 269.5 + c * 183.3) * 43758.5453) % 1;
+            const tall = 0.8 + h * 0.45;
+            const ry = Math.floor(h * 4) * (Math.PI / 2);
+
+            dummy.position.set(c, 0.015, r); dummy.rotation.set(0, 0, 0); dummy.scale.set(1.05, 1, 1.05); dummy.updateMatrix();
+            shadowMesh.setMatrixAt(i, dummy.matrix);
+
+            dummy.position.set(c, 0.12, r); dummy.rotation.set(0, ry, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
+            baseMesh.setMatrixAt(i, dummy.matrix);
+
+            dummy.position.set(c, 0.24 + 0.575 * tall, r); dummy.rotation.set(0, h * Math.PI, 0); dummy.scale.set(1, tall, 1); dummy.updateMatrix();
+            pillarMesh.setMatrixAt(i, dummy.matrix);
+            colObj.setHex(stonePal[Math.floor(h * stonePal.length)]);
+            pillarMesh.setColorAt(i, colObj);
+
+            dummy.position.set(c, 0.24 + 1.15 * tall + 0.08, r); dummy.rotation.set(0, ry + (h2 - 0.5) * 0.2, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
+            capMesh.setMatrixAt(i, dummy.matrix);
+            colObj.setHex(capPal[Math.floor(h2 * capPal.length)]);
+            capMesh.setColorAt(i, colObj);
+        });
+
+        [shadowMesh, baseMesh, pillarMesh, capMesh].forEach(m => {
+            m.instanceMatrix.needsUpdate = true;
+            if (m.instanceColor) m.instanceColor.needsUpdate = true;
+            scene.add(m);
+        });
+        return;
+    }
+
+    if (style === 'island') {
+        // 第 3 關：海島椰子樹（微斜樹幹 + 4 片展開椰葉 + 椰子果實）
+        const trunkGeo = new THREE.CylinderGeometry(0.08, 0.14, 1.15, 7);
+        const frondGeo = new THREE.ConeGeometry(0.18, 0.78, 5);
+        frondGeo.rotateX(Math.PI / 2.4);
+        frondGeo.translate(0, 0, 0.34);
+        const nutGeo = new THREE.DodecahedronGeometry(0.09, 0);
+
+        const trunkMesh = new THREE.InstancedMesh(trunkGeo, new THREE.MeshLambertMaterial({ color: 0x8d5b34, flatShading: true }), count);
+        const frondMesh = new THREE.InstancedMesh(frondGeo, new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), count * 4);
+        const nutMesh = new THREE.InstancedMesh(nutGeo, new THREE.MeshLambertMaterial({ color: 0x4e342e, flatShading: true }), count * 2);
+        const leafPal = [0x2ecc71, 0x27ae60, 0x45c97a];
+
+        wallCoords.forEach(([r, c], i) => {
+            const h = Math.abs(Math.sin(r * 127.1 + c * 311.7) * 43758.5453) % 1;
+            const h2 = Math.abs(Math.sin(r * 269.5 + c * 183.3) * 43758.5453) % 1;
+            const sc = 0.88 + h * 0.24;
+            const leanX = (h - 0.5) * 0.22;
+            const leanZ = (h2 - 0.5) * 0.22;
+            const ry = h * Math.PI * 2;
+
+            dummy.position.set(c, 0.015, r); dummy.rotation.set(0, 0, 0); dummy.scale.set(sc, 1, sc); dummy.updateMatrix();
+            shadowMesh.setMatrixAt(i, dummy.matrix);
+
+            dummy.position.set(c + leanX * 0.3, 0.56 * sc, r + leanZ * 0.3);
+            dummy.rotation.set(leanZ * 0.6, ry, -leanX * 0.6);
+            dummy.scale.set(sc, sc, sc);
+            dummy.updateMatrix();
+            trunkMesh.setMatrixAt(i, dummy.matrix);
+
+            const topX = c + leanX * 0.65, topY = 1.12 * sc, topZ = r + leanZ * 0.65;
+            for (let k = 0; k < 4; k++) {
+                const ang = ry + k * (Math.PI / 2) + 0.25;
+                dummy.position.set(topX, topY, topZ);
+                dummy.rotation.set(0, ang, 0);
+                dummy.scale.set(sc, sc, sc);
+                dummy.updateMatrix();
+                frondMesh.setMatrixAt(i * 4 + k, dummy.matrix);
+                colObj.setHex(leafPal[(i + k) % leafPal.length]);
+                frondMesh.setColorAt(i * 4 + k, colObj);
+            }
+            for (let k = 0; k < 2; k++) {
+                const ang = ry + k * Math.PI;
+                dummy.position.set(topX + Math.cos(ang) * 0.12, topY - 0.08, topZ + Math.sin(ang) * 0.12);
+                dummy.rotation.set(0, ang, 0);
+                dummy.scale.set(sc, sc, sc);
+                dummy.updateMatrix();
+                nutMesh.setMatrixAt(i * 2 + k, dummy.matrix);
+            }
+        });
+
+        [shadowMesh, trunkMesh, frondMesh, nutMesh].forEach(m => {
+            m.instanceMatrix.needsUpdate = true;
+            if (m.instanceColor) m.instanceColor.needsUpdate = true;
+            scene.add(m);
+        });
+        return;
+    }
+
+    // 第 1 關預設：森林低多邊形松樹
+    const trunkGeo = new THREE.CylinderGeometry(0.11, 0.17, 0.52, 7);
+    const crownBotGeo = new THREE.ConeGeometry(0.48, 0.74, 7);
+    const crownTopGeo = new THREE.ConeGeometry(0.35, 0.62, 7);
+
+    const trunkMesh = new THREE.InstancedMesh(trunkGeo, new THREE.MeshLambertMaterial({ color: 0x6b4226, flatShading: true }), count);
+    const crownBotMesh = new THREE.InstancedMesh(crownBotGeo, new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), count);
+    const crownTopMesh = new THREE.InstancedMesh(crownTopGeo, new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), count);
+    const botPalette = [0x1f6b3a, 0x247a42, 0x2b8a4a];
+    const topPalette = [0x2ecc71, 0x27ae60, 0x35b868];
+
+    wallCoords.forEach(([r, c], i) => {
+        const h = Math.abs(Math.sin(r * 127.1 + c * 311.7) * 43758.5453) % 1;
+        const h2 = Math.abs(Math.sin(r * 269.5 + c * 183.3) * 43758.5453) % 1;
+        const sc = 0.88 + h * 0.26;
+        const px = c + (h - 0.5) * 0.10, pz = r + (h2 - 0.5) * 0.10;
+        const ry = h * Math.PI * 2;
+
+        dummy.position.set(px, 0.015, pz); dummy.rotation.set(0, 0, 0); dummy.scale.set(sc, 1, sc); dummy.updateMatrix();
+        shadowMesh.setMatrixAt(i, dummy.matrix);
+
+        dummy.position.set(px, 0.26 * sc, pz); dummy.rotation.set(0, ry, 0); dummy.scale.set(sc, sc, sc); dummy.updateMatrix();
+        trunkMesh.setMatrixAt(i, dummy.matrix);
+
+        dummy.position.set(px, 0.78 * sc, pz); dummy.rotation.set(0, ry, 0); dummy.scale.set(sc, sc, sc); dummy.updateMatrix();
+        crownBotMesh.setMatrixAt(i, dummy.matrix);
+        colObj.setHex(botPalette[Math.floor(h * botPalette.length)]);
+        crownBotMesh.setColorAt(i, colObj);
+
+        dummy.position.set(px, 1.18 * sc, pz); dummy.rotation.set(0, ry + 0.5, 0); dummy.scale.set(sc, sc, sc); dummy.updateMatrix();
+        crownTopMesh.setMatrixAt(i, dummy.matrix);
+        colObj.setHex(topPalette[Math.floor(h2 * topPalette.length)]);
+        crownTopMesh.setColorAt(i, colObj);
+    });
+
+    [shadowMesh, trunkMesh, crownBotMesh, crownTopMesh].forEach(m => {
+        m.instanceMatrix.needsUpdate = true;
+        if (m.instanceColor) m.instanceColor.needsUpdate = true;
+        scene.add(m);
+    });
+}
+
+// ----------------------------------------------------------
 // 地圖場景
 // ----------------------------------------------------------
 function buildMapScene(cfg, grid) {
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0d1f14);
-    scene.fog = new THREE.Fog(0x0d1f14, 10, 24);
+    const fogHex = cfg.fogColor || 0x0d1f14;
+    scene.background = new THREE.Color(fogHex);
+    scene.fog = new THREE.Fog(fogHex, 10, 24);
     const rows = grid.length, cols = grid[0].length;
 
-    // 3D 森林打光（讓立體樹木有明暗與層次感）
-    scene.add(new THREE.HemisphereLight(0xe8f8f5, 0x1e3c24, 0.9));
-    const sun = new THREE.DirectionalLight(0xfff4d6, 0.85);
-    sun.position.set(12, 22, 14);
-    scene.add(sun);
+    // 依關卡主題調整 3D 打光
+    if (cfg.wallStyle === 'ruins') {
+        scene.add(new THREE.HemisphereLight(0xd8c8ff, 0x2a2035, 0.85));
+        const sun = new THREE.DirectionalLight(0xffddb0, 0.9);
+        sun.position.set(10, 20, 12);
+        scene.add(sun);
+    } else if (cfg.wallStyle === 'island') {
+        scene.add(new THREE.HemisphereLight(0xe0f7fa, 0x4e6b3a, 0.95));
+        const sun = new THREE.DirectionalLight(0xfff9db, 1.0);
+        sun.position.set(14, 24, 14);
+        scene.add(sun);
+    } else {
+        scene.add(new THREE.HemisphereLight(0xe8f8f5, 0x1e3c24, 0.9));
+        const sun = new THREE.DirectionalLight(0xfff4d6, 0.85);
+        sun.position.set(12, 22, 14);
+        scene.add(sun);
+    }
 
     const gt = T[cfg.tex.ground].clone();
     gt.wrapS = gt.wrapT = THREE.RepeatWrapping;
@@ -365,77 +667,8 @@ function buildMapScene(cfg, grid) {
         }
     }
 
-    // 用 InstancedMesh 繪製真正的 3D 立體低多邊形松樹（取代原本方塊卡紙）
-    const count = wallCoords.length;
-    if (count > 0) {
-        const shadowGeo = new THREE.CircleGeometry(0.42, 12);
-        shadowGeo.rotateX(-Math.PI / 2);
-        const trunkGeo = new THREE.CylinderGeometry(0.11, 0.17, 0.52, 7);
-        const crownBotGeo = new THREE.ConeGeometry(0.48, 0.74, 7);
-        const crownTopGeo = new THREE.ConeGeometry(0.35, 0.62, 7);
-
-        const shadowMesh = new THREE.InstancedMesh(shadowGeo,
-            new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.32 }), count);
-        const trunkMesh = new THREE.InstancedMesh(trunkGeo,
-            new THREE.MeshLambertMaterial({ color: 0x6b4226, flatShading: true }), count);
-        const crownBotMesh = new THREE.InstancedMesh(crownBotGeo,
-            new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), count);
-        const crownTopMesh = new THREE.InstancedMesh(crownTopGeo,
-            new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), count);
-
-        const botPalette = [0x1f6b3a, 0x247a42, 0x2b8a4a];
-        const topPalette = [0x2ecc71, 0x27ae60, 0x35b868];
-        const dummy = new THREE.Object3D();
-        const colObj = new THREE.Color();
-
-        wallCoords.forEach(([r, c], i) => {
-            const h = Math.abs(Math.sin(r * 127.1 + c * 311.7) * 43758.5453) % 1;
-            const h2 = Math.abs(Math.sin(r * 269.5 + c * 183.3) * 43758.5453) % 1;
-            const sc = 0.88 + h * 0.26;
-            const jx = (h - 0.5) * 0.10;
-            const jz = (h2 - 0.5) * 0.10;
-            const ry = h * Math.PI * 2;
-            const px = c + jx, pz = r + jz;
-
-            // 樹影
-            dummy.position.set(px, 0.015, pz);
-            dummy.rotation.set(0, 0, 0);
-            dummy.scale.set(sc, 1, sc);
-            dummy.updateMatrix();
-            shadowMesh.setMatrixAt(i, dummy.matrix);
-
-            // 樹幹
-            dummy.position.set(px, 0.26 * sc, pz);
-            dummy.rotation.set(0, ry, 0);
-            dummy.scale.set(sc, sc, sc);
-            dummy.updateMatrix();
-            trunkMesh.setMatrixAt(i, dummy.matrix);
-
-            // 下層樹冠
-            dummy.position.set(px, 0.78 * sc, pz);
-            dummy.rotation.set(0, ry, 0);
-            dummy.scale.set(sc, sc, sc);
-            dummy.updateMatrix();
-            crownBotMesh.setMatrixAt(i, dummy.matrix);
-            colObj.setHex(botPalette[Math.floor(h * botPalette.length)]);
-            crownBotMesh.setColorAt(i, colObj);
-
-            // 上層樹冠
-            dummy.position.set(px, 1.18 * sc, pz);
-            dummy.rotation.set(0, ry + 0.5, 0);
-            dummy.scale.set(sc, sc, sc);
-            dummy.updateMatrix();
-            crownTopMesh.setMatrixAt(i, dummy.matrix);
-            colObj.setHex(topPalette[Math.floor(h2 * topPalette.length)]);
-            crownTopMesh.setColorAt(i, colObj);
-        });
-
-        [shadowMesh, trunkMesh, crownBotMesh, crownTopMesh].forEach(m => {
-            m.instanceMatrix.needsUpdate = true;
-            if (m.instanceColor) m.instanceColor.needsUpdate = true;
-            scene.add(m);
-        });
-    }
+    // 依關卡主題繪製專屬 3D 立體障礙物（InstancedMesh 高效能）
+    buildThemedWalls(scene, cfg.wallStyle || 'forest', wallCoords);
 
     // 主角 (面向鏡頭的立牌) + 影子
     const ptex = T.player.clone();
@@ -521,7 +754,7 @@ function buildBattleScene(cfg) {
     pt.wrapS = pt.wrapT = THREE.RepeatWrapping;
     pt.repeat.set(4, 4);
     pt.needsUpdate = true;
-    const sideMat = new THREE.MeshLambertMaterial({ color: 0x3a2f22 });
+    const sideMat = new THREE.MeshLambertMaterial({ color: cfg.platformSide || 0x3a2f22 });
     const topMat = new THREE.MeshBasicMaterial({ map: pt });
     const platform = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 5.9, 0.5, 48), [sideMat, topMat, sideMat]);
     platform.position.set(0, -0.25, 0);
@@ -679,7 +912,38 @@ $('modal-btn').addEventListener('click', () => {
     if (cb) cb();
 });
 function updateTopHud() {
-    $('top-hud').textContent = `第 ${currentLevel} 關 ${levelConfigs[currentLevel].name} ｜ ${playerName} ｜ 分數 ${score}`;
+    $('top-hud').textContent =
+        `第 ${currentLevel} 關 ${levelConfigs[currentLevel].name} ｜ Lv.${player.lv} (${player.exp}/${player.nextExp}) ｜ ATK ${player.atk} ｜ 🧪${player.items.potion} 💡${player.items.hint} ｜ 分數 ${score}`;
+}
+
+function updateItemButtons() {
+    const pBtn = $('potion-btn');
+    if (pBtn) {
+        pBtn.textContent = `🧪 回血藥水 (x${player.items.potion}) — 回復 50% HP`;
+        pBtn.disabled = player.items.potion <= 0 || player.hp >= player.maxHp;
+    }
+    const hBtn = $('hint-btn');
+    if (hBtn) {
+        hBtn.textContent = `💡 50/50 提示卡 (x${player.items.hint})`;
+        hBtn.disabled = player.items.hint <= 0 || hintUsedThisQuestion || isBusy;
+    }
+}
+
+// 內建 DSE 數學解題提示（若題庫日後有 explain 欄位會優先顯示 explain）
+function getMathExplanation(qObj) {
+    if (qObj.explain) return qObj.explain;
+    const text = (qObj.q || "").toLowerCase();
+    if (text.includes("discriminant") || text.includes("\\delta")) return "公式提示：二次方程 \\( ax^2+bx+c=0 \\) 的判別式 \\( \\Delta = b^2 - 4ac \\)。\\( \\Delta>0 \\) 有兩相異實根，\\( \\Delta=0 \\) 有一重根，\\( \\Delta<0 \\) 無實根。";
+    if (text.includes("remainder") || text.includes("factor") || text.includes("divisible")) return "公式提示：餘式定理 — 多項式 \\( P(x) \\) 除以 \\( x-a \\) 的餘數為 \\( P(a) \\)；若為因式，則 \\( P(a)=0 \\)。";
+    if (text.includes("complex") || text.includes("conjugate") || text.includes("imaginary") || /[^a-z]i[\^2345\s+\-)]/.test(text)) return "公式提示：複數運算緊記 \\( i^2 = -1 \\)，\\( i^3 = -i \\)，\\( i^4 = 1 \\)；分母實數化時上下同乘共軛複數 \\( a-bi \\)。";
+    if (text.includes("vertex") || text.includes("symmetry") || text.includes("minimum") || text.includes("maximum") || text.includes("parabola") || text.includes("completing the square")) return "公式提示：頂點式 \\( y = a(x-h)^2 + k \\) 的頂點為 \\( (h, k) \\)，對稱軸為 \\( x = h \\)；\\( a>0 \\) 開口向上有極小值，\\( a<0 \\) 開口向下有極大值。";
+    if (text.includes("log")) return "公式提示：對數法則 \\( \\log(ab)=\\log a+\\log b \\)、\\( \\log(a/b)=\\log a-\\log b \\)、\\( \\log(a^n)=n\\log a \\)，且真數必須大於 0。";
+    if (text.includes("varies") || text.includes("\\propto") || text.includes("partly constant")) return "公式提示：正變 \\( y=kx \\)、反變 \\( y=k/x \\)、聯變 \\( y=kxz \\)、部分變 \\( y=k_1+k_2x \\)，先代入已知條件求常數 \\( k \\)。";
+    if (text.includes("sin") || text.includes("cos") || text.includes("tan") || text.includes("quadrant")) return "公式提示：記住「ASTC（正負睇象限）」與恆等式 \\( \\sin^2\\theta + \\cos^2\\theta = 1 \\)、\\( \\tan\\theta = \\frac{\\sin\\theta}{\\cos\\theta} \\)。";
+    if (text.includes("slope") || text.includes("perpendicular") || text.includes("parallel") || text.includes("straight line") || text.includes("distance") || text.includes("mid-point") || text.includes("intercept")) return "公式提示：斜率 \\( m = \\frac{y_2-y_1}{x_2-x_1} \\)；平行線 \\( m_1=m_2 \\)，垂直線 \\( m_1 m_2 = -1 \\)；直線一般式 \\( Ax+By+C=0 \\) 的斜率為 \\( -A/B \\)。";
+    if (text.includes("gcd") || text.includes("lcm")) return "公式提示：先因式分解；GCD（最大公因式）取共同因式的最低次方，LCM（最小公倍式）取所有因式的最高次方。";
+    if (text.includes("root") || text.includes("solve") || text.includes("quadratic")) return "公式提示：二次方程可先試十字相乘法因式分解，或使用求根公式 \\( x = \\frac{-b \\pm \\sqrt{b^2-4ac}}{2a} \\)；兩根和 \\( \\alpha+\\beta = -b/a \\)、兩根積 \\( \\alpha\\beta = c/a \\)。";
+    return "解題提示：先檢查題目條件與正負號，把選項代回原式驗算也是 DSE MC 題常用的快速檢查技巧！";
 }
 
 // ==========================================================
@@ -728,6 +992,11 @@ function startGame() {
     playerName = $('playerNameInput').value.trim();
     if (!playerName) { showModal("請輸入姓名！"); return; }
     score = 0;
+    // 重置角色成長與道具
+    player.lv = 1; player.exp = 0; player.nextExp = 100;
+    player.maxHp = 150; player.hp = 150; player.displayHp = 150;
+    player.atk = 40; player.baseAtk = 40; player.sp = 0;
+    player.items = { potion: 2, hint: 2 };
     $('start-screen').style.display = 'none';
 
     sounds.mapBgm.volume = 0.3;
@@ -839,7 +1108,7 @@ function startBattle() {
     }
     player.isDefending = false;
     fighters.player.showDead = false;
-    $('hud-player').querySelector('.hud-name').textContent = player.name;
+    $('hud-player').querySelector('.hud-name').textContent = `${player.name} Lv.${player.lv}`;
     $('hud-monster').querySelector('.hud-name').textContent = monster.name;
     $('hud-layer').classList.add('battle');
     showActionMenu();
@@ -854,7 +1123,47 @@ function showActionMenu() {
     $('dpad-container').style.display = 'none';
     $('action-menu').style.display = 'block';
     $('quiz-area').style.display = 'none';
+    $('explain-box').style.display = 'none';
     $('ult-container').style.display = player.sp >= 100 ? 'grid' : 'none';
+    updateItemButtons();
+}
+
+function usePotion() {
+    if (gameState !== "BATTLE" || isBusy || player.hp <= 0 || monster.hp <= 0) return;
+    if (player.items.potion <= 0) return;
+    if (player.hp >= player.maxHp) { setLog("HP 已經滿了，不需要使用藥水！", "#ffd54f"); return; }
+
+    player.items.potion--;
+    const amount = Math.floor(player.maxHp * 0.5);
+    player.hp = Math.min(player.maxHp, player.hp + amount);
+    playSfx(sounds.heal);
+    spawnFloat('+' + amount, '#2ecc71', 'player');
+    setLog(`🧪 使用了回血藥水，回復 ${amount} 點 HP！（不消耗回合）`, "#2ecc71");
+    updateItemButtons();
+    updateTopHud();
+}
+
+function useHintCard() {
+    if (gameState !== "BATTLE" || isBusy || hintUsedThisQuestion || player.items.hint <= 0) return;
+    const btns = Array.from(document.querySelectorAll('#optionsContainer .opt-btn'));
+    const wrongIdx = [];
+    btns.forEach((b, i) => { if (i !== currentCorrectIndex && !b.disabled) wrongIdx.push(i); });
+    if (wrongIdx.length < 2) return;
+
+    player.items.hint--;
+    hintUsedThisQuestion = true;
+    // 隨機刪去 2 個錯誤選項
+    for (let i = wrongIdx.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = wrongIdx[i]; wrongIdx[i] = wrongIdx[j]; wrongIdx[j] = tmp;
+    }
+    wrongIdx.slice(0, 2).forEach(idx => {
+        btns[idx].disabled = true;
+        btns[idx].classList.add('eliminated');
+    });
+    setLog("💡 已使用 50/50 提示卡！幫你刪去 2 個錯誤選項。", "#ffd54f");
+    updateItemButtons();
+    updateTopHud();
 }
 
 function selectAction(action) {
@@ -898,6 +1207,8 @@ function nextQuestion() {
 }
 
 function renderOptions() {
+    hintUsedThisQuestion = false;
+    $('explain-box').style.display = 'none';
     $('question').innerText = currentQ.q;
     const container = $('optionsContainer');
     container.innerHTML = "";
@@ -907,6 +1218,7 @@ function renderOptions() {
         const tmp = shuffled[i]; shuffled[i] = shuffled[j]; shuffled[j] = tmp;
     }
     currentCorrectIndex = shuffled.findIndex(o => o.isCorrect);
+    currentCorrectText = shuffled[currentCorrectIndex].text;
     shuffled.forEach((opt, idx) => {
         const btn = document.createElement('button');
         btn.className = 'opt-btn';
@@ -914,7 +1226,14 @@ function renderOptions() {
         btn.onclick = () => checkAnswer(idx);
         container.appendChild(btn);
     });
+    updateItemButtons();
     if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([$('quiz-area')]);
+}
+
+function continueAfterWrong() {
+    $('explain-box').style.display = 'none';
+    $('quiz-area').style.display = 'none';
+    enemyTurn();
 }
 
 function checkAnswer(choice) {
@@ -922,6 +1241,7 @@ function checkAnswer(choice) {
     isBusy = true;
     const btns = document.querySelectorAll('#optionsContainer .opt-btn');
     btns.forEach(b => b.disabled = true);
+    updateItemButtons();
 
     if (choice === currentCorrectIndex) {
         btns[choice].style.background = "#27ae60";
@@ -958,8 +1278,11 @@ function checkAnswer(choice) {
             btns[currentCorrectIndex].style.opacity = "1";
         }
         playSfx(sounds.wrong);
-        setLog("❌ 算錯了！綠色為正確答案，考官趁機反擊！", "#ff4d4d");
-        setTimeout(enemyTurn, 1400);
+        setLog("❌ 算錯了！先看看下方的解題筆記再繼續。", "#ff4d4d");
+        $('explain-ans').textContent = `正確答案：${currentCorrectText}`;
+        $('explain-body').textContent = getMathExplanation(currentQ);
+        $('explain-box').style.display = 'block';
+        if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([$('explain-box')]);
     }
 }
 
@@ -1000,8 +1323,33 @@ function winBattle() {
     isBusy = true;
     setLog("✌️ 戰鬥勝利！", "#4ecca3");
     $('gl').style.filter = "none";
-    score += 100;
     const wasBoss = encounterType === "BOSS";
+    score += wasBoss ? 300 : 100;
+
+    // 1. 經驗值與升級結算
+    const expGain = wasBoss ? (120 + currentLevel * 30) : (45 + currentLevel * 15);
+    player.exp += expGain;
+    let levelUps = 0;
+    while (player.exp >= player.nextExp) {
+        player.exp -= player.nextExp;
+        player.lv++;
+        player.nextExp = Math.round(player.nextExp * 1.4);
+        player.maxHp += 25;
+        player.atk += 8;
+        player.baseAtk += 8;
+        levelUps++;
+    }
+
+    // 2. 道具掉落結算
+    const drops = [];
+    if (wasBoss) {
+        player.items.potion++;
+        player.items.hint++;
+        drops.push("🧪 回血藥水 x1", "💡 提示卡 x1");
+    } else if (Math.random() < 0.5) {
+        if (Math.random() < 0.5) { player.items.potion++; drops.push("🧪 回血藥水 x1"); }
+        else { player.items.hint++; drops.push("💡 提示卡 x1"); }
+    }
 
     if (pendingTile) {
         currentMapData[pendingTile.y][pendingTile.x] = 0;
@@ -1016,8 +1364,15 @@ function winBattle() {
     updateTopHud();
 
     setTimeout(() => {
-        const msg = wasBoss ? `成功擊敗 ${monster.name}！` : `成功擊退了 ${monster.name}！獲得經驗！`;
-        showModal(msg, () => { wasBoss ? finishLevel() : returnToMap(); });
+        const lines = [wasBoss ? `🏆 成功擊敗 ${monster.name}！` : `✌️ 成功擊退 ${monster.name}！`];
+        lines.push(`獲得 ${expGain} EXP（分數 +${wasBoss ? 300 : 100}）`);
+        if (levelUps > 0) {
+            lines.push(`🌟 升級至 Lv.${player.lv}！（最大 HP +${levelUps * 25}、攻擊力 +${levelUps * 8}）`);
+        }
+        if (drops.length > 0) {
+            lines.push(`🎁 獲得戰利品：${drops.join("、")}`);
+        }
+        showModal(lines.join("\n"), () => { wasBoss ? finishLevel() : returnToMap(); });
     }, 1000);
 }
 
@@ -1041,22 +1396,21 @@ function returnToMap() {
 function finishLevel() {
     const next = currentLevel + 1;
     if (!levelConfigs[next]) {
-        // 目前只有第 1 關：顯示試玩版結束訊息
         gameState = "END";
         $('hud-layer').classList.remove('battle');
         $('dpad-container').style.display = 'none';
         $('action-menu').style.display = 'none';
         $('quiz-area').style.display = 'none';
-        setLog("🎉 第 1 關通關！", "#4ecca3");
+        setLog("🎉 全 3 關通關！你是真正的 DSE 數學大師！", "#4ecca3");
         submitScore(currentLevel);
-        showModal(`🎉 恭喜通關第 ${currentLevel} 關！\n最終分數：${score}\n\n（3D 試玩版暫時只有第 1 關，\n確認手感後會加入第 2、3 關）`, () => {
-            $('start-screen').style.display = 'none';
+        showModal(`🎉 恭喜通關全部 3 關！\n最終等級：Lv.${player.lv}\n最終分數：${score}\n\n你是真正的 DSE 數學大師！`, () => {
+            location.reload();
         });
         return;
     }
     loadLevel(next);
     returnToMap();
-    showModal(`即將進入第 ${next} 關：${levelConfigs[next].name}`);
+    showModal(`✨ 即將進入第 ${next} 關：${levelConfigs[next].name}`);
 }
 
 // ==========================================================

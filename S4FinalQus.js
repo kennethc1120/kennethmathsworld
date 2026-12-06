@@ -97,7 +97,7 @@ const DSE_Library = {
             { q: "Two consecutive positive integers have a product of 12. Find the integers.", opts: ["\\( 2, 6 \\)", "\\( 3, 4 \\)", "\\( -3, -4 \\)", "\\( 1, 12 \\)"], ans: 1 },
             { q: "Solve \\( -x^2 + 6x - 9 = 0 \\).", opts: ["\\( 3 \\)", "\\( -3 \\)", "\\( 9 \\)", "\\( -9 \\)"], ans: 0 },
             { q: "Solve by quadratic formula: \\( x^2 - 3x - 4 = 0 \\).", opts: ["\\( 4, -1 \\)", "\\( -4, 1 \\)", "\\( 2, -2 \\)", "\\( 4, 1 \\)"], ans: 0 },
-            { q: "A stone is thrown upwards with height \\( h = 10t - 5t^2 \\). When does it hit the ground?", opts: ["\\( t = 2 \\)", "\\( t = 5 \\)", "\\( t = 10 \\)", "\\( t = 0 \\text{ and } t = 2 \\)"], ans: 3 },
+            { q: "A stone is thrown upwards from the ground with height \\( h = 10t - 5t^2 \\). After how many seconds does it hit the ground again?", opts: ["\\( t = 2 \\)", "\\( t = 5 \\)", "\\( t = 10 \\)", "\\( t = 0 \\text{ and } t = 2 \\)"], ans: 0 },
             { q: "If \\( x^2 - kx + 9 = 0 \\) has a root \\( x=3 \\), find \\( k \\).", opts: ["\\( 3 \\)", "\\( -3 \\)", "\\( 6 \\)", "\\( -6 \\)"], ans: 2 },
 
             // Chapter 2: Quadratic Equations (II) & Complex Numbers
@@ -106,7 +106,7 @@ const DSE_Library = {
             { q: "Simplify \\( i^3 \\).", opts: ["\\( 1 \\)", "\\( -1 \\)", "\\( i \\)", "\\( -i \\)"], ans: 3 },
             { q: "Simplify \\( i^4 \\).", opts: ["\\( 1 \\)", "\\( -1 \\)", "\\( i \\)", "\\( -i \\)"], ans: 0 },
             { q: "Multiply: \\( (2 + i)(3 - i) \\).", opts: ["\\( 6 - i \\)", "\\( 7 + i \\)", "\\( 5 + i \\)", "\\( 7 - i \\)"], ans: 1 },
-            { q: "Multiply: \\( 2i(4 - 3i) \\).", opts: ["\\( 8i - 6 \\)", "\\( 6 + 8i \\)", "\\( -6 + 8i \\)", "\\( 8i + 6 \\)"], ans: 1 },
+            { q: "Multiply: \\( 2i(4 - 3i) \\).", opts: ["\\( 8i - 6 \\)", "\\( 6 + 8i \\)", "\\( -6 + 8i \\)", "\\( 6 - 8i \\)"], ans: 1 },
             { q: "Find the conjugate of \\( 5 - 2i \\).", opts: ["\\( -5 + 2i \\)", "\\( -5 - 2i \\)", "\\( 5 + 2i \\)", "\\( 2 - 5i \\)"], ans: 2 },
             { q: "Evaluate \\( (1+i)(1-i) \\).", opts: ["\\( 0 \\)", "\\( 2 \\)", "\\( 2i \\)", "\\( -2i \\)"], ans: 1 },
             { q: "If \\( a + bi = 4 - 7i \\), find \\( a \\) and \\( b \\).", opts: ["\\( a=4, b=7 \\)", "\\( a=-4, b=-7 \\)", "\\( a=4, b=-7 \\)", "\\( a=7, b=4 \\)"], ans: 2 },
@@ -174,7 +174,7 @@ const DSE_Library = {
             { q: "For what values of \\( k \\) will \\( kx^2 + 2x + 1 = 0 \\) have no real roots?", opts: ["\\( k > 1 \\)", "\\( k < 1 \\)", "\\( k > -1 \\)", "\\( k < -1 \\)"], ans: 0 },
             { q: "If \\( (x-a)(x-b) = k \\) has roots \\( c \\) and \\( d \\), what are the roots of \\( (x-c)(x-d) + k = 0 \\)?", opts: ["\\( c, d \\)", "\\( a, b \\)", "\\( a+c, b+d \\)", "\\( -a, -b \\)"], ans: 1 },
             { q: "Two pipes A and B fill a tank in 6 hours. A alone takes 5 hours less than B. Find B's time.", opts: ["\\( 10 \\text{ hrs} \\)", "\\( 15 \\text{ hrs} \\)", "\\( 12 \\text{ hrs} \\)", "\\( 8 \\text{ hrs} \\)"], ans: 1 },
-            { q: "Solve \\( \\frac{1}{x-1} + \\frac{1}{x+1} = \\frac{5}{6} \\).", opts: ["\\( 5, -1/5 \\)", "\\( 1/5, -5 \\)", "\\( 5, -5 \\)", "\\( 1, -1 \\)"], ans: 0 },
+            { q: "Solve \\( \\frac{1}{x-1} + \\frac{1}{x+1} = \\frac{5}{12} \\).", opts: ["\\( 5, -1/5 \\)", "\\( 1/5, -5 \\)", "\\( 5, -5 \\)", "\\( 1, -1 \\)"], ans: 0 },
 
             // Chapter 2: Quadratic Equations (II) & Complex Numbers
             { q: "If \\( x^2 - 2kx + (k+2) = 0 \\) has equal roots, find \\( k \\).", opts: ["\\( 2, -1 \\)", "\\( -2, 1 \\)", "\\( 2 \\)", "\\( -1 \\)"], ans: 0 },
@@ -187,7 +187,7 @@ const DSE_Library = {
             { q: "Find the real part of \\( (1-2i)^2 \\).", opts: ["\\( 1 \\)", "\\( -3 \\)", "\\( 5 \\)", "\\( -4 \\)"], ans: 1 },
             { q: "If \\( \\frac{a+bi}{1-i} = 2+i \\), find \\( a \\) and \\( b \\).", opts: ["\\( a=3, b=-1 \\)", "\\( a=1, b=3 \\)", "\\( a=3, b=1 \\)", "\\( a=-1, b=3 \\)"], ans: 0 },
             { q: "The roots of \\( 3x^2 - px + q = 0 \\) are non-real. Which is true?", opts: ["\\( p^2 - 12q < 0 \\)", "\\( p^2 - 12q > 0 \\)", "\\( p^2 - 4q < 0 \\)", "\\( p^2 + 12q < 0 \\)"], ans: 0 },
-            { q: "Express \\( \\frac{2}{i^3} - \\frac{3}{i^5} \\) in \\( a+bi \\) form.", opts: ["\\( 0 - i \\)", "\\( 0 + 5i \\)", "\\( 0 - 5i \\)", "\\( 0 + i \\)"], ans: 2 },
+            { q: "Express \\( \\frac{2}{i^3} - \\frac{3}{i^5} \\) in \\( a+bi \\) form.", opts: ["\\( 0 - i \\)", "\\( 0 + 5i \\)", "\\( 0 - 5i \\)", "\\( 0 + i \\)"], ans: 0 },
             { q: "Solve \\( z + \\bar{z} = 4 \\) and \\( z\\bar{z} = 13 \\) for \\( z \\).", opts: ["\\( 2 \\pm 3i \\)", "\\( -2 \\pm 3i \\)", "\\( 3 \\pm 2i \\)", "\\( -3 \\pm 2i \\)"], ans: 0 },
 
             // Chapter 3: Functions and Graphs
@@ -205,15 +205,15 @@ const DSE_Library = {
             { q: "A straight line \\( y = x + k \\) intersects \\( y = x^2 \\) at two distinct points. Range of \\( k \\)?", opts: ["\\( k > -1/4 \\)", "\\( k < -1/4 \\)", "\\( k > 1/4 \\)", "\\( k < 1/4 \\)"], ans: 0 },
 
             // Chapter 5: More about Polynomials
-            { q: "Let \\( f(x) = x^3 + ax^2 + bx + 2 \\). If \\( x-1 \\) and \\( x+2 \\) are factors, find \\( a \\).", opts: ["\\( -2 \\)", "\\( 2 \\)", "\\( -1 \\)", "\\( 1 \\)"], ans: 2 },
-            { q: "If \\( 2x^3 - 3x^2 + kx + 4 \\) is divisible by \\( x-2 \\), find the remainder when divided by \\( x+1 \\).", opts: ["\\( -9 \\)", "\\( 9 \\)", "\\( 0 \\)", "\\( -5 \\)"], ans: 0 },
+            { q: "Let \\( f(x) = x^3 + ax^2 + bx + 2 \\). If \\( x-1 \\) and \\( x+2 \\) are factors, find \\( a \\).", opts: ["\\( -2 \\)", "\\( 2 \\)", "\\( 0 \\)", "\\( 1 \\)"], ans: 2 },
+            { q: "If \\( 2x^3 - 3x^2 + kx + 4 \\) is divisible by \\( x-2 \\), find the remainder when divided by \\( x+1 \\).", opts: ["\\( 3 \\)", "\\( -3 \\)", "\\( 9 \\)", "\\( -5 \\)"], ans: 0 },
             { q: "Find the GCD of \\( x^3 - 1 \\) and \\( x^2 - 1 \\).", opts: ["\\( x - 1 \\)", "\\( x + 1 \\)", "\\( x^2 - 1 \\)", "\\( x^2 + x + 1 \\)"], ans: 0 },
             { q: "Find the LCM of \\( x^2 - 4 \\) and \\( x^2 - 4x + 4 \\).", opts: ["\\( (x-2)(x+2) \\)", "\\( (x-2)^2(x+2) \\)", "\\( x-2 \\)", "\\( (x-2)^2 \\)"], ans: 1 },
             { q: "Given \\( \\frac{3x+5}{(x-1)(x+3)} \\equiv \\frac{A}{x-1} + \\frac{B}{x+3} \\), find \\( A \\).", opts: ["\\( 2 \\)", "\\( 1 \\)", "\\( -1 \\)", "\\( 3 \\)"], ans: 0 },
-            { q: "Divide \\( x^3 - 2x^2 + x - 5 \\) by \\( x^2 + 1 \\). Find the remainder.", opts: ["\\( -2 \\)", "\\( -3 \\)", "\\( x-2 \\)", "\\( -x-2 \\)"], ans: 2 },
+            { q: "Divide \\( x^3 - 2x^2 + x - 5 \\) by \\( x^2 + 1 \\). Find the remainder.", opts: ["\\( -2 \\)", "\\( -3 \\)", "\\( x-2 \\)", "\\( -x-2 \\)"], ans: 1 },
             { q: "Factorize \\( x^3 - 7x + 6 \\) completely.", opts: ["\\( (x-1)(x-2)(x+3) \\)", "\\( (x+1)(x+2)(x-3) \\)", "\\( (x-1)(x+2)(x-3) \\)", "\\( (x+1)(x-2)(x+3) \\)"], ans: 0 },
             { q: "If \\( P(x) \\) yields a remainder of 3 when divided by \\( x-1 \\) and 5 when divided by \\( x-2 \\), find remainder when divided by \\( (x-1)(x-2) \\).", opts: ["\\( 2x+1 \\)", "\\( 2x-1 \\)", "\\( x+2 \\)", "\\( x-2 \\)"], ans: 0 },
-            { q: "Simplify \\( \\frac{1}{x^2-3x+2} - \\frac{1}{x^2-x-2} \\).", opts: ["\\( \\frac{-2}{(x-1)(x-2)(x+1)} \\)", "\\( \\frac{2x}{(x-1)(x-2)(x+1)} \\)", "\\( \\frac{-2x}{(x-1)(x-2)(x+1)} \\)", "\\( \\frac{2}{(x-1)(x-2)(x+1)} \\)"], ans: 0 },
+            { q: "Simplify \\( \\frac{1}{x^2-3x+2} - \\frac{1}{x^2-x-2} \\).", opts: ["\\( \\frac{-2}{(x-1)(x-2)(x+1)} \\)", "\\( \\frac{2x}{(x-1)(x-2)(x+1)} \\)", "\\( \\frac{-2x}{(x-1)(x-2)(x+1)} \\)", "\\( \\frac{2}{(x-1)(x-2)(x+1)} \\)"], ans: 3 },
             { q: "If \\( x^4+4 \\) is expressed as \\( (x^2+ax+2)(x^2-ax+2) \\), find \\( a^2 \\).", opts: ["\\( 2 \\)", "\\( 4 \\)", "\\( 8 \\)", "\\( 16 \\)"], ans: 1 },
             { q: "Solve the polynomial equation \\( x^3 = 8 \\) for all roots (real and complex).", opts: ["\\( 2, -1 \\pm \\sqrt{3}i \\)", "\\( 2, 1 \\pm \\sqrt{3}i \\)", "\\( 2, \\pm 2i \\)", "\\( 2 \\text{ only} \\)"], ans: 0 },
             { q: "The remainder of \\( x^{100} \\) divided by \\( x+1 \\) is:", opts: ["\\( 1 \\)", "\\( -1 \\)", "\\( 100 \\)", "\\( 0 \\)"], ans: 0 },
@@ -225,7 +225,7 @@ const DSE_Library = {
             { q: "If \\( A, B, C \\) are angles of a triangle, simplify \\( \\sin(A+B) \\).", opts: ["\\( \\sin C \\)", "\\( -\\sin C \\)", "\\( \\cos C \\)", "\\( -\\cos C \\)"], ans: 0 },
             { q: "If \\( \\tan \\theta = -\\frac{3}{4} \\) and \\( \\cos \\theta > 0 \\), find \\( \\sin \\theta \\).", opts: ["\\( 3/5 \\)", "\\( -3/5 \\)", "\\( 4/5 \\)", "\\( -4/5 \\)"], ans: 1 },
             { q: "Evaluate \\( \\cos^2 1^\\circ + \\cos^2 2^\\circ + ... + \\cos^2 89^\\circ \\).", opts: ["\\( 44 \\)", "\\( 44.5 \\)", "\\( 45 \\)", "\\( 89 \\)"], ans: 1 },
-            { q: "Solve \\( 2\\sin^2 \\theta + \\cos \\theta - 1 = 0 \\) for \\( 0^\\circ < \\theta < 90^\\circ \\).", opts: ["\\( 30^\\circ \\)", "\\( 60^\\circ \\)", "\\( 45^\\circ \\)", "No solution"], ans: 1 },
+            { q: "Solve \\( 2\\sin^2 \\theta + \\cos \\theta - 1 = 0 \\) for \\( 0^\\circ < \\theta < 90^\\circ \\).", opts: ["\\( 30^\\circ \\)", "\\( 60^\\circ \\)", "\\( 45^\\circ \\)", "No solution"], ans: 3 },
             { q: "Simplify \\( 1 - \\frac{\\sin^2 \\theta}{1+\\cos \\theta} \\).", opts: ["\\( \\sin \\theta \\)", "\\( \\cos \\theta \\)", "\\( -\\cos \\theta \\)", "\\( 1-\\cos \\theta \\)"], ans: 1 },
             { q: "If \\( \\sin \\theta + \\cos \\theta = 1.2 \\), find \\( \\sin \\theta \\cos \\theta \\).", opts: ["\\( 0.22 \\)", "\\( 0.44 \\)", "\\( 0.2 \\)", "\\( 0.11 \\)"], ans: 0 },
             { q: "Which quadrant(s) can \\( \\theta \\) be in if \\( \\sin \\theta \\tan \\theta < 0 \\)?", opts: ["II only", "III only", "II and III", "I and IV"], ans: 2 },
@@ -377,7 +377,7 @@ const DSE_Library = {
             { q: "If \\( y \\propto \\frac{1}{\\sqrt{x}} \\) and \\( y = 6 \\) when \\( x = 4 \\), find \\( y \\) when \\( x = 9 \\).", opts: ["\\( 4 \\)", "\\( 8 \\)", "\\( 9 \\)", "\\( 12 \\)"], ans: 0 },
             { q: "If \\( z \\) varies jointly as \\( x \\) and \\( y^2 \\), and \\( z = 12 \\) when \\( x=1, y=2 \\). Find the equation.", opts: ["\\( z = 3xy^2 \\)", "\\( z = 6xy^2 \\)", "\\( z = xy^2 \\)", "\\( z = 3x^2y \\)"], ans: 0 },
             { q: "The cost \\( C \\) of a book is partly constant and partly varies directly as the number of pages \\( N \\). If \\( C = 50 \\) when \\( N = 100 \\), and \\( C = 80 \\) when \\( N = 200 \\). Find the constant part.", opts: ["\\( 10 \\)", "\\( 20 \\)", "\\( 30 \\)", "\\( 40 \\)"], ans: 1 },
-            { q: "Using the information from the previous question, what is \\( C \\) when \\( N = 150 \\)?", opts: ["\\( 55 \\)", "\\( 60 \\)", "\\( 65 \\)", "\\( 70 \\)"], ans: 2 },
+            { q: "The cost \\( C \\) of a book is partly constant and partly varies directly as the number of pages \\( N \\). Given \\( C = 20 + 0.3N \\), find \\( C \\) when \\( N = 150 \\).", opts: ["\\( 55 \\)", "\\( 60 \\)", "\\( 65 \\)", "\\( 70 \\)"], ans: 2 },
             { q: "If \\( y \\propto x \\), when \\( x \\) is increased by 20%, what is the percentage change in \\( y \\)?", opts: ["Increases by 10%", "Increases by 20%", "Increases by 40%", "Remains unchanged"], ans: 1 },
             { q: "If \\( y \\propto x^2 \\), when \\( x \\) is increased by 10%, what is the percentage change in \\( y \\)?", opts: ["Increases by 10%", "Increases by 20%", "Increases by 21%", "Increases by 100%"], ans: 2 },
             { q: "If \\( y \\propto \\frac{1}{x} \\), when \\( x \\) is doubled, what happens to \\( y \\)?", opts: ["Doubled", "Halved", "Quartered", "Decreased by 2"], ans: 1 },
@@ -393,12 +393,12 @@ const DSE_Library = {
         hard: [
             // Chapter 4: Equations of Straight Lines
             { q: "Find the coordinates of the circumcenter of the triangle with vertices \\( (0,0) \\), \\( (4,0) \\), and \\( (0,6) \\).", opts: ["\\( (2,3) \\)", "\\( (3,2) \\)", "\\( (4,6) \\)", "\\( (2,2) \\)"], ans: 0 },
-            { q: "The straight line \\( L: x + 2y - k = 0 \\) passes through the intersection of \\( 2x - y = 0 \\) and \\( x + y = 3 \\). Find \\( k \\).", opts: ["\\( 2 \\)", "\\( 3 \\)", "\\( 4 \\)", "\\( 5 \\)"], ans: 2 },
+            { q: "The straight line \\( L: x + 2y - k = 0 \\) passes through the intersection of \\( 2x - y = 0 \\) and \\( x + y = 3 \\). Find \\( k \\).", opts: ["\\( 2 \\)", "\\( 3 \\)", "\\( 4 \\)", "\\( 5 \\)"], ans: 3 },
             { q: "Let \\( A=(-1, 3) \\) and \\( B=(3, 5) \\). Find the equation of the perpendicular bisector of \\( AB \\).", opts: ["\\( 2x + y - 6 = 0 \\)", "\\( 2x - y + 2 = 0 \\)", "\\( x + 2y - 9 = 0 \\)", "\\( -2x + y + 2 = 0 \\)"], ans: 0 },
             { q: "A line passes through \\( P(2,3) \\) and forms a triangle of minimum area with the positive coordinate axes. Find its equation.", opts: ["\\( 3x + 2y - 12 = 0 \\)", "\\( 2x + 3y - 13 = 0 \\)", "\\( x + y - 5 = 0 \\)", "\\( 3x + y - 9 = 0 \\)"], ans: 0 },
             { q: "If \\( L_1: ax + 2y + 1 = 0 \\) and \\( L_2: 3x - 4y + 5 = 0 \\) are perpendicular, find \\( a \\).", opts: ["\\( 8/3 \\)", "\\( -8/3 \\)", "\\( 3/8 \\)", "\\( -3/8 \\)"], ans: 0 },
             { q: "If \\( L_1: x + by - 3 = 0 \\) and \\( L_2: 2x - 6y + 1 = 0 \\) are parallel, find \\( b \\).", opts: ["\\( 3 \\)", "\\( -3 \\)", "\\( 1/3 \\)", "\\( -1/3 \\)"], ans: 1 },
-            { q: "Let \\( L \\) be a line with x-intercept \\( a \\) and y-intercept \\( b \\). If \\( a+b = 5 \\) and \\( L \\) passes through \\( (2, 2) \\), find the possible value of \\( a \\).", opts: ["\\( 1 \\text{ or } 4 \\)", "\\( 2 \\text{ or } 3 \\)", "\\( 5 \\text{ or } 0 \\)", "\\( -1 \\text{ or } 6 \\)"], ans: 0 },
+            { q: "Let \\( L \\) be a line with positive x-intercept \\( a \\) and y-intercept \\( b \\). If \\( a+b = 5 \\) and the triangle formed by \\( L \\) and the axes has area 2, find the possible values of \\( a \\).", opts: ["\\( 1 \\text{ or } 4 \\)", "\\( 2 \\text{ or } 3 \\)", "\\( 5 \\text{ or } 0 \\)", "\\( -1 \\text{ or } 6 \\)"], ans: 0 },
             { q: "Find the ratio in which the y-axis divides the line segment joining \\( (2, 5) \\) and \\( (-3, 1) \\).", opts: ["2:3", "3:2", "1:2", "2:1"], ans: 0 },
             { q: "Three points \\( (1, 1) \\), \\( (2, k) \\), and \\( (4, 7) \\) are collinear. Find \\( k \\).", opts: ["\\( 2 \\)", "\\( 3 \\)", "\\( 4 \\)", "\\( 5 \\)"], ans: 1 },
             { q: "Find the shortest distance from the origin to the straight line \\( 3x + 4y - 10 = 0 \\).", opts: ["\\( 1 \\)", "\\( 2 \\)", "\\( 5 \\)", "\\( 10 \\)"], ans: 1 },
@@ -435,23 +435,23 @@ const DSE_Library = {
 
             // Chapter 8: More about Equations
             { q: "A circle and a line intersect. Substituting the line into the circle gives \\( x^2 + (x-c)^2 = 8 \\). For what \\( c \\) is the line a tangent?", opts: ["\\( c = \\pm 4 \\)", "\\( c = \\pm 2 \\)", "\\( c = 8 \\)", "\\( c = 0 \\)"], ans: 0 },
-            { q: "Solve for \\( x \\): \\( \\frac{1}{x-2} - \\frac{1}{x+2} = \\frac{1}{3} \\).", opts: ["\\( x = \\pm 4 \\)", "\\( x = \\pm 2 \\)", "\\( x = 4 \\)", "\\( No real solution \\)"], ans: 0 },
+            { q: "Solve for \\( x \\): \\( \\frac{1}{x-2} - \\frac{1}{x+2} = \\frac{1}{3} \\).", opts: ["\\( x = \\pm 4 \\)", "\\( x = \\pm 2 \\)", "\\( x = 4 \\)", "No real solution"], ans: 0 },
             { q: "Solve the simultaneous equations: \\( x^2 + y^2 = 25 \\) and \\( x - y = 1 \\).", opts: ["\\( (4,3) \\text{ or } (-3,-4) \\)", "\\( (3,2) \\text{ or } (4,5) \\)", "\\( (5,4) \\text{ or } (-4,-5) \\)", "\\( (1,0) \\text{ or } (0,-1) \\)"], ans: 0 },
             { q: "If \\( a, b \\) are roots of \\( x^2 - 3x + 1 = 0 \\), form an equation with roots \\( a^2, b^2 \\).", opts: ["\\( x^2 - 9x + 1 = 0 \\)", "\\( x^2 - 7x + 1 = 0 \\)", "\\( x^2 - 7x - 1 = 0 \\)", "\\( x^2 + 7x + 1 = 0 \\)"], ans: 1 },
-            { q: "Solve \\( x + \\sqrt{x} - 6 = 0 \\).", opts: ["\\( x = 4 \\)", "\\( x = 9 \\)", "\\( x = 4 \\text{ or } 9 \\)", "\\( No real solution \\)"], ans: 0 },
+            { q: "Solve \\( x + \\sqrt{x} - 6 = 0 \\).", opts: ["\\( x = 4 \\)", "\\( x = 9 \\)", "\\( x = 4 \\text{ or } 9 \\)", "No real solution"], ans: 0 },
             { q: "Solve \\( x^3 = 1 \\) for real and complex roots.", opts: ["\\( 1 \\)", "\\( 1, \\frac{-1\\pm\\sqrt{3}i}{2} \\)", "\\( 1, \\pm i \\)", "\\( 1, -1 \\)"], ans: 1 },
             { q: "Find the intersection points of \\( y = 2^x \\) and \\( y = 4 \\).", opts: ["\\( (2, 4) \\)", "\\( (4, 2) \\)", "\\( (1, 4) \\)", "\\( (0, 4) \\)"], ans: 0 },
             { q: "Solve the equation \\( \\log(x+1) - \\log(x-1) = 1 \\).", opts: ["\\( x = 11/9 \\)", "\\( x = 9/11 \\)", "\\( x = 10 \\)", "\\( x = 2 \\)"], ans: 0 },
-            { q: "Solve \\( 2xy - x - y = 5 \\) and \\( x + y = 3 \\).", opts: ["\\( x=1,y=2 \\text{ or } x=2,y=1 \\)", "\\( x=4,y=-1 \\text{ or } x=-1,y=4 \\)", "\\( x=3,y=0 \\)", "\\( No solution \\)"], ans: 1 },
+            { q: "Solve \\( 2xy - x - y = -11 \\) and \\( x + y = 3 \\).", opts: ["\\( x=1,y=2 \\text{ or } x=2,y=1 \\)", "\\( x=4,y=-1 \\text{ or } x=-1,y=4 \\)", "\\( x=3,y=0 \\)", "No solution"], ans: 1 },
             { q: "Find \\( k \\) if the line \\( y = 2x + k \\) doesn't intersect the curve \\( y = x^2 \\).", opts: ["\\( k < -1 \\)", "\\( k > -1 \\)", "\\( k < 1 \\)", "\\( k > 1 \\)"], ans: 0 },
             { q: "Solve \\( 3^{x+2} + 3^x = 90 \\).", opts: ["\\( x = 2 \\)", "\\( x = 3 \\)", "\\( x = 4 \\)", "\\( x = 1 \\)"], ans: 0 },
-            { q: "A rectangular field has perimeter 60m and area 200m². Find its dimensions.", opts: ["\\( 10\\text{m} \\times 20\\text{m} \\)", "\\( 5\\text{m} \\times 40\\text{m} \\)", "\\( 15\\text{m} \\times 15\\text{m} \\)", "\\( No real dimensions \\)"], ans: 0 },
+            { q: "A rectangular field has perimeter 60m and area 200m². Find its dimensions.", opts: ["\\( 10\\text{m} \\times 20\\text{m} \\)", "\\( 5\\text{m} \\times 40\\text{m} \\)", "\\( 15\\text{m} \\times 15\\text{m} \\)", "No real dimensions"], ans: 0 },
 
             // Chapter 9: Variations
             { q: "If \\( y \\propto \\frac{x^2}{z} \\), and \\( x \\) increases by 20% while \\( z \\) decreases by 20%. What is the percentage change in \\( y \\)?", opts: ["Increases by 80%", "Increases by 44%", "Increases by 50%", "Remains unchanged"], ans: 0 },
             { q: "If \\( A \\) varies directly as \\( B \\) and inversely as the square root of \\( C \\). When \\( B=4, C=9 \\), \\( A=8 \\). Find \\( A \\) when \\( B=5, C=16 \\).", opts: ["\\( 5 \\)", "\\( 7.5 \\)", "\\( 10 \\)", "\\( 15 \\)"], ans: 1 },
             { q: "The income \\( I \\) of a cinema is partly constant and partly varies directly as the number of tickets sold \\( N \\). If \\( N=100, I=1500 \\); if \\( N=200, I=2500 \\). Find the equation.", opts: ["\\( I = 500 + 10N \\)", "\\( I = 1000 + 5N \\)", "\\( I = 500 + 5N \\)", "\\( I = 10N \\)"], ans: 0 },
-            { q: "In the previous question, how many tickets must be sold to have an income of $4000?", opts: ["\\( 350 \\)", "\\( 300 \\)", "\\( 250 \\)", "\\( 400 \\)"], ans: 0 },
+            { q: "The income \\( I \\) of a cinema is given by \\( I = 500 + 10N \\), where \\( N \\) is the number of tickets sold. How many tickets must be sold to have an income of $4000?", opts: ["\\( 350 \\)", "\\( 300 \\)", "\\( 250 \\)", "\\( 400 \\)"], ans: 0 },
             { q: "Given \\( y = k_1 x^2 + k_2 x \\). If \\( y = 14 \\) when \\( x = 1 \\) and \\( y = 40 \\) when \\( x = 2 \\). Find \\( y \\) when \\( x = 3 \\).", opts: ["\\( 78 \\)", "\\( 80 \\)", "\\( 72 \\)", "\\( 90 \\)"], ans: 0 },
             { q: "If \\( y \\propto x^n \\). When \\( x \\) is doubled, \\( y \\) is multiplied by 8. Find \\( n \\).", opts: ["\\( 2 \\)", "\\( 3 \\)", "\\( 4 \\)", "\\( 1/3 \\)"], ans: 1 },
             { q: "The volume \\( V \\) of a solid varies jointly as the square of its base radius \\( r \\) and its height \\( h \\). If \\( r \\) increases by 10% and \\( h \\) decreases by 10%, find the % change in \\( V \\).", opts: ["Increases by 8.9%", "Increases by 10%", "Decreases by 1%", "Decreases by 8.9%"], ans: 0 },
@@ -560,7 +560,6 @@ const DSE_Library = {
             // Trigonometry + Variations
             { q: "Given \\( y \\) varies directly as \\( \\sin \\theta \\). When \\( \\theta = 30^\\circ \\), \\( y = 5 \\). Find \\( y \\) when \\( \\theta = 90^\\circ \\).", opts: ["\\( 10 \\)", "\\( 5\\sqrt{3} \\)", "\\( 5 \\)", "\\( 10\\sqrt{3} \\)"], ans: 0 },
             // Polynomials + Straight lines
-            { q: "The graph of \\( y = ax^3 + bx^2 + cx + d \\) crosses the x-axis at \\( -1, 1, 2 \\) and the y-axis at \\( (0, 4) \\). Find the equation of the line passing through its vertex? (Too complex, alternative below)", opts: ["Skip", "Skip", "Skip", "Skip"], ans: 0 },
             { q: "The graph of \\( y = P(x) \\) passes through \\( (1, 0) \\) and \\( (2, 0) \\). If \\( P(x) \\) is a quadratic with y-intercept 4, find \\( P(3) \\).", opts: ["\\( 2 \\)", "\\( 4 \\)", "\\( 6 \\)", "\\( 8 \\)"], ans: 1 }, // P(x) = a(x-1)(x-2). P(0)=2a=4 -> a=2. P(3)=2(2)(1)=4
             // Logarithms + Variations
             { q: "If \\( \\log y \\) varies directly as \\( x \\). When \\( x = 2 \\), \\( y = 100 \\). Find \\( y \\) when \\( x = 3 \\).", opts: ["\\( 1000 \\)", "\\( 300 \\)", "\\( 150 \\)", "\\( 10000 \\)"], ans: 0 }, // log y = kx. log 100 = 2k -> 2=2k -> k=1. log y = 3 -> y=1000
@@ -571,7 +570,7 @@ const DSE_Library = {
             // Trigonometry + Equations
             { q: "Solve \\( \\tan^2 \\theta = 3 \\) for \\( 180^\\circ < \\theta < 270^\\circ \\).", opts: ["\\( 210^\\circ \\)", "\\( 240^\\circ \\)", "\\( 225^\\circ \\)", "\\( 250^\\circ \\)"], ans: 1 },
             // Fractional Equations + Complex Numbers
-            { q: "Solve for \\( z \\): \\( \\frac{z}{z-i} = 2i \\).", opts: ["\\( -2/5 + 1/5 i \\)", "\\( 4/5 + 2/5 i \\)", "\\( 4/5 - 2/5 i \\)", "\\( 2/5 - 4/5 i \\)"], ans: 2 }, // z = 2iz + 2. z(1-2i) = 2 -> z = 2/(1-2i) = 2(1+2i)/5 = 2/5 + 4/5 i. Wait, let's correct option to match: 2/5 + 4/5 i. Let's make ans: [2/5 + 4/5 i]
+            { q: "Solve for \\( z \\): \\( \\frac{z}{z-i} = 2i \\).", opts: ["\\( -2/5 + 1/5 i \\)", "\\( 4/5 + 2/5 i \\)", "\\( 2/5 + 4/5 i \\)", "\\( 2/5 - 4/5 i \\)"], ans: 2 }, // z = 2iz + 2 -> z(1-2i) = 2 -> z = 2(1+2i)/5 = 2/5 + 4/5 i
             { q: "If \\( \\frac{z}{z-i} = 2i \\), find the real part of \\( z \\).", opts: ["\\( 2/5 \\)", "\\( -2/5 \\)", "\\( 4/5 \\)", "\\( 1 \\)"], ans: 0 },
             // Polynomials + Simultaneous
             { q: "Let \\( f(x) = x^3 + ax + b \\). If \\( x-1 \\) is a factor and the remainder is -4 when divided by \\( x+1 \\), find \\( a \\).", opts: ["\\( 1 \\)", "\\( 2 \\)", "\\( -1 \\)", "\\( -2 \\)"], ans: 0 }, // f(1)=1+a+b=0 -> a+b=-1. f(-1)=-1-a+b=-4 -> -a+b=-3. Add: 2b=-4 -> b=-2. a-2=-1 -> a=1.
