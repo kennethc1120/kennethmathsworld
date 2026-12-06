@@ -74,7 +74,7 @@
 
     <!-- 倒數計時器 -->
     <div class="bg-black/30 backdrop-blur-md border border-cuhkGold/40 rounded-2xl p-6 mb-10 max-w-xl mx-auto shadow-2xl">
-      <p class="text-sm text-cuhkLightGold font-semibold mb-3 tracking-wider uppercase">距離「35 周年校慶開放日」還有</p>
+      <p class="text-sm text-cuhkLightGold font-semibold mb-3 tracking-wider uppercase">距離「35 周年校慶盆菜宴」還有</p>
       <div class="grid grid-cols-4 gap-2 sm:gap-4 text-center">
         <div class="bg-cuhkDarkPurple/80 p-3 rounded-lg border border-cuhkGold/30"><span id="days" class="block text-2xl sm:text-4xl font-bold text-cuhkGold">00</span><span class="text-xs text-gray-300">天</span></div>
         <div class="bg-cuhkDarkPurple/80 p-3 rounded-lg border border-cuhkGold/30"><span id="hours" class="block text-2xl sm:text-4xl font-bold text-cuhkGold">00</span><span class="text-xs text-gray-300">時</span></div>
@@ -489,7 +489,7 @@ function addToCalendar() {
       loadSouvenirs();
 
       // 倒數計時（2026年12月5日）
-      const targetDate = new Date('December 5, 2026 09:00:00').getTime();
+      const targetDate = new Date('February 19, 2027 19:00:00').getTime();
       setInterval(() => {
         const diff = targetDate - new Date().getTime();
         if (diff > 0) {
