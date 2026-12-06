@@ -32,35 +32,81 @@
             position: relative;
         }
 
-        /* ===== 星空與飄浮數學星塵背景 ===== */
+        /* ===== 夢幻星空、極光星雲、流星與飄浮數學星塵背景 ===== */
         #sky-layer {
             position: fixed;
             inset: 0;
             pointer-events: none;
             overflow: hidden;
             z-index: 0;
+            background:
+                radial-gradient(ellipse 65% 45% at 18% 18%, rgba(131, 56, 236, 0.30), transparent 70%),
+                radial-gradient(ellipse 55% 40% at 82% 24%, rgba(78, 204, 163, 0.18), transparent 70%),
+                radial-gradient(ellipse 60% 45% at 50% 82%, rgba(255, 107, 157, 0.18), transparent 72%);
+        }
+        .nebula {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(70px);
+            opacity: 0.35;
+            animation: nebulaFloat var(--dur) ease-in-out infinite alternate;
+        }
+        @keyframes nebulaFloat {
+            0%   { transform: translate(0, 0) scale(1); opacity: 0.25; }
+            100% { transform: translate(24px, -18px) scale(1.12); opacity: 0.45; }
         }
         .star {
             position: absolute;
             border-radius: 50%;
-            background: #fff;
-            animation: twinkle var(--dur) ease-in-out infinite;
-            opacity: 0.4;
+            background: var(--col, #fff);
+            box-shadow: 0 0 var(--glow, 6px) var(--col, #fff);
+            animation: twinkle var(--dur) ease-in-out var(--delay, 0s) infinite;
+            opacity: 0.3;
+        }
+        .sparkle-star {
+            position: absolute;
+            color: var(--col, #ffe699);
+            text-shadow: 0 0 10px var(--col, #ffd166), 0 0 20px rgba(255, 209, 102, 0.55);
+            user-select: none;
+            line-height: 1;
+            animation: sparkle var(--dur) ease-in-out var(--delay, 0s) infinite;
+        }
+        .shooting-star {
+            position: absolute;
+            width: 110px;
+            height: 2px;
+            background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 230, 153, 0.95) 80%, #fff);
+            border-radius: 999px;
+            filter: drop-shadow(0 0 6px #ffe699);
+            opacity: 0;
+            transform: rotate(24deg);
+            animation: shoot var(--dur) ease-in var(--delay) infinite;
         }
         .math-spark {
             position: absolute;
-            color: rgba(255, 209, 102, 0.16);
+            color: rgba(255, 224, 130, 0.20);
+            text-shadow: 0 0 12px rgba(255, 209, 102, 0.22);
             font-weight: 800;
             user-select: none;
-            animation: drift var(--dur) ease-in-out infinite;
+            animation: drift var(--dur) ease-in-out var(--delay, 0s) infinite;
         }
         @keyframes twinkle {
-            0%, 100% { opacity: 0.2; transform: scale(0.85); }
-            50% { opacity: 0.95; transform: scale(1.25); }
+            0%, 100% { opacity: 0.15; transform: scale(0.75); }
+            50% { opacity: 1; transform: scale(1.35); }
+        }
+        @keyframes sparkle {
+            0%, 100% { opacity: 0.18; transform: scale(0.7) rotate(0deg); }
+            50% { opacity: 1; transform: scale(1.3) rotate(18deg); }
+        }
+        @keyframes shoot {
+            0%   { opacity: 0; transform: translate(0, 0) rotate(24deg) scaleX(0.3); }
+            5%   { opacity: 1; }
+            18%  { opacity: 0; transform: translate(280px, 125px) rotate(24deg) scaleX(1.1); }
+            100% { opacity: 0; transform: translate(280px, 125px) rotate(24deg); }
         }
         @keyframes drift {
             0%, 100% { transform: translateY(0) rotate(0deg); }
-            50% { transform: translateY(-18px) rotate(8deg); }
+            50% { transform: translateY(-20px) rotate(8deg); }
         }
 
         /* ===== 主內容容器 ===== */
@@ -698,26 +744,81 @@ let searchQuery = "";
 
 function initSky() {
     const sky = document.getElementById("sky-layer");
-    for (let i = 0; i < 42; i++) {
+
+    // 1. 夢幻呼吸星雲光暈
+    const nebulas = [
+        { w: 380, h: 380, left: "-6%", top: "6%",  bg: "rgba(131, 56, 236, 0.55)", dur: "11s" },
+        { w: 340, h: 340, left: "72%", top: "14%", bg: "rgba(78, 204, 163, 0.38)", dur: "13s" },
+        { w: 360, h: 360, left: "34%", top: "68%", bg: "rgba(255, 107, 157, 0.35)", dur: "15s" }
+    ];
+    nebulas.forEach(n => {
+        const el = document.createElement("div");
+        el.className = "nebula";
+        el.style.width = n.w + "px";
+        el.style.height = n.h + "px";
+        el.style.left = n.left;
+        el.style.top = n.top;
+        el.style.background = n.bg;
+        el.style.setProperty("--dur", n.dur);
+        sky.appendChild(el);
+    });
+
+    // 2. 120 顆多色閃爍星點
+    const starColors = ["#ffffff", "#ffffff", "#ffe699", "#b8e6ff", "#f7c8ff"];
+    for (let i = 0; i < 120; i++) {
         const s = document.createElement("div");
         s.className = "star";
-        const size = (1.5 + Math.random() * 2.5).toFixed(1);
+        const size = (1.2 + Math.random() * 2.8).toFixed(1);
+        const col = starColors[Math.floor(Math.random() * starColors.length)];
         s.style.width = size + "px";
         s.style.height = size + "px";
         s.style.left = (Math.random() * 100) + "%";
         s.style.top = (Math.random() * 100) + "%";
-        s.style.setProperty("--dur", (2.5 + Math.random() * 4).toFixed(1) + "s");
+        s.style.setProperty("--col", col);
+        s.style.setProperty("--glow", (4 + Math.random() * 7).toFixed(0) + "px");
+        s.style.setProperty("--dur", (2.0 + Math.random() * 4.2).toFixed(1) + "s");
+        s.style.setProperty("--delay", (-Math.random() * 5).toFixed(1) + "s");
         sky.appendChild(s);
     }
-    const symbols = ["π", "∑", "√", "∞", "Δ", "θ", "∫", "log", "f(x)"];
-    for (let i = 0; i < 14; i++) {
+
+    // 3. 24 顆迪士尼感四角星芒 (✦ / ✧)
+    const sparkleGlyphs = ["✦", "✧", "✦"];
+    const sparkleColors = ["#ffe699", "#ffd166", "#a8f0ff", "#ffd1f0"];
+    for (let i = 0; i < 24; i++) {
+        const sp = document.createElement("div");
+        sp.className = "sparkle-star";
+        sp.textContent = sparkleGlyphs[i % sparkleGlyphs.length];
+        sp.style.fontSize = (10 + Math.random() * 14).toFixed(0) + "px";
+        sp.style.left = (2 + Math.random() * 96) + "%";
+        sp.style.top = (2 + Math.random() * 94) + "%";
+        sp.style.setProperty("--col", sparkleColors[i % sparkleColors.length]);
+        sp.style.setProperty("--dur", (2.8 + Math.random() * 3.8).toFixed(1) + "s");
+        sp.style.setProperty("--delay", (-Math.random() * 5).toFixed(1) + "s");
+        sky.appendChild(sp);
+    }
+
+    // 4. 4 條偶爾劃過的夢幻流星
+    for (let i = 0; i < 4; i++) {
+        const st = document.createElement("div");
+        st.className = "shooting-star";
+        st.style.left = (5 + Math.random() * 65) + "%";
+        st.style.top = (4 + Math.random() * 42) + "%";
+        st.style.setProperty("--dur", (7 + Math.random() * 6).toFixed(1) + "s");
+        st.style.setProperty("--delay", (i * 2.8 + Math.random() * 2).toFixed(1) + "s");
+        sky.appendChild(st);
+    }
+
+    // 5. 20 個發光飄浮數學星塵
+    const symbols = ["π", "∑", "√", "∞", "Δ", "θ", "∫", "log", "f(x)", "sin"];
+    for (let i = 0; i < 20; i++) {
         const m = document.createElement("div");
         m.className = "math-spark";
         m.textContent = symbols[i % symbols.length];
-        m.style.fontSize = (18 + Math.random() * 22).toFixed(0) + "px";
-        m.style.left = (4 + Math.random() * 90) + "%";
-        m.style.top = (6 + Math.random() * 88) + "%";
+        m.style.fontSize = (16 + Math.random() * 22).toFixed(0) + "px";
+        m.style.left = (3 + Math.random() * 92) + "%";
+        m.style.top = (5 + Math.random() * 90) + "%";
         m.style.setProperty("--dur", (4 + Math.random() * 5).toFixed(1) + "s");
+        m.style.setProperty("--delay", (-Math.random() * 4).toFixed(1) + "s");
         sky.appendChild(m);
     }
 }
