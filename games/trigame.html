@@ -227,7 +227,7 @@
 </div>
 
 <script>
-    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbx-89FN4ZOHRo-kqVhGBQ2V_rWRtrZtqcFUU7VkVSUjseyEpqj7vO2YILNRDtEknrnU/exec";
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzDiXqmd5X34HNICf_ytkyZSlOX9IyuIpbBPpjBN-FO5ii9bKNPUtvn9X4LoWg6re4I/exec";
 
     let score = 0;
     let combo = 0;
@@ -288,7 +288,7 @@
     async function loadLeaderboard() {
         leaderboardList.innerHTML = '<div style="text-align:center; color:#ccc;">📡 正在連線雲端榜單...</div>';
         try {
-            const response = await fetch(SCRIPT_URL);
+            const response = await fetch(`${SCRIPT_URL}?topic=trigame`);
             const board = await response.json();
             updateLeaderboardUI(board);
         } catch (e) {
@@ -306,7 +306,7 @@
             await fetch(SCRIPT_URL, {
                 method: 'POST',
                 headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                body: JSON.stringify({ name: name, score: finalScore })
+                body: JSON.stringify({ topic: "trigame", name: name, score: finalScore })
             });
             pendingUpload = null;
             setTimeout(async () => {

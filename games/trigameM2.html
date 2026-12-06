@@ -242,7 +242,7 @@
     window.addEventListener('resize', resizeGame);
     resizeGame();
 
-    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzMqhh9aH9fEYMfoIEmZrbxtUnIivdKemFya1XAX3abZJbD6ZSCcIp1Ci10MOlIJhc7og/exec";
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzDiXqmd5X34HNICf_ytkyZSlOX9IyuIpbBPpjBN-FO5ii9bKNPUtvn9X4LoWg6re4I/exec";
 
     let score = 0;
     let combo = 0;
@@ -299,7 +299,7 @@
     async function loadLeaderboard() {
         leaderboardList.innerHTML = '<div style="text-align:center; color:#ccc;">📡 正在連線雲端榜單...</div>';
         try {
-            const response = await fetch(SCRIPT_URL);
+            const response = await fetch(`${SCRIPT_URL}?topic=trigameM2`);
             const board = await response.json();
             updateLeaderboardUI(board);
         } catch (e) {
@@ -317,7 +317,7 @@
             await fetch(SCRIPT_URL, {
                 method: 'POST',
                 headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                body: JSON.stringify({ name: name, score: finalScore })
+                body: JSON.stringify({ topic: "trigameM2", name: name, score: finalScore })
             });
             pendingUpload = null;
             setTimeout(async () => {

@@ -167,9 +167,8 @@
 // ==========================================================
 // 設定
 // ==========================================================
-const GAS_URL = "https://script.google.com/macros/s/AKfycbxz-lYcExIyf8NomxvYRqAoYehNyKHh_xVvINJRk6hiOFz3Z4dl_HZgxcuV4abjh6LvpQ/exec";
-// 3D 試玩版預設「不上傳」成績，避免試玩分數混入正式龍虎榜。確認後改為 true 即可上傳。
-const UPLOAD_SCORE = false;
+const GAS_URL = "https://script.google.com/macros/s/AKfycbzDiXqmd5X34HNICf_ytkyZSlOX9IyuIpbBPpjBN-FO5ii9bKNPUtvn9X4LoWg6re4I/exec";
+const UPLOAD_SCORE = true;
 
 function $(id) { return document.getElementById(id); }
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
@@ -950,7 +949,7 @@ function getMathExplanation(qObj) {
 // 排行榜 (只讀；以 textContent 防 XSS)
 // ==========================================================
 function fetchLeaderboard() {
-    fetch(GAS_URL)
+    fetch(`${GAS_URL}?topic=ffs4_3d`)
         .then(r => r.json())
         .then(data => {
             const list = $('leaderboard-list');
@@ -961,10 +960,12 @@ function fetchLeaderboard() {
             data.forEach(row => {
                 const li = document.createElement('li');
                 li.style.marginBottom = "5px";
-                li.appendChild(document.createTextNode(`${row[0]} - `));
+                const nm = Array.isArray(row) ? row[0] : row.name;
+                const sc = Array.isArray(row) ? row[1] : row.score;
+                li.appendChild(document.createTextNode(`${nm} - `));
                 const sp = document.createElement('span');
                 sp.style.color = "var(--accent)"; sp.style.fontWeight = "bold";
-                sp.textContent = `${row[1]} 分`;
+                sp.textContent = `${sc} 分`;
                 li.appendChild(sp);
                 list.appendChild(li);
             });
@@ -979,7 +980,11 @@ window.addEventListener('load', fetchLeaderboard);
 
 function submitScore(finalLevel) {
     if (!UPLOAD_SCORE) { console.log("試玩版：不上傳成績", playerName, score, finalLevel); return; }
-    fetch(GAS_URL, { method: "POST", mode: "no-cors", body: JSON.stringify({ name: playerName, score: score, level: finalLevel }) })
+    fetch(GAS_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ topic: "ffs4_3d", name: playerName, score: score, grade: `Lv.${player.lv}`, mode: `Stage ${finalLevel}` })
+    })
         .then(() => console.log("成績已送出"))
         .catch(() => console.warn("上傳失敗"));
 }

@@ -407,8 +407,11 @@
 
         <section class="panel" style="margin-top:16px;">
             <div class="sec-title">
-                <span id="lb-title">👑 單科擂台榜（本機紀錄）</span>
-                <button class="sub-btn" type="button" onclick="clearLocalStats()" style="font-size:12px;">重置本機統計</button>
+                <span id="lb-title">👑 單科擂台榜</span>
+                <div style="display:flex;gap:8px;align-items:center;">
+                    <button class="sub-btn" type="button" onclick="renderLobbyLB()" style="font-size:12px;">🔄 刷新榜單</button>
+                    <button class="sub-btn" type="button" onclick="clearLocalStats()" style="font-size:12px;">重置本機統計</button>
+                </div>
             </div>
             <div id="lobby-lb"></div>
         </section>
@@ -460,7 +463,8 @@
                 <div class="hud-box"><div class="hud-label">最高連勝</div><div class="hud-val pink" id="res-streak">0</div></div>
                 <div class="hud-box"><div class="hud-label">總耗時</div><div class="hud-val" id="res-time">0s</div></div>
             </div>
-            <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:14px;">
+            <div id="upload-status" style="margin-top:10px;font-size:13.5px;font-weight:700;color:var(--sky);"></div>
+            <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:12px;">
                 <button class="primary-btn" style="flex:1;min-width:170px;" onclick="startMatch()">🔥 再挑戰一次</button>
                 <button class="sub-btn" style="padding:12px 18px;" onclick="copyResultCard()">📋 複製戰績炫耀</button>
                 <button class="sub-btn" style="padding:12px 18px;" onclick="backToLobby()">🏠 返回選題大廳</button>
@@ -479,6 +483,9 @@
 // =========================================================================
 // 狀態與儲存設定
 // =========================================================================
+// 🌟 部署完 mc/gas_leaderboard.gs 後，把產生的 Google Apps Script /exec 網址貼在這裡：
+const MC_GAS_URL = "https://script.google.com/macros/s/AKfycbzDiXqmd5X34HNICf_ytkyZSlOX9IyuIpbBPpjBN-FO5ii9bKNPUtvn9X4LoWg6re4I/exec";
+
 const STATS_KEY = "mathsland_dse_mc_stats_v1";
 const LB_KEY    = "mathsland_dse_mc_lb_v1";
 
@@ -615,24 +622,22 @@ function renderTopics() {
     $("weakest-tip").textContent = weakest ? `📉 目前最需特訓：${weakest.name}（${weakest.pct}%）` : "";
 }
 
-function renderLobbyLB() {
-    const lb = loadLB();
-    const key = selectedTopic;
-    const topicName = key === "all" ? "全課題綜合" : DSE_MC_TOPICS[key].name;
-    $("lb-title").textContent = `👑 ${topicName} — 單科擂台 Top 5`;
-    const rows = lb[key] || [];
-    const box = $("lobby-lb");
+let lbFetchSeq = 0;
+function renderLBRows(box, rows, emptyMsg) {
     box.innerHTML = "";
-    if (rows.length === 0) {
-        box.innerHTML = `<div style="color:var(--muted);font-size:13.5px;text-align:center;padding:10px;">暫時未有擂台霸主，快來搶下第一名！</div>`;
+    if (!Array.isArray(rows) || rows.length === 0) {
+        const empty = document.createElement("div");
+        empty.style.cssText = "color:var(--muted);font-size:13.5px;text-align:center;padding:10px;";
+        empty.textContent = emptyMsg;
+        box.appendChild(empty);
         return;
     }
-    rows.slice(0, 5).forEach((r, idx) => {
+    rows.slice(0, 10).forEach((r, idx) => {
         const div = document.createElement("div");
         div.className = "lb-row";
-        const crown = idx === 0 ? "👑" : `#${idx + 1}`;
+        const crown = idx === 0 ? "👑" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `#${idx + 1}`;
         const left = document.createElement("span");
-        left.textContent = `${crown} ${r.name}${r.cls ? ` (${r.cls})` : ""} · ${r.grade}`;
+        left.textContent = `${crown} ${r.name}${r.cls ? ` (${r.cls})` : ""}${r.grade ? ` · ${r.grade}` : ""}`;
         const right = document.createElement("span");
         right.style.color = "var(--gold)";
         right.style.fontWeight = "900";
@@ -640,6 +645,62 @@ function renderLobbyLB() {
         div.append(left, right);
         box.appendChild(div);
     });
+}
+
+async function renderLobbyLB() {
+    const key = selectedTopic;
+    const topicName = key === "all" ? "全課題綜合" : DSE_MC_TOPICS[key].name;
+    const box = $("lobby-lb");
+    const isCloud = Boolean(MC_GAS_URL && MC_GAS_URL.startsWith("http"));
+
+    $("lb-title").textContent = `👑 ${topicName} — 單科擂台 Top 10（${isCloud ? "☁️ 雲端榜" : "本機紀錄"}）`;
+
+    if (!isCloud) {
+        const lb = loadLB();
+        renderLBRows(box, lb[key] || [], "暫時未有本機紀錄，快來搶下第一名！（填入 MC_GAS_URL 即啟用全班雲端榜）");
+        return;
+    }
+
+    const seq = ++lbFetchSeq;
+    box.innerHTML = `<div style="color:var(--muted);font-size:13.5px;text-align:center;padding:12px;">📡 正在讀取「${topicName}」雲端榜單...</div>`;
+    try {
+        const res = await fetch(`${MC_GAS_URL}?topic=${encodeURIComponent(key)}`);
+        const data = await res.json();
+        if (seq !== lbFetchSeq) return; // 避免快速切換課題時舊請求蓋過新畫面
+        renderLBRows(box, data, "這個課題暫時未有人登榜，快來成為首位擂台霸主！");
+    } catch {
+        if (seq !== lbFetchSeq) return;
+        const lb = loadLB();
+        renderLBRows(box, lb[key] || [], "⚠️ 無法連接雲端排行榜，目前顯示本機紀錄。");
+    }
+}
+
+let lastUploadPayload = null;
+async function uploadCloudScore(payload) {
+    const statusEl = $("upload-status");
+    if (!MC_GAS_URL || !MC_GAS_URL.startsWith("http")) {
+        statusEl.textContent = "💾 成績已儲存至本機（貼上 MC_GAS_URL 即可開啟全班雲端單科榜）";
+        return;
+    }
+    lastUploadPayload = payload;
+    statusEl.style.color = "var(--sky)";
+    statusEl.textContent = "☁️ 正在上傳成績至雲端單科榜...";
+    try {
+        await fetch(MC_GAS_URL, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify(payload)
+        });
+        lastUploadPayload = null;
+        statusEl.style.color = "var(--mint)";
+        statusEl.textContent = "✅ 成績已成功同步至 Google Sheet 單科雲端榜！";
+    } catch {
+        statusEl.style.color = "var(--red)";
+        statusEl.innerHTML = `⚠️ 雲端上傳失敗 <button class="sub-btn" style="margin-left:8px;padding:4px 10px;" onclick="retryUpload()">重試上傳</button>`;
+    }
+}
+function retryUpload() {
+    if (lastUploadPayload) uploadCloudScore(lastUploadPayload);
 }
 
 function clearLocalStats() {
@@ -937,13 +998,24 @@ function finishMatch() {
     $("res-streak").textContent = maxCombo;
     $("res-time").textContent = `${totalSec}s`;
 
-    // 寫入單科本地排行榜
+    // 寫入單科本地排行榜 + 自動同步雲端 Google Sheet 單科分頁
     const lb = loadLB();
     if (!lb[selectedTopic]) lb[selectedTopic] = [];
     lb[selectedTopic].push({ name, cls, score, acc: accPct, grade: rank.grade, date: Date.now() });
     lb[selectedTopic].sort((a, b) => b.score - a.score);
     lb[selectedTopic] = lb[selectedTopic].slice(0, 10);
     saveLB(lb);
+
+    uploadCloudScore({
+        topic: selectedTopic,
+        name,
+        cls,
+        score,
+        acc: accPct,
+        grade: rank.grade,
+        mode: selectedMode,
+        seed: activeSeed
+    });
 
     lastSummaryText = `🏆 [${cls ? cls + " " : ""}${name}] 在 Kenneth Mathsland《${topicName}》拿到 ${rank.grade}（${score} 分｜答對 ${correctCount}/${totalAnswered}｜${totalSec}秒）！${activeSeed ? ` 挑戰碼：${activeSeed}` : ""}`;
 
