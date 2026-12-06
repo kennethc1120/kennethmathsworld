@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Kenneth Mathsland 🏰 數學主題樂園</title>
+    <style>
+        :root {
+            --bg-top: #0b1026;
+            --bg-mid: #161d42;
+            --bg-bot: #1f1745;
+            --card-bg: rgba(20, 28, 58, 0.84);
+            --card-border: rgba(255, 209, 102, 0.28);
+            --gold: #ffd166;
+            --gold-bright: #ffe699;
+            --mint: #4ecca3;
+            --pink: #ff6b9d;
+            --sky: #56ccf2;
+            --text: #f4f7ff;
+            --muted: #b3bedb;
+        }
+
+        * { box-sizing: border-box; }
+        html, body { margin: 0; padding: 0; }
+        body {
+            min-height: 100dvh;
+            color: var(--text);
+            font-family: "Segoe UI", "Microsoft JhengHei", "PingFang HK", sans-serif;
+            background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-mid) 50%, var(--bg-bot) 100%);
+            background-attachment: fixed;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* ===== 星空與飄浮數學星塵背景 ===== */
+        #sky-layer {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            overflow: hidden;
+            z-index: 0;
+        }
+        .star {
+            position: absolute;
+            border-radius: 50%;
+            background: #fff;
+            animation: twinkle var(--dur) ease-in-out infinite;
+            opacity: 0.4;
+        }
+        .math-spark {
+            position: absolute;
+            color: rgba(255, 209, 102, 0.16);
+            font-weight: 800;
+            user-select: none;
+            animation: drift var(--dur) ease-in-out infinite;
+        }
+        @keyframes twinkle {
+            0%, 100% { opacity: 0.2; transform: scale(0.85); }
+            50% { opacity: 0.95; transform: scale(1.25); }
+        }
+        @keyframes drift {
+            0%, 100% { transform: translateY(0) rotate(0deg); }
+            50% { transform: translateY(-18px) rotate(8deg); }
+        }
+
+        /* ===== 主內容容器 ===== */
+        .page {
+            position: relative;
+            z-index: 1;
+            max-width: 1180px;
+            margin: 0 auto;
+            padding: 18px 18px calc(48px + env(safe-area-inset-bottom));
+        }
+
+        /* ===== 頂部樂園通行證 Bar ===== */
+        .top-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 10px 16px;
+            border-radius: 16px;
+            background: rgba(12, 18, 42, 0.72);
+            border: 1px solid rgba(255, 209, 102, 0.25);
+            backdrop-filter: blur(10px);
+            margin-bottom: 18px;
+        }
+        .brand-mini {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 800;
+            letter-spacing: 0.5px;
+            color: var(--gold);
+            font-size: 16px;
+        }
+        .pass-box {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            font-size: 14px;
+            color: var(--muted);
+        }
+        .pass-box input {
+            background: rgba(15, 32, 70, 0.9);
+            border: 1px solid rgba(78, 204, 163, 0.5);
+            color: #fff;
+            border-radius: 999px;
+            padding: 6px 14px;
+            font-size: 14px;
+            width: 150px;
+            outline: none;
+        }
+        .pass-box input:focus { border-color: var(--gold); box-shadow: 0 0 10px rgba(255, 209, 102, 0.35); }
+        .pass-btn {
+            background: linear-gradient(135deg, var(--gold), #ff9f43);
+            color: #1a1230;
+            border: none;
+            border-radius: 999px;
+            padding: 6px 14px;
+            font-size: 13px;
+            font-weight: 800;
+            cursor: pointer;
+        }
+
+        /* ===== 樂園城堡 Hero 橫幅 ===== */
+        .hero {
+            position: relative;
+            border-radius: 26px;
+            padding: 36px 24px 32px;
+            text-align: center;
+            overflow: hidden;
+            background: radial-gradient(circle at 50% 0%, rgba(124, 77, 255, 0.42), rgba(22, 33, 62, 0.92) 68%);
+            border: 1.5px solid rgba(255, 209, 102, 0.4);
+            box-shadow: 0 16px 45px rgba(0, 0, 0, 0.45), inset 0 0 60px rgba(255, 209, 102, 0.08);
+            margin-bottom: 24px;
+        }
+        .castle-bg {
+            position: absolute;
+            left: 50%;
+            bottom: -6px;
+            transform: translateX(-50%);
+            width: min(560px, 95%);
+            opacity: 0.22;
+            pointer-events: none;
+        }
+        .hero-badge {
+            display: inline-block;
+            padding: 5px 14px;
+            border-radius: 999px;
+            background: rgba(255, 209, 102, 0.16);
+            border: 1px solid rgba(255, 209, 102, 0.5);
+            color: var(--gold-bright);
+            font-size: 13px;
+            font-weight: 700;
+            letter-spacing: 1px;
+            margin-bottom: 10px;
+        }
+        .hero h1 {
+            margin: 0;
+            font-size: clamp(30px, 6vw, 52px);
+            font-weight: 900;
+            letter-spacing: 1px;
+            background: linear-gradient(90deg, #fff5cc 0%, #ffd166 45%, #4ecca3 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            text-shadow: 0 4px 25px rgba(255, 209, 102, 0.18);
+        }
+        .hero p {
+            margin: 10px auto 18px;
+            max-width: 640px;
+            color: #dce4ff;
+            font-size: 15px;
+            line-height: 1.65;
+        }
+        .hero-stats {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            position: relative;
+            z-index: 2;
+        }
+        .stat-pill {
+            background: rgba(11, 16, 38, 0.65);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            border-radius: 999px;
+            padding: 6px 14px;
+            font-size: 13px;
+            color: var(--gold-bright);
+            font-weight: 700;
+        }
+
+        /* ===== 園區導覽與篩選列 ===== */
+        .controls-panel {
+            background: rgba(16, 23, 50, 0.78);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 20px;
+            padding: 16px;
+            margin-bottom: 24px;
+            backdrop-filter: blur(8px);
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .tabs-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .tab-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .tab-btn {
+            background: rgba(255, 255, 255, 0.06);
+            color: var(--text);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 12px;
+            padding: 9px 16px;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .tab-btn:hover { border-color: var(--gold); color: var(--gold); }
+        .tab-btn.active {
+            background: linear-gradient(135deg, var(--gold), #ff9f43);
+            color: #1a1230;
+            border-color: transparent;
+            box-shadow: 0 4px 16px rgba(255, 209, 102, 0.35);
+        }
+
+        .search-input {
+            background: rgba(10, 16, 36, 0.85);
+            border: 1px solid rgba(78, 204, 163, 0.45);
+            color: #fff;
+            border-radius: 12px;
+            padding: 9px 14px;
+            font-size: 14px;
+            min-width: 220px;
+            outline: none;
+        }
+        .search-input:focus { border-color: var(--gold); }
+
+        .grade-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            color: var(--muted);
+        }
+        .grade-chip {
+            background: rgba(78, 204, 163, 0.08);
+            color: #cfece2;
+            border: 1px solid rgba(78, 204, 163, 0.28);
+            border-radius: 999px;
+            padding: 5px 12px;
+            font-size: 13px;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .grade-chip:hover { border-color: var(--mint); }
+        .grade-chip.active {
+            background: var(--mint);
+            color: #0d1b2a;
+            font-weight: 800;
+            border-color: var(--mint);
+        }
+
+        /* ===== 園區區塊 ===== */
+        .land-section { margin-bottom: 34px; }
+        .land-header {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 14px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid rgba(255, 209, 102, 0.22);
+        }
+        .land-title {
+            margin: 0;
+            font-size: 22px;
+            font-weight: 900;
+            color: var(--gold-bright);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .land-sub {
+            font-size: 13px;
+            color: var(--muted);
+        }
+
+        /* ===== 卡片網格 ===== */
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 18px;
+        }
+        .card {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            background: var(--card-bg);
+            border: 1.5px solid var(--card-border);
+            border-radius: 20px;
+            overflow: hidden;
+            text-decoration: none;
+            color: inherit;
+            transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+            box-shadow: 0 10px 26px rgba(0, 0, 0, 0.32);
+        }
+        .card:hover {
+            transform: translateY(-6px);
+            border-color: var(--gold);
+            box-shadow: 0 16px 34px rgba(0, 0, 0, 0.45), 0 0 22px rgba(255, 209, 102, 0.22);
+        }
+        .card.coming {
+            opacity: 0.78;
+            border-style: dashed;
+            border-color: rgba(179, 190, 219, 0.35);
+            cursor: pointer;
+        }
+        .card.coming:hover { transform: translateY(-3px); border-color: var(--sky); }
+
+        .card-cover {
+            position: relative;
+            height: 152px;
+            background: linear-gradient(135deg, #1b2852, #2b1d54);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+        .card-cover img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform 0.35s ease;
+        }
+        .card:hover .card-cover img { transform: scale(1.06); }
+        .card-cover.contain img { object-fit: contain; padding: 14px; }
+        .card-cover .cover-icon {
+            font-size: 54px;
+            filter: drop-shadow(0 6px 14px rgba(0,0,0,0.5));
+        }
+
+        .badge {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 800;
+            letter-spacing: 0.4px;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4);
+        }
+        .badge-hot { background: linear-gradient(135deg, #ff5e7e, #ff9f43); color: #fff; }
+        .badge-new { background: linear-gradient(135deg, #4ecca3, #2ecc71); color: #0b1a16; }
+        .badge-m2  { background: linear-gradient(135deg, #8338ec, #56ccf2); color: #fff; }
+        .badge-soon { background: rgba(15, 23, 42, 0.85); color: #ffd166; border: 1px solid rgba(255, 209, 102, 0.5); }
+
+        .card-body {
+            padding: 15px 16px 16px;
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+        }
+        .card-title {
+            margin: 0 0 6px;
+            font-size: 18px;
+            font-weight: 800;
+            color: #fff;
+        }
+        .card-desc {
+            margin: 0 0 12px;
+            font-size: 13.5px;
+            line-height: 1.55;
+            color: var(--muted);
+            flex: 1;
+        }
+        .card-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-bottom: 12px;
+        }
+        .tag {
+            font-size: 11.5px;
+            padding: 3px 9px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.08);
+            color: #d8e4ff;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .card-cta {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 14px;
+            font-weight: 800;
+            color: var(--mint);
+            padding-top: 8px;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .card.coming .card-cta { color: var(--gold); }
+
+        .empty-state {
+            text-align: center;
+            padding: 46px 20px;
+            color: var(--muted);
+            background: rgba(16, 23, 50, 0.6);
+            border-radius: 18px;
+            border: 1px dashed rgba(255, 255, 255, 0.2);
+        }
+
+        footer {
+            text-align: center;
+            color: rgba(179, 190, 219, 0.72);
+            font-size: 13px;
+            margin-top: 26px;
+            padding-top: 18px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        /* ===== 彈出提示（籌備中園區） ===== */
+        #toast {
+            position: fixed;
+            bottom: 26px;
+            left: 50%;
+            transform: translateX(-50%) translateY(20px);
+            background: #16213e;
+            color: #ffe699;
+            border: 1.5px solid var(--gold);
+            padding: 12px 20px;
+            border-radius: 12px;
+            font-size: 14px;
+            font-weight: 700;
+            box-shadow: 0 10px 28px rgba(0,0,0,0.5);
+            opacity: 0;
+            pointer-events: none;
+            transition: 0.25s;
+            z-index: 999;
+            max-width: 90%;
+            text-align: center;
+        }
+        #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+        @media (max-width: 600px) {
+            .hero { padding: 28px 16px 24px; }
+            .search-input { width: 100%; }
+            .top-bar { justify-content: center; text-align: center; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="sky-layer" aria-hidden="true"></div>
+
+<div class="page">
+    <!-- 頂部通行證列 -->
+    <header class="top-bar">
+        <div class="brand-mini">🎡 Kenneth Mathsland</div>
+        <div class="pass-box">
+            <span id="welcome-msg">🎟️ 領取樂園通行證：</span>
+            <input type="text" id="visitor-name" placeholder="輸入姓名 / 班別..." maxlength="16">
+            <button class="pass-btn" onclick="saveVisitor()">儲存</button>
+        </div>
+    </header>
+
+    <!-- 奇幻城堡橫幅 -->
+    <section class="hero">
+        <!-- 夢幻數學城堡剪影 SVG -->
+        <svg class="castle-bg" viewBox="0 0 600 220" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M40 220V145H70V110L85 80L100 110V145H135V120H160V75L180 35L200 75V120H235V90H265V45L300 5L335 45V90H365V120H400V75L420 35L440 75V120H465V145H500V110L515 80L530 110V145H560V220H40Z" fill="url(#castleGrad)"/>
+            <path d="M270 220V165C270 148 283 135 300 135C317 135 330 148 330 165V220H270Z" fill="#0b1026"/>
+            <defs>
+                <linearGradient id="castleGrad" x1="300" y1="5" x2="300" y2="220" gradientUnits="userSpaceOnUse">
+                    <stop stop-color="#ffd166"/>
+                    <stop offset="1" stop-color="#7c4dff"/>
+                </linearGradient>
+            </defs>
+        </svg>
+
+        <div class="hero-badge">✨ WELCOME TO THE MATH THEME PARK ✨</div>
+        <h1>Kenneth Mathsland</h1>
+        <p>歡迎踏入數學奇幻樂園！在這裡，你可以闖關打怪練 RPG、跟著節奏化簡三角函數、操控陽電子炮射擊函數圖像，未來還會有各級精讀筆記與 DSE MC 分類試煉場陸續開幕！</p>
+        <div class="hero-stats" id="hero-stats"></div>
+    </section>
+
+    <!-- 園區導覽與年級篩選 -->
+    <section class="controls-panel" aria-label="園區導覽與篩選">
+        <div class="tabs-row">
+            <div class="tab-group" id="category-tabs">
+                <button class="tab-btn active" data-cat="all">🏰 全部園區</button>
+                <button class="tab-btn" data-cat="game">🎮 遊戲樂園</button>
+                <button class="tab-btn" data-cat="notes">📖 魔法筆記館</button>
+                <button class="tab-btn" data-cat="mc">🎯 DSE MC 分類場</button>
+            </div>
+            <input type="search" id="search-input" class="search-input" placeholder="🔍 搜尋遊戲、課題或年級...">
+        </div>
+        <div class="grade-row" id="grade-chips">
+            <span>適用年級：</span>
+            <button class="grade-chip active" data-grade="all">全部</button>
+            <button class="grade-chip" data-grade="Junior">中一至中三</button>
+            <button class="grade-chip" data-grade="S4">中四 S.4</button>
+            <button class="grade-chip" data-grade="S5">中五 S.5</button>
+            <button class="grade-chip" data-grade="DSE">DSE 必修</button>
+            <button class="grade-chip" data-grade="M2">M2 延伸</button>
+        </div>
+    </section>
+
+    <!-- 動態渲染各園區卡片 -->
+    <main id="lands-container"></main>
+
+    <footer>
+        🎡 Kenneth Mathsland · 持續擴展中的香港中學數學主題樂園<br>
+        建議使用 Chrome / Safari 開啟，手機與電腦皆可暢玩
+    </footer>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ============================================================================
+// 🎡 園區內容設定檔（日後新增遊戲、筆記、DSE MC 分類，只要在這裡新增一個物件！）
+// ----------------------------------------------------------------------------
+// category: 'game' (遊戲樂園) | 'notes' (魔法筆記館) | 'mc' (DSE MC 分類場)
+// grades:   ['Junior', 'S4', 'S5', 'DSE', 'M2'] 可多選
+// status:   'open' (已開幕，可直接進入) | 'soon' (籌備中，顯示敬請期待)
+// ============================================================================
+const LAND_META = {
+    game:  { title: "🎮 數學遊戲樂園", sub: "一邊冒險打怪、一邊操練 DSE 核心概念" },
+    notes: { title: "📖 魔法圖書館（精讀筆記）", sub: "重點公式、解題秘笈與溫習筆記（持續更新）" },
+    mc:    { title: "🎯 DSE MC 分類試煉場", sub: "按課題分類操練歷屆風格選擇題（持續擴充）" }
+};
+
+const ATTRACTIONS = [
+    // ==================== 🎮 遊戲樂園（已開幕） ====================
+    {
+        title: "Final Exam Fantasy 3D (S.4)",
+        desc: "全新 3D 立體奇幻冒險！探索森林、遺跡、海島三大關卡，內建升級系統、回血藥水、50/50 提示卡與答錯解題筆記。",
+        url: "./games/ffs4_3d.html",
+        category: "game",
+        grades: ["S4", "DSE"],
+        tags: ["3D RPG", "升級＋道具", "解題筆記"],
+        badge: { text: "🔥 3D 新開幕", type: "hot" },
+        img: "./assets/img/ff/heading.jpg",
+        status: "open"
+    },
+    {
+        title: "Final Exam Fantasy (S.4 經典版)",
+        desc: "經典 2D 像素風格中四期終考 RPG！挑戰方程小王子、Log 女王與 Kenneth 海盜王，登上勇士龍虎榜。",
+        url: "./games/ffs4.html",
+        category: "game",
+        grades: ["S4", "DSE"],
+        tags: ["2D RPG", "中四總溫習", "龍虎榜"],
+        badge: { text: "⭐ 人氣推薦", type: "new" },
+        img: "./assets/img/ff/bg_forest.jpg",
+        status: "open"
+    },
+    {
+        title: "DSE Math First Fantasy",
+        desc: "DSE 數學 RPG 冒險起點！在代數之森、幾何遺跡與 XY 海島中，透過數學解題發動必殺技「極限運算」與「無限治癒」。",
+        url: "./games/ffantasy01.html",
+        category: "game",
+        grades: ["S4", "S5", "DSE"],
+        tags: ["2D RPG", "DSE 必修", "必殺技"],
+        badge: { text: "⚔️ 經典設施", type: "new" },
+        img: "./assets/img/ff/bg_island.jpg",
+        status: "open"
+    },
+    {
+        title: "Trig-Beat 三角節奏挑戰（角度版）",
+        desc: "100 秒極速化簡三角函數！口訣「正負睇象限，單變雙唔變」，內建斯巴達錯題特訓與賽後弱點分析。",
+        url: "./games/trigame.html",
+        category: "game",
+        grades: ["S4", "S5", "DSE"],
+        tags: ["三角學", "100秒節奏", "錯題特訓"],
+        badge: { text: "🎵 節奏必玩", type: "hot" },
+        img: "./assets/img/trigame_bg.jpg",
+        status: "open"
+    },
+    {
+        title: "Trig-Beat 太空挑戰（M2 弧度版）",
+        desc: "M2 專屬進階版！挑戰弧度制（π/2、π、3π/2、2π）與六大三角函數（sin/cos/tan/cot/sec/csc），支援鍵盤高速連擊。",
+        url: "./games/trigameM2.html",
+        category: "game",
+        grades: ["S5", "M2"],
+        tags: ["M2 延伸", "弧度制", "6大函數"],
+        badge: { text: "🚀 M2 專屬", type: "m2" },
+        img: "./assets/img/trigameM2_bg.jpg",
+        status: "open"
+    },
+    {
+        title: "Math SRW：EVA 陽電子炮",
+        desc: "輸入線性或二次函數 f(x) 軌跡，發射陽電子炮一擊消滅所有使徒！同時避開友軍與絕對防禦網。",
+        url: "./games/robotgame2.html",
+        category: "game",
+        grades: ["Junior", "S4", "DSE"],
+        tags: ["函數圖像", "二次函數", "策略射擊"],
+        badge: { text: "🤖 圖像特訓", type: "new" },
+        img: "./assets/img/enemy.png",
+        containImg: true,
+        status: "open"
+    },
+
+    // ==================== 📖 魔法筆記館（預留擴展） ====================
+    {
+        title: "S.4 二次方程、函數與多項式精讀",
+        desc: "整理判別式、配方法頂點式、餘式與因式定理常見考法及易錯位。",
+        url: "#",
+        category: "notes",
+        grades: ["S4", "DSE"],
+        tags: ["S.4 上學期", "公式速查"],
+        badge: { text: "🚧 籌備中", type: "soon" },
+        icon: "📜",
+        status: "soon"
+    },
+    {
+        title: "指數、對數與變分秘笈",
+        desc: "一頁掌握指數律、Log 換底法則與正變／反變／聯變／部分變解題模板。",
+        url: "#",
+        category: "notes",
+        grades: ["S4", "S5", "DSE"],
+        tags: ["S.4 下學期", "必背公式"],
+        badge: { text: "🚧 籌備中", type: "soon" },
+        icon: "🧪",
+        status: "soon"
+    },
+    {
+        title: "M2 三角恆等式與微積分筆記",
+        desc: "專為 M2 同學整理的複角公式、和差化積與微分求導重點整理。",
+        url: "#",
+        category: "notes",
+        grades: ["S5", "M2"],
+        tags: ["M2 延伸", "精讀筆記"],
+        badge: { text: "🚧 籌備中", type: "soon" },
+        icon: "🌌",
+        status: "soon"
+    },
+
+    // ==================== 🎯 DSE MC 分類試煉場（預留擴展） ====================
+    {
+        title: "MC 分類：代數、方程與多項式",
+        desc: "精選 DSE Paper 2 必考題型，針對性刷題並附即時核對與解題提示。",
+        url: "#",
+        category: "mc",
+        grades: ["S4", "DSE"],
+        tags: ["Paper 2", "代數專項"],
+        badge: { text: "🚧 籌備中", type: "soon" },
+        icon: "🎯",
+        status: "soon"
+    },
+    {
+        title: "MC 分類：直線方程與圓坐標幾何",
+        desc: "集中訓練斜率、垂直平分線、交點、軌跡與圓方程高頻 MC。",
+        url: "#",
+        category: "mc",
+        grades: ["S4", "S5", "DSE"],
+        tags: ["Paper 2", "坐標幾何"],
+        badge: { text: "🚧 籌備中", type: "soon" },
+        icon: "📐",
+        status: "soon"
+    },
+    {
+        title: "MC 分類：三角學與 2D/3D 應用",
+        desc: "從基礎象限化簡到正弦／餘弦公式與立體幾何夾角題型全覆蓋。",
+        url: "#",
+        category: "mc",
+        grades: ["S5", "DSE"],
+        tags: ["Paper 2", "三角學"],
+        badge: { text: "🚧 籌備中", type: "soon" },
+        icon: "🧭",
+        status: "soon"
+    }
+];
+
+// ============================================================================
+// 狀態管理與渲染邏輯
+// ============================================================================
+let activeCat = "all";
+let activeGrade = "all";
+let searchQuery = "";
+
+function initSky() {
+    const sky = document.getElementById("sky-layer");
+    for (let i = 0; i < 42; i++) {
+        const s = document.createElement("div");
+        s.className = "star";
+        const size = (1.5 + Math.random() * 2.5).toFixed(1);
+        s.style.width = size + "px";
+        s.style.height = size + "px";
+        s.style.left = (Math.random() * 100) + "%";
+        s.style.top = (Math.random() * 100) + "%";
+        s.style.setProperty("--dur", (2.5 + Math.random() * 4).toFixed(1) + "s");
+        sky.appendChild(s);
+    }
+    const symbols = ["π", "∑", "√", "∞", "Δ", "θ", "∫", "log", "f(x)"];
+    for (let i = 0; i < 14; i++) {
+        const m = document.createElement("div");
+        m.className = "math-spark";
+        m.textContent = symbols[i % symbols.length];
+        m.style.fontSize = (18 + Math.random() * 22).toFixed(0) + "px";
+        m.style.left = (4 + Math.random() * 90) + "%";
+        m.style.top = (6 + Math.random() * 88) + "%";
+        m.style.setProperty("--dur", (4 + Math.random() * 5).toFixed(1) + "s");
+        sky.appendChild(m);
+    }
+}
+
+function loadVisitor() {
+    const saved = localStorage.getItem("kenneth_mathsland_player") || "";
+    const input = document.getElementById("visitor-name");
+    const msg = document.getElementById("welcome-msg");
+    if (saved) {
+        input.value = saved;
+        msg.textContent = `🎟️ 歡迎回到樂園，${saved}！`;
+    }
+}
+
+function saveVisitor() {
+    const name = document.getElementById("visitor-name").value.trim();
+    const msg = document.getElementById("welcome-msg");
+    if (!name) {
+        localStorage.removeItem("kenneth_mathsland_player");
+        msg.textContent = "🎟️ 領取樂園通行證：";
+        showToast("已清除通行證名稱");
+        return;
+    }
+    localStorage.setItem("kenneth_mathsland_player", name);
+    msg.textContent = `🎟️ 歡迎回到樂園，${name}！`;
+    showToast(`✨ 通行證已更新！歡迎 ${name} 來到 Kenneth Mathsland！`);
+}
+
+let toastTimer = null;
+function showToast(text) {
+    const el = document.getElementById("toast");
+    el.textContent = text;
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+}
+
+function renderStats() {
+    const openGames = ATTRACTIONS.filter(a => a.category === "game" && a.status === "open").length;
+    const soonCount = ATTRACTIONS.filter(a => a.status === "soon").length;
+    document.getElementById("hero-stats").innerHTML = `
+        <span class="stat-pill">🎢 已開幕設施：${openGames} 款</span>
+        <span class="stat-pill">📖 筆記 & MC 園區：${soonCount} 項籌備中</span>
+        <span class="stat-pill">📱 支援手機 / 平板 / 電腦</span>
+    `;
+}
+
+function matchesFilter(item) {
+    if (activeCat !== "all" && item.category !== activeCat) return false;
+    if (activeGrade !== "all" && !item.grades.includes(activeGrade)) return false;
+    if (searchQuery) {
+        const hay = [item.title, item.desc, ...item.tags, ...item.grades].join(" ").toLowerCase();
+        if (!hay.includes(searchQuery)) return false;
+    }
+    return true;
+}
+
+function createCard(item) {
+    const isSoon = item.status === "soon";
+    const el = document.createElement(isSoon ? "div" : "a");
+    el.className = "card" + (isSoon ? " coming" : "");
+    if (!isSoon) {
+        el.href = item.url;
+    } else {
+        el.addEventListener("click", () => {
+            showToast(`🚧「${item.title}」正在籌備中，敬請期待開幕！`);
+        });
+    }
+
+    const cover = document.createElement("div");
+    cover.className = "card-cover" + (item.containImg ? " contain" : "");
+    if (item.img) {
+        const img = document.createElement("img");
+        img.src = item.img;
+        img.alt = item.title;
+        img.loading = "lazy";
+        cover.appendChild(img);
+    } else {
+        const ic = document.createElement("div");
+        ic.className = "cover-icon";
+        ic.textContent = item.icon || "✨";
+        cover.appendChild(ic);
+    }
+    if (item.badge) {
+        const b = document.createElement("span");
+        b.className = "badge badge-" + (item.badge.type || "new");
+        b.textContent = item.badge.text;
+        cover.appendChild(b);
+    }
+
+    const body = document.createElement("div");
+    body.className = "card-body";
+
+    const h3 = document.createElement("h3");
+    h3.className = "card-title";
+    h3.textContent = item.title;
+
+    const p = document.createElement("p");
+    p.className = "card-desc";
+    p.textContent = item.desc;
+
+    const tags = document.createElement("div");
+    tags.className = "card-tags";
+    item.tags.forEach(t => {
+        const span = document.createElement("span");
+        span.className = "tag";
+        span.textContent = t;
+        tags.appendChild(span);
+    });
+
+    const cta = document.createElement("div");
+    cta.className = "card-cta";
+    cta.innerHTML = isSoon
+        ? `<span>即將開幕</span><span>🔒</span>`
+        : `<span>立即進入遊玩</span><span>→</span>`;
+
+    body.append(h3, p, tags, cta);
+    el.append(cover, body);
+    return el;
+}
+
+function renderLands() {
+    const container = document.getElementById("lands-container");
+    container.innerHTML = "";
+    const filtered = ATTRACTIONS.filter(matchesFilter);
+
+    if (filtered.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "empty-state";
+        empty.textContent = "🔎 找不到符合條件的設施或資源，試試切換年級或清除搜尋關鍵字！";
+        container.appendChild(empty);
+        return;
+    }
+
+    const order = ["game", "notes", "mc"];
+    order.forEach(cat => {
+        const items = filtered.filter(i => i.category === cat);
+        if (items.length === 0) return;
+
+        const sec = document.createElement("section");
+        sec.className = "land-section";
+
+        const head = document.createElement("div");
+        head.className = "land-header";
+        head.innerHTML = `<h2 class="land-title">${LAND_META[cat].title}</h2><span class="land-sub">${LAND_META[cat].sub}</span>`;
+
+        const grid = document.createElement("div");
+        grid.className = "card-grid";
+        items.forEach(it => grid.appendChild(createCard(it)));
+
+        sec.append(head, grid);
+        container.appendChild(sec);
+    });
+}
+
+// 綁定分區 / 年級 / 搜尋事件
+document.querySelectorAll("#category-tabs .tab-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+        document.querySelectorAll("#category-tabs .tab-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        activeCat = btn.dataset.cat;
+        renderLands();
+    });
+});
+document.querySelectorAll("#grade-chips .grade-chip").forEach(chip => {
+    chip.addEventListener("click", () => {
+        document.querySelectorAll("#grade-chips .grade-chip").forEach(c => c.classList.remove("active"));
+        chip.classList.add("active");
+        activeGrade = chip.dataset.grade;
+        renderLands();
+    });
+});
+document.getElementById("search-input").addEventListener("input", (e) => {
+    searchQuery = e.target.value.trim().toLowerCase();
+    renderLands();
+});
+
+initSky();
+loadVisitor();
+renderStats();
+renderLands();
+</script>
+</body>
+</html>
