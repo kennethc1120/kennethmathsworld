@@ -699,39 +699,50 @@ const ATTRACTIONS = [
         status: "soon"
     },
 
-    // ==================== 🎯 DSE MC 分類試煉場（預留擴展） ====================
+    // ==================== 🎯 DSE MC 分類試煉場（已開幕！） ====================
     {
-        title: "MC 分類：代數、方程與多項式",
-        desc: "精選 DSE Paper 2 必考題型，針對性刷題並附即時核對與解題提示。",
-        url: "#",
-        category: "mc",
-        grades: ["S4", "DSE"],
-        tags: ["Paper 2", "代數專項"],
-        badge: { text: "🚧 籌備中", type: "soon" },
-        icon: "🎯",
-        status: "soon"
-    },
-    {
-        title: "MC 分類：直線方程與圓坐標幾何",
-        desc: "集中訓練斜率、垂直平分線、交點、軌跡與圓方程高頻 MC。",
-        url: "#",
+        title: "🏆 DSE MC 數學競技場（全課題大亂鬥）",
+        desc: "限時排位段位（Lv.2 → 5**）、3 命生存戰、全班同題挑戰碼 PK！附每題 DSE 秒殺技與錯題復盤。",
+        url: "./mc/index.html",
         category: "mc",
         grades: ["S4", "S5", "DSE"],
-        tags: ["Paper 2", "坐標幾何"],
-        badge: { text: "🚧 籌備中", type: "soon" },
-        icon: "📐",
-        status: "soon"
+        tags: ["排位賽", "同題PK碼", "5**段位"],
+        badge: { text: "🔥 競技新開幕", type: "hot" },
+        icon: "🏆",
+        status: "open"
     },
     {
-        title: "MC 分類：三角學與 2D/3D 應用",
-        desc: "從基礎象限化簡到正弦／餘弦公式與立體幾何夾角題型全覆蓋。",
-        url: "#",
+        title: "MC 專項：直線、圓方程與軌跡",
+        desc: "集中訓練斜率垂直、截距判號、圓心半徑、切線判別式與軌跡方程（Sec A + B）。",
+        url: "./mc/index.html?topic=coord",
+        category: "mc",
+        grades: ["S4", "S5", "DSE"],
+        tags: ["Paper 2", "坐標與圓", "16 題變體"],
+        badge: { text: "✨ 已開幕", type: "new" },
+        icon: "📐",
+        status: "open"
+    },
+    {
+        title: "MC 專項：統計學（箱形圖／標準差）",
+        desc: "專攻箱形圖判讀、IQR、數據線性變換、方差標準差陷阱與標準分 z-score。",
+        url: "./mc/index.html?topic=stats",
         category: "mc",
         grades: ["S5", "DSE"],
-        tags: ["Paper 2", "三角學"],
-        badge: { text: "🚧 籌備中", type: "soon" },
-        icon: "🧭",
-        status: "soon"
+        tags: ["Paper 2", "箱形圖", "標準差"],
+        badge: { text: "✨ 已開幕", type: "new" },
+        icon: "📊",
+        status: "open"
+    },
+    {
+        title: "MC 專項：排列組合與概率",
+        desc: "涵蓋獨立與條件概率、期望值、nCr 選委員會、相鄰捆綁法與插空法排列。",
+        url: "./mc/index.html?topic=prob",
+        category: "mc",
+        grades: ["S5", "DSE"],
+        tags: ["Paper 2", "nCr / nPr", "條件概率"],
+        badge: { text: "✨ 已開幕", type: "new" },
+        icon: "🎲",
+        status: "open"
     }
 ];
 
@@ -858,11 +869,12 @@ function showToast(text) {
 
 function renderStats() {
     const openGames = ATTRACTIONS.filter(a => a.category === "game" && a.status === "open").length;
+    const openMc = ATTRACTIONS.filter(a => a.category === "mc" && a.status === "open").length;
     const soonCount = ATTRACTIONS.filter(a => a.status === "soon").length;
     document.getElementById("hero-stats").innerHTML = `
-        <span class="stat-pill">🎢 已開幕設施：${openGames} 款</span>
-        <span class="stat-pill">📖 筆記 & MC 園區：${soonCount} 項籌備中</span>
-        <span class="stat-pill">📱 支援手機 / 平板 / 電腦</span>
+        <span class="stat-pill">🎢 遊戲設施：${openGames} 款</span>
+        <span class="stat-pill">🏆 DSE MC 試煉場：${openMc} 區開幕</span>
+        <span class="stat-pill">📖 筆記館：${soonCount} 項籌備中</span>
     `;
 }
 
