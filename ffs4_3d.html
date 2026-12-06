@@ -1,0 +1,1023 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Final Exam Fantasy 3D (S.4) - 第1關試玩版</title>
+    <style>
+        :root { --accent: #4ecca3; }
+        html, body { margin: 0; padding: 0; }
+        body {
+            width: 100vw; height: 100dvh; overflow: hidden;
+            background-color: #1a1e36; font-family: Arial, "Microsoft JhengHei", sans-serif; color: #fff;
+        }
+
+        /* ===== 開始畫面 ===== */
+        #start-screen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(10, 10, 25, 0.96); display: flex; flex-direction: column;
+            justify-content: center; align-items: center; z-index: 100; overflow-y: auto;
+        }
+        #splash-art-image { max-width: 80%; max-height: 30dvh; height: auto; object-fit: contain; border-radius: 15px; box-shadow: 0 5px 15px rgba(0,0,0,0.5); }
+        #start-screen h1 { color: var(--accent); margin: 10px 0 0 0; text-align: center; font-size: 26px; }
+        #start-screen .sub { color: #ffd54f; font-size: 14px; margin-bottom: 10px; }
+        #start-screen input { padding: 12px; font-size: 18px; border-radius: 5px; border: 2px solid var(--accent); background: #0f3460; color: white; margin-bottom: 15px; width: 250px; text-align: center; }
+        #start-screen button { padding: 12px 40px; font-size: 18px; cursor: pointer; background: var(--accent); border: none; border-radius: 5px; font-weight: bold; }
+        #start-screen button:disabled { background: #555; cursor: not-allowed; }
+
+        /* ===== 主容器 ===== */
+        #game-wrapper { display: flex; flex-direction: column; width: 100%; height: 100%; }
+        #view { flex: 1; min-height: 0; position: relative; overflow: hidden; background: #000; }
+        #gl { width: 100%; height: 100%; display: block; }
+        #flash { position: absolute; inset: 0; pointer-events: none; opacity: 0; z-index: 5; }
+        #top-hud { position: absolute; top: 8px; left: 10px; z-index: 6; font-size: 13px; color: #fff; text-shadow: 1px 1px 3px #000; pointer-events: none; }
+
+        /* ===== 戰鬥 HUD (血條 / 飄字) ===== */
+        #hud-layer { position: absolute; inset: 0; pointer-events: none; z-index: 4; overflow: hidden; }
+        .hud { position: absolute; transform: translate(-50%, -100%); width: 120px; text-align: center; font-size: 12px; font-weight: bold; text-shadow: 1px 1px 3px #000; display: none; }
+        #hud-layer.battle .hud { display: block; }
+        .hud .bar { height: 7px; background: #333; margin-top: 3px; border: 1px solid rgba(0,0,0,0.6); }
+        .hud .bar i { display: block; height: 100%; width: 100%; }
+        .hud .sp { height: 4px; }
+        .hud .sp i { background: #3498db; }
+        .float-text { position: absolute; transform: translate(-50%, -50%); font-size: 28px; font-weight: bold; text-shadow: 2px 2px 4px #000; animation: floatUp 1s ease-out forwards; }
+        @keyframes floatUp { 0% { opacity: 1; margin-top: 0; } 100% { opacity: 0; margin-top: -80px; } }
+
+        /* ===== 底部面板 ===== */
+        #ui-panel {
+            width: 100%; flex-shrink: 0; box-sizing: border-box; padding: 10px;
+            padding-bottom: calc(10px + env(safe-area-inset-bottom));
+            background-color: #1a1e36; border-top: 1px solid rgba(255, 255, 255, 0.2);
+            min-height: 250px; display: none;
+        }
+        #question { font-size: 20px; color: var(--accent); min-height: 60px; text-align: center; font-weight: bold; line-height: 1.4; }
+        .option-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 15px; }
+        .opt-btn { background: #0f3460; color: #fff; border: 1px solid var(--accent); padding: 15px; cursor: pointer; border-radius: 8px; font-size: 16px; transition: 0.3s; }
+        .opt-btn:hover:not(:disabled) { background: var(--accent); color: #1a1a2e; }
+        .opt-btn:disabled { opacity: 0.5; }
+        #battleLog { font-size: 14px; color: #aaa; margin-top: 15px; text-align: center; min-height: 20px; }
+        @keyframes glow { 0% { box-shadow: 0 0 5px #9b59b6; } 50% { box-shadow: 0 0 20px #9b59b6; } 100% { box-shadow: 0 0 5px #9b59b6; } }
+        #ult-atk-btn, #ult-heal-btn { animation: glow 1.5s infinite; font-weight: bold; color: white; }
+
+        /* ===== 虛擬方向鍵 ===== */
+        #dpad-container { position: fixed; bottom: 40px; left: 20px; z-index: 1000; display: none; flex-direction: column; align-items: center; }
+        .dpad-grid { display: grid; grid-template-columns: 50px 50px 50px; grid-template-rows: 50px 50px; gap: 8px; justify-content: center; }
+        .dpad-btn { background: #0f3460; color: #fff; border: 2px solid var(--accent); border-radius: 8px; font-size: 20px; cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: none; display: flex; justify-content: center; align-items: center; transition: 0.1s; }
+        .dpad-btn:active { background: var(--accent); color: #1a1a2e; transform: scale(0.95); }
+
+        /* ===== 遊戲內對話框 ===== */
+        #modal { position: fixed; inset: 0; background: rgba(0,0,0,0.6); display: none; justify-content: center; align-items: center; z-index: 2000; }
+        #modal-box { background: #16213e; border: 2px solid var(--accent); border-radius: 12px; padding: 22px 26px; max-width: 80%; text-align: center; box-shadow: 0 0 25px rgba(78,204,163,0.4); }
+        #modal-text { font-size: 18px; line-height: 1.6; white-space: pre-line; margin-bottom: 16px; }
+        #modal-btn { padding: 10px 34px; font-size: 16px; font-weight: bold; background: var(--accent); border: none; border-radius: 6px; cursor: pointer; }
+        #mute-btn { position: fixed; top: 10px; right: 10px; z-index: 1001; }
+    </style>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+</head>
+<body>
+<button id="mute-btn" onclick="toggleMute()">🔊</button>
+
+<div id="start-screen">
+    <img src="./img/ff/heading.png" alt="開場圖" id="splash-art-image">
+    <h1>Final Exam Fantasy 3D (S.4)</h1>
+    <div class="sub">3D 試玩版 · 第 1 關：上學期之森</div>
+    <div id="leaderboard" style="background: rgba(0,0,0,0.5); padding: 15px; border-radius: 10px; margin: 10px 0 20px 0; min-width: 250px; text-align: left;">
+        <h3 style="color: gold; text-align: center; margin-top: 0;">🏆 勇士龍虎榜 Top 10</h3>
+        <ol id="leaderboard-list" style="color: white; padding-left: 20px; font-size: 14px;"><li>資料載入中...</li></ol>
+    </div>
+    <input type="text" id="playerNameInput" placeholder="輸入玩家姓名..." maxlength="10">
+    <button id="startBtn" onclick="startGame()" disabled>素材載入中...</button>
+</div>
+
+<div id="game-wrapper">
+    <div id="view">
+        <canvas id="gl"></canvas>
+        <div id="hud-layer">
+            <div class="hud" id="hud-player"><div class="hud-name"></div><div class="bar hpbar"><i></i></div><div class="bar sp"><i></i></div></div>
+            <div class="hud" id="hud-monster"><div class="hud-name"></div><div class="bar hpbar"><i></i></div></div>
+        </div>
+        <div id="flash"></div>
+        <div id="top-hud"></div>
+    </div>
+    <div id="ui-panel">
+        <div id="action-menu" style="display: none;">
+            <div style="text-align: center; margin-bottom: 10px; color: #4ecca3; font-weight: bold;">選擇行動：</div>
+            <div class="option-grid">
+                <button class="opt-btn" onclick="selectAction('attack')">⚔️ 普通攻擊</button>
+                <button class="opt-btn" onclick="selectAction('defend')">🛡️ 進入防禦</button>
+                <div id="ult-container" style="display: none; grid-column: span 2; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 5px;">
+                    <button id="ult-atk-btn" class="opt-btn" onclick="selectAction('ult')" style="background: #9b59b6; border-color: #d1a3e0;">🔥 極限運算</button>
+                    <button id="ult-heal-btn" class="opt-btn" onclick="selectAction('heal')" style="background: #27ae60; border-color: #2ecc71;">💖 無限治癒</button>
+                </div>
+            </div>
+        </div>
+        <div id="quiz-area" style="display: none;">
+            <div id="question">題目載入中...</div>
+            <div class="option-grid" id="optionsContainer"></div>
+        </div>
+        <div id="battleLog">準備出發！</div>
+    </div>
+</div>
+
+<div id="dpad-container">
+    <div style="text-align: center; margin-bottom: 10px; color: #aaa; font-size: 13px;">移動角色</div>
+    <div class="dpad-grid">
+        <div></div><button class="dpad-btn" data-dx="0" data-dy="-1">▲</button><div></div>
+        <button class="dpad-btn" data-dx="-1" data-dy="0">◀</button>
+        <button class="dpad-btn" data-dx="0" data-dy="1">▼</button>
+        <button class="dpad-btn" data-dx="1" data-dy="0">▶</button>
+    </div>
+</div>
+
+<div id="modal"><div id="modal-box"><div id="modal-text"></div><button id="modal-btn">確定</button></div></div>
+
+<script src="./S4FinalQus.js"></script>
+<script>
+// ==========================================================
+// 設定
+// ==========================================================
+const GAS_URL = "https://script.google.com/macros/s/AKfycbxz-lYcExIyf8NomxvYRqAoYehNyKHh_xVvINJRk6hiOFz3Z4dl_HZgxcuV4abjh6LvpQ/exec";
+// 3D 試玩版預設「不上傳」成績，避免試玩分數混入正式龍虎榜。確認後改為 true 即可上傳。
+const UPLOAD_SCORE = false;
+
+function $(id) { return document.getElementById(id); }
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+
+// ==========================================================
+// 音效
+// ==========================================================
+const sounds = {
+    correct: new Audio('correct.mp3'), wrong: new Audio('wrong.mp3'),
+    attack: new Audio('attack.mp3'), heal: new Audio('heal.mp3'),
+    mapBgm: new Audio('map.mp3'), battleBgm: new Audio('battle.mp3')
+};
+sounds.mapBgm.loop = true;
+sounds.battleBgm.loop = true;
+let isMuted = false;
+function playSfx(a) { a.currentTime = 0; a.play().catch(() => {}); }
+function playMusic(a, volume) { a.volume = volume; a.currentTime = 0; a.play().catch(() => {}); }
+function toggleMute() {
+    isMuted = !isMuted;
+    for (const k in sounds) sounds[k].muted = isMuted;
+    $('mute-btn').innerText = isMuted ? "🔇" : "🔊";
+}
+
+// ==========================================================
+// 素材 (Three.js 貼圖)
+// ==========================================================
+const texFiles = {
+    bg: 'bg_forest.png', player: 'character.png', ground: 'ground.png', wall: 'tree.png', grass: 'grass.png',
+    playerDead: 'player_dead.png', monsterDead: 'monster_dead.png',
+    monster1: 'monster1.png', monster2: 'monster2.png', monster3: 'monster3.png',
+    boss1: 'boss1.png', bossMap1: 'toround2.png'
+};
+const T = {};
+const texFailed = [];
+let texDone = 0;
+const texTotal = Object.keys(texFiles).length;
+const texLoader = new THREE.TextureLoader();
+
+function onTexSettled() {
+    texDone++;
+    $('startBtn').innerText = `素材載入中 ${texDone}/${texTotal}`;
+    if (texDone === texTotal) {
+        const b = $('startBtn');
+        b.disabled = false;
+        b.innerText = texFailed.length ? `進入戰場（缺少 ${texFailed.length} 張素材）` : "進入戰場";
+        if (texFailed.length) console.warn("載入失敗的圖片：", texFailed);
+    }
+}
+Object.keys(texFiles).forEach(key => {
+    const file = texFiles[key];
+    T[key] = texLoader.load('./img/ff/' + file, () => onTexSettled(), undefined, () => {
+        texFailed.push(file);
+        const c = document.createElement('canvas'); c.width = c.height = 64;
+        const g = c.getContext('2d');
+        g.fillStyle = '#c0392b'; g.fillRect(0, 0, 64, 64);
+        g.fillStyle = '#fff'; g.font = 'bold 40px Arial'; g.fillText('?', 22, 46);
+        T[key].image = c; T[key].needsUpdate = true;
+        onTexSettled();
+    });
+    T[key].encoding = THREE.sRGBEncoding;
+});
+
+function texAspect(tex) {
+    const im = tex && tex.image;
+    return (im && im.width && im.height) ? im.width / im.height : 1;
+}
+function setSpriteSize(sprite, tex, height) {
+    sprite.scale.set(height * texAspect(tex), height, 1);
+}
+
+// ==========================================================
+// 地圖與關卡資料 (0=平地, 1=牆壁(樹), 2=草叢, 3=機關, 4=Boss)
+// ==========================================================
+const mapLevel1 = [
+    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    [1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+    [1, 0, 1, 1, 1, 1, 1, 0, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1],
+    [1, 0, 0, 3, 2, 2, 1, 0, 1, 3, 2, 2, 2, 2, 1, 0, 0, 0, 0, 1],
+    [1, 1, 1, 2, 1, 2, 1, 0, 1, 2, 2, 2, 2, 2, 1, 0, 1, 0, 1, 1],
+    [1, 0, 0, 2, 2, 2, 1, 0, 1, 2, 2, 2, 3, 2, 1, 2, 1, 2, 2, 1],
+    [1, 0, 1, 1, 1, 0, 1, 0, 1, 2, 2, 2, 2, 2, 1, 2, 1, 2, 3, 1],
+    [1, 0, 2, 3, 1, 0, 0, 0, 1, 2, 2, 3, 2, 2, 1, 0, 1, 1, 0, 1],
+    [1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 0, 0, 0, 0, 1],
+    [1, 2, 2, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 1, 1],
+    [1, 2, 1, 2, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 1],
+    [1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 2, 1, 0, 0, 1, 1, 1, 1, 0, 1],
+    [1, 0, 1, 0, 1, 0, 1, 0, 0, 2, 2, 2, 0, 0, 1, 0, 0, 1, 0, 1],
+    [1, 0, 1, 0, 1, 0, 1, 1, 1, 2, 1, 2, 1, 0, 0, 0, 1, 1, 0, 1],
+    [1, 0, 1, 0, 1, 0, 0, 0, 0, 2, 2, 2, 1, 0, 1, 0, 0, 1, 0, 1],
+    [1, 0, 1, 0, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1],
+    [1, 0, 0, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 2, 2, 1],
+    [1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 1, 1, 1, 1, 0, 1, 2, 2, 2, 1],
+    [1, 0, 1, 0, 1, 0, 1, 0, 2, 2, 2, 2, 2, 1, 0, 1, 2, 1, 2, 1],
+    [1, 0, 1, 0, 1, 0, 1, 0, 2, 2, 2, 2, 2, 1, 0, 1, 2, 1, 2, 1],
+    [1, 0, 1, 0, 1, 0, 1, 1, 3, 2, 3, 2, 2, 1, 0, 1, 2, 2, 2, 1],
+    [1, 0, 1, 0, 1, 0, 0, 1, 2, 2, 2, 2, 2, 1, 0, 1, 1, 2, 1, 1],
+    [1, 0, 1, 0, 0, 1, 0, 0, 2, 2, 2, 3, 2, 1, 0, 1, 2, 2, 2, 1],
+    [1, 0, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 2, 2, 2, 1],
+    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 2, 4, 1],
+    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+];
+
+const levelConfigs = {
+    1: {
+        name: "上學期之森",
+        mapGrid: mapLevel1,
+        startX: 1, startY: 1,
+        tex: { bg: 'bg', ground: 'ground', wall: 'wall', grass: 'grass', bossMap: 'bossMap1' },
+        monsterName: "方程小王子", monsterHp: 150, monsterAtk: 25, monsterTex: 'boss1', bossScale: 3.4,
+        mobs: [
+            { name: "數學小兵", hp: 100, atk: 12, tex: 'monster1' },
+            { name: "HCF Buddy", hp: 120, atk: 14, tex: 'monster2' },
+            { name: "多項式 惡魔", hp: 150, atk: 10, tex: 'monster3' }
+        ]
+    }
+    // 第 2、3 關：確認 3D 手感後再加入
+};
+
+// ==========================================================
+// 遊戲狀態
+// ==========================================================
+let currentLevel = 1;
+let currentMapData = null;
+let gameState = "LOADING";   // LOADING / MAP / TRANSITION / BATTLE / END
+let encounterType = "NONE";  // RANDOM / TRAP / BOSS
+let pendingTile = null;      // 踩中的機關 / Boss 格子 (勝利後清除)
+let playerName = "";
+let score = 0;
+let isBusy = false;
+let currentQ = null;
+let currentAction = 'attack';
+let currentCorrectIndex = 0;
+let transitionTime = 0;
+let lastMove = 0;
+
+const player = {
+    name: "勇者", maxHp: 150, hp: 150, displayHp: 150, atk: 40, baseAtk: 40,
+    sp: 0, isDefending: false, mapX: 1, mapY: 1, visX: 1, visZ: 1, facingRight: true
+};
+const monster = { name: "", maxHp: 100, hp: 100, displayHp: 100, atk: 10, baseAtk: 10, sp: 0, isDefending: false };
+
+// ==========================================================
+// Three.js 基本設定
+// ==========================================================
+let renderer = null;
+try {
+    renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true });
+    renderer.outputEncoding = THREE.sRGBEncoding;
+} catch (e) {
+    console.error(e);
+    $('startBtn').disabled = true;
+    $('startBtn').innerText = "此裝置不支援 WebGL";
+}
+const mapCamera = new THREE.PerspectiveCamera(50, 1, 0.1, 80);
+const battleCamera = new THREE.PerspectiveCamera(45, 1, 0.1, 120);
+let mapScene = null, battleScene = null;
+let mapObjs = {};
+let fighters = {};
+let camShake = 0;
+let lastW = 0, lastH = 0;
+
+function resizeIfNeeded() {
+    const v = $('view');
+    const w = v.clientWidth, h = v.clientHeight;
+    if (!w || !h || (w === lastW && h === lastH)) return;
+    lastW = w; lastH = h;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(w, h, false);
+    mapCamera.aspect = w / h; mapCamera.updateProjectionMatrix();
+    battleCamera.aspect = w / h; battleCamera.updateProjectionMatrix();
+}
+
+// ----------------------------------------------------------
+// 地圖場景
+// ----------------------------------------------------------
+function buildMapScene(cfg, grid) {
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0d1f14);
+    scene.fog = new THREE.Fog(0x0d1f14, 10, 24);
+    const rows = grid.length, cols = grid[0].length;
+
+    const gt = T[cfg.tex.ground].clone();
+    gt.wrapS = gt.wrapT = THREE.RepeatWrapping;
+    gt.repeat.set(cols, rows);
+    gt.needsUpdate = true;
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(cols, rows), new THREE.MeshBasicMaterial({ map: gt }));
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.set(cols / 2 - 0.5, 0, rows / 2 - 0.5);
+    scene.add(ground);
+
+    const tileGeo = new THREE.PlaneGeometry(1, 1);
+    const grassMat = new THREE.MeshBasicMaterial({ map: T[cfg.tex.grass] });
+    const wallMat = new THREE.SpriteMaterial({ map: T[cfg.tex.wall], transparent: true, alphaTest: 0.3 });
+    mapObjs = { boss: null };
+
+    for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+            const t = grid[r][c];
+            if (t === 2 || t === 3) {
+                const m = new THREE.Mesh(tileGeo, grassMat);
+                m.rotation.x = -Math.PI / 2;
+                m.position.set(c, 0.01, r);
+                scene.add(m);
+            } else if (t === 1) {
+                const s = new THREE.Sprite(wallMat);
+                s.scale.set(1.25, 1.5, 1);
+                s.position.set(c, 0.72, r);
+                scene.add(s);
+            } else if (t === 4) {
+                const bs = new THREE.Sprite(new THREE.SpriteMaterial({ map: T[cfg.tex.bossMap], transparent: true, alphaTest: 0.05 }));
+                setSpriteSize(bs, T[cfg.tex.bossMap], 1.5);
+                bs.position.set(c, 0.8, r);
+                const ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.78, 32),
+                    new THREE.MeshBasicMaterial({ color: 0xff2244, transparent: true, opacity: 0.7, side: THREE.DoubleSide }));
+                ring.rotation.x = -Math.PI / 2;
+                ring.position.set(c, 0.03, r);
+                scene.add(bs); scene.add(ring);
+                mapObjs.boss = { sprite: bs, ring: ring, r: r, c: c };
+            }
+        }
+    }
+
+    // 主角 (面向鏡頭的立牌) + 影子
+    const ptex = T.player.clone();
+    ptex.needsUpdate = true;
+    mapObjs.playerTex = ptex;
+    const ps = new THREE.Sprite(new THREE.SpriteMaterial({ map: ptex, transparent: true, alphaTest: 0.05 }));
+    setSpriteSize(ps, T.player, 1.15);
+    scene.add(ps);
+    mapObjs.player = ps;
+    const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.34, 24),
+        new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.4 }));
+    shadow.rotation.x = -Math.PI / 2;
+    scene.add(shadow);
+    mapObjs.shadow = shadow;
+    return scene;
+}
+
+function snapMapCamera() {
+    mapCamera.fov = 50; mapCamera.updateProjectionMatrix();
+    mapCamera.position.set(player.visX, 7.5, player.visZ + 5.5);
+    mapCamera.lookAt(player.visX, 0.3, player.visZ - 0.8);
+}
+
+function updateMap(dt, time) {
+    const k = Math.min(1, dt * 12);
+    player.visX += (player.mapX - player.visX) * k;
+    player.visZ += (player.mapY - player.visZ) * k;
+    const moving = Math.hypot(player.mapX - player.visX, player.mapY - player.visZ) > 0.04;
+    const bob = moving ? Math.abs(Math.sin(time * 18)) * 0.14 : Math.sin(time * 2) * 0.02;
+    const ps = mapObjs.player;
+    ps.position.set(player.visX, ps.scale.y / 2 + bob, player.visZ);
+    mapObjs.shadow.position.set(player.visX, 0.02, player.visZ);
+    mapObjs.shadow.scale.setScalar(1 - bob * 1.2);
+
+    // 面向方向 (水平翻轉)
+    const t = mapObjs.playerTex;
+    t.repeat.x = player.facingRight ? 1 : -1;
+    t.offset.x = player.facingRight ? 0 : 1;
+
+    // Boss 標記脈動
+    const b = mapObjs.boss;
+    if (b && b.sprite.visible) {
+        const s = 1 + Math.sin(time * 4) * 0.08;
+        b.sprite.position.y = 0.8 + Math.sin(time * 3) * 0.08;
+        b.ring.scale.setScalar(s);
+        b.ring.material.opacity = 0.45 + 0.3 * Math.sin(time * 5);
+    }
+
+    // 追隨鏡頭 (固定俯角)
+    if (gameState !== "TRANSITION") {
+        const kc = Math.min(1, dt * 6);
+        mapCamera.position.x += (player.visX - mapCamera.position.x) * kc;
+        mapCamera.position.y += (7.5 - mapCamera.position.y) * kc;
+        mapCamera.position.z += (player.visZ + 5.5 - mapCamera.position.z) * kc;
+    }
+    mapCamera.lookAt(player.visX, 0.3, player.visZ - 0.8);
+}
+
+// ----------------------------------------------------------
+// 戰鬥場景
+// ----------------------------------------------------------
+function makeFighter(sprite, x, y, z, dir, ch) {
+    return { sprite: sprite, baseX: x, baseY: y, baseZ: z, dir: dir, ch: ch,
+        anim: 0, animDur: 0.45, shake: 0, flash: 0, showDead: false,
+        normalTex: null, deadTex: null, curTex: null, height: 2.3, phase: Math.random() * 6 };
+}
+
+function buildBattleScene(cfg) {
+    const scene = new THREE.Scene();
+    scene.add(new THREE.AmbientLight(0xffffff, 0.9));
+    const dl = new THREE.DirectionalLight(0xffffff, 0.6);
+    dl.position.set(3, 8, 6);
+    scene.add(dl);
+
+    // 遠景背景
+    const bgMat = new THREE.MeshBasicMaterial({ map: T[cfg.tex.bg], fog: false });
+    const bg = new THREE.Mesh(new THREE.PlaneGeometry(48, 27), bgMat);
+    bg.position.set(0, 10.5, -14);
+    scene.add(bg);
+
+    // 圓形戰鬥平台
+    const pt = T[cfg.tex.ground].clone();
+    pt.wrapS = pt.wrapT = THREE.RepeatWrapping;
+    pt.repeat.set(4, 4);
+    pt.needsUpdate = true;
+    const sideMat = new THREE.MeshLambertMaterial({ color: 0x3a2f22 });
+    const topMat = new THREE.MeshBasicMaterial({ map: pt });
+    const platform = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 5.9, 0.5, 48), [sideMat, topMat, sideMat]);
+    platform.position.set(0, -0.25, 0);
+    scene.add(platform);
+
+    // 主角
+    const pSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: T.player, transparent: true, alphaTest: 0.05 }));
+    setSpriteSize(pSprite, T.player, 2.3);
+    scene.add(pSprite);
+    const fp = makeFighter(pSprite, -2.6, 1.15, 0.6, 1, player);
+    fp.normalTex = T.player; fp.deadTex = T.playerDead; fp.curTex = T.player; fp.height = 2.3;
+
+    // 怪物
+    const mSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: T.monster1, transparent: true, alphaTest: 0.05 }));
+    scene.add(mSprite);
+    const fm = makeFighter(mSprite, 2.6, 1.2, -0.4, -1, monster);
+    fm.normalTex = T.monster1; fm.deadTex = T.monsterDead; fm.curTex = T.monster1;
+    setSpriteSize(mSprite, T.monster1, 2.4);
+
+    fighters = { player: fp, monster: fm };
+    return scene;
+}
+
+function setMonsterData(data) {
+    monster.name = data.name;
+    monster.maxHp = data.hp; monster.hp = data.hp; monster.displayHp = data.hp;
+    monster.atk = data.atk; monster.baseAtk = data.atk;
+    const f = fighters.monster;
+    f.normalTex = T[data.tex]; f.curTex = T[data.tex];
+    f.sprite.material.map = f.normalTex;
+    f.sprite.material.needsUpdate = true;
+    f.height = data.scale;
+    setSpriteSize(f.sprite, f.normalTex, data.scale);
+    f.baseY = data.scale / 2;
+    f.showDead = false;
+    $('gl').style.filter = "none";
+}
+
+const _v = new THREE.Vector3();
+function project(worldPos, cam) {
+    _v.copy(worldPos).project(cam);
+    const v = $('view');
+    return { x: (_v.x * 0.5 + 0.5) * v.clientWidth, y: (-_v.y * 0.5 + 0.5) * v.clientHeight };
+}
+
+function updateFighter(f, dt, time) {
+    if (f.anim > 0) f.anim = Math.max(0, f.anim - dt);
+    const p = f.anim > 0 ? 1 - f.anim / f.animDur : 0;
+    const s = f.anim > 0 ? Math.sin(p * Math.PI) : 0;
+    let sx = 0;
+    if (f.shake > 0) { f.shake -= dt; sx = (Math.random() - 0.5) * 0.35; }
+    f.sprite.position.set(
+        f.baseX + s * 2.6 * f.dir + sx,
+        f.baseY + Math.sin(time * 2 + f.phase) * 0.05 + s * 0.3,
+        f.baseZ + s * 0.6
+    );
+    let col = 0xffffff;
+    if (f.flash > 0) { f.flash -= dt; col = 0xff5555; }
+    else if (f.ch.isDefending) col = 0x88bbff;
+    f.sprite.material.color.setHex(col);
+
+    const wantTex = f.showDead ? f.deadTex : f.normalTex;
+    if (wantTex && f.curTex !== wantTex) {
+        f.curTex = wantTex;
+        f.sprite.material.map = wantTex;
+        f.sprite.material.needsUpdate = true;
+        setSpriteSize(f.sprite, wantTex, f.height);
+    }
+    // HP 動畫
+    const ch = f.ch;
+    if (ch.displayHp > ch.hp) ch.displayHp = Math.max(ch.hp, ch.displayHp - 80 * dt);
+    else if (ch.displayHp < ch.hp) ch.displayHp = Math.min(ch.hp, ch.displayHp + 110 * dt);
+}
+
+function placeHud(el, f, ch, cam, withSp) {
+    const pos = new THREE.Vector3(f.sprite.position.x, f.sprite.position.y + f.sprite.scale.y / 2 + 0.15, f.sprite.position.z);
+    const pt = project(pos, cam);
+    el.style.left = pt.x + 'px';
+    el.style.top = pt.y + 'px';
+    const pct = clamp(ch.displayHp / ch.maxHp, 0, 1);
+    const bar = el.querySelector('.hpbar i');
+    bar.style.width = (pct * 100) + '%';
+    bar.style.background = pct < 0.3 ? '#ff4d4d' : (pct < 0.6 ? '#ffd54f' : '#4caf50');
+    if (withSp) el.querySelector('.sp i').style.width = clamp(ch.sp, 0, 100) + '%';
+}
+
+function updateBattle(dt, time) {
+    resizeIfNeeded();
+    const d = clamp(9.66 / battleCamera.aspect, 6.5, 20);
+    camShake = Math.max(0, camShake - dt * 1.6);
+    const sx = (Math.random() - 0.5) * camShake, sy = (Math.random() - 0.5) * camShake;
+    battleCamera.position.set(sx, 2.5 + sy, d);
+    battleCamera.lookAt(0, 1.4, 0);
+
+    updateFighter(fighters.player, dt, time);
+    updateFighter(fighters.monster, dt, time);
+    placeHud($('hud-player'), fighters.player, player, battleCamera, true);
+    placeHud($('hud-monster'), fighters.monster, monster, battleCamera, false);
+}
+
+function spawnFloat(text, color, key) {
+    const f = fighters[key];
+    const pos = new THREE.Vector3(f.sprite.position.x, f.sprite.position.y + f.sprite.scale.y * 0.2, f.sprite.position.z);
+    const pt = project(pos, battleCamera);
+    const el = document.createElement('div');
+    el.className = 'float-text';
+    el.style.left = pt.x + 'px';
+    el.style.top = pt.y + 'px';
+    el.style.color = color;
+    el.textContent = text;
+    $('hud-layer').appendChild(el);
+    setTimeout(() => el.remove(), 1000);
+}
+
+function lunge(key) { fighters[key].anim = fighters[key].animDur; }
+
+function applyDamage(ch, amount) {
+    const final = ch.isDefending ? Math.floor(amount * 0.5) : amount;
+    ch.hp = Math.max(0, ch.hp - final);
+    ch.isDefending = false;
+    return final;
+}
+
+// 傷害先計算，命中特效配合衝刺動畫延遲 0.2 秒
+function dealDamage(key, amount) {
+    const ch = key === 'player' ? player : monster;
+    const final = applyDamage(ch, amount);
+    setTimeout(() => {
+        const f = fighters[key];
+        f.shake = 0.3; f.flash = 0.2;
+        camShake = 0.3;
+        spawnFloat('-' + final, key === 'player' ? '#ff4d4d' : '#ffd54f', key);
+        if (ch.hp <= 0) f.showDead = true;
+    }, 200);
+    return final;
+}
+
+// ==========================================================
+// UI 輔助
+// ==========================================================
+function setLog(text, color) {
+    $('battleLog').innerText = text;
+    $('battleLog').style.color = color || "#aaa";
+}
+let modalCb = null;
+function showModal(text, cb) {
+    $('modal-text').textContent = text;
+    $('modal').style.display = 'flex';
+    modalCb = cb || null;
+}
+function isModalOpen() { return $('modal').style.display === 'flex'; }
+$('modal-btn').addEventListener('click', () => {
+    $('modal').style.display = 'none';
+    const cb = modalCb; modalCb = null;
+    if (cb) cb();
+});
+function updateTopHud() {
+    $('top-hud').textContent = `第 ${currentLevel} 關 ${levelConfigs[currentLevel].name} ｜ ${playerName} ｜ 分數 ${score}`;
+}
+
+// ==========================================================
+// 排行榜 (只讀；以 textContent 防 XSS)
+// ==========================================================
+function fetchLeaderboard() {
+    fetch(GAS_URL)
+        .then(r => r.json())
+        .then(data => {
+            const list = $('leaderboard-list');
+            list.innerHTML = "";
+            if (!Array.isArray(data) || data.length === 0) {
+                const li = document.createElement('li'); li.textContent = "暫時未有勇士登榜！"; list.appendChild(li); return;
+            }
+            data.forEach(row => {
+                const li = document.createElement('li');
+                li.style.marginBottom = "5px";
+                li.appendChild(document.createTextNode(`${row[0]} - `));
+                const sp = document.createElement('span');
+                sp.style.color = "var(--accent)"; sp.style.fontWeight = "bold";
+                sp.textContent = `${row[1]} 分`;
+                li.appendChild(sp);
+                list.appendChild(li);
+            });
+        })
+        .catch(() => {
+            const list = $('leaderboard-list');
+            list.innerHTML = "";
+            const li = document.createElement('li'); li.textContent = "無法連接龍虎榜伺服器"; list.appendChild(li);
+        });
+}
+window.addEventListener('load', fetchLeaderboard);
+
+function submitScore(finalLevel) {
+    if (!UPLOAD_SCORE) { console.log("試玩版：不上傳成績", playerName, score, finalLevel); return; }
+    fetch(GAS_URL, { method: "POST", mode: "no-cors", body: JSON.stringify({ name: playerName, score: score, level: finalLevel }) })
+        .then(() => console.log("成績已送出"))
+        .catch(() => console.warn("上傳失敗"));
+}
+
+// ==========================================================
+// 開始遊戲 / 載入關卡
+// ==========================================================
+let loopStarted = false;
+function startGame() {
+    playerName = $('playerNameInput').value.trim();
+    if (!playerName) { showModal("請輸入姓名！"); return; }
+    score = 0;
+    $('start-screen').style.display = 'none';
+
+    sounds.mapBgm.volume = 0.3;
+    sounds.battleBgm.volume = 0.2;
+    sounds.mapBgm.play().catch(e => console.log("音樂播放受限：", e));
+
+    loadLevel(1);
+    gameState = "MAP";
+    $('ui-panel').style.display = 'block';
+    $('dpad-container').style.display = 'flex';
+    $('action-menu').style.display = 'none';
+    $('quiz-area').style.display = 'none';
+    setLog("探索中... 用方向鍵 / WASD / 螢幕按鈕移動，小心草叢！");
+
+    if (!loopStarted) { loopStarted = true; requestAnimationFrame(loop); }
+}
+
+function loadLevel(n) {
+    currentLevel = n;
+    const cfg = levelConfigs[n];
+    currentMapData = cfg.mapGrid.map(r => r.slice());
+    mapScene = buildMapScene(cfg, currentMapData);
+    battleScene = buildBattleScene(cfg);
+    player.mapX = cfg.startX; player.mapY = cfg.startY;
+    player.visX = cfg.startX; player.visZ = cfg.startY;
+    snapMapCamera();
+    updateTopHud();
+}
+
+// ==========================================================
+// 移動與遇敵
+// ==========================================================
+function movePlayer(dx, dy) {
+    if (gameState !== "MAP" || isModalOpen()) return;
+    const now = performance.now();
+    if (now - lastMove < 110) return;
+    lastMove = now;
+
+    if (sounds.mapBgm.paused && !isMuted) sounds.mapBgm.play().catch(() => {});
+    if (dx > 0) player.facingRight = true;
+    if (dx < 0) player.facingRight = false;
+
+    const nx = player.mapX + dx, ny = player.mapY + dy;
+    if (ny < 0 || ny >= currentMapData.length || nx < 0 || nx >= currentMapData[0].length) return;
+    if (currentMapData[ny][nx] === 1) return;
+
+    player.mapX = nx; player.mapY = ny;
+    const tile = currentMapData[ny][nx];
+
+    if (tile === 4) {
+        setLog("💀 遇見 BOSS！", "#ff4d4d");
+        pendingTile = { x: nx, y: ny }; encounterType = "BOSS"; startEncounterEffect();
+    } else if (tile === 3) {
+        setLog("⚠️ 踩到隱藏機關！", "#ffd54f");
+        pendingTile = { x: nx, y: ny }; encounterType = "TRAP"; startEncounterEffect();
+    } else if (tile === 2 && Math.random() < 0.15) {
+        setLog("⚠️ 有動靜！", "#ffd54f");
+        pendingTile = null; encounterType = "RANDOM"; startEncounterEffect();
+    }
+}
+
+function startEncounterEffect() {
+    gameState = "TRANSITION";
+    transitionTime = 0;
+    $('dpad-container').style.display = 'none';
+}
+
+window.addEventListener('keydown', (e) => {
+    if (gameState !== "MAP" || isModalOpen()) return;
+    const k = e.key;
+    if (k === 'ArrowUp' || k === 'w' || k === 'W') { movePlayer(0, -1); e.preventDefault(); }
+    else if (k === 'ArrowDown' || k === 's' || k === 'S') { movePlayer(0, 1); e.preventDefault(); }
+    else if (k === 'ArrowLeft' || k === 'a' || k === 'A') { movePlayer(-1, 0); e.preventDefault(); }
+    else if (k === 'ArrowRight' || k === 'd' || k === 'D') { movePlayer(1, 0); e.preventDefault(); }
+});
+
+// 螢幕方向鍵：按住可連續移動
+document.querySelectorAll('.dpad-btn').forEach(btn => {
+    const dx = parseInt(btn.dataset.dx, 10), dy = parseInt(btn.dataset.dy, 10);
+    let timer = null;
+    const stop = () => { if (timer) { clearInterval(timer); timer = null; } };
+    btn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        movePlayer(dx, dy);
+        stop();
+        timer = setInterval(() => movePlayer(dx, dy), 130);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => btn.addEventListener(ev, stop));
+});
+
+// ==========================================================
+// 進入戰鬥
+// ==========================================================
+function startBattle() {
+    gameState = "BATTLE";
+    $('flash').style.opacity = 0;
+    mapCamera.fov = 50; mapCamera.updateProjectionMatrix();
+    sounds.mapBgm.pause();
+    playMusic(sounds.battleBgm, 0.2);
+
+    const cfg = levelConfigs[currentLevel];
+    if (encounterType === "BOSS") {
+        setMonsterData({ name: cfg.monsterName, hp: cfg.monsterHp, atk: cfg.monsterAtk, tex: cfg.monsterTex, scale: cfg.bossScale || 3.4 });
+        setLog(`⚔️ 最終決戰！${cfg.monsterName} 出現了！`, "#ff4d4d");
+    } else {
+        const mob = cfg.mobs[Math.floor(Math.random() * cfg.mobs.length)];
+        setMonsterData({ name: mob.name, hp: mob.hp, atk: mob.atk, tex: mob.tex, scale: 2.4 });
+        setLog(`⚔️ 野生的 ${mob.name} 撲過來了！`, "#ffd54f");
+    }
+    player.isDefending = false;
+    fighters.player.showDead = false;
+    $('hud-player').querySelector('.hud-name').textContent = player.name;
+    $('hud-monster').querySelector('.hud-name').textContent = monster.name;
+    $('hud-layer').classList.add('battle');
+    showActionMenu();
+}
+
+// ==========================================================
+// 戰鬥邏輯
+// ==========================================================
+function showActionMenu() {
+    isBusy = false;
+    $('ui-panel').style.display = 'block';
+    $('dpad-container').style.display = 'none';
+    $('action-menu').style.display = 'block';
+    $('quiz-area').style.display = 'none';
+    $('ult-container').style.display = player.sp >= 100 ? 'grid' : 'none';
+}
+
+function selectAction(action) {
+    if (gameState !== "BATTLE" || isBusy || player.hp <= 0 || monster.hp <= 0) return;
+    currentAction = action;
+    if (action === 'defend') {
+        isBusy = true;
+        $('action-menu').style.display = 'none';
+        player.isDefending = true;
+        player.sp = Math.min(100, player.sp + 10);
+        setLog("🛡️ 進入防禦姿態！下擊受傷減半 (+10 SP)。", "#4ecca3");
+        setTimeout(enemyTurn, 900);
+    } else {
+        $('action-menu').style.display = 'none';
+        $('quiz-area').style.display = 'block';
+        nextQuestion();
+    }
+}
+
+function nextQuestion() {
+    const hpPercent = monster.hp / monster.maxHp;
+    const qs = DSE_Library[currentLevel] || DSE_Library[1];
+    const gl = $('gl');
+    let pool;
+    monster.atk = monster.baseAtk;
+    if (hpPercent > 0.7) {
+        pool = qs.easy; gl.style.filter = "none";
+        setLog("第一階段：基礎試煉", "#aaa");
+    } else if (hpPercent > 0.3) {
+        pool = qs.normal; gl.style.filter = "saturate(1.5) hue-rotate(-10deg) sepia(0.2)";
+        setLog("第二階段：進階挑戰！", "#ffd54f");
+    } else {
+        pool = qs.hard; gl.style.filter = "saturate(2.5) hue-rotate(-40deg) contrast(1.2)";
+        monster.atk = Math.round(monster.baseAtk * 1.3);
+        setLog("最終階段：考官狂暴化！！", "#ff4d4d");
+    }
+    let picked = pool[Math.floor(Math.random() * pool.length)];
+    if (pool.length > 1 && picked === currentQ) picked = pool[(pool.indexOf(picked) + 1) % pool.length];
+    currentQ = picked;
+    renderOptions();
+}
+
+function renderOptions() {
+    $('question').innerText = currentQ.q;
+    const container = $('optionsContainer');
+    container.innerHTML = "";
+    const shuffled = currentQ.opts.map((text, idx) => ({ text: text, isCorrect: idx === currentQ.ans }));
+    for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = shuffled[i]; shuffled[i] = shuffled[j]; shuffled[j] = tmp;
+    }
+    currentCorrectIndex = shuffled.findIndex(o => o.isCorrect);
+    shuffled.forEach((opt, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'opt-btn';
+        btn.innerText = opt.text;
+        btn.onclick = () => checkAnswer(idx);
+        container.appendChild(btn);
+    });
+    if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([$('quiz-area')]);
+}
+
+function checkAnswer(choice) {
+    if (isBusy || player.hp <= 0 || monster.hp <= 0) return;
+    isBusy = true;
+    const btns = document.querySelectorAll('#optionsContainer .opt-btn');
+    btns.forEach(b => b.disabled = true);
+
+    if (choice === currentCorrectIndex) {
+        btns[choice].style.background = "#27ae60";
+        btns[choice].style.opacity = "1";
+        playSfx(sounds.correct);
+
+        if (currentAction === 'ult') {
+            playSfx(sounds.attack);
+            lunge('player');
+            dealDamage('monster', player.atk * 3);
+            player.sp = 0;
+            setLog("🔥 必殺：極限運算！造成 3 倍傷害！", "#9b59b6");
+        } else if (currentAction === 'heal') {
+            playSfx(sounds.heal);
+            const amount = Math.floor(player.maxHp * 0.9);
+            player.hp = Math.min(player.maxHp, player.hp + amount);
+            player.sp = 0;
+            spawnFloat('+' + amount, '#2ecc71', 'player');
+            setLog(`💖 數之治癒！回復了 ${amount} 點 HP！`, "#2ecc71");
+        } else {
+            playSfx(sounds.attack);
+            lunge('player');
+            player.sp = Math.min(100, player.sp + 25);
+            dealDamage('monster', player.atk);
+            setLog("✅ 正確！發動精準打擊！", "#4ecca3");
+        }
+        if (monster.hp <= 0) { winBattle(); return; }
+        setTimeout(showActionMenu, 1500);
+    } else {
+        btns[choice].style.background = "#c0392b";
+        btns[choice].style.opacity = "1";
+        if (btns[currentCorrectIndex]) {
+            btns[currentCorrectIndex].style.background = "#27ae60";
+            btns[currentCorrectIndex].style.opacity = "1";
+        }
+        playSfx(sounds.wrong);
+        setLog("❌ 算錯了！綠色為正確答案，考官趁機反擊！", "#ff4d4d");
+        setTimeout(enemyTurn, 1400);
+    }
+}
+
+function enemyTurn() {
+    if (monster.hp <= 0 || player.hp <= 0) return;
+    const variance = 0.2;
+    const minDmg = Math.floor(monster.atk * (1 - variance));
+    const maxDmg = Math.floor(monster.atk * (1 + variance));
+    const raw = Math.floor(Math.random() * (maxDmg - minDmg + 1)) + minDmg;
+    lunge('monster');
+    const actual = dealDamage('player', raw);
+    setLog(`考官發動攻擊，造成 ${actual} 點傷害！`, "#ff4d4d");
+
+    if (player.hp <= 0) {
+        setLog("💀 勇者倒下了...", "#ff4d4d");
+        sounds.battleBgm.pause();
+        $('quiz-area').style.display = 'none';
+        $('action-menu').style.display = 'none';
+        setTimeout(() => {
+            showModal("勇者倒下了...\n將在本關起點復活（分數 -50）", revive);
+        }, 1300);
+    } else {
+        setTimeout(showActionMenu, 1500);
+    }
+}
+
+function revive() {
+    const cfg = levelConfigs[currentLevel];
+    score = Math.max(0, score - 50);
+    player.sp = 0;
+    player.mapX = cfg.startX; player.mapY = cfg.startY;
+    player.visX = cfg.startX; player.visZ = cfg.startY;
+    snapMapCamera();
+    returnToMap();
+}
+
+function winBattle() {
+    isBusy = true;
+    setLog("✌️ 戰鬥勝利！", "#4ecca3");
+    $('gl').style.filter = "none";
+    score += 100;
+    const wasBoss = encounterType === "BOSS";
+
+    if (pendingTile) {
+        currentMapData[pendingTile.y][pendingTile.x] = 0;
+        if (wasBoss && mapObjs.boss) {
+            mapObjs.boss.sprite.visible = false;
+            mapObjs.boss.ring.visible = false;
+        }
+        pendingTile = null;
+    }
+    sounds.battleBgm.pause();
+    sounds.battleBgm.currentTime = 0;
+    updateTopHud();
+
+    setTimeout(() => {
+        const msg = wasBoss ? `成功擊敗 ${monster.name}！` : `成功擊退了 ${monster.name}！獲得經驗！`;
+        showModal(msg, () => { wasBoss ? finishLevel() : returnToMap(); });
+    }, 1000);
+}
+
+function returnToMap() {
+    gameState = "MAP";
+    $('hud-layer').classList.remove('battle');
+    $('gl').style.filter = "none";
+    playMusic(sounds.mapBgm, 0.3);
+    player.hp = player.maxHp;
+    player.displayHp = player.maxHp;
+    player.isDefending = false;
+    fighters.player.showDead = false;
+    isBusy = false;
+    $('action-menu').style.display = 'none';
+    $('quiz-area').style.display = 'none';
+    $('dpad-container').style.display = 'flex';
+    setLog("探索中...", "#aaa");
+    updateTopHud();
+}
+
+function finishLevel() {
+    const next = currentLevel + 1;
+    if (!levelConfigs[next]) {
+        // 目前只有第 1 關：顯示試玩版結束訊息
+        gameState = "END";
+        $('hud-layer').classList.remove('battle');
+        $('dpad-container').style.display = 'none';
+        $('action-menu').style.display = 'none';
+        $('quiz-area').style.display = 'none';
+        setLog("🎉 第 1 關通關！", "#4ecca3");
+        submitScore(currentLevel);
+        showModal(`🎉 恭喜通關第 ${currentLevel} 關！\n最終分數：${score}\n\n（3D 試玩版暫時只有第 1 關，\n確認手感後會加入第 2、3 關）`, () => {
+            $('start-screen').style.display = 'none';
+        });
+        return;
+    }
+    loadLevel(next);
+    returnToMap();
+    showModal(`即將進入第 ${next} 關：${levelConfigs[next].name}`);
+}
+
+// ==========================================================
+// 主迴圈
+// ==========================================================
+let lastTime = performance.now();
+let gameTime = 0;
+function loop(now) {
+    requestAnimationFrame(loop);
+    const dt = Math.min((now - lastTime) / 1000, 0.05);
+    lastTime = now;
+    gameTime += dt;
+    if (!renderer) return;
+    resizeIfNeeded();
+
+    if (gameState === "BATTLE") {
+        updateBattle(dt, gameTime);
+        renderer.render(battleScene, battleCamera);
+        return;
+    }
+
+    updateMap(dt, gameTime);
+    if (gameState === "TRANSITION") {
+        transitionTime += dt;
+        const p = Math.min(transitionTime / 1.5, 1);
+        mapCamera.fov = 50 - 22 * p;
+        mapCamera.updateProjectionMatrix();
+        mapCamera.position.x += (Math.random() - 0.5) * 0.06 * p;
+        const on = Math.floor(transitionTime / 0.08) % 2 === 0;
+        const fl = $('flash');
+        fl.style.background = on ? '#fff' : '#000';
+        fl.style.opacity = 0.75;
+        if (transitionTime > 1.5) startBattle();
+    }
+    renderer.render(mapScene, mapCamera);
+}
+</script>
+</body>
+</html>
