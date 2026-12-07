@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>📖 S6 五色魔法筆記館 · Kenneth Mathsland</title>
+    <script src="../shared/mathsland-auth.js"></script>
+    <script>MathslandAuth.requireTeacherOrStudent("../index.html?locked=notes");</script>
+    <style>
+        :root {
+            --bg-top: #0b1026;
+            --bg-bot: #161d42;
+            --panel: rgba(18, 25, 54, 0.92);
+            --border: rgba(255, 255, 255, 0.14);
+            --text: #f4f7ff;
+            --muted: #9eb0d6;
+            --accent: #ff6b6b;
+        }
+        * { box-sizing: border-box; }
+        html, body { margin: 0; padding: 0; height: 100%; }
+        body {
+            display: flex;
+            flex-direction: column;
+            min-height: 100dvh;
+            font-family: "Segoe UI", "Microsoft JhengHei", "PingFang HK", sans-serif;
+            color: var(--text);
+            background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-bot) 100%);
+        }
+
+        /* 頂部五色書架切換列 */
+        .shelf-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            padding: 10px 16px;
+            background: rgba(11, 16, 38, 0.96);
+            border-bottom: 1px solid rgba(255, 209, 102, 0.25);
+        }
+        .shelf-left {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .brand-link {
+            text-decoration: none;
+            color: #ffd166;
+            font-weight: 900;
+            font-size: 15px;
+            margin-right: 6px;
+        }
+        .book-tab {
+            padding: 6px 12px;
+            border-radius: 999px;
+            border: 1.5px solid rgba(255, 255, 255, 0.16);
+            background: rgba(255, 255, 255, 0.06);
+            color: var(--text);
+            font-size: 13px;
+            font-weight: 800;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            transition: transform 0.12s, box-shadow 0.2s;
+        }
+        .book-tab:hover { transform: translateY(-1px); }
+        .book-tab.active {
+            border-color: var(--tab-col);
+            background: var(--tab-bg);
+            box-shadow: 0 0 14px var(--tab-glow);
+        }
+        .progress-pill {
+            padding: 5px 12px;
+            border-radius: 999px;
+            font-size: 12.5px;
+            font-weight: 800;
+            background: rgba(78, 204, 163, 0.16);
+            color: #4ecca3;
+            border: 1px solid rgba(78, 204, 163, 0.45);
+        }
+
+        /* 當前筆記操作列 */
+        .action-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            padding: 12px 16px;
+            background: var(--panel);
+            border-bottom: 2px solid var(--accent);
+        }
+        .book-info h1 {
+            margin: 0;
+            font-size: 18px;
+            color: #fff;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .book-info p {
+            margin: 3px 0 0;
+            font-size: 12.5px;
+            color: var(--muted);
+        }
+        .action-btns {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .btn {
+            padding: 8px 14px;
+            border-radius: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            background: rgba(255, 255, 255, 0.08);
+            color: #fff;
+            font-size: 13px;
+            font-weight: 800;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .btn:hover { background: rgba(255, 255, 255, 0.16); }
+        .btn-mc {
+            background: linear-gradient(135deg, #ffd166, #ff9f43);
+            color: #161d42;
+            border-color: #ffd166;
+        }
+        .btn-mc:hover { filter: brightness(1.06); }
+        .btn-done {
+            border-color: rgba(78, 204, 163, 0.55);
+            color: #4ecca3;
+            background: rgba(78, 204, 163, 0.12);
+        }
+        .btn-done.checked {
+            background: #4ecca3;
+            color: #0b1026;
+        }
+
+        /* PDF 閱讀器本體 */
+        .viewer-wrap {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-height: 70vh;
+            background: #0d1329;
+            position: relative;
+        }
+        .pdf-frame {
+            flex: 1;
+            width: 100%;
+            height: 100%;
+            min-height: 72vh;
+            border: none;
+            background: #1e2438;
+        }
+        .mobile-hint {
+            padding: 8px 16px;
+            font-size: 12px;
+            color: var(--muted);
+            background: rgba(11, 16, 38, 0.9);
+            border-top: 1px solid var(--border);
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+
+<header class="shelf-bar">
+    <div class="shelf-left" id="book-tabs">
+        <a class="brand-link" href="../index.html">🏰 Mathsland 筆記館</a>
+    </div>
+    <span class="progress-pill" id="progress-pill">✅ 溫習進度：0 / 5 本</span>
+</header>
+
+<section class="action-bar" id="action-bar">
+    <div class="book-info">
+        <h1 id="book-title">📖 載入中...</h1>
+        <p id="book-sub"></p>
+    </div>
+    <div class="action-btns">
+        <button type="button" id="btn-done" class="btn btn-done" onclick="toggleDone()">⬜ 標記已溫完</button>
+        <a id="btn-mc" class="btn btn-mc" href="../mc/index.html">⚔️ 立即實戰 MC</a>
+        <a id="btn-open" class="btn" href="#" target="_blank" rel="noopener">📄 新分頁 / 下載 PDF</a>
+    </div>
+</section>
+
+<main class="viewer-wrap">
+    <iframe id="pdf-frame" class="pdf-frame" title="S6 DSE Summary Notes PDF"></iframe>
+    <div class="mobile-hint">💡 若手機或 iPad 無法於頁內捲動 PDF，請點擊上方「📄 新分頁 / 下載 PDF」直接開啟閱讀或列印。</div>
+</main>
+
+<script>
+const DONE_KEY = "mathsland_s6_notes_done_v1";
+
+const BOOKS = {
+    red: {
+        id: "red", emoji: "🔴", short: "紅色 · 代數",
+        title: "🔴 紅色魔法書 · 代數篇 (Algebra 2025)",
+        sub: "涵蓋指數因式、多項式、二次函數、變分、對數、不等式與數列（對應 MC 7 大代數課題）",
+        file: "./pdf/algebra_2025.pdf",
+        color: "#ff6b6b", bg: "rgba(255,107,107,0.22)", glow: "rgba(255,107,107,0.45)",
+        mcUrl: "../mc/index.html?topics=alg,poly,quad,vary,log,ineq,seq",
+        mcLabel: "⚔️ 立即混戰：代數 7 大課題"
+    },
+    orange: {
+        id: "orange", emoji: "🟠", short: "橙色 · 幾何",
+        title: "🟠 橙色魔法書 · 幾何篇 (Geometry 2025)",
+        sub: "涵蓋平面幾何、多邊形、圓性質、面積體積與相似立體（對應 MC 幾何 + 面積體積）",
+        file: "./pdf/geometry_2025.pdf",
+        color: "#ff9f43", bg: "rgba(255,159,67,0.22)", glow: "rgba(255,159,67,0.45)",
+        mcUrl: "../mc/index.html?topics=geo,mens",
+        mcLabel: "⚔️ 立即混戰：平面與立體幾何"
+    },
+    yellow: {
+        id: "yellow", emoji: "🟡", short: "黃色 · 坐標",
+        title: "🟡 黃色魔法書 · 坐標幾何篇 (Co-geometry 2025)",
+        sub: "涵蓋直線方程、斜率垂直、圓方程、切線判別式與軌跡方程",
+        file: "./pdf/cogeometry_2025.pdf",
+        color: "#ffd166", bg: "rgba(255,209,102,0.22)", glow: "rgba(255,209,102,0.45)",
+        mcUrl: "../mc/index.html?topic=coord",
+        mcLabel: "⚔️ 立即挑戰：直線、圓與軌跡"
+    },
+    green: {
+        id: "green", emoji: "🟢", short: "綠色 · 三角",
+        title: "🟢 綠色魔法書 · 三角學篇 (Trigonometry 2025)",
+        sub: "涵蓋三角比、正弦餘弦公式、方位角、三角函數圖像、3D 夾角與三角方程",
+        file: "./pdf/trigonometry_2025.pdf",
+        color: "#4ecca3", bg: "rgba(78,204,163,0.22)", glow: "rgba(78,204,163,0.45)",
+        mcUrl: "../mc/index.html?topic=trig",
+        mcLabel: "⚔️ 立即挑戰：三角學 2D/3D"
+    },
+    blue: {
+        id: "blue", emoji: "🔵", short: "藍色 · 統計",
+        title: "🔵 藍色魔法書 · 統計與概率篇 (Statistics 2025)",
+        sub: "涵蓋箱形圖、IQR、標準差與線性變換、排列組合與概率",
+        file: "./pdf/statistics_2025.pdf",
+        color: "#56ccf2", bg: "rgba(86,204,242,0.22)", glow: "rgba(86,204,242,0.45)",
+        mcUrl: "../mc/index.html?topics=stats,prob",
+        mcLabel: "⚔️ 立即混戰：統計與排列概率"
+    }
+};
+
+let currentBookId = "red";
+
+function loadDone() {
+    try { return JSON.parse(localStorage.getItem(DONE_KEY) || "{}"); } catch { return {}; }
+}
+function saveDone(map) {
+    localStorage.setItem(DONE_KEY, JSON.stringify(map));
+}
+
+function renderTabs() {
+    const wrap = document.getElementById("book-tabs");
+    wrap.querySelectorAll(".book-tab").forEach(el => el.remove());
+    const done = loadDone();
+    let doneCount = 0;
+
+    Object.values(BOOKS).forEach(b => {
+        if (done[b.id]) doneCount++;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "book-tab" + (b.id === currentBookId ? " active" : "");
+        btn.style.setProperty("--tab-col", b.color);
+        btn.style.setProperty("--tab-bg", b.bg);
+        btn.style.setProperty("--tab-glow", b.glow);
+        btn.textContent = (done[b.id] ? "✅ " : "") + b.short;
+        btn.onclick = () => selectBook(b.id, true);
+        wrap.appendChild(btn);
+    });
+
+    document.getElementById("progress-pill").textContent = `✅ 溫習進度：${doneCount} / 5 本`;
+}
+
+function selectBook(id, pushUrl) {
+    const b = BOOKS[id] || BOOKS.red;
+    currentBookId = b.id;
+    document.documentElement.style.setProperty("--accent", b.color);
+    document.getElementById("book-title").textContent = b.title;
+    document.getElementById("book-sub").textContent = b.sub;
+    document.getElementById("btn-mc").href = b.mcUrl;
+    document.getElementById("btn-mc").textContent = b.mcLabel;
+    document.getElementById("btn-open").href = b.file;
+    document.getElementById("pdf-frame").src = b.file + "#view=FitH";
+
+    const done = loadDone();
+    const doneBtn = document.getElementById("btn-done");
+    const isDone = Boolean(done[b.id]);
+    doneBtn.classList.toggle("checked", isDone);
+    doneBtn.textContent = isDone ? "✅ 已溫完這本筆記" : "⬜ 標記已溫完";
+
+    if (pushUrl) {
+        const u = new URL(location.href);
+        u.searchParams.set("book", b.id);
+        history.replaceState(null, "", u.toString());
+    }
+    renderTabs();
+}
+
+function toggleDone() {
+    const done = loadDone();
+    done[currentBookId] = !done[currentBookId];
+    saveDone(done);
+    selectBook(currentBookId, false);
+}
+
+(function init() {
+    const params = new URLSearchParams(location.search);
+    const b = params.get("book");
+    selectBook(BOOKS[b] ? b : "red", false);
+})();
+</script>
+<script src="../shared/mathsland-nav.js" data-pos="bottom-right" data-home="../index.html"></script>
+</body>
+</html>
