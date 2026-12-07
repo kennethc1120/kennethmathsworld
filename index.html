@@ -699,15 +699,15 @@ const ATTRACTIONS = [
         status: "soon"
     },
 
-    // ==================== 🎯 DSE MC 分類試煉場（已開幕！） ====================
+    // ==================== 🎯 DSE MC 分類試煉場（全 13 課題 208 題！） ====================
     {
         title: "🏆 DSE MC 數學競技場（全課題大亂鬥）",
-        desc: "限時排位段位（Lv.2 → 5**）、3 命生存戰、全班同題挑戰碼 PK！附每題 DSE 秒殺技與錯題復盤。",
+        desc: "齊集 13 大 DSE Paper 2 課題共 208 題！限時排位段位（Lv.2 → 5**）、3 命生存戰、全班同題挑戰碼 PK！附每題 DSE 秒殺技與錯題復盤。",
         url: "./mc/index.html",
         category: "mc",
         grades: ["S4", "S5", "DSE"],
-        tags: ["排位賽", "同題PK碼", "5**段位"],
-        badge: { text: "🔥 競技新開幕", type: "hot" },
+        tags: ["13大課題", "208題庫", "同題PK碼"],
+        badge: { text: "🔥 全面擴充", type: "hot" },
         icon: "🏆",
         status: "open"
     },
@@ -742,6 +742,116 @@ const ATTRACTIONS = [
         tags: ["Paper 2", "nCr / nPr", "條件概率"],
         badge: { text: "✨ 已開幕", type: "new" },
         icon: "🎲",
+        status: "open"
+    },
+    {
+        title: "MC 專項：指數、因式分解與主項變換",
+        desc: "必搶分基礎題！涵蓋指數律、十字相乘／分組因式分解、代數分式、主項變換與恆等式。",
+        url: "./mc/index.html?topic=alg",
+        category: "mc",
+        grades: ["S4", "S5", "DSE"],
+        tags: ["Paper 2", "必搶基礎", "16 題變體"],
+        badge: { text: "🆕 第2階段", type: "new" },
+        icon: "🧮",
+        status: "open"
+    },
+    {
+        title: "MC 專項：多項式、餘式與因式定理",
+        desc: "多項式次數運算、綜合除法求商式、HCF/LCM、餘式定理與因式定理聯立求解。",
+        url: "./mc/index.html?topic=poly",
+        category: "mc",
+        grades: ["S4", "S5", "DSE"],
+        tags: ["Paper 2", "餘式定理", "16 題變體"],
+        badge: { text: "🆕 第2階段", type: "new" },
+        icon: "📏",
+        status: "open"
+    },
+    {
+        title: "MC 專項：二次方程、函數與複數",
+        desc: "判別式 Δ、根與係數（α+β, αβ）、配方頂點、拋物線圖像判號與複數運算。",
+        url: "./mc/index.html?topic=quad",
+        category: "mc",
+        grades: ["S4", "S5", "DSE"],
+        tags: ["Paper 2", "二次函數", "複數"],
+        badge: { text: "🆕 第2階段", type: "new" },
+        icon: "🎢",
+        status: "open"
+    },
+    {
+        title: "MC 專項：變分、百分法與估算",
+        desc: "正變反變聯變部分變、折扣賺賠率、複利折舊、有效數字與最大誤差上下限。",
+        url: "./mc/index.html?topic=vary",
+        category: "mc",
+        grades: ["S4", "S5", "DSE"],
+        tags: ["Paper 2", "變分百分法", "誤差估計"],
+        badge: { text: "🆕 第2階段", type: "new" },
+        icon: "⚖️",
+        status: "open"
+    },
+    {
+        title: "MC 專項：指數與對數",
+        desc: "指數方程、對數律與換底公式、半衰期與複合增長應用、指數與對數圖像性質。",
+        url: "./mc/index.html?topic=log",
+        category: "mc",
+        grades: ["S4", "S5", "DSE"],
+        tags: ["Paper 2", "Log 方程", "16 題變體"],
+        badge: { text: "🆕 第2階段", type: "new" },
+        icon: "📈",
+        status: "open"
+    },
+    {
+        title: "MC 專項：不等式與線性規劃",
+        desc: "複合一次不等式、二次不等式解集、恆正判別式與線性規劃可行區域極值。",
+        url: "./mc/index.html?topic=ineq",
+        category: "mc",
+        grades: ["S5", "DSE"],
+        tags: ["Paper 2", "線性規劃", "附圖像"],
+        badge: { text: "🆕 第2階段", type: "new" },
+        icon: "🗺️",
+        status: "open"
+    },
+    {
+        title: "MC 專項：等差與等比數列",
+        desc: "AS/GS 通項與求和、等差／等比中項、由 Sn 求 Tn 與無限等比級數（反彈球）。",
+        url: "./mc/index.html?topic=seq",
+        category: "mc",
+        grades: ["S5", "DSE"],
+        tags: ["Paper 2", "AS / GS", "16 題變體"],
+        badge: { text: "🆕 第2階段", type: "new" },
+        icon: "🔢",
+        status: "open"
+    },
+    {
+        title: "MC 專項：平面幾何、多邊形與圓性質",
+        desc: "三角形四心與全等相似、正多邊形內外角、圓心角圓周角、圓內接四邊形與弦切角。",
+        url: "./mc/index.html?topic=geo",
+        category: "mc",
+        grades: ["S4", "S5", "DSE"],
+        tags: ["Paper 2", "圓性質", "附幾何圖"],
+        badge: { text: "🆕 第2階段", type: "new" },
+        icon: "⭕",
+        status: "open"
+    },
+    {
+        title: "MC 專項：面積、體積與相似立體",
+        desc: "扇形弧長與面積、柱錐球體積與表面積、相似形長度／面積／體積比與平截頭體。",
+        url: "./mc/index.html?topic=mens",
+        category: "mc",
+        grades: ["S4", "S5", "DSE"],
+        tags: ["Paper 2", "立體幾何", "附圖解"],
+        badge: { text: "🆕 第2階段", type: "new" },
+        icon: "🧊",
+        status: "open"
+    },
+    {
+        title: "MC 專項：三角學（2D/3D 與三角方程）",
+        desc: "正弦餘弦公式、方位角、三角函數圖像、三角方程根數與長方體／正稜錐 3D 夾角。",
+        url: "./mc/index.html?topic=trig",
+        category: "mc",
+        grades: ["S5", "DSE"],
+        tags: ["Paper 2", "3D 三角", "附圖解"],
+        badge: { text: "🆕 第2階段", type: "new" },
+        icon: "🧭",
         status: "open"
     }
 ];
