@@ -1,9 +1,29 @@
 // Kenneth Mathsland 共用導覽列與「樂園通行證」姓名同步模組
 (function () {
     const STORAGE_KEY = "kenneth_mathsland_player";
+    const AUTH_KEY = "kenneth_mathsland_auth";
     const scriptEl = document.currentScript;
     const pos = (scriptEl && scriptEl.dataset.pos) || "top-right";
     const homeHref = (scriptEl && scriptEl.dataset.home) || "../index.html";
+    const loginHref = homeHref.replace(/index\.html$/i, "login.html");
+
+    // 0. 入園通行證驗證：未登入自動導向主題樂園入閘頁
+    let authSession = null;
+    try {
+        const rawAuth = localStorage.getItem(AUTH_KEY);
+        authSession = rawAuth ? JSON.parse(rawAuth) : null;
+        if (authSession && authSession.type === "tcss") {
+            const em = String(authSession.email || "").toLowerCase();
+            if (!em.endsWith("@tcss.edu.hk")) authSession = null;
+        }
+    } catch (e) {
+        authSession = null;
+    }
+    if (!authSession || !authSession.type) {
+        const current = window.location.pathname + window.location.search + window.location.hash;
+        window.location.replace(loginHref + "?redirect=" + encodeURIComponent(current));
+        return;
+    }
 
     // 1. 注入「🏰 返回 Mathsland」懸浮按鈕樣式與元素
     const style = document.createElement("style");
@@ -39,17 +59,44 @@
         .mathsland-pos-top-right        { top: 10px; right: 12px; }
         .mathsland-pos-below-header     { top: 68px; right: 12px; }
         .mathsland-pos-bottom-right     { bottom: 12px; right: 12px; }
+        .mathsland-logout-btn {
+            margin-left: 6px;
+            padding: 2px 8px;
+            border-radius: 999px;
+            border: 1px solid rgba(255, 107, 157, 0.55);
+            background: rgba(255, 107, 157, 0.18);
+            color: #ffb3c9;
+            font-size: 11px;
+            font-weight: 800;
+            cursor: pointer;
+        }
+        .mathsland-logout-btn:hover {
+            background: #ff6b9d;
+            color: #161d42;
+        }
     `;
     document.head.appendChild(style);
 
     function mount() {
         if (!document.querySelector(".mathsland-home-btn")) {
+            const wrap = document.createElement("div");
+            wrap.className = "mathsland-home-btn mathsland-pos-" + pos;
             const a = document.createElement("a");
-            a.className = "mathsland-home-btn mathsland-pos-" + pos;
             a.href = homeHref;
             a.title = "返回 Kenneth Mathsland 主題樂園大廳";
             a.textContent = "🏰 返回 Mathsland";
-            document.body.appendChild(a);
+            a.style.cssText = "color:inherit;text-decoration:none;";
+            const outBtn = document.createElement("button");
+            outBtn.type = "button";
+            outBtn.className = "mathsland-logout-btn";
+            outBtn.title = "登出樂園通行證";
+            outBtn.textContent = "登出";
+            outBtn.addEventListener("click", () => {
+                localStorage.removeItem(AUTH_KEY);
+                window.location.href = loginHref;
+            });
+            wrap.append(a, outBtn);
+            document.body.appendChild(wrap);
         }
 
         // 2. 自動讀取並雙向同步「樂園通行證」姓名

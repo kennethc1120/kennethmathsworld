@@ -1,0 +1,144 @@
+// Kenneth Mathsland — 共用入園驗證與樂園通行證模組
+// 支援：1) 學校 @tcss.edu.hk Google 帳戶 (Google Identity Services)
+//       2) 一般訪客 VIP 帳號 (login: guest / password: VIP)
+(function (global) {
+    "use strict";
+
+    const MATHSLAND_AUTH_CONFIG = {
+        // ⚠️ 請於 Google Cloud Console 建立「網頁應用程式」OAuth 2.0 用戶端 ID 後貼於此處：
+        // 例如："123456789012-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.apps.googleusercontent.com"
+        googleClientId: "446094708483-eu5l2v8bjl5djvpcqnmotori6ob6or1p.apps.googleusercontent.com",
+        allowedDomain: "tcss.edu.hk",
+        visitorAccount: {
+            username: "guest",
+            password: "VIP"
+        },
+        storageKey: "kenneth_mathsland_auth",
+        playerKey: "kenneth_mathsland_player"
+    };
+
+    function decodeJwtPayload(token) {
+        try {
+            const parts = String(token).split(".");
+            if (parts.length !== 3) return null;
+            const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+            const padded = base64 + "=".repeat((4 - (base64.length % 4)) % 4);
+            const binary = atob(padded);
+            const bytes = new Uint8Array(binary.length);
+            for (let i = 0; i < binary.length; i++) {
+                bytes[i] = binary.charCodeAt(i);
+            }
+            const json = new TextDecoder("utf-8").decode(bytes);
+            return JSON.parse(json);
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function getSession() {
+        try {
+            const raw = localStorage.getItem(MATHSLAND_AUTH_CONFIG.storageKey);
+            if (!raw) return null;
+            const data = JSON.parse(raw);
+            if (!data || !data.type) return null;
+            if (data.type === "tcss") {
+                const email = String(data.email || "").toLowerCase();
+                if (!email.endsWith("@" + MATHSLAND_AUTH_CONFIG.allowedDomain)) {
+                    return null;
+                }
+            }
+            return data;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function saveSession(session) {
+        localStorage.setItem(MATHSLAND_AUTH_CONFIG.storageKey, JSON.stringify(session));
+        if (session && session.name) {
+            const existingPlayer = (localStorage.getItem(MATHSLAND_AUTH_CONFIG.playerKey) || "").trim();
+            if (!existingPlayer || session.type === "tcss") {
+                localStorage.setItem(MATHSLAND_AUTH_CONFIG.playerKey, session.name);
+            }
+        }
+    }
+
+    function loginWithGoogleCredential(credential) {
+        const payload = decodeJwtPayload(credential);
+        if (!payload || !payload.email) {
+            return { ok: false, error: "無法讀取 Google 帳戶資料，請重試。" };
+        }
+        const email = String(payload.email).toLowerCase();
+        const hd = String(payload.hd || "").toLowerCase();
+        const domain = MATHSLAND_AUTH_CONFIG.allowedDomain.toLowerCase();
+
+        if (hd !== domain && !email.endsWith("@" + domain)) {
+            return {
+                ok: false,
+                error: "此通道僅限學校 @" + domain + " Google 帳戶登入（目前帳戶：" + payload.email + "）。一般訪客請使用下方 VIP 訪客通道。"
+            };
+        }
+
+        const displayName = (payload.name || email.split("@")[0]).trim();
+        const session = {
+            type: "tcss",
+            name: displayName,
+            email: payload.email,
+            avatar: payload.picture || "",
+            loginAt: new Date().toISOString()
+        };
+        saveSession(session);
+        return { ok: true, session: session };
+    }
+
+    function loginAsVisitor(username, password, nickname) {
+        const u = String(username || "").trim().toLowerCase();
+        const p = String(password || "").trim();
+        const expected = MATHSLAND_AUTH_CONFIG.visitorAccount;
+
+        if (u !== expected.username.toLowerCase() || p !== expected.password) {
+            return {
+                ok: false,
+                error: "訪客帳號或密碼不正確！提示：帳號為 guest，密碼為 VIP。"
+            };
+        }
+
+        const cleanNick = String(nickname || "").trim();
+        const session = {
+            type: "visitor",
+            name: cleanNick || "VIP 訪客",
+            email: "guest@visitor",
+            avatar: "",
+            loginAt: new Date().toISOString()
+        };
+        saveSession(session);
+        return { ok: true, session: session };
+    }
+
+    function logout(loginPagePath) {
+        localStorage.removeItem(MATHSLAND_AUTH_CONFIG.storageKey);
+        const target = loginPagePath || "login.html";
+        global.location.href = target;
+    }
+
+    function requireAuth(loginPagePath) {
+        const session = getSession();
+        if (session) return session;
+
+        const target = loginPagePath || "login.html";
+        const current = global.location.pathname + global.location.search + global.location.hash;
+        const sep = target.includes("?") ? "&" : "?";
+        global.location.replace(target + sep + "redirect=" + encodeURIComponent(current));
+        return null;
+    }
+
+    global.MATHSLAND_AUTH_CONFIG = MATHSLAND_AUTH_CONFIG;
+    global.MathslandAuth = {
+        config: MATHSLAND_AUTH_CONFIG,
+        getSession: getSession,
+        loginWithGoogleCredential: loginWithGoogleCredential,
+        loginAsVisitor: loginAsVisitor,
+        logout: logout,
+        requireAuth: requireAuth
+    };
+})(window);

@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Kenneth Mathsland 🏰 數學主題樂園</title>
+    <script src="./shared/mathsland-auth.js"></script>
+    <script>MathslandAuth.requireAuth("./login.html");</script>
     <style>
         :root {
             --bg-top: #0b1026;
@@ -519,9 +521,11 @@
     <header class="top-bar">
         <div class="brand-mini">🎡 Kenneth Mathsland</div>
         <div class="pass-box">
+            <span id="auth-role-pill" style="padding:3px 9px;border-radius:999px;font-size:12px;font-weight:800;background:rgba(78,204,163,0.18);color:#4ecca3;border:1px solid rgba(78,204,163,0.45);">🎟️ 已驗票</span>
             <span id="welcome-msg">🎟️ 領取樂園通行證：</span>
             <input type="text" id="visitor-name" placeholder="輸入姓名 / 班別..." maxlength="16">
             <button class="pass-btn" onclick="saveVisitor()">儲存</button>
+            <button class="pass-btn" style="background:rgba(255,107,157,0.22);color:#ff9ebb;border:1px solid rgba(255,107,157,0.45);" onclick="MathslandAuth.logout('./login.html')">🚪 登出</button>
         </div>
     </header>
 
@@ -945,12 +949,24 @@ function initSky() {
 }
 
 function loadVisitor() {
-    const saved = localStorage.getItem("kenneth_mathsland_player") || "";
+    const session = window.MathslandAuth ? MathslandAuth.getSession() : null;
+    const saved = localStorage.getItem("kenneth_mathsland_player") || (session ? session.name : "");
     const input = document.getElementById("visitor-name");
     const msg = document.getElementById("welcome-msg");
+    const rolePill = document.getElementById("auth-role-pill");
+    if (rolePill && session) {
+        if (session.type === "tcss") {
+            rolePill.textContent = "🎓 " + session.email;
+            rolePill.style.background = "rgba(86, 204, 242, 0.18)";
+            rolePill.style.color = "#56ccf2";
+            rolePill.style.borderColor = "rgba(86, 204, 242, 0.45)";
+        } else {
+            rolePill.textContent = "🎟️ VIP 訪客證";
+        }
+    }
     if (saved) {
         input.value = saved;
-        msg.textContent = `🎟️ 歡迎回到樂園，${saved}！`;
+        msg.textContent = `🎟️ 歡迎來到樂園，${saved}！`;
     }
 }
 

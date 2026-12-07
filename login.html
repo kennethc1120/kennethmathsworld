@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>入園驗票處 🎟️ Kenneth Mathsland 數學主題樂園</title>
+    <script src="./shared/mathsland-auth.js"></script>
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <style>
+        :root {
+            --bg-top: #0b1026;
+            --bg-mid: #161d42;
+            --bg-bot: #1f1745;
+            --card-bg: rgba(18, 25, 54, 0.9);
+            --gold: #ffd166;
+            --gold-bright: #ffe699;
+            --mint: #4ecca3;
+            --pink: #ff6b9d;
+            --sky: #56ccf2;
+            --violet: #a78bfa;
+            --text: #f4f7ff;
+            --muted: #b3bedb;
+        }
+
+        * { box-sizing: border-box; }
+        html, body { margin: 0; padding: 0; }
+        body {
+            min-height: 100dvh;
+            color: var(--text);
+            font-family: "Segoe UI", "Microsoft JhengHei", "PingFang HK", sans-serif;
+            background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-mid) 52%, var(--bg-bot) 100%);
+            background-attachment: fixed;
+            overflow-x: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px 16px 40px;
+            position: relative;
+        }
+
+        /* ===== 夢幻星空背景（與樂園大廳一致） ===== */
+        #sky-layer {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            overflow: hidden;
+            z-index: 0;
+            background:
+                radial-gradient(ellipse 65% 45% at 18% 18%, rgba(131, 56, 236, 0.32), transparent 70%),
+                radial-gradient(ellipse 55% 40% at 82% 24%, rgba(78, 204, 163, 0.2), transparent 70%),
+                radial-gradient(ellipse 60% 45% at 50% 84%, rgba(255, 107, 157, 0.2), transparent 72%);
+        }
+        .star {
+            position: absolute;
+            border-radius: 50%;
+            background: var(--col, #fff);
+            box-shadow: 0 0 var(--glow, 6px) var(--col, #fff);
+            animation: twinkle var(--dur) ease-in-out var(--delay, 0s) infinite;
+            opacity: 0.35;
+        }
+        .shooting-star {
+            position: absolute;
+            width: 110px;
+            height: 2px;
+            background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 230, 153, 0.95) 80%, #fff);
+            border-radius: 999px;
+            filter: drop-shadow(0 0 6px #ffe699);
+            opacity: 0;
+            transform: rotate(24deg);
+            animation: shoot var(--dur) ease-in var(--delay) infinite;
+        }
+        .math-spark {
+            position: absolute;
+            color: rgba(255, 224, 130, 0.16);
+            font-weight: 800;
+            user-select: none;
+            animation: drift var(--dur) ease-in-out var(--delay, 0s) infinite;
+        }
+        @keyframes twinkle {
+            0%, 100% { opacity: 0.2; transform: scale(0.8); }
+            50% { opacity: 1; transform: scale(1.3); }
+        }
+        @keyframes shoot {
+            0%   { opacity: 0; transform: translate(0, 0) rotate(24deg) scaleX(0.4); }
+            6%   { opacity: 1; transform: translate(60px, 27px) rotate(24deg) scaleX(1); }
+            18%  { opacity: 0; transform: translate(340px, 152px) rotate(24deg) scaleX(0.7); }
+            100% { opacity: 0; }
+        }
+        @keyframes drift {
+            0%, 100% { transform: translateY(0px) rotate(-4deg); }
+            50% { transform: translateY(-16px) rotate(6deg); }
+        }
+
+        /* ===== 入閘主容器 ===== */
+        .gate-wrap {
+            position: relative;
+            z-index: 2;
+            width: 100%;
+            max-width: 880px;
+        }
+
+        /* 樂園迎賓拱門橫幅 */
+        .arch-banner {
+            position: relative;
+            text-align: center;
+            padding: 28px 20px 22px;
+            border-radius: 26px 26px 14px 14px;
+            background: linear-gradient(135deg, rgba(35, 42, 94, 0.92), rgba(55, 29, 98, 0.88));
+            border: 1.5px solid rgba(255, 209, 102, 0.45);
+            box-shadow: 0 18px 48px rgba(0, 0, 0, 0.5), inset 0 0 32px rgba(255, 209, 102, 0.08);
+            overflow: hidden;
+            margin-bottom: 18px;
+        }
+        .arch-castle {
+            position: absolute;
+            left: 50%;
+            bottom: -4px;
+            transform: translateX(-50%);
+            width: 520px;
+            max-width: 96%;
+            opacity: 0.16;
+            pointer-events: none;
+        }
+        .arch-lights {
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+        .bulb {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background: var(--gold);
+            box-shadow: 0 0 10px var(--gold), 0 0 18px rgba(255, 209, 102, 0.65);
+            animation: bulbPulse 1.6s ease-in-out infinite alternate;
+        }
+        .bulb:nth-child(even) {
+            background: var(--sky);
+            box-shadow: 0 0 10px var(--sky), 0 0 18px rgba(86, 204, 242, 0.65);
+            animation-delay: 0.8s;
+        }
+        @keyframes bulbPulse {
+            0% { opacity: 0.45; transform: scale(0.85); }
+            100% { opacity: 1; transform: scale(1.18); }
+        }
+        .gate-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 14px;
+            border-radius: 999px;
+            background: rgba(255, 209, 102, 0.16);
+            border: 1px solid rgba(255, 209, 102, 0.55);
+            color: var(--gold-bright);
+            font-size: 12px;
+            font-weight: 800;
+            letter-spacing: 1px;
+            margin-bottom: 8px;
+        }
+        .arch-banner h1 {
+            margin: 0;
+            font-size: clamp(26px, 4.5vw, 40px);
+            font-weight: 900;
+            background: linear-gradient(90deg, #fff6cc 0%, #ffd166 45%, #ff8fab 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            letter-spacing: 0.5px;
+        }
+        .arch-banner p {
+            margin: 8px auto 0;
+            max-width: 560px;
+            font-size: 14.5px;
+            color: var(--muted);
+            line-height: 1.55;
+        }
+
+        /* ===== 雙通道驗票卡片 ===== */
+        .lanes-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 18px;
+        }
+        @media (max-width: 740px) {
+            .lanes-grid { grid-template-columns: 1fr; }
+        }
+
+        .ticket-card {
+            position: relative;
+            background: var(--card-bg);
+            border-radius: 22px;
+            padding: 24px 22px 22px;
+            border: 1.5px solid rgba(255, 255, 255, 0.14);
+            box-shadow: 0 18px 42px rgba(0, 0, 0, 0.45);
+            backdrop-filter: blur(10px);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .ticket-card.school {
+            border-color: rgba(86, 204, 242, 0.45);
+            background: linear-gradient(165deg, rgba(16, 32, 68, 0.92), rgba(19, 25, 56, 0.92));
+        }
+        .ticket-card.vip {
+            border-color: rgba(255, 209, 102, 0.5);
+            background: linear-gradient(165deg, rgba(36, 27, 68, 0.92), rgba(20, 26, 56, 0.92));
+        }
+        /* 票券虛線與缺口裝飾 */
+        .ticket-divider {
+            border-top: 2px dashed rgba(255, 255, 255, 0.14);
+            margin: 16px -22px;
+            position: relative;
+        }
+        .ticket-divider::before,
+        .ticket-divider::after {
+            content: "";
+            position: absolute;
+            top: -10px;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: var(--bg-mid);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+        }
+        .ticket-divider::before { left: -10px; }
+        .ticket-divider::after { right: -10px; }
+
+        .lane-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            align-self: flex-start;
+            padding: 4px 12px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 800;
+            margin-bottom: 10px;
+        }
+        .school .lane-badge {
+            background: rgba(86, 204, 242, 0.16);
+            color: var(--sky);
+            border: 1px solid rgba(86, 204, 242, 0.45);
+        }
+        .vip .lane-badge {
+            background: rgba(255, 209, 102, 0.16);
+            color: var(--gold);
+            border: 1px solid rgba(255, 209, 102, 0.45);
+        }
+        .ticket-card h2 {
+            margin: 0 0 6px;
+            font-size: 20px;
+            font-weight: 900;
+            color: #fff;
+        }
+        .ticket-desc {
+            margin: 0;
+            font-size: 13.5px;
+            color: var(--muted);
+            line-height: 1.55;
+        }
+
+        /* Google 登入區 */
+        .google-box {
+            margin-top: 6px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+            padding: 16px 14px;
+            border-radius: 16px;
+            background: rgba(10, 16, 38, 0.65);
+            border: 1px solid rgba(86, 204, 242, 0.28);
+            text-align: center;
+        }
+        .domain-tag {
+            font-family: Consolas, monospace;
+            font-size: 13px;
+            font-weight: 800;
+            color: var(--mint);
+            background: rgba(78, 204, 163, 0.14);
+            border: 1px solid rgba(78, 204, 163, 0.4);
+            padding: 4px 12px;
+            border-radius: 999px;
+        }
+        #google-btn-slot {
+            min-height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .setup-note {
+            font-size: 12.5px;
+            color: #ffe699;
+            background: rgba(255, 209, 102, 0.1);
+            border: 1px dashed rgba(255, 209, 102, 0.45);
+            border-radius: 12px;
+            padding: 10px 12px;
+            line-height: 1.55;
+            text-align: left;
+            width: 100%;
+        }
+        .setup-note code {
+            background: rgba(0, 0, 0, 0.35);
+            padding: 1px 5px;
+            border-radius: 4px;
+            color: var(--sky);
+        }
+
+        /* VIP 訪客表單 */
+        .vip-hint {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            flex-wrap: wrap;
+            padding: 9px 12px;
+            border-radius: 12px;
+            background: rgba(255, 209, 102, 0.12);
+            border: 1px solid rgba(255, 209, 102, 0.35);
+            font-size: 12.5px;
+            color: var(--gold-bright);
+            margin-bottom: 12px;
+        }
+        .vip-fill-btn {
+            border: none;
+            border-radius: 999px;
+            padding: 4px 10px;
+            background: var(--gold);
+            color: #161d42;
+            font-size: 11.5px;
+            font-weight: 900;
+            cursor: pointer;
+        }
+        .vip-fill-btn:hover { background: var(--gold-bright); }
+
+        .field {
+            margin-bottom: 11px;
+        }
+        .field label {
+            display: block;
+            font-size: 12.5px;
+            font-weight: 700;
+            color: var(--muted);
+            margin-bottom: 5px;
+        }
+        .input-wrap {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+        .field input {
+            width: 100%;
+            padding: 10px 13px;
+            border-radius: 12px;
+            border: 1.5px solid rgba(255, 255, 255, 0.16);
+            background: rgba(8, 13, 32, 0.8);
+            color: #fff;
+            font-size: 14.5px;
+            outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        .field input:focus {
+            border-color: var(--gold);
+            box-shadow: 0 0 0 3px rgba(255, 209, 102, 0.18);
+        }
+        .toggle-pw {
+            position: absolute;
+            right: 10px;
+            background: none;
+            border: none;
+            color: var(--muted);
+            cursor: pointer;
+            font-size: 15px;
+            padding: 4px;
+        }
+
+        .enter-btn {
+            margin-top: 6px;
+            width: 100%;
+            padding: 12px 18px;
+            border: none;
+            border-radius: 14px;
+            background: linear-gradient(135deg, #ffd166, #ff9f43);
+            color: #161d42;
+            font-size: 15.5px;
+            font-weight: 900;
+            cursor: pointer;
+            box-shadow: 0 8px 22px rgba(255, 209, 102, 0.3);
+            transition: transform 0.15s, box-shadow 0.2s;
+        }
+        .enter-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 26px rgba(255, 209, 102, 0.45);
+        }
+
+        .error-box {
+            display: none;
+            margin-top: 12px;
+            padding: 10px 13px;
+            border-radius: 12px;
+            background: rgba(255, 107, 157, 0.16);
+            border: 1px solid rgba(255, 107, 157, 0.55);
+            color: #ffc2d6;
+            font-size: 13px;
+            font-weight: 700;
+            line-height: 1.5;
+        }
+        .error-box.show { display: block; }
+
+        /* 樂園權益列 */
+        .perks-list {
+            margin: 0;
+            padding: 0;
+            list-style: none;
+            display: grid;
+            gap: 7px;
+            font-size: 13px;
+            color: #d6e0fa;
+        }
+        .perks-list li {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* 已登入快捷卡 */
+        .already-box {
+            display: none;
+            margin-bottom: 16px;
+            padding: 14px 18px;
+            border-radius: 18px;
+            background: rgba(78, 204, 163, 0.14);
+            border: 1.5px solid rgba(78, 204, 163, 0.5);
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .already-box.show { display: flex; }
+        .already-actions {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .btn-mint {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 999px;
+            background: var(--mint);
+            color: #0b132b;
+            font-weight: 900;
+            font-size: 13.5px;
+            cursor: pointer;
+        }
+        .btn-ghost {
+            padding: 8px 14px;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            border-radius: 999px;
+            background: transparent;
+            color: #fff;
+            font-weight: 700;
+            font-size: 13px;
+            cursor: pointer;
+        }
+
+        /* 開閘歡迎動畫 */
+        #gate-open-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 999;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            background: rgba(9, 13, 32, 0.92);
+            backdrop-filter: blur(8px);
+            text-align: center;
+            padding: 20px;
+        }
+        #gate-open-overlay.show { display: flex; }
+        .gate-pass-anim {
+            padding: 30px 36px;
+            border-radius: 26px;
+            background: linear-gradient(145deg, rgba(25, 36, 78, 0.95), rgba(45, 26, 86, 0.95));
+            border: 2px solid var(--gold);
+            box-shadow: 0 0 40px rgba(255, 209, 102, 0.35);
+            animation: popIn 0.35s ease-out;
+        }
+        @keyframes popIn {
+            from { opacity: 0; transform: scale(0.88); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        .gate-pass-anim .big-icon { font-size: 52px; margin-bottom: 8px; }
+        .gate-pass-anim h3 { margin: 0 0 6px; font-size: 24px; color: var(--gold-bright); }
+        .gate-pass-anim p { margin: 0; color: var(--muted); font-size: 14.5px; }
+    </style>
+</head>
+<body>
+
+<div id="sky-layer" aria-hidden="true"></div>
+
+<main class="gate-wrap">
+    <!-- 主題樂園迎賓拱門 -->
+    <section class="arch-banner">
+        <svg class="arch-castle" viewBox="0 0 600 220" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M40 220V145H70V110L85 80L100 110V145H135V120H160V75L180 35L200 75V120H235V90H265V45L300 5L335 45V90H365V120H400V75L420 35L440 75V120H465V145H500V110L515 80L530 110V145H560V220H40Z" fill="url(#gateCastleGrad)"/>
+            <path d="M270 220V165C270 148 283 135 300 135C317 135 330 148 330 165V220H270Z" fill="#0b1026"/>
+            <defs>
+                <linearGradient id="gateCastleGrad" x1="300" y1="5" x2="300" y2="220" gradientUnits="userSpaceOnUse">
+                    <stop stop-color="#ffd166"/>
+                    <stop offset="1" stop-color="#7c4dff"/>
+                </linearGradient>
+            </defs>
+        </svg>
+        <div class="arch-lights" aria-hidden="true">
+            <span class="bulb"></span><span class="bulb"></span><span class="bulb"></span>
+            <span class="bulb"></span><span class="bulb"></span><span class="bulb"></span>
+            <span class="bulb"></span><span class="bulb"></span><span class="bulb"></span>
+        </div>
+        <div class="gate-pill">🎟️ THEME PARK ENTRANCE · 入園驗票處</div>
+        <h1>Kenneth Mathsland</h1>
+        <p>歡迎來到數學奇幻主題樂園！請選擇您的入園通道驗票，領取「樂園通行證」即可暢玩所有數學遊戲與 DSE MC 競技場。</p>
+    </section>
+
+    <!-- 已登入狀態列 -->
+    <section id="already-box" class="already-box">
+        <div>
+            <strong style="color:#4ecca3;">🎫 您目前已持有樂園通行證：</strong>
+            <span id="already-user" style="font-weight:800;"></span>
+        </div>
+        <div class="already-actions">
+            <button class="btn-mint" onclick="enterPark()">立即入園 →</button>
+            <button class="btn-ghost" onclick="switchAccount()">切換帳戶</button>
+        </div>
+    </section>
+
+    <!-- 雙通道驗票區 -->
+    <section class="lanes-grid">
+        <!-- 通道 1：@tcss.edu.hk 師生 Google 登入 -->
+        <article class="ticket-card school">
+            <span class="lane-badge">🎓 FAST PASS · 師生專屬通道</span>
+            <h2>@tcss.edu.hk 學校 Google 登入</h2>
+            <p class="ticket-desc">本校老師與同學請直接點擊下方 Google 登入按鈕，系統將自動驗證學校網域並發放專屬師生通行證。</p>
+
+            <div class="ticket-divider"></div>
+
+            <div class="google-box">
+                <span class="domain-tag">限定網域：*@tcss.edu.hk</span>
+                <div id="google-btn-slot"></div>
+                <div id="google-setup-note" class="setup-note" style="display:none;">
+                    <strong>⚙️ 老師設定提示（尚未填入 Google Client ID）：</strong><br>
+                    請到 Google Cloud Console 建立 OAuth 2.0 用戶端 ID（網頁應用程式），並將網域加入「已授權的 JavaScript 來源」，然後貼到
+                    <code>shared/mathsland-auth.js</code> 的 <code>googleClientId</code> 即可啟用一鍵學校 Google 登入。
+                </div>
+            </div>
+
+            <div id="school-error" class="error-box"></div>
+
+            <div class="ticket-divider"></div>
+            <ul class="perks-list">
+                <li>✅ 自動帶入學校姓名至各遊戲雲端排行榜</li>
+                <li>✅ 驗證 <code>hd = tcss.edu.hk</code>，阻擋非校內 Google 帳號</li>
+                <li>✅ 一鍵免記密碼，隨時切換校內帳戶</li>
+            </ul>
+        </article>
+
+        <!-- 通道 2：一般訪客 VIP 帳號 -->
+        <article class="ticket-card vip">
+            <span class="lane-badge">🎟️ VIP PASS · 一般訪客通道</span>
+            <h2>訪客貴賓券登入</h2>
+            <p class="ticket-desc">校外訪客、家長或體驗試玩者，可使用官方訪客貴賓帳號驗票入園。</p>
+
+            <div class="ticket-divider"></div>
+
+            <div class="vip-hint">
+                <span>🔑 訪客帳號：<strong>guest</strong> ｜ 密碼：<strong>VIP</strong></span>
+                <button type="button" class="vip-fill-btn" onclick="fillGuestDemo()">一鍵填入</button>
+            </div>
+
+            <form id="vip-form" onsubmit="handleVipLogin(event)">
+                <div class="field">
+                    <label for="vip-user">訪客帳號 (Login)</label>
+                    <input type="text" id="vip-user" placeholder="請輸入 guest" autocomplete="username" required>
+                </div>
+                <div class="field">
+                    <label for="vip-pass">通行密碼 (Password)</label>
+                    <div class="input-wrap">
+                        <input type="password" id="vip-pass" placeholder="請輸入 VIP" autocomplete="current-password" required>
+                        <button type="button" class="toggle-pw" onclick="togglePw()" title="顯示/隱藏密碼">👁️</button>
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="vip-nick">樂園暱稱（選填，用於排行榜顯示）</label>
+                    <input type="text" id="vip-nick" placeholder="例如：訪客小明 / 3A陳同學" maxlength="16">
+                </div>
+                <button type="submit" class="enter-btn">🎫 驗票入園 · Enter Mathsland</button>
+            </form>
+
+            <div id="vip-error" class="error-box"></div>
+        </article>
+    </section>
+</main>
+
+<!-- 開閘歡迎畫面 -->
+<div id="gate-open-overlay">
+    <div class="gate-pass-anim">
+        <div class="big-icon">🎡</div>
+        <h3 id="gate-welcome-title">驗票成功！閘門開啟中...</h3>
+        <p id="gate-welcome-sub">正在前往 Kenneth Mathsland 數學主題樂園</p>
+    </div>
+</div>
+
+<script>
+function getRedirectTarget() {
+    const params = new URLSearchParams(window.location.search);
+    const r = params.get("redirect");
+    if (r && r.startsWith("/") && !r.startsWith("//")) return r;
+    return "./index.html";
+}
+
+function enterPark() {
+    window.location.href = getRedirectTarget();
+}
+
+function switchAccount() {
+    localStorage.removeItem(MATHSLAND_AUTH_CONFIG.storageKey);
+    document.getElementById("already-box").classList.remove("show");
+}
+
+function showGateSuccess(session) {
+    const overlay = document.getElementById("gate-open-overlay");
+    const title = document.getElementById("gate-welcome-title");
+    const sub = document.getElementById("gate-welcome-sub");
+    const roleLabel = session.type === "tcss" ? "🎓 師生通行證" : "🎟️ VIP 訪客通行證";
+    title.textContent = "歡迎光臨，" + session.name + "！";
+    sub.textContent = roleLabel + " 已驗票，正在開啟樂園大門...";
+    overlay.classList.add("show");
+    setTimeout(enterPark, 850);
+}
+
+function fillGuestDemo() {
+    document.getElementById("vip-user").value = "guest";
+    document.getElementById("vip-pass").value = "VIP";
+    document.getElementById("vip-nick").focus();
+}
+
+function togglePw() {
+    const pw = document.getElementById("vip-pass");
+    pw.type = pw.type === "password" ? "text" : "password";
+}
+
+function handleVipLogin(e) {
+    e.preventDefault();
+    const errBox = document.getElementById("vip-error");
+    errBox.classList.remove("show");
+
+    const u = document.getElementById("vip-user").value;
+    const p = document.getElementById("vip-pass").value;
+    const nick = document.getElementById("vip-nick").value;
+
+    const res = MathslandAuth.loginAsVisitor(u, p, nick);
+    if (!res.ok) {
+        errBox.textContent = res.error;
+        errBox.classList.add("show");
+        return;
+    }
+    showGateSuccess(res.session);
+}
+
+function handleGoogleCallback(response) {
+    const errBox = document.getElementById("school-error");
+    errBox.classList.remove("show");
+
+    const res = MathslandAuth.loginWithGoogleCredential(response && response.credential);
+    if (!res.ok) {
+        errBox.textContent = res.error;
+        errBox.classList.add("show");
+        return;
+    }
+    showGateSuccess(res.session);
+}
+
+function initGoogleLogin() {
+    const clientId = (MATHSLAND_AUTH_CONFIG.googleClientId || "").trim();
+    const slot = document.getElementById("google-btn-slot");
+    const note = document.getElementById("google-setup-note");
+
+    if (!clientId) {
+        note.style.display = "block";
+        slot.innerHTML = '<button type="button" disabled style="padding:10px 18px;border-radius:999px;border:1px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.08);color:#94a3b8;font-weight:800;cursor:not-allowed;">🏫 @tcss.edu.hk Google 登入（待填入 Client ID）</button>';
+        return;
+    }
+
+    if (typeof google === "undefined" || !google.accounts || !google.accounts.id) {
+        setTimeout(initGoogleLogin, 250);
+        return;
+    }
+
+    google.accounts.id.initialize({
+        client_id: clientId,
+        hd: MATHSLAND_AUTH_CONFIG.allowedDomain,
+        callback: handleGoogleCallback,
+        auto_select: false
+    });
+    google.accounts.id.renderButton(slot, {
+        theme: "filled_blue",
+        size: "large",
+        shape: "pill",
+        text: "signin_with",
+        locale: "zh_HK",
+        width: 280
+    });
+}
+
+function initSky() {
+    const sky = document.getElementById("sky-layer");
+    const starColors = ["#ffffff", "#ffe699", "#b8e1ff", "#ffd6e7"];
+    for (let i = 0; i < 65; i++) {
+        const s = document.createElement("div");
+        s.className = "star";
+        const size = (Math.random() * 2.4 + 1).toFixed(1);
+        s.style.cssText = `width:${size}px;height:${size}px;left:${Math.random()*100}%;top:${Math.random()*100}%;--col:${starColors[i%starColors.length]};--glow:${(size*3).toFixed(0)}px;--dur:${(2+Math.random()*3).toFixed(1)}s;--delay:${(Math.random()*3).toFixed(1)}s;`;
+        sky.appendChild(s);
+    }
+    for (let i = 0; i < 3; i++) {
+        const st = document.createElement("div");
+        st.className = "shooting-star";
+        st.style.cssText = `left:${(5+Math.random()*65).toFixed(1)}%;top:${(4+Math.random()*35).toFixed(1)}%;--dur:${(8+Math.random()*6).toFixed(1)}s;--delay:${(i*2.8).toFixed(1)}s;`;
+        sky.appendChild(st);
+    }
+    const symbols = ["π", "∑", "∫", "∞", "√", "Δ", "θ", "×", "÷"];
+    for (let i = 0; i < 12; i++) {
+        const m = document.createElement("span");
+        m.className = "math-spark";
+        m.textContent = symbols[i % symbols.length];
+        m.style.cssText = `left:${Math.random()*94}%;top:${Math.random()*92}%;font-size:${18+Math.random()*22}px;--dur:${(5+Math.random()*5).toFixed(1)}s;--delay:${(Math.random()*3).toFixed(1)}s;`;
+        sky.appendChild(m);
+    }
+}
+
+(function boot() {
+    initSky();
+    const existing = MathslandAuth.getSession();
+    if (existing) {
+        const box = document.getElementById("already-box");
+        const label = document.getElementById("already-user");
+        const role = existing.type === "tcss" ? "🎓 " + existing.email : "🎟️ VIP 訪客";
+        label.textContent = existing.name + "（" + role + "）";
+        box.classList.add("show");
+    }
+    initGoogleLogin();
+})();
+</script>
+</body>
+</html>
