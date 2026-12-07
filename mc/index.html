@@ -373,6 +373,15 @@
                     <button class="chip active" data-sec="ALL">全部 (Sec A+B)</button>
                     <button class="chip" data-sec="A">僅 Section A</button>
                     <button class="chip" data-sec="B">僅 Section B</button>
+                    <button class="chip" data-sec="BOSS" style="border-color:rgba(255,107,157,0.55);color:#ff9ebb;">🔥 5** 超深魔王題</button>
+                    <button class="chip" id="mix-mode-btn" type="button" onclick="toggleMixMode()" style="border-color:rgba(78,204,163,0.55);color:#4ecca3;">🔀 混合多選：關</button>
+                </div>
+            </div>
+            <div id="mix-bar" style="display:none;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px;padding:8px 12px;border-radius:10px;background:rgba(78,204,163,0.1);border:1px solid rgba(78,204,163,0.35);font-size:13px;">
+                <span id="mix-status" style="color:#4ecca3;font-weight:700;">🔀 混合模式：請點擊下方多個課題自由混戰</span>
+                <div style="display:flex;gap:6px;">
+                    <button type="button" class="sub-btn" style="padding:4px 10px;font-size:12px;" onclick="selectAllMix()">全選</button>
+                    <button type="button" class="sub-btn" style="padding:4px 10px;font-size:12px;" onclick="clearAllMix()">清除</button>
                 </div>
             </div>
             <div class="topic-grid" id="topic-grid"></div>
@@ -479,16 +488,29 @@
 </div>
 
 <script src="../data/dse_mc/bank.js"></script>
+<script src="../data/dse_mc/coord_ext.js"></script>
+<script src="../data/dse_mc/stats_ext.js"></script>
+<script src="../data/dse_mc/prob_ext.js"></script>
 <script src="../data/dse_mc/alg.js"></script>
+<script src="../data/dse_mc/alg_ext.js"></script>
 <script src="../data/dse_mc/poly.js"></script>
+<script src="../data/dse_mc/poly_ext.js"></script>
 <script src="../data/dse_mc/quad.js"></script>
+<script src="../data/dse_mc/quad_ext.js"></script>
 <script src="../data/dse_mc/vary.js"></script>
+<script src="../data/dse_mc/vary_ext.js"></script>
 <script src="../data/dse_mc/log.js"></script>
+<script src="../data/dse_mc/log_ext.js"></script>
 <script src="../data/dse_mc/ineq.js"></script>
+<script src="../data/dse_mc/ineq_ext.js"></script>
 <script src="../data/dse_mc/seq.js"></script>
+<script src="../data/dse_mc/seq_ext.js"></script>
 <script src="../data/dse_mc/geo.js"></script>
+<script src="../data/dse_mc/geo_ext.js"></script>
 <script src="../data/dse_mc/mens.js"></script>
+<script src="../data/dse_mc/mens_ext.js"></script>
 <script src="../data/dse_mc/trig.js"></script>
+<script src="../data/dse_mc/trig_ext.js"></script>
 <script>
 // =========================================================================
 // 狀態與儲存設定
@@ -500,8 +522,39 @@ const STATS_KEY = "mathsland_dse_mc_stats_v1";
 const LB_KEY    = "mathsland_dse_mc_lb_v1";
 
 let selectedTopic = "all";
+let mixMode = false;
+let selectedTopics = new Set(["coord", "geo", "trig"]);
 let selectedSection = "ALL";
 let selectedMode = "sprint";
+
+function matchesSectionFilter(q) {
+    if (selectedSection === "ALL") return true;
+    if (selectedSection === "BOSS") return q.diff === 4;
+    return q.section === selectedSection;
+}
+
+function toggleMixMode() {
+    mixMode = !mixMode;
+    const btn = $("mix-mode-btn");
+    btn.textContent = mixMode ? "🔀 混合多選：開" : "🔀 混合多選：關";
+    btn.classList.toggle("active", mixMode);
+    $("mix-bar").style.display = mixMode ? "flex" : "none";
+    if (mixMode && selectedTopic !== "all") {
+        selectedTopics = new Set([selectedTopic]);
+    }
+    renderTopics();
+    renderLobbyLB();
+}
+
+function selectAllMix() {
+    selectedTopics = new Set(Object.keys(DSE_MC_TOPICS));
+    renderTopics();
+}
+
+function clearAllMix() {
+    selectedTopics.clear();
+    renderTopics();
+}
 
 let matchQueue = [];
 let qIndex = 0;
@@ -592,17 +645,23 @@ function renderTopics() {
     grid.innerHTML = "";
     const stats = loadStats();
 
+    const topicTotalCount = Object.keys(DSE_MC_TOPICS).length;
     const allCard = {
-        id: "all", icon: "🌟", name: "全 3 課題綜合大亂鬥",
-        desc: "混合直線與圓、統計學、排列組合與概率，模擬真實 Paper 2 跨課題切換！"
+        id: "all", icon: "🌟", name: `全 ${topicTotalCount} 課題綜合大亂鬥`,
+        desc: `涵蓋全部 ${topicTotalCount} 個 DSE Paper 2 核心課題，模擬真實跨課題切換！`
     };
-    const list = [allCard, ...Object.values(DSE_MC_TOPICS)];
+    const list = mixMode ? Object.values(DSE_MC_TOPICS) : [allCard, ...Object.values(DSE_MC_TOPICS)];
+
+    if (mixMode) {
+        const mixPoolCount = DSE_MC_BANK.filter(q => selectedTopics.has(q.topic) && matchesSectionFilter(q)).length;
+        $("mix-status").textContent = `🔀 已選 ${selectedTopics.size} 個課題（共 ${mixPoolCount} 題符合目前難度）`;
+    }
 
     let weakest = null;
     list.forEach(t => {
         const count = DSE_MC_BANK.filter(q =>
             (t.id === "all" || q.topic === t.id) &&
-            (selectedSection === "ALL" || q.section === selectedSection)
+            matchesSectionFilter(q)
         ).length;
 
         const st = stats[t.id];
@@ -613,18 +672,25 @@ function renderTopics() {
             if (!weakest || pct < weakest.pct) weakest = { name: t.name, pct };
         }
 
+        const isSel = mixMode ? selectedTopics.has(t.id) : (selectedTopic === t.id);
         const btn = document.createElement("button");
         btn.type = "button";
-        btn.className = "topic-card" + (selectedTopic === t.id ? " selected" : "");
+        btn.className = "topic-card" + (isSel ? " selected" : "");
         btn.innerHTML = `
-            <div class="topic-name">${t.icon} ${t.name}</div>
+            <div class="topic-name">${mixMode ? (isSel ? "☑️ " : "⬜ ") : ""}${t.icon} ${t.name}</div>
             <div class="topic-desc">${t.desc}</div>
             <div class="topic-stat"><span>題庫 ${count} 題</span><span>${accText}</span></div>
         `;
         btn.onclick = () => {
-            selectedTopic = t.id;
-            renderTopics();
-            renderLobbyLB();
+            if (mixMode) {
+                if (selectedTopics.has(t.id)) selectedTopics.delete(t.id);
+                else selectedTopics.add(t.id);
+                renderTopics();
+            } else {
+                selectedTopic = t.id;
+                renderTopics();
+                renderLobbyLB();
+            }
         };
         grid.appendChild(btn);
     });
@@ -658,7 +724,7 @@ function renderLBRows(box, rows, emptyMsg) {
 }
 
 async function renderLobbyLB() {
-    const key = selectedTopic;
+    const key = mixMode ? "all" : selectedTopic;
     const topicName = key === "all" ? "全課題綜合" : DSE_MC_TOPICS[key].name;
     const box = $("lobby-lb");
     const isCloud = Boolean(MC_GAS_URL && MC_GAS_URL.startsWith("http"));
@@ -730,7 +796,10 @@ function genRandomSeed() {
 function copyChallengeLink() {
     let seed = $("seed-input").value.trim();
     if (!seed) { genRandomSeed(); seed = $("seed-input").value.trim(); }
-    const url = `${location.origin}${location.pathname}?topic=${selectedTopic}&sec=${selectedSection}&mode=seed&seed=${encodeURIComponent(seed)}`;
+    const topicParam = mixMode
+        ? `topics=${encodeURIComponent(Array.from(selectedTopics).join(","))}`
+        : `topic=${selectedTopic}`;
+    const url = `${location.origin}${location.pathname}?${topicParam}&sec=${selectedSection}&mode=seed&seed=${encodeURIComponent(seed)}`;
     navigator.clipboard.writeText(url).then(() => {
         alert(`✅ 已複製同題挑戰連結！\n挑戰碼：${seed}\n貼給同學即可用完全相同的 10 題對決！`);
     }).catch(() => {
@@ -750,19 +819,25 @@ function startMatch() {
     localStorage.setItem("kenneth_mathsland_player", name);
     if (cls) localStorage.setItem("kenneth_mathsland_class", cls);
 
-    let pool = DSE_MC_BANK.filter(q =>
-        (selectedTopic === "all" || q.topic === selectedTopic) &&
-        (selectedSection === "ALL" || q.section === selectedSection)
-    );
-    if (pool.length === 0) {
-        alert("此篩選條件下暫時沒有題目，請切換至「全部 (Sec A+B)」。");
+    if (mixMode && selectedTopics.size === 0) {
+        alert("請至少勾選 1 個課題再開始混合對戰！");
         return;
     }
 
+    let pool = DSE_MC_BANK.filter(q =>
+        (mixMode ? selectedTopics.has(q.topic) : (selectedTopic === "all" || q.topic === selectedTopic)) &&
+        matchesSectionFilter(q)
+    );
+    if (pool.length === 0) {
+        alert("此篩選條件下暫時沒有題目，請切換課題或難度條件。");
+        return;
+    }
+
+    const topicSeedKey = mixMode ? Array.from(selectedTopics).sort().join(",") : selectedTopic;
     if (selectedMode === "seed") {
         activeSeed = $("seed-input").value.trim();
         if (!activeSeed) { genRandomSeed(); activeSeed = $("seed-input").value.trim(); }
-        matchRng = makeRng(`${selectedTopic}|${selectedSection}|${activeSeed}`);
+        matchRng = makeRng(`${topicSeedKey}|${selectedSection}|${activeSeed}`);
     } else {
         activeSeed = "";
         matchRng = Math.random;
@@ -827,7 +902,7 @@ function showCurrentQuestion() {
     answered = false;
     freezeLeft = 0;
     currentQ = matchQueue[qIndex];
-    qTimeMax = currentQ.section === "B" ? 75 : 60;
+    qTimeMax = currentQ.diff === 4 ? 90 : (currentQ.section === "B" ? 75 : 60);
     qTimeLeft = qTimeMax;
 
     $("feedback-box").style.display = "none";
@@ -835,7 +910,7 @@ function showCurrentQuestion() {
     $("q-meta").innerHTML = `
         <span class="pill">${topicInfo.icon} ${topicInfo.name}</span>
         <span class="pill ${currentQ.section === "B" ? "secB" : ""}">Section ${currentQ.section}</span>
-        <span class="pill">難度 ${"★".repeat(currentQ.diff)}</span>
+        <span class="pill" ${currentQ.diff === 4 ? 'style="background:rgba(255,107,157,0.22);border-color:rgba(255,107,157,0.65);color:#ff9ebb;"' : ""}>${currentQ.diff === 4 ? "🔥 5** 超深魔王題" : "難度 " + "★".repeat(currentQ.diff)}</span>
         ${activeSeed ? `<span class="pill">PK碼: ${activeSeed}</span>` : ""}
     `;
     $("q-svg").innerHTML = currentQ.svg || "";
@@ -908,12 +983,13 @@ function submitAnswer(choiceIdx) {
         correctCount++;
         const mult = Math.min(2.0, 1 + combo * 0.1);
         const speedBonus = Math.round((qTimeLeft / qTimeMax) * 60);
-        const gained = Math.round((100 + speedBonus) * mult);
+        const bossBonus = currentQ.diff === 4 ? 50 : 0;
+        const gained = Math.round((100 + speedBonus + bossBonus) * mult);
         score += gained;
         combo++;
         if (combo > maxCombo) maxCombo = combo;
         $("fb-status").style.color = "#2ecc71";
-        $("fb-status").textContent = `✅ 正確！+${gained} 分（連勝 ${combo}，倍率 ×${mult.toFixed(1)}）`;
+        $("fb-status").textContent = `✅ 正確！+${gained} 分（連勝 ${combo}，倍率 ×${mult.toFixed(1)}${bossBonus ? "，含魔王 +50" : ""}）`;
     } else {
         combo = 0;
         if (selectedMode === "survival") lives--;
@@ -1066,9 +1142,9 @@ function backToLobby() {
 }
 
 // 綁定 UI 事件與鍵盤操作
-document.querySelectorAll("#section-chips .chip").forEach(btn => {
+document.querySelectorAll("#section-chips .chip[data-sec]").forEach(btn => {
     btn.addEventListener("click", () => {
-        document.querySelectorAll("#section-chips .chip").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll("#section-chips .chip[data-sec]").forEach(b => b.classList.remove("active"));
         btn.classList.add("active");
         selectedSection = btn.dataset.sec;
         renderTopics();
@@ -1103,12 +1179,25 @@ window.addEventListener("keydown", (e) => {
     if (savedClass) $("playerClassInput").value = savedClass;
 
     const params = new URLSearchParams(location.search);
-    const t = params.get("topic");
-    if (t && (t === "all" || DSE_MC_TOPICS[t])) selectedTopic = t;
+    const topicsParam = params.get("topics");
+    if (topicsParam) {
+        const parsed = topicsParam.split(",").filter(id => DSE_MC_TOPICS[id]);
+        if (parsed.length > 0) {
+            mixMode = true;
+            selectedTopics = new Set(parsed);
+            const mb = $("mix-mode-btn");
+            mb.textContent = "🔀 混合多選：開";
+            mb.classList.add("active");
+            $("mix-bar").style.display = "flex";
+        }
+    } else {
+        const t = params.get("topic");
+        if (t && (t === "all" || DSE_MC_TOPICS[t])) selectedTopic = t;
+    }
     const sec = params.get("sec");
-    if (sec && ["ALL", "A", "B"].includes(sec)) {
+    if (sec && ["ALL", "A", "B", "BOSS"].includes(sec)) {
         selectedSection = sec;
-        document.querySelectorAll("#section-chips .chip").forEach(b => b.classList.toggle("active", b.dataset.sec === sec));
+        document.querySelectorAll("#section-chips .chip[data-sec]").forEach(b => b.classList.toggle("active", b.dataset.sec === sec));
     }
     const mode = params.get("mode");
     if (mode && ["sprint", "survival", "seed"].includes(mode)) {

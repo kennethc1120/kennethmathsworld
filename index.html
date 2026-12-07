@@ -703,15 +703,15 @@ const ATTRACTIONS = [
         status: "soon"
     },
 
-    // ==================== 🎯 DSE MC 分類試煉場（全 13 課題 208 題！） ====================
+    // ==================== 🎯 DSE MC 分類試煉場（全 13 課題 624 題！） ====================
     {
         title: "🏆 DSE MC 數學競技場（全課題大亂鬥）",
-        desc: "齊集 13 大 DSE Paper 2 課題共 208 題！限時排位段位（Lv.2 → 5**）、3 命生存戰、全班同題挑戰碼 PK！附每題 DSE 秒殺技與錯題復盤。",
+        desc: "齊集 13 大 DSE Paper 2 課題共 624 題（含 78 題 5** 超深魔王題）！支援自選混合課題、限時排位段位、3 命生存戰與同題 PK 挑戰碼。",
         url: "./mc/index.html",
         category: "mc",
         grades: ["S4", "S5", "DSE"],
-        tags: ["13大課題", "208題庫", "同題PK碼"],
-        badge: { text: "🔥 全面擴充", type: "hot" },
+        tags: ["624題庫", "混合課題", "5**魔王題"],
+        badge: { text: "🔥 624題擴充", type: "hot" },
         icon: "🏆",
         status: "open"
     },
@@ -1015,11 +1015,17 @@ function matchesFilter(item) {
 }
 
 function createCard(item) {
+    const isNotesLocked = item.category === "notes" && !(window.MathslandAuth && MathslandAuth.canAccessNotes());
     const isSoon = item.status === "soon";
-    const el = document.createElement(isSoon ? "div" : "a");
-    el.className = "card" + (isSoon ? " coming" : "");
-    if (!isSoon) {
+    const isBlocked = isSoon || isNotesLocked;
+    const el = document.createElement(isBlocked ? "div" : "a");
+    el.className = "card" + (isBlocked ? " coming" : "");
+    if (!isBlocked) {
         el.href = item.url;
+    } else if (isNotesLocked) {
+        el.addEventListener("click", () => {
+            showToast("🔒 魔法筆記館僅限 @tcss.edu.hk 師生登入瀏覽！");
+        });
     } else {
         el.addEventListener("click", () => {
             showToast(`🚧「${item.title}」正在籌備中，敬請期待開幕！`);
@@ -1042,8 +1048,8 @@ function createCard(item) {
     }
     if (item.badge) {
         const b = document.createElement("span");
-        b.className = "badge badge-" + (item.badge.type || "new");
-        b.textContent = item.badge.text;
+        b.className = "badge badge-" + (isNotesLocked ? "soon" : (item.badge.type || "new"));
+        b.textContent = isNotesLocked ? "🔒 師生專屬" : item.badge.text;
         cover.appendChild(b);
     }
 
@@ -1069,9 +1075,11 @@ function createCard(item) {
 
     const cta = document.createElement("div");
     cta.className = "card-cta";
-    cta.innerHTML = isSoon
-        ? `<span>即將開幕</span><span>🔒</span>`
-        : `<span>立即進入遊玩</span><span>→</span>`;
+    cta.innerHTML = isNotesLocked
+        ? `<span>限 @tcss.edu.hk 師生瀏覽</span><span>🔒</span>`
+        : (isSoon
+            ? `<span>即將開幕</span><span>🔒</span>`
+            : `<span>立即進入遊玩</span><span>→</span>`);
 
     body.append(h3, p, tags, cta);
     el.append(cover, body);
@@ -1138,6 +1146,9 @@ initSky();
 loadVisitor();
 renderStats();
 renderLands();
+if (new URLSearchParams(window.location.search).get("locked") === "notes") {
+    showToast("🔒 魔法筆記館僅限 @tcss.edu.hk 師生登入瀏覽！");
+}
 </script>
 </body>
 </html>

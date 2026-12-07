@@ -14,7 +14,10 @@
             password: "VIP"
         },
         storageKey: "kenneth_mathsland_auth",
-        playerKey: "kenneth_mathsland_player"
+        playerKey: "kenneth_mathsland_player",
+        logStorageKey: "kenneth_mathsland_login_logs",
+        // 登入紀錄雲端上報端點（沿用現有 Mathsland Google Apps Script）
+        logEndpoint: "https://script.google.com/macros/s/AKfycbzDiXqmd5X34HNICf_ytkyZSlOX9IyuIpbBPpjBN-FO5ii9bKNPUtvn9X4LoWg6re4I/exec"
     };
 
     function decodeJwtPayload(token) {
@@ -53,6 +56,37 @@
         }
     }
 
+    function recordLoginEvent(session) {
+        if (!session) return;
+        const entry = {
+            action: "login_log",
+            type: session.type,
+            name: session.name,
+            email: session.email,
+            loginAt: session.loginAt || new Date().toISOString(),
+            userAgent: (global.navigator && global.navigator.userAgent) || ""
+        };
+        try {
+            const logs = JSON.parse(localStorage.getItem(MATHSLAND_AUTH_CONFIG.logStorageKey) || "[]");
+            logs.unshift(entry);
+            if (logs.length > 50) logs.length = 50;
+            localStorage.setItem(MATHSLAND_AUTH_CONFIG.logStorageKey, JSON.stringify(logs));
+        } catch (e) {}
+
+        const endpoint = (MATHSLAND_AUTH_CONFIG.logEndpoint || "").trim();
+        if (endpoint && typeof global.fetch === "function") {
+            try {
+                global.fetch(endpoint, {
+                    method: "POST",
+                    mode: "no-cors",
+                    keepalive: true,
+                    headers: { "Content-Type": "text/plain" },
+                    body: JSON.stringify(entry)
+                }).catch(function () {});
+            } catch (e) {}
+        }
+    }
+
     function saveSession(session) {
         localStorage.setItem(MATHSLAND_AUTH_CONFIG.storageKey, JSON.stringify(session));
         if (session && session.name) {
@@ -61,6 +95,7 @@
                 localStorage.setItem(MATHSLAND_AUTH_CONFIG.playerKey, session.name);
             }
         }
+        recordLoginEvent(session);
     }
 
     function loginWithGoogleCredential(credential) {
@@ -132,10 +167,24 @@
         return null;
     }
 
+    function canAccessNotes() {
+        const s = getSession();
+        return !!(s && s.type === "tcss");
+    }
+
+    function requireTeacherOrStudent(redirectPath) {
+        if (canAccessNotes()) return true;
+        const target = redirectPath || "../index.html?locked=notes";
+        global.location.replace(target);
+        return false;
+    }
+
     global.MATHSLAND_AUTH_CONFIG = MATHSLAND_AUTH_CONFIG;
     global.MathslandAuth = {
         config: MATHSLAND_AUTH_CONFIG,
         getSession: getSession,
+        canAccessNotes: canAccessNotes,
+        requireTeacherOrStudent: requireTeacherOrStudent,
         loginWithGoogleCredential: loginWithGoogleCredential,
         loginAsVisitor: loginAsVisitor,
         logout: logout,

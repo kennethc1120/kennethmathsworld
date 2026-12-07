@@ -24,6 +24,10 @@
         window.location.replace(loginHref + "?redirect=" + encodeURIComponent(current));
         return;
     }
+    if (window.location.pathname.toLowerCase().includes("/notes/") && authSession.type !== "tcss") {
+        window.location.replace(homeHref + "?locked=notes");
+        return;
+    }
 
     // 1. 注入「🏰 返回 Mathsland」懸浮按鈕樣式與元素
     const style = document.createElement("style");
