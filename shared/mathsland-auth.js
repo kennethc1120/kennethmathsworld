@@ -9,6 +9,7 @@
         // 例如："123456789012-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.apps.googleusercontent.com"
         googleClientId: "446094708483-eu5l2v8bjl5djvpcqnmotori6ob6or1p.apps.googleusercontent.com",
         allowedDomain: "tcss.edu.hk",
+        adminEmails: ["khchan@tcss.edu.hk"],
         visitorAccount: {
             username: "guest",
             password: "VIP"
@@ -172,6 +173,22 @@
         return !!(s && s.type === "tcss");
     }
 
+    function isAdmin() {
+        const s = getSession();
+        if (!s || s.type !== "tcss" || !s.email) return false;
+        const email = String(s.email).toLowerCase();
+        return (MATHSLAND_AUTH_CONFIG.adminEmails || []).some(function (a) {
+            return String(a).toLowerCase() === email;
+        });
+    }
+
+    function requireAdmin(redirectPath) {
+        if (isAdmin()) return getSession();
+        const target = redirectPath || "./index.html?locked=admin";
+        global.location.replace(target);
+        return null;
+    }
+
     function requireTeacherOrStudent(redirectPath) {
         if (canAccessNotes()) return true;
         const target = redirectPath || "../index.html?locked=notes";
@@ -184,6 +201,8 @@
         config: MATHSLAND_AUTH_CONFIG,
         getSession: getSession,
         canAccessNotes: canAccessNotes,
+        isAdmin: isAdmin,
+        requireAdmin: requireAdmin,
         requireTeacherOrStudent: requireTeacherOrStudent,
         loginWithGoogleCredential: loginWithGoogleCredential,
         loginAsVisitor: loginAsVisitor,

@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>🛠️ 教師後台管理中心 · Kenneth Mathsland</title>
+    <script src="./shared/mathsland-auth.js"></script>
+    <script>MathslandAuth.requireAdmin("./index.html?locked=admin");</script>
+    <style>
+        :root {
+            --bg-top: #0b1026;
+            --bg-mid: #141c3d;
+            --card: rgba(20, 28, 58, 0.9);
+            --border: rgba(86, 204, 242, 0.28);
+            --gold: #ffd166;
+            --mint: #4ecca3;
+            --pink: #ff6b9d;
+            --sky: #56ccf2;
+            --text: #f4f7ff;
+            --muted: #9eb0d6;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            min-height: 100dvh;
+            font-family: "Segoe UI", "Microsoft JhengHei", "PingFang HK", sans-serif;
+            color: var(--text);
+            background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-mid) 100%);
+            background-attachment: fixed;
+            padding: 18px 16px 48px;
+        }
+        .wrap { max-width: 1120px; margin: 0 auto; }
+
+        /* 頂部列 */
+        .topbar {
+            display: flex; align-items: center; justify-content: space-between;
+            flex-wrap: wrap; gap: 12px;
+            padding: 14px 18px; border-radius: 18px;
+            background: var(--card); border: 1px solid var(--border);
+            margin-bottom: 18px;
+        }
+        .topbar h1 { margin: 0; font-size: 20px; color: var(--gold); display: flex; align-items: center; gap: 8px; }
+        .topbar-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .admin-badge {
+            padding: 5px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 800;
+            background: rgba(86, 204, 242, 0.16); color: var(--sky);
+            border: 1px solid rgba(86, 204, 242, 0.45);
+        }
+        .btn {
+            padding: 7px 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.2);
+            background: rgba(255,255,255,0.08); color: #fff; font-weight: 700; font-size: 13px;
+            cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 5px;
+        }
+        .btn:hover { background: rgba(255,255,255,0.16); }
+        .btn-gold { background: var(--gold); color: #161d42; border-color: var(--gold); }
+        .btn-gold:hover { background: #ffe699; }
+        .btn-mint { background: rgba(78, 204, 163, 0.2); color: var(--mint); border-color: rgba(78, 204, 163, 0.5); }
+        .btn-mint:hover { background: var(--mint); color: #0b1026; }
+        .btn-pink { background: rgba(255, 107, 157, 0.18); color: #ff9ebb; border-color: rgba(255, 107, 157, 0.45); }
+
+        /* KPI 卡片 */
+        .kpi-grid {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 12px; margin-bottom: 18px;
+        }
+        .kpi {
+            background: var(--card); border: 1px solid var(--border);
+            border-radius: 16px; padding: 16px;
+        }
+        .kpi-label { font-size: 12.5px; color: var(--muted); font-weight: 700; margin-bottom: 6px; }
+        .kpi-val { font-size: 26px; font-weight: 900; color: #fff; }
+        .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+        .kpi-val.gold { color: var(--gold); }
+        .kpi-val.mint { color: var(--mint); }
+        .kpi-val.sky  { color: var(--sky); }
+        .kpi-val.pink { color: var(--pink); }
+
+        /* 分頁切換 */
+        .tabs {
+            display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px;
+        }
+        .tab-btn {
+            padding: 9px 16px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.16);
+            background: rgba(20, 28, 58, 0.7); color: var(--muted); font-weight: 800; font-size: 13.5px;
+            cursor: pointer;
+        }
+        .tab-btn.active {
+            background: linear-gradient(135deg, #ffd166, #ff9f43);
+            color: #161d42; border-color: var(--gold);
+        }
+
+        /* 面板與篩選列 */
+        .panel {
+            background: var(--card); border: 1px solid var(--border);
+            border-radius: 18px; padding: 18px; margin-bottom: 16px;
+        }
+        .panel-head {
+            display: flex; align-items: center; justify-content: space-between;
+            flex-wrap: wrap; gap: 10px; margin-bottom: 14px;
+        }
+        .panel-head h2 { margin: 0; font-size: 17px; color: var(--gold); }
+        .filter-row {
+            display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+        }
+        .field {
+            padding: 8px 12px; border-radius: 10px;
+            border: 1px solid rgba(255,255,255,0.18);
+            background: rgba(9, 14, 34, 0.85); color: #fff; font-size: 13.5px; outline: none;
+        }
+        .field:focus { border-color: var(--gold); }
+
+        /* 課題長條圖 */
+        .bar-list { display: grid; gap: 10px; }
+        .bar-item {
+            display: grid; grid-template-columns: 190px 1fr 130px; align-items: center; gap: 12px;
+            font-size: 13.5px;
+        }
+        @media (max-width: 680px) {
+            .bar-item { grid-template-columns: 1fr; gap: 4px; }
+        }
+        .bar-track {
+            height: 14px; border-radius: 999px; background: rgba(255,255,255,0.08); overflow: hidden;
+        }
+        .bar-fill {
+            height: 100%; border-radius: 999px; transition: width 0.4s ease;
+        }
+
+        /* 表格 */
+        .table-wrap { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+        th, td {
+            padding: 10px 10px; text-align: left;
+            border-bottom: 1px solid rgba(255,255,255,0.08);
+            white-space: nowrap;
+        }
+        th { color: var(--sky); font-weight: 800; background: rgba(9, 14, 34, 0.5); }
+        tr:hover td { background: rgba(255,255,255,0.03); }
+        .pill {
+            display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 800;
+        }
+        .pill-tcss { background: rgba(86,204,242,0.18); color: var(--sky); }
+        .pill-vis  { background: rgba(255,209,102,0.18); color: var(--gold); }
+        .status-bar {
+            padding: 12px 16px; border-radius: 12px; margin-bottom: 14px;
+            background: rgba(86, 204, 242, 0.12); border: 1px solid rgba(86, 204, 242, 0.35);
+            font-size: 13.5px; color: var(--sky); display: none;
+        }
+        .status-bar.show { display: block; }
+        .status-bar.err { background: rgba(255, 107, 157, 0.14); border-color: rgba(255, 107, 157, 0.45); color: #ffb3c9; }
+        .tab-pane { display: none; }
+        .tab-pane.active { display: block; }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <header class="topbar">
+        <h1>🛠️ Kenneth Mathsland · 教師後台管理中心</h1>
+        <div class="topbar-right">
+            <span class="admin-badge" id="admin-email-badge">🎓 管理員</span>
+            <button class="btn btn-gold" onclick="loadAdminData()">↻ 重新整理</button>
+            <a class="btn" href="./index.html">🏰 返回樂園</a>
+            <button class="btn btn-pink" onclick="MathslandAuth.logout('./login.html')">🚪 登出</button>
+        </div>
+    </header>
+
+    <div id="status-bar" class="status-bar"></div>
+
+    <!-- KPI 總覽 -->
+    <section class="kpi-grid">
+        <div class="kpi">
+            <div class="kpi-label">👥 總登入人次</div>
+            <div class="kpi-val sky" id="kpi-logins">-</div>
+            <div class="kpi-sub" id="kpi-today">今日：-</div>
+        </div>
+        <div class="kpi">
+            <div class="kpi-label">🎓 師生 vs 🎟️ 訪客</div>
+            <div class="kpi-val mint" id="kpi-ratio">-</div>
+            <div class="kpi-sub" id="kpi-ratio-sub">校內帳戶佔比</div>
+        </div>
+        <div class="kpi">
+            <div class="kpi-label">🎯 MC 總挑戰場次</div>
+            <div class="kpi-val gold" id="kpi-matches">-</div>
+            <div class="kpi-sub" id="kpi-topics-active">涵蓋課題數：-</div>
+        </div>
+        <div class="kpi">
+            <div class="kpi-label">📊 全體平均正確率</div>
+            <div class="kpi-val" id="kpi-avg-acc">-</div>
+            <div class="kpi-sub" id="kpi-weakest">最弱課題：-</div>
+        </div>
+    </section>
+
+    <!-- 分頁按鈕 -->
+    <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('topics', this)">🎯 13 課題強弱分析</button>
+        <button class="tab-btn" onclick="switchTab('scores', this)">🏆 班別與學生成績查詢</button>
+        <button class="tab-btn" onclick="switchTab('logins', this)">👥 登入紀錄 (LoginLogs)</button>
+    </div>
+
+    <!-- 分頁 1：課題強弱分析 -->
+    <section id="pane-topics" class="tab-pane active">
+        <div class="panel">
+            <div class="panel-head">
+                <h2>📊 各課題平均正確率與挑戰熱度</h2>
+            </div>
+            <div id="topic-bars" class="bar-list"></div>
+        </div>
+        <div class="panel">
+            <div class="panel-head"><h2>📋 課題數據明細表</h2></div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr><th>課題代碼</th><th>課題名稱</th><th>挑戰場次</th><th>平均正確率</th><th>平均分</th><th>最高分</th></tr>
+                    </thead>
+                    <tbody id="topic-table-body"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- 分頁 2：班別與學生成績查詢 -->
+    <section id="pane-scores" class="tab-pane">
+        <div class="panel">
+            <div class="panel-head">
+                <h2>🏆 學生成績明細</h2>
+                <div class="filter-row">
+                    <select id="filter-topic" class="field" onchange="renderScoresTable()">
+                        <option value="ALL">全部課題</option>
+                    </select>
+                    <input id="filter-class" class="field" placeholder="班別（例：5A）" style="width:120px;" oninput="renderScoresTable()">
+                    <input id="filter-name" class="field" placeholder="搜尋學生姓名..." style="width:160px;" oninput="renderScoresTable()">
+                    <button class="btn btn-mint" onclick="exportScoresCsv()">📥 匯出 CSV</button>
+                </div>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr><th>時間</th><th>課題</th><th>姓名</th><th>班別</th><th>分數</th><th>正確率</th><th>段位</th><th>模式</th></tr>
+                    </thead>
+                    <tbody id="scores-table-body"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- 分頁 3：登入紀錄 -->
+    <section id="pane-logins" class="tab-pane">
+        <div class="panel">
+            <div class="panel-head">
+                <h2>👥 最新入園登入紀錄</h2>
+                <div class="filter-row">
+                    <select id="filter-role" class="field" onchange="renderLoginsTable()">
+                        <option value="ALL">全部身分</option>
+                        <option value="tcss">🎓 師生 (@tcss.edu.hk)</option>
+                        <option value="visitor">🎟️ VIP 訪客</option>
+                    </select>
+                    <input id="filter-login-q" class="field" placeholder="搜尋姓名或電郵..." style="width:180px;" oninput="renderLoginsTable()">
+                    <button class="btn btn-mint" onclick="exportLoginsCsv()">📥 匯出 CSV</button>
+                </div>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr><th>登入時間</th><th>身分</th><th>姓名 / 暱稱</th><th>電郵 / 帳號</th><th>裝置資訊</th></tr>
+                    </thead>
+                    <tbody id="logins-table-body"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+</div>
+
+<script>
+const TOPIC_NAMES = {
+    all: "全課題綜合", coord: "直線、圓方程與軌跡", stats: "統計學", prob: "排列組合與概率",
+    alg: "指數、因式分解與主項變換", poly: "多項式、餘式與因式定理", quad: "二次方程、函數與複數",
+    vary: "變分、百分法與估算", log: "指數與對數", ineq: "不等式與線性規劃",
+    seq: "等差與等比數列", geo: "平面幾何與圓性質", mens: "面積、體積與相似立體", trig: "三角學 (2D/3D)"
+};
+
+let adminData = { logs: [], scores: [] };
+
+function setStatus(msg, isErr) {
+    const el = document.getElementById("status-bar");
+    if (!msg) { el.className = "status-bar"; return; }
+    el.textContent = msg;
+    el.className = "status-bar show" + (isErr ? " err" : "");
+}
+
+function fmtTime(val) {
+    if (!val) return "-";
+    const d = new Date(val);
+    if (isNaN(d.getTime())) return String(val);
+    return d.toLocaleString("zh-HK", { hour12: false });
+}
+
+function switchTab(id, btn) {
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".tab-pane").forEach(p => p.classList.remove("active"));
+    if (btn) btn.classList.add("active");
+    document.getElementById("pane-" + id).classList.add("active");
+}
+
+function renderKPIs() {
+    const logs = adminData.logs || [];
+    const scores = adminData.scores || [];
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const todayCount = logs.filter(l => String(l.loginAt || l.serverTime || "").slice(0, 10) === todayStr).length;
+    const tcssCount = logs.filter(l => l.type === "tcss").length;
+    const visCount = logs.length - tcssCount;
+
+    document.getElementById("kpi-logins").textContent = logs.length;
+    document.getElementById("kpi-today").textContent = "今日登入：" + todayCount + " 人次";
+    document.getElementById("kpi-ratio").textContent = tcssCount + " / " + visCount;
+    const pctTcss = logs.length ? Math.round((tcssCount / logs.length) * 100) : 0;
+    document.getElementById("kpi-ratio-sub").textContent = "校內師生佔 " + pctTcss + "%";
+
+    document.getElementById("kpi-matches").textContent = scores.length;
+    const topicSet = new Set(scores.map(s => s.topic));
+    document.getElementById("kpi-topics-active").textContent = "已使用課題數：" + topicSet.size;
+
+    const avgAcc = scores.length ? Math.round(scores.reduce((a, b) => a + (Number(b.acc) || 0), 0) / scores.length) : 0;
+    document.getElementById("kpi-avg-acc").textContent = scores.length ? avgAcc + "%" : "-";
+}
+
+function renderTopicsAnalysis() {
+    const scores = adminData.scores || [];
+    const map = {};
+    scores.forEach(s => {
+        const k = s.topic || "all";
+        if (!map[k]) map[k] = { topic: k, count: 0, accSum: 0, scoreSum: 0, maxScore: 0 };
+        map[k].count++;
+        map[k].accSum += Number(s.acc) || 0;
+        map[k].scoreSum += Number(s.score) || 0;
+        if ((Number(s.score) || 0) > map[k].maxScore) map[k].maxScore = Number(s.score) || 0;
+    });
+
+    const list = Object.values(map).map(m => ({
+        ...m,
+        avgAcc: Math.round(m.accSum / m.count),
+        avgScore: Math.round(m.scoreSum / m.count)
+    })).sort((a, b) => a.avgAcc - b.avgAcc);
+
+    const weakest = list.find(x => x.topic !== "all") || list[0];
+    document.getElementById("kpi-weakest").textContent = weakest
+        ? "最弱課題：" + (TOPIC_NAMES[weakest.topic] || weakest.topic) + " (" + weakest.avgAcc + "%)"
+        : "最弱課題：尚無紀錄";
+
+    const bars = document.getElementById("topic-bars");
+    const tbody = document.getElementById("topic-table-body");
+    bars.innerHTML = "";
+    tbody.innerHTML = "";
+
+    if (list.length === 0) {
+        bars.innerHTML = '<div style="color:var(--muted);text-align:center;padding:16px;">暫未有 MC 作答紀錄</div>';
+        return;
+    }
+
+    list.forEach(item => {
+        const name = TOPIC_NAMES[item.topic] || item.topic;
+        const col = item.avgAcc < 60 ? "#ff6b9d" : (item.avgAcc < 80 ? "#ffd166" : "#4ecca3");
+        const row = document.createElement("div");
+        row.className = "bar-item";
+        row.innerHTML = `
+            <div style="font-weight:700;">${name}</div>
+            <div class="bar-track"><div class="bar-fill" style="width:${item.avgAcc}%;background:${col};"></div></div>
+            <div style="text-align:right;font-weight:800;color:${col};">${item.avgAcc}% (${item.count}場)</div>
+        `;
+        bars.appendChild(row);
+
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td>${item.topic}</td><td>${name}</td><td>${item.count}</td><td style="color:${col};font-weight:800;">${item.avgAcc}%</td><td>${item.avgScore}</td><td style="color:var(--gold);font-weight:800;">${item.maxScore}</td>`;
+        tbody.appendChild(tr);
+    });
+
+    const sel = document.getElementById("filter-topic");
+    const prev = sel.value;
+    sel.innerHTML = '<option value="ALL">全部課題</option>';
+    list.forEach(item => {
+        const opt = document.createElement("option");
+        opt.value = item.topic;
+        opt.textContent = (TOPIC_NAMES[item.topic] || item.topic) + " (" + item.count + ")";
+        sel.appendChild(opt);
+    });
+    sel.value = prev || "ALL";
+}
+
+function getFilteredScores() {
+    const topic = document.getElementById("filter-topic").value;
+    const cls = document.getElementById("filter-class").value.trim().toLowerCase();
+    const name = document.getElementById("filter-name").value.trim().toLowerCase();
+    return (adminData.scores || []).filter(s => {
+        if (topic !== "ALL" && s.topic !== topic) return false;
+        if (cls && !String(s.cls || "").toLowerCase().includes(cls)) return false;
+        if (name && !String(s.name || "").toLowerCase().includes(name)) return false;
+        return true;
+    });
+}
+
+function renderScoresTable() {
+    const rows = getFilteredScores();
+    const tbody = document.getElementById("scores-table-body");
+    tbody.innerHTML = "";
+    if (rows.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--muted);">沒有符合條件的成績紀錄</td></tr>';
+        return;
+    }
+    rows.slice(0, 300).forEach(r => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+            <td>${fmtTime(r.time)}</td>
+            <td>${TOPIC_NAMES[r.topic] || r.topic}</td>
+            <td style="font-weight:700;">${r.name}</td>
+            <td>${r.cls || "-"}</td>
+            <td style="color:var(--gold);font-weight:800;">${r.score}</td>
+            <td>${r.acc}%</td>
+            <td>${r.grade || "-"}</td>
+            <td>${r.mode || "-"}</td>
+        `;
+        tbody.appendChild(tr);
+    });
+}
+
+function getFilteredLogins() {
+    const role = document.getElementById("filter-role").value;
+    const q = document.getElementById("filter-login-q").value.trim().toLowerCase();
+    return (adminData.logs || []).filter(l => {
+        if (role !== "ALL" && l.type !== role) return false;
+        if (q && !(String(l.name || "").toLowerCase().includes(q) || String(l.email || "").toLowerCase().includes(q))) return false;
+        return true;
+    });
+}
+
+function renderLoginsTable() {
+    const rows = getFilteredLogins();
+    const tbody = document.getElementById("logins-table-body");
+    tbody.innerHTML = "";
+    if (rows.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--muted);">沒有符合條件的登入紀錄</td></tr>';
+        return;
+    }
+    rows.slice(0, 300).forEach(l => {
+        const tr = document.createElement("tr");
+        const isTcss = l.type === "tcss";
+        tr.innerHTML = `
+            <td>${fmtTime(l.loginAt || l.serverTime)}</td>
+            <td><span class="pill ${isTcss ? "pill-tcss" : "pill-vis"}">${isTcss ? "🎓 師生" : "🎟️ VIP訪客"}</span></td>
+            <td style="font-weight:700;">${l.name || "-"}</td>
+            <td>${l.email || "-"}</td>
+            <td style="color:var(--muted);max-width:280px;overflow:hidden;text-overflow:ellipsis;">${l.userAgent || "-"}</td>
+        `;
+        tbody.appendChild(tr);
+    });
+}
+
+function downloadCsv(filename, headers, rows) {
+    const esc = v => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
+    const lines = [headers.map(esc).join(",")].concat(rows.map(r => r.map(esc).join(",")));
+    const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+}
+
+function exportScoresCsv() {
+    const rows = getFilteredScores().map(r => [fmtTime(r.time), r.topic, TOPIC_NAMES[r.topic] || r.topic, r.name, r.cls, r.score, r.acc, r.grade, r.mode]);
+    downloadCsv("mathsland_mc_scores.csv", ["時間", "課題代碼", "課題名稱", "姓名", "班別", "分數", "正確率(%)", "段位", "模式"], rows);
+}
+
+function exportLoginsCsv() {
+    const rows = getFilteredLogins().map(l => [fmtTime(l.loginAt || l.serverTime), l.type, l.name, l.email, l.userAgent]);
+    downloadCsv("mathsland_login_logs.csv", ["登入時間", "身分", "姓名/暱稱", "電郵/帳號", "裝置資訊"], rows);
+}
+
+async function loadAdminData() {
+    const endpoint = MATHSLAND_AUTH_CONFIG.logEndpoint;
+    setStatus("📡 正在從 Google Sheet 讀取最新後台數據...", false);
+    try {
+        const res = await fetch(endpoint + "?action=admin_summary");
+        const data = await res.json();
+        if (!data || !data.ok) {
+            throw new Error((data && data.error) || "請確認 Google Apps Script 已更新並部署新版本（含 action=admin_summary）。");
+        }
+        adminData = data;
+        renderKPIs();
+        renderTopicsAnalysis();
+        renderScoresTable();
+        renderLoginsTable();
+        setStatus("✅ 數據已更新（最後更新：" + new Date().toLocaleTimeString("zh-HK", { hour12: false }) + "）", false);
+    } catch (err) {
+        setStatus("⚠️ 讀取後台數據失敗：" + err.message, true);
+    }
+}
+
+(function init() {
+    const s = MathslandAuth.getSession();
+    if (s) document.getElementById("admin-email-badge").textContent = "🎓 管理員：" + s.email;
+    loadAdminData();
+})();
+</script>
+</body>
+</html>

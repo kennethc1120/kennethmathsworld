@@ -525,6 +525,7 @@
             <span id="welcome-msg">🎟️ 領取樂園通行證：</span>
             <input type="text" id="visitor-name" placeholder="輸入姓名 / 班別..." maxlength="16">
             <button class="pass-btn" onclick="saveVisitor()">儲存</button>
+            <a id="admin-link-btn" href="./admin.html" class="pass-btn" style="display:none;text-decoration:none;background:rgba(86,204,242,0.22);color:#56ccf2;border:1px solid rgba(86,204,242,0.5);">🛠️ 教師後台</a>
             <button class="pass-btn" style="background:rgba(255,107,157,0.22);color:#ff9ebb;border:1px solid rgba(255,107,157,0.45);" onclick="MathslandAuth.logout('./login.html')">🚪 登出</button>
         </div>
     </header>
@@ -963,6 +964,10 @@ function loadVisitor() {
             rolePill.textContent = "🎟️ VIP 訪客證";
         }
     }
+    if (window.MathslandAuth && MathslandAuth.isAdmin()) {
+        const adminBtn = document.getElementById("admin-link-btn");
+        if (adminBtn) adminBtn.style.display = "inline-block";
+    }
     if (saved) {
         input.value = saved;
         msg.textContent = `🎟️ 歡迎來到樂園，${saved}！`;
@@ -1145,8 +1150,11 @@ initSky();
 loadVisitor();
 renderStats();
 renderLands();
-if (new URLSearchParams(window.location.search).get("locked") === "notes") {
+const lockedParam = new URLSearchParams(window.location.search).get("locked");
+if (lockedParam === "notes") {
     showToast("🔒 魔法筆記館僅限 @tcss.edu.hk 師生登入瀏覽！");
+} else if (lockedParam === "admin") {
+    showToast("🔒 教師後台僅限管理員帳戶（khchan@tcss.edu.hk）進入！");
 }
 </script>
 </body>
