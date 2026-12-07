@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>🌌 M2 歷屆公開試分類武器庫 (2000–2012) · Kenneth Mathsland</title>
+    <script src="../shared/mathsland-auth.js"></script>
+    <script>MathslandAuth.requireTeacherOrStudent("../index.html?locked=notes");</script>
+    <script src="../data/m2_ceal_2000_2012.js"></script>
+    <style>
+        :root {
+            --bg-top: #0b1026;
+            --bg-bot: #191740;
+            --card: rgba(20, 27, 58, 0.9);
+            --border: rgba(167, 139, 250, 0.3);
+            --gold: #ffd166;
+            --mint: #4ecca3;
+            --pink: #ff6b9d;
+            --sky: #56ccf2;
+            --violet: #a78bfa;
+            --text: #f4f7ff;
+            --muted: #9eb0d6;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            min-height: 100dvh;
+            font-family: "Segoe UI", "Microsoft JhengHei", "PingFang HK", sans-serif;
+            color: var(--text);
+            background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-bot) 100%);
+            background-attachment: fixed;
+            padding: 18px 16px 56px;
+        }
+        .wrap { max-width: 1140px; margin: 0 auto; }
+
+        /* 頂部橫幅 */
+        .hero {
+            padding: 22px 20px;
+            border-radius: 22px;
+            background: linear-gradient(135deg, rgba(44, 30, 94, 0.92), rgba(20, 32, 72, 0.92));
+            border: 1.5px solid rgba(167, 139, 250, 0.45);
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 14px;
+        }
+        .hero h1 {
+            margin: 0;
+            font-size: clamp(22px, 3.6vw, 30px);
+            background: linear-gradient(90deg, #fff6cc, #ffd166, #a78bfa);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+        .hero p { margin: 6px 0 0; font-size: 13.5px; color: var(--muted); }
+        .progress-box {
+            padding: 10px 16px;
+            border-radius: 14px;
+            background: rgba(10, 16, 38, 0.72);
+            border: 1px solid rgba(78, 204, 163, 0.45);
+            text-align: right;
+            min-width: 180px;
+        }
+        .progress-box .big { font-size: 20px; font-weight: 900; color: var(--mint); }
+        .progress-box .sub { font-size: 12px; color: var(--muted); }
+
+        /* 章節選擇列 */
+        .panel {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            padding: 16px;
+            margin-bottom: 16px;
+        }
+        .sec-title {
+            display: flex; align-items: center; justify-content: space-between;
+            flex-wrap: wrap; gap: 8px;
+            margin-bottom: 12px;
+            font-size: 15px; font-weight: 800; color: var(--gold);
+        }
+        .ch-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+            gap: 8px;
+        }
+        .ch-btn {
+            text-align: left;
+            padding: 10px 12px;
+            border-radius: 12px;
+            border: 1px solid rgba(255,255,255,0.14);
+            background: rgba(11, 16, 38, 0.7);
+            color: var(--text);
+            cursor: pointer;
+            transition: transform 0.12s, border-color 0.2s, background 0.2s;
+        }
+        .ch-btn:hover { transform: translateY(-1px); border-color: var(--violet); }
+        .ch-btn.active {
+            border-color: var(--gold);
+            background: rgba(167, 139, 250, 0.2);
+            box-shadow: 0 0 16px rgba(167, 139, 250, 0.25);
+        }
+        .ch-btn .ch-code { font-size: 13px; font-weight: 900; color: var(--gold); }
+        .ch-btn .ch-name { font-size: 12.5px; color: #e2e8f0; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .ch-btn .ch-meta { font-size: 11.5px; color: var(--muted); margin-top: 4px; display: flex; justify-content: space-between; }
+
+        /* PDF 雙切閱讀器 */
+        .pdf-bar {
+            display: flex; align-items: center; justify-content: space-between;
+            flex-wrap: wrap; gap: 10px;
+        }
+        .btn {
+            padding: 8px 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.2);
+            background: rgba(255,255,255,0.08); color: #fff; font-size: 13px; font-weight: 800;
+            cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 5px;
+        }
+        .btn:hover { background: rgba(255,255,255,0.16); }
+        .btn-qus { background: rgba(86, 204, 242, 0.2); color: var(--sky); border-color: rgba(86, 204, 242, 0.5); }
+        .btn-qus.active { background: var(--sky); color: #0b1026; }
+        .btn-ms  { background: rgba(78, 204, 163, 0.2); color: var(--mint); border-color: rgba(78, 204, 163, 0.5); }
+        .btn-ms.active { background: var(--mint); color: #0b1026; }
+        .pdf-drawer { display: none; margin-top: 12px; }
+        .pdf-drawer.open { display: block; }
+        .pdf-frame {
+            width: 100%; height: 68vh; min-height: 460px;
+            border: 1px solid var(--border); border-radius: 12px; background: #1e2438;
+        }
+
+        /* 篩選列 */
+        .filter-row {
+            display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+        }
+        .field {
+            padding: 8px 12px; border-radius: 10px;
+            border: 1px solid rgba(255,255,255,0.18);
+            background: rgba(9, 14, 34, 0.85); color: #fff; font-size: 13.5px; outline: none;
+        }
+        .field:focus { border-color: var(--gold); }
+        .chip {
+            padding: 7px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.18);
+            background: rgba(255,255,255,0.06); color: var(--muted); font-size: 12.5px; font-weight: 800; cursor: pointer;
+        }
+        .chip.active { background: var(--gold); color: #161d42; border-color: var(--gold); }
+
+        /* 題目卡片清單 */
+        .q-list { display: grid; gap: 10px; }
+        .q-card {
+            background: rgba(11, 16, 38, 0.78);
+            border: 1px solid rgba(255,255,255,0.12);
+            border-radius: 14px;
+            padding: 14px 16px;
+            display: grid;
+            gap: 8px;
+        }
+        .q-card.done { border-color: rgba(78, 204, 163, 0.45); background: rgba(16, 36, 48, 0.65); }
+        .q-head {
+            display: flex; align-items: center; justify-content: space-between;
+            flex-wrap: wrap; gap: 8px;
+        }
+        .q-badges { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+        .pill {
+            display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 800;
+        }
+        .pill-id    { background: rgba(167,139,250,0.22); color: #d8b4fe; }
+        .pill-exam  { background: rgba(86,204,242,0.16); color: var(--sky); }
+        .pill-diff1 { background: rgba(78,204,163,0.18); color: var(--mint); }
+        .pill-diff2 { background: rgba(255,209,102,0.18); color: var(--gold); }
+        .pill-diff3 { background: rgba(255,107,157,0.22); color: #ff9ebb; }
+        .pill-part  { background: rgba(255,159,67,0.22); color: #ffb86c; border: 1px solid rgba(255,159,67,0.5); }
+        .pill-cross { background: rgba(255,255,255,0.08); color: #cbd5e1; }
+        .q-sub { font-size: 13px; color: var(--sky); font-weight: 700; }
+        .q-summary { font-size: 14px; color: #eef2ff; line-height: 1.55; }
+        .done-btn {
+            padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 800; cursor: pointer;
+            border: 1px solid rgba(78,204,163,0.5); background: transparent; color: var(--mint);
+        }
+        .done-btn.checked { background: var(--mint); color: #0b1026; }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <header class="hero">
+        <div>
+            <h1>🌌 M2 歷屆公開試分類武器庫 (2000–2012)</h1>
+            <p>精選 CE AMath / AL Pure Maths / AS M&amp;S 共 308 題，按 M2 章節與細分小節整理，附題目卷 (QUS) 與評卷參考 (MS) 雙切閱讀</p>
+        </div>
+        <div class="progress-box">
+            <div class="big" id="total-progress">0 / 308</div>
+            <div class="sub">我的 M2 刷題進度</div>
+        </div>
+    </header>
+
+    <!-- 章節導覽 -->
+    <section class="panel">
+        <div class="sec-title">
+            <span>📚 第一步：選擇 M2 章節</span>
+            <span id="ch-count-tip" style="font-size:12.5px;color:var(--muted);"></span>
+        </div>
+        <div class="ch-grid" id="ch-grid"></div>
+    </section>
+
+    <!-- 本章 PDF 雙切閱讀器 -->
+    <section class="panel" id="pdf-panel" style="display:none;">
+        <div class="pdf-bar">
+            <div style="font-weight:800;color:var(--gold);" id="pdf-title">📄 本章 PDF 試卷與評卷參考</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" id="btn-qus" class="btn btn-qus" onclick="openPdf('qus')">📄 開啟題目卷 (QUS)</button>
+                <button type="button" id="btn-ms"  class="btn btn-ms"  onclick="openPdf('ms')">✅ 開啟評卷參考 (MS)</button>
+                <a id="btn-pdf-newtab" class="btn" href="#" target="_blank" rel="noopener">🔗 新分頁 / 下載</a>
+                <button type="button" id="btn-pdf-close" class="btn" style="display:none;" onclick="closePdf()">▲ 收合閱讀器</button>
+            </div>
+        </div>
+        <div id="pdf-drawer" class="pdf-drawer">
+            <iframe id="pdf-frame" class="pdf-frame" title="M2 Past Paper PDF"></iframe>
+        </div>
+    </section>
+
+    <!-- 篩選與搜尋 -->
+    <section class="panel">
+        <div class="sec-title">
+            <span>🔎 篩選與搜尋題目</span>
+            <span id="result-count" style="font-size:13px;color:var(--mint);"></span>
+        </div>
+        <div class="filter-row">
+            <input type="search" id="search-input" class="field" placeholder="搜尋小節、年份、關鍵字或跨課題..." style="flex:1;min-width:200px;" oninput="renderQuestions()">
+            <select id="filter-diff" class="field" onchange="renderQuestions()">
+                <option value="ALL">全部難度</option>
+                <option value="★">★ 基礎必搶</option>
+                <option value="★★">★★ 進階常考</option>
+                <option value="★★★">★★★ 拔尖壓軸</option>
+            </select>
+            <select id="filter-exam" class="field" onchange="renderQuestions()">
+                <option value="ALL">全部來源試卷</option>
+            </select>
+            <select id="filter-status" class="field" onchange="renderQuestions()">
+                <option value="ALL">全部適用狀態</option>
+                <option value="full">全題適用</option>
+                <option value="part">僅部分適用 (Part-only)</option>
+            </select>
+            <button type="button" id="chip-undone" class="chip" onclick="toggleUndoneOnly()">⬜ 只看未做</button>
+        </div>
+    </section>
+
+    <!-- 題目清單 -->
+    <section id="q-list" class="q-list"></section>
+</div>
+
+<script>
+const DONE_KEY = "mathsland_m2_ceal_done_v1";
+let selectedCh = "ALL";
+let undoneOnly = false;
+let activePdfMode = "";
+
+function loadDone() {
+    try { return JSON.parse(localStorage.getItem(DONE_KEY) || "{}"); } catch { return {}; }
+}
+function saveDone(map) {
+    localStorage.setItem(DONE_KEY, JSON.stringify(map));
+}
+
+function getChapters() {
+    const map = {};
+    M2_CEAL_QUESTIONS.forEach(q => {
+        if (!map[q.ch]) map[q.ch] = { ch: q.ch, topic: q.topic, count: 0 };
+        map[q.ch].count++;
+    });
+    return Object.values(map).sort((a, b) => a.ch.localeCompare(b.ch));
+}
+
+function renderProgress() {
+    const done = loadDone();
+    const doneCount = M2_CEAL_QUESTIONS.filter(q => done[q.id]).length;
+    document.getElementById("total-progress").textContent = `${doneCount} / ${M2_CEAL_QUESTIONS.length}`;
+}
+
+function renderChapters() {
+    const grid = document.getElementById("ch-grid");
+    grid.innerHTML = "";
+    const done = loadDone();
+    const chapters = getChapters();
+    document.getElementById("ch-count-tip").textContent = `共 ${chapters.length} 個章節 · ${M2_CEAL_QUESTIONS.length} 題`;
+
+    const allDone = M2_CEAL_QUESTIONS.filter(q => done[q.id]).length;
+    const allBtn = document.createElement("button");
+    allBtn.type = "button";
+    allBtn.className = "ch-btn" + (selectedCh === "ALL" ? " active" : "");
+    allBtn.innerHTML = `
+        <div class="ch-code">🌟 全部章節</div>
+        <div class="ch-name">All M2 Chapters (2000–2012)</div>
+        <div class="ch-meta"><span>${M2_CEAL_QUESTIONS.length} 題</span><span>已刷 ${allDone}</span></div>
+    `;
+    allBtn.onclick = () => selectChapter("ALL");
+    grid.appendChild(allBtn);
+
+    chapters.forEach(c => {
+        const chDone = M2_CEAL_QUESTIONS.filter(q => q.ch === c.ch && done[q.id]).length;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "ch-btn" + (selectedCh === c.ch ? " active" : "");
+        btn.innerHTML = `
+            <div class="ch-code">${c.ch}</div>
+            <div class="ch-name" title="${c.topic}">${c.topic}</div>
+            <div class="ch-meta"><span>${c.count} 題</span><span style="color:${chDone === c.count ? '#4ecca3' : ''}">已刷 ${chDone}/${c.count}</span></div>
+        `;
+        btn.onclick = () => selectChapter(c.ch);
+        grid.appendChild(btn);
+    });
+}
+
+function selectChapter(ch) {
+    selectedCh = ch;
+    activePdfMode = "";
+    const pdfPanel = document.getElementById("pdf-panel");
+    const drawer = document.getElementById("pdf-drawer");
+    drawer.classList.remove("open");
+    document.getElementById("btn-pdf-close").style.display = "none";
+    document.getElementById("btn-qus").classList.remove("active");
+    document.getElementById("btn-ms").classList.remove("active");
+
+    if (ch !== "ALL" && (M2_CEAL_PDFS.qus[ch] || M2_CEAL_PDFS.ms[ch])) {
+        const info = getChapters().find(x => x.ch === ch);
+        document.getElementById("pdf-title").textContent = `📄 ${ch} ${info ? info.topic : ""} — 題目卷與評卷參考`;
+        document.getElementById("btn-pdf-newtab").href = M2_CEAL_PDFS.qus[ch] || "#";
+        pdfPanel.style.display = "block";
+    } else {
+        pdfPanel.style.display = "none";
+    }
+
+    renderChapters();
+    renderQuestions();
+}
+
+function openPdf(mode) {
+    const url = mode === "ms" ? M2_CEAL_PDFS.ms[selectedCh] : M2_CEAL_PDFS.qus[selectedCh];
+    if (!url) { alert("此章節暫未有對應 PDF。"); return; }
+    activePdfMode = mode;
+    document.getElementById("btn-qus").classList.toggle("active", mode === "qus");
+    document.getElementById("btn-ms").classList.toggle("active", mode === "ms");
+    document.getElementById("btn-pdf-newtab").href = url;
+    document.getElementById("pdf-frame").src = url + "#view=FitH";
+    document.getElementById("pdf-drawer").classList.add("open");
+    document.getElementById("btn-pdf-close").style.display = "inline-flex";
+}
+
+function closePdf() {
+    document.getElementById("pdf-drawer").classList.remove("open");
+    document.getElementById("btn-pdf-close").style.display = "none";
+    document.getElementById("btn-qus").classList.remove("active");
+    document.getElementById("btn-ms").classList.remove("active");
+}
+
+function toggleUndoneOnly() {
+    undoneOnly = !undoneOnly;
+    const chip = document.getElementById("chip-undone");
+    chip.classList.toggle("active", undoneOnly);
+    chip.textContent = undoneOnly ? "✅ 只看未做：開" : "⬜ 只看未做";
+    renderQuestions();
+}
+
+function toggleDone(id) {
+    const done = loadDone();
+    done[id] = !done[id];
+    saveDone(done);
+    renderProgress();
+    renderChapters();
+    renderQuestions();
+}
+
+function renderQuestions() {
+    const done = loadDone();
+    const q = document.getElementById("search-input").value.trim().toLowerCase();
+    const diff = document.getElementById("filter-diff").value;
+    const exam = document.getElementById("filter-exam").value;
+    const st = document.getElementById("filter-status").value;
+
+    const list = M2_CEAL_QUESTIONS.filter(item => {
+        if (selectedCh !== "ALL" && item.ch !== selectedCh) return false;
+        if (diff !== "ALL" && item.diff !== diff) return false;
+        if (exam !== "ALL" && item.exam !== exam) return false;
+        if (st === "full" && !String(item.status).includes("全題")) return false;
+        if (st === "part" && !String(item.status).includes("部分")) return false;
+        if (undoneOnly && done[item.id]) return false;
+        if (q) {
+            const hay = `${item.id} ${item.ch} ${item.topic} ${item.sub} ${item.exam} ${item.year} ${item.qno} ${item.cross} ${item.summary} ${item.scope}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+        }
+        return true;
+    });
+
+    document.getElementById("result-count").textContent = `顯示 ${list.length} 題`;
+    const wrap = document.getElementById("q-list");
+    wrap.innerHTML = "";
+
+    if (list.length === 0) {
+        wrap.innerHTML = '<div class="panel" style="text-align:center;color:var(--muted);">🔎 找不到符合篩選條件的 M2 題目，請放寬條件重試。</div>';
+        return;
+    }
+
+    list.forEach(item => {
+        const isDone = Boolean(done[item.id]);
+        const diffCls = item.diff === "★★★" ? "pill-diff3" : (item.diff === "★★" ? "pill-diff2" : "pill-diff1");
+        const isPart = String(item.status).includes("部分");
+
+        const card = document.createElement("article");
+        card.className = "q-card" + (isDone ? " done" : "");
+        card.innerHTML = `
+            <div class="q-head">
+                <div class="q-badges">
+                    <span class="pill pill-id">${item.id}</span>
+                    <span class="pill pill-exam">${item.exam} ${item.year} ${item.paper} ${item.qno}</span>
+                    <span class="pill ${diffCls}">${item.diff || "★"}</span>
+                    ${isPart ? `<span class="pill pill-part">⚠️ ${item.scope || "部分適用"}</span>` : ""}
+                    ${item.cross ? `<span class="pill pill-cross">🔗 ${item.cross}</span>` : ""}
+                </div>
+                <button type="button" class="done-btn ${isDone ? "checked" : ""}" onclick="toggleDone('${item.id}')">${isDone ? "✅ 已完成" : "⬜ 標記已做"}</button>
+            </div>
+            <div class="q-sub">📌 ${item.ch} · ${item.sub || item.topic}</div>
+            <div class="q-summary">${item.summary}</div>
+        `;
+        wrap.appendChild(card);
+    });
+}
+
+(function init() {
+    const exams = Array.from(new Set(M2_CEAL_QUESTIONS.map(q => q.exam).filter(Boolean))).sort();
+    const sel = document.getElementById("filter-exam");
+    exams.forEach(ex => {
+        const opt = document.createElement("option");
+        opt.value = ex;
+        opt.textContent = ex;
+        sel.appendChild(opt);
+    });
+    renderProgress();
+    renderChapters();
+    renderQuestions();
+})();
+</script>
+<script src="../shared/mathsland-nav.js" data-pos="top-right" data-home="../index.html"></script>
+</body>
+</html>

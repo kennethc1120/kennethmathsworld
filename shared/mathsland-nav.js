@@ -24,7 +24,8 @@
         window.location.replace(loginHref + "?redirect=" + encodeURIComponent(current));
         return;
     }
-    if (window.location.pathname.toLowerCase().includes("/notes/") && authSession.type !== "tcss") {
+    const lowerPath = window.location.pathname.toLowerCase();
+    if ((lowerPath.includes("/notes/") || lowerPath.includes("/m2/")) && authSession.type !== "tcss") {
         window.location.replace(homeHref + "?locked=notes");
         return;
     }
