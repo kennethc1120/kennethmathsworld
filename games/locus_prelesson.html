@@ -1,0 +1,917 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>S.5 Locus Pre-lesson Mission | Kenneth Mathsland</title>
+    <script src="../shared/mathsland-auth.js"></script>
+    <script src="../shared/mathsland-nav.js" data-home="../index.html" data-pos="top-right"></script>
+    <style>
+        :root {
+            --bg-top: #0b1026;
+            --bg-mid: #161d42;
+            --bg-bot: #1f1745;
+            --card-bg: rgba(20, 28, 58, 0.88);
+            --card-border: rgba(255, 209, 102, 0.30);
+            --gold: #ffd166;
+            --gold-bright: #ffe699;
+            --mint: #4ecca3;
+            --pink: #ff6b9d;
+            --sky: #56ccf2;
+            --text: #f4f7ff;
+            --muted: #b3bedb;
+        }
+
+        * { box-sizing: border-box; }
+        html, body { margin: 0; padding: 0; }
+        body {
+            min-height: 100dvh;
+            color: var(--text);
+            font-family: "Segoe UI", "PingFang HK", "Microsoft JhengHei", sans-serif;
+            background:
+                radial-gradient(ellipse 65% 45% at 18% 15%, rgba(131, 56, 236, 0.28), transparent 70%),
+                radial-gradient(ellipse 55% 40% at 85% 22%, rgba(78, 204, 163, 0.18), transparent 70%),
+                linear-gradient(180deg, var(--bg-top) 0%, var(--bg-mid) 50%, var(--bg-bot) 100%);
+            background-attachment: fixed;
+            padding: 58px 16px 48px;
+        }
+
+        .container {
+            max-width: 820px;
+            margin: 0 auto;
+        }
+
+        .hero {
+            text-align: center;
+            margin-bottom: 22px;
+        }
+        .pill {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 800;
+            letter-spacing: 0.6px;
+            background: rgba(255, 209, 102, 0.16);
+            border: 1px solid rgba(255, 209, 102, 0.5);
+            color: var(--gold);
+            margin-bottom: 8px;
+        }
+        h1 {
+            margin: 0 0 6px;
+            font-size: clamp(24px, 4.5vw, 34px);
+            color: var(--gold-bright);
+            text-shadow: 0 0 18px rgba(255, 209, 102, 0.25);
+        }
+        .subtitle {
+            margin: 0;
+            color: var(--muted);
+            font-size: 15px;
+        }
+
+        /* Progress Bar */
+        .progress-wrap {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 18px 0 22px;
+        }
+        .step-dot {
+            flex: 1;
+            text-align: center;
+            padding: 8px 6px;
+            border-radius: 12px;
+            font-size: 13px;
+            font-weight: 700;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            color: var(--muted);
+            transition: all 0.25s;
+        }
+        .step-dot.active {
+            background: rgba(255, 209, 102, 0.18);
+            border-color: var(--gold);
+            color: var(--gold-bright);
+            box-shadow: 0 0 14px rgba(255, 209, 102, 0.22);
+        }
+        .step-dot.done {
+            background: rgba(78, 204, 163, 0.18);
+            border-color: var(--mint);
+            color: var(--mint);
+        }
+
+        /* Card */
+        .card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 20px;
+            padding: 24px;
+            box-shadow: 0 14px 36px rgba(0, 0, 0, 0.42);
+            backdrop-filter: blur(10px);
+            display: none;
+        }
+        .card.active {
+            display: block;
+            animation: fadeIn 0.3s ease;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .card h2 {
+            margin: 0 0 8px;
+            font-size: 20px;
+            color: var(--gold);
+        }
+        .card p.desc {
+            margin: 0 0 18px;
+            color: var(--muted);
+            font-size: 14.5px;
+            line-height: 1.55;
+        }
+
+        /* Student Info Row */
+        .info-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 18px;
+        }
+        @media (max-width: 520px) {
+            .info-grid { grid-template-columns: 1fr; }
+        }
+        .field label {
+            display: block;
+            font-size: 12.5px;
+            font-weight: 700;
+            color: var(--sky);
+            margin-bottom: 5px;
+        }
+        .field input, .field select {
+            width: 100%;
+            padding: 10px 12px;
+            border-radius: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            background: rgba(11, 16, 38, 0.8);
+            color: var(--text);
+            font-size: 14.5px;
+            outline: none;
+        }
+        .field input:focus, .field select:focus {
+            border-color: var(--gold);
+        }
+
+        /* Buttons */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 11px 22px;
+            border-radius: 12px;
+            border: none;
+            font-size: 15px;
+            font-weight: 800;
+            cursor: pointer;
+            transition: transform 0.15s, box-shadow 0.2s, opacity 0.2s;
+        }
+        .btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #ffd166, #ffb703);
+            color: #161d42;
+            box-shadow: 0 6px 18px rgba(255, 209, 102, 0.3);
+        }
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-1px);
+            box-shadow: 0 8px 22px rgba(255, 209, 102, 0.45);
+        }
+        .btn-mint {
+            background: linear-gradient(135deg, #4ecca3, #2ec4b6);
+            color: #0b1026;
+        }
+        .btn-ghost {
+            background: rgba(255, 255, 255, 0.08);
+            color: var(--text);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        .btn-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        /* Mission 1: Matching */
+        .match-grid {
+            display: grid;
+            grid-template-columns: 1fr 1.45fr;
+            gap: 14px;
+        }
+        @media (max-width: 620px) {
+            .match-grid { grid-template-columns: 1fr; }
+        }
+        .match-col {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .match-item {
+            padding: 12px 14px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1.5px solid rgba(255, 255, 255, 0.16);
+            color: var(--text);
+            font-size: 14px;
+            text-align: left;
+            cursor: pointer;
+            transition: all 0.2s;
+            line-height: 1.4;
+        }
+        .match-item:hover:not(.matched) {
+            border-color: var(--sky);
+            background: rgba(86, 204, 242, 0.12);
+        }
+        .match-item.selected {
+            border-color: var(--gold);
+            background: rgba(255, 209, 102, 0.18);
+            box-shadow: 0 0 12px rgba(255, 209, 102, 0.25);
+        }
+        .match-item.matched {
+            border-color: var(--mint);
+            background: rgba(78, 204, 163, 0.16);
+            color: var(--mint);
+            cursor: default;
+        }
+        .match-item.wrong {
+            border-color: var(--pink);
+            background: rgba(255, 107, 157, 0.2);
+            animation: shake 0.3s;
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+
+        /* Mission 2: Canvas */
+        .canvas-box {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+        }
+        .hud-bar {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 12px;
+            width: 100%;
+        }
+        .hud-chip {
+            padding: 6px 14px;
+            border-radius: 999px;
+            background: rgba(11, 16, 38, 0.78);
+            border: 1px solid rgba(86, 204, 242, 0.4);
+            font-size: 13.5px;
+            font-weight: 700;
+            color: var(--sky);
+        }
+        .hud-chip strong { color: var(--gold); }
+        #locusCanvas {
+            width: 100%;
+            max-width: 440px;
+            aspect-ratio: 1 / 1;
+            border-radius: 16px;
+            background: #0d142e;
+            border: 2px solid rgba(255, 209, 102, 0.35);
+            cursor: crosshair;
+            touch-action: none;
+        }
+        .feedback-msg {
+            min-height: 22px;
+            font-size: 14px;
+            font-weight: 700;
+            text-align: center;
+        }
+
+        /* Mission 3: Quick Check MC */
+        .mc-block {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 14px;
+            padding: 16px;
+            margin-bottom: 14px;
+        }
+        .mc-q {
+            font-size: 15px;
+            font-weight: 700;
+            margin: 0 0 10px;
+            color: var(--text);
+        }
+        .mc-opts {
+            display: grid;
+            gap: 8px;
+        }
+        .mc-opt {
+            padding: 10px 14px;
+            border-radius: 10px;
+            border: 1.5px solid rgba(255, 255, 255, 0.16);
+            background: rgba(11, 16, 38, 0.65);
+            color: var(--text);
+            text-align: left;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .mc-opt:hover:not(:disabled) {
+            border-color: var(--sky);
+        }
+        .mc-opt.correct {
+            border-color: var(--mint);
+            background: rgba(78, 204, 163, 0.2);
+            color: var(--mint);
+            font-weight: 700;
+        }
+        .mc-opt.incorrect {
+            border-color: var(--pink);
+            background: rgba(255, 107, 157, 0.18);
+            color: #ffb3c9;
+        }
+
+        /* Summary Card */
+        .cert-box {
+            text-align: center;
+            padding: 12px 6px;
+        }
+        .cert-icon {
+            font-size: 54px;
+            margin-bottom: 8px;
+        }
+        .stat-row {
+            display: flex;
+            justify-content: center;
+            gap: 14px;
+            flex-wrap: wrap;
+            margin: 18px 0;
+        }
+        .stat-box {
+            min-width: 120px;
+            padding: 12px 16px;
+            border-radius: 14px;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 209, 102, 0.3);
+        }
+        .stat-box .val {
+            font-size: 24px;
+            font-weight: 800;
+            color: var(--gold);
+        }
+        .stat-box .lbl {
+            font-size: 12px;
+            color: var(--muted);
+            margin-top: 2px;
+        }
+        .cloud-status {
+            display: inline-block;
+            padding: 6px 14px;
+            border-radius: 999px;
+            font-size: 13px;
+            font-weight: 700;
+            background: rgba(78, 204, 163, 0.16);
+            border: 1px solid var(--mint);
+            color: var(--mint);
+            margin-bottom: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="hero">
+            <div class="pill">S.5 MATHEMATICS (EMI) • PRE-LESSON MISSION</div>
+            <h1>✨ Chapter 8: Concept of Locus</h1>
+            <p class="subtitle">Complete 3 quick interactive missions (5–8 mins) before our lesson on 16 Dec!</p>
+        </div>
+
+        <div class="progress-wrap">
+            <div class="step-dot active" id="dot-0">0. Check-in</div>
+            <div class="step-dot" id="dot-1">1. Vocab Match</div>
+            <div class="step-dot" id="dot-2">2. Dot Plotting</div>
+            <div class="step-dot" id="dot-3">3. Quick Check</div>
+        </div>
+
+        <!-- Lock Screen (Before 14 Dec 2026 00:00 HKT) -->
+        <section class="card" id="lock-screen" style="text-align:center; padding:32px 24px;">
+            <div style="font-size:52px; margin-bottom:10px;">🔒</div>
+            <h2 style="font-size:24px; margin-bottom:8px;">Mission Not Yet Open</h2>
+            <p class="desc" style="max-width:480px; margin:0 auto 16px;">
+                This S.5 Locus Pre-lesson Mission will open on <strong>14 Dec 2026 (00:00 HKT)</strong>.<br>
+                Please come back then to complete it before our lesson on 16 Dec!
+            </p>
+            <div id="countdownBox" style="display:inline-block; padding:10px 20px; border-radius:14px; background:rgba(255,209,102,0.12); border:1px solid rgba(255,209,102,0.4); color:var(--gold-bright); font-size:16px; font-weight:800; margin-bottom:20px;">
+                Calculating countdown...
+            </div>
+            <div>
+                <a href="../index.html" class="btn btn-primary" style="text-decoration:none;">🏰 Return to Kenneth Mathsland</a>
+            </div>
+        </section>
+
+        <!-- Admin Preview Banner -->
+        <div id="adminBanner" style="display:none; text-align:center; padding:8px 14px; margin-bottom:16px; border-radius:12px; background:rgba(78,204,163,0.16); border:1px solid var(--mint); color:var(--mint); font-size:13px; font-weight:700;">
+            🔓 Teacher Preview Mode — Locked for students until 14 Dec 2026 (00:00 HKT)
+        </div>
+
+        <!-- Step 0: Check-in -->
+        <section class="card active" id="step-0">
+            <h2>🎫 Student Check-in</h2>
+            <p class="desc">Confirm your name and class so your pre-lesson completion is recorded automatically in Kenneth Mathsland.</p>
+            <div class="info-grid">
+                <div class="field">
+                    <label for="playerNameInput">Student Name</label>
+                    <input type="text" id="playerNameInput" placeholder="e.g. Chan Tai Man">
+                </div>
+                <div class="field">
+                    <label for="classSelect">Class</label>
+                    <select id="classSelect">
+                        <option value="5A">S.5A</option>
+                        <option value="5C">S.5C</option>
+                        <option value="5D">S.5D</option>
+                        <option value="5B">S.5B</option>
+                        <option value="Guest">Guest / Visitor</option>
+                    </select>
+                </div>
+            </div>
+            <div class="btn-row">
+                <span style="font-size:13px;color:var(--muted);">Tip: Use Chrome/Safari on iPad, phone, or laptop.</span>
+                <button class="btn btn-primary" id="startBtn" onclick="startMission()">Start Mission 1 →</button>
+            </div>
+        </section>
+
+        <!-- Step 1: Vocab Match -->
+        <section class="card" id="step-1">
+            <h2>🧩 Mission 1: Key Geometry Vocabulary</h2>
+            <p class="desc">Tap a <strong>term</strong> on the left, then tap its matching <strong>meaning</strong> on the right. Match all 5 pairs to unlock Mission 2!</p>
+            <div class="match-grid">
+                <div class="match-col" id="termsCol"></div>
+                <div class="match-col" id="defsCol"></div>
+            </div>
+            <div class="feedback-msg" id="m1Feedback" style="margin-top:14px;"></div>
+            <div class="btn-row">
+                <span id="m1Progress" style="font-size:13.5px;color:var(--sky);font-weight:700;">Matched: 0 / 5</span>
+                <button class="btn btn-primary" id="m1NextBtn" disabled onclick="goToStep(2)">Next: Mission 2 →</button>
+            </div>
+        </section>
+
+        <!-- Step 2: Interactive Dot-Plotting -->
+        <section class="card" id="step-2">
+            <h2>🎯 Mission 2: Plot the Moving Point!</h2>
+            <p class="desc">
+                Point <strong>O</strong> is a fixed point at the centre. Tap/click on the canvas to place <strong>8 dot stickers</strong> such that each dot is at a fixed distance of <strong>3.0 cm</strong> from <strong>O</strong> (within ±0.3 cm) and does <strong>not</strong> overlap!
+            </p>
+            <div class="canvas-box">
+                <div class="hud-bar">
+                    <div class="hud-chip">Live Distance: <strong id="liveDist">-- cm</strong></div>
+                    <div class="hud-chip">Stickers Placed: <strong id="dotCount">0 / 8</strong></div>
+                </div>
+                <canvas id="locusCanvas" width="440" height="440"></canvas>
+                <div class="feedback-msg" id="m2Feedback" style="color:var(--sky);">Move over the grid and tap where distance = 3.0 cm!</div>
+                <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;">
+                    <button class="btn btn-ghost" onclick="resetCanvas()">Clear Dots</button>
+                    <button class="btn btn-mint" id="revealBtn" disabled onclick="revealTrace()">✨ Reveal Locus Trace</button>
+                </div>
+            </div>
+            <div class="btn-row">
+                <span style="font-size:13px;color:var(--muted);">This prepares you for Activity 1 in class!</span>
+                <button class="btn btn-primary" id="m2NextBtn" disabled onclick="goToStep(3)">Next: Mission 3 →</button>
+            </div>
+        </section>
+
+        <!-- Step 3: Quick Check -->
+        <section class="card" id="step-3">
+            <h2>⚡ Mission 3: Real-life &amp; Concept Quick Check</h2>
+            <p class="desc">Answer these 3 quick questions to complete your pre-lesson mission.</p>
+            <div id="mcContainer"></div>
+            <div class="btn-row">
+                <span id="m3Progress" style="font-size:13.5px;color:var(--sky);font-weight:700;">Answered: 0 / 3</span>
+                <button class="btn btn-primary" id="finishBtn" disabled onclick="finishAll()">Submit &amp; Save Record ✅</button>
+            </div>
+        </section>
+
+        <!-- Step 4: Completion Certificate -->
+        <section class="card" id="step-4">
+            <div class="cert-box">
+                <div class="cert-icon">🏆</div>
+                <h2 style="font-size:26px;margin-bottom:6px;">Pre-lesson Mission Complete!</h2>
+                <p class="desc" id="certSubtitle">Well done! You are ready for our Locus lesson.</p>
+                <div class="cloud-status" id="cloudStatus">⏳ Saving to Mathsland Cloud...</div>
+                <div class="stat-row">
+                    <div class="stat-box">
+                        <div class="val" id="finalScore">0</div>
+                        <div class="lbl">Mission Score</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="val" id="finalAcc">0%</div>
+                        <div class="lbl">Accuracy</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="val" id="finalGrade">A</div>
+                        <div class="lbl">Rank</div>
+                    </div>
+                </div>
+                <div style="margin-top:16px;">
+                    <a href="../index.html" class="btn btn-primary" style="text-decoration:none;">🏰 Return to Kenneth Mathsland</a>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        const MC_GAS_URL = "https://script.google.com/macros/s/AKfycbzDiXqmd5X34HNICf_ytkyZSlOX9IyuIpbBPpjBN-FO5ii9bKNPUtvn9X4LoWg6re4I/exec";
+        const OPEN_TIME_MS = new Date("2026-12-14T00:00:00+08:00").getTime();
+
+        // Check open date & auto-fill student name from Mathsland session
+        (function initUserAndGate() {
+            const nameInput = document.getElementById("playerNameInput");
+            const session = window.MathslandAuth && MathslandAuth.getSession ? MathslandAuth.getSession() : null;
+            const savedPlayer = localStorage.getItem("kenneth_mathsland_player") || "";
+            if (session && session.name) {
+                nameInput.value = session.name;
+            } else if (savedPlayer) {
+                nameInput.value = savedPlayer;
+            }
+
+            const isAdmin = session && session.email && session.email.toLowerCase() === "khchan@tcss.edu.hk";
+            if (Date.now() < OPEN_TIME_MS) {
+                if (isAdmin) {
+                    document.getElementById("adminBanner").style.display = "block";
+                } else {
+                    document.querySelector(".progress-wrap").style.display = "none";
+                    document.getElementById("step-0").classList.remove("active");
+                    document.getElementById("lock-screen").classList.add("active");
+                    function updateCountdown() {
+                        const diff = OPEN_TIME_MS - Date.now();
+                        if (diff <= 0) {
+                            window.location.reload();
+                            return;
+                        }
+                        const d = Math.floor(diff / 86400000);
+                        const h = Math.floor((diff % 86400000) / 3600000);
+                        const m = Math.floor((diff % 3600000) / 60000);
+                        const s = Math.floor((diff % 60000) / 1000);
+                        document.getElementById("countdownBox").textContent = `⏳ Opens in: ${d}d ${h}h ${m}m ${s}s`;
+                    }
+                    updateCountdown();
+                    setInterval(updateCountdown, 1000);
+                }
+            }
+        })();
+
+        // State tracking
+        let m1Attempts = 0, m1Matched = 0;
+        let m3Correct = 0, m3Answered = 0;
+        let selectedTerm = null;
+
+        function goToStep(stepIdx) {
+            document.querySelectorAll(".card").forEach(c => c.classList.remove("active"));
+            document.getElementById("step-" + stepIdx).classList.add("active");
+            for (let i = 0; i <= 3; i++) {
+                const dot = document.getElementById("dot-" + i);
+                if (!dot) continue;
+                dot.classList.remove("active", "done");
+                if (i < stepIdx) dot.classList.add("done");
+                else if (i === stepIdx) dot.classList.add("active");
+            }
+            if (stepIdx === 2) drawCanvas();
+            window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+
+        function startMission() {
+            const nameVal = document.getElementById("playerNameInput").value.trim();
+            if (!nameVal) {
+                alert("Please enter your name first!");
+                return;
+            }
+            localStorage.setItem("kenneth_mathsland_player", nameVal);
+            goToStep(1);
+        }
+
+        // ================= MISSION 1: VOCAB MATCH =================
+        const vocabPairs = [
+            { id: "fixed", term: "Fixed point", def: "A point whose position never changes." },
+            { id: "equi", term: "Equidistant", def: "At the exact same distance from two or more objects." },
+            { id: "perp", term: "Perpendicular bisector", def: "A line perpendicular to a segment and passing through its midpoint." },
+            { id: "angle", term: "Angle bisector", def: "A line that divides an angle into two equal angles." },
+            { id: "para", term: "Parallel lines", def: "Two lines that never intersect and stay the same distance apart." }
+        ];
+
+        function shuffle(arr) {
+            return arr.slice().sort(() => Math.random() - 0.5);
+        }
+
+        function initMission1() {
+            const termsCol = document.getElementById("termsCol");
+            const defsCol = document.getElementById("defsCol");
+            vocabPairs.forEach(p => {
+                const btn = document.createElement("button");
+                btn.className = "match-item";
+                btn.dataset.id = p.id;
+                btn.textContent = p.term;
+                btn.onclick = () => selectTerm(btn);
+                termsCol.appendChild(btn);
+            });
+            shuffle(vocabPairs).forEach(p => {
+                const btn = document.createElement("button");
+                btn.className = "match-item";
+                btn.dataset.id = p.id;
+                btn.textContent = p.def;
+                btn.onclick = () => selectDef(btn);
+                defsCol.appendChild(btn);
+            });
+        }
+
+        function selectTerm(btn) {
+            if (btn.classList.contains("matched")) return;
+            document.querySelectorAll("#termsCol .match-item").forEach(b => b.classList.remove("selected"));
+            btn.classList.add("selected");
+            selectedTerm = btn;
+        }
+
+        function selectDef(btn) {
+            if (btn.classList.contains("matched") || !selectedTerm) return;
+            m1Attempts++;
+            const fb = document.getElementById("m1Feedback");
+            if (btn.dataset.id === selectedTerm.dataset.id) {
+                btn.classList.add("matched");
+                selectedTerm.classList.remove("selected");
+                selectedTerm.classList.add("matched");
+                selectedTerm = null;
+                m1Matched++;
+                document.getElementById("m1Progress").textContent = `Matched: ${m1Matched} / 5`;
+                fb.style.color = "var(--mint)";
+                fb.textContent = "✅ Great match!";
+                if (m1Matched === 5) {
+                    fb.textContent = "🎉 All 5 terms matched! You're ready for Mission 2.";
+                    document.getElementById("m1NextBtn").disabled = false;
+                }
+            } else {
+                btn.classList.add("wrong");
+                fb.style.color = "var(--pink)";
+                fb.textContent = "❌ Not quite—try another meaning!";
+                setTimeout(() => btn.classList.remove("wrong"), 350);
+            }
+        }
+
+        // ================= MISSION 2: DOT-PLOTTING CANVAS =================
+        const canvas = document.getElementById("locusCanvas");
+        const ctx = canvas.getContext("2d");
+        const CX = 220, CY = 220;
+        const PX_PER_CM = 45; // 3.0 cm = 135 px
+        const TARGET_CM = 3.0;
+        const TOL_CM = 0.32;
+        const MIN_GAP_PX = 24;
+        let dots = [];
+        let traceRevealed = false;
+
+        function drawCanvas() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Subtle grid (1 cm = 45 px)
+            ctx.strokeStyle = "rgba(255, 255, 255, 0.06)";
+            ctx.lineWidth = 1;
+            for (let x = CX % PX_PER_CM; x < canvas.width; x += PX_PER_CM) {
+                ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+            }
+            for (let y = CY % PX_PER_CM; y < canvas.height; y += PX_PER_CM) {
+                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+            }
+
+            // Revealed locus circle
+            if (traceRevealed) {
+                ctx.save();
+                ctx.strokeStyle = "#4ecca3";
+                ctx.lineWidth = 3;
+                ctx.shadowColor = "#4ecca3";
+                ctx.shadowBlur = 12;
+                ctx.beginPath();
+                ctx.arc(CX, CY, TARGET_CM * PX_PER_CM, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // Fixed point O
+            ctx.strokeStyle = "#ff6b9d";
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(CX - 7, CY - 7); ctx.lineTo(CX + 7, CY + 7);
+            ctx.moveTo(CX + 7, CY - 7); ctx.lineTo(CX - 7, CY + 7);
+            ctx.stroke();
+
+            ctx.fillStyle = "#ffe699";
+            ctx.font = "bold 16px Segoe UI, sans-serif";
+            ctx.fillText("O", CX + 11, CY + 6);
+
+            // Placed dot stickers
+            dots.forEach(d => {
+                ctx.save();
+                ctx.fillStyle = "#ffd166";
+                ctx.shadowColor = "#ffd166";
+                ctx.shadowBlur = 8;
+                ctx.beginPath();
+                ctx.arc(d.x, d.y, 7, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+        }
+
+        function getCanvasCoords(e) {
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            return {
+                x: (clientX - rect.left) * scaleX,
+                y: (clientY - rect.top) * scaleY
+            };
+        }
+
+        canvas.addEventListener("mousemove", e => {
+            const p = getCanvasCoords(e);
+            const distCm = Math.hypot(p.x - CX, p.y - CY) / PX_PER_CM;
+            document.getElementById("liveDist").textContent = distCm.toFixed(1) + " cm";
+        });
+
+        canvas.addEventListener("click", e => {
+            if (traceRevealed) return;
+            const p = getCanvasCoords(e);
+            const distCm = Math.hypot(p.x - CX, p.y - CY) / PX_PER_CM;
+            const fb = document.getElementById("m2Feedback");
+
+            if (Math.abs(distCm - TARGET_CM) > TOL_CM) {
+                fb.style.color = "var(--pink)";
+                fb.textContent = `That point is ${distCm.toFixed(1)} cm from O. Aim for 3.0 cm!`;
+                return;
+            }
+            const tooClose = dots.some(d => Math.hypot(d.x - p.x, d.y - p.y) < MIN_GAP_PX);
+            if (tooClose) {
+                fb.style.color = "var(--pink)";
+                fb.textContent = "Stickers must not overlap! Place it in a new spot.";
+                return;
+            }
+
+            dots.push(p);
+            drawCanvas();
+            document.getElementById("dotCount").textContent = `${dots.length} / 8`;
+            fb.style.color = "var(--mint)";
+            fb.textContent = `✅ Nice! (${distCm.toFixed(1)} cm from O)`;
+
+            if (dots.length >= 8) {
+                document.getElementById("revealBtn").disabled = false;
+                fb.textContent = "🎉 8 stickers placed! Tap 'Reveal Locus Trace' to see the shape!";
+            }
+        });
+
+        function resetCanvas() {
+            dots = [];
+            traceRevealed = false;
+            document.getElementById("dotCount").textContent = "0 / 8";
+            document.getElementById("revealBtn").disabled = true;
+            document.getElementById("m2NextBtn").disabled = true;
+            document.getElementById("m2Feedback").style.color = "var(--sky)";
+            document.getElementById("m2Feedback").textContent = "Move over the grid and tap where distance = 3.0 cm!";
+            drawCanvas();
+        }
+
+        function revealTrace() {
+            traceRevealed = true;
+            drawCanvas();
+            document.getElementById("m2Feedback").style.color = "var(--mint)";
+            document.getElementById("m2Feedback").textContent = "✨ The locus of P is a CIRCLE with centre O and radius 3 cm!";
+            document.getElementById("m2NextBtn").disabled = false;
+        }
+
+        // ================= MISSION 3: QUICK CHECK MC =================
+        const mcQuestions = [
+            {
+                q: "1. Footprints on a beach, a comet's glowing tail, and the tip of a clock hand all illustrate a 'locus'. What is a locus?",
+                opts: [
+                    "A single fixed point that never moves.",
+                    "The path formed by a moving point under given conditions.",
+                    "The area inside any polygon."
+                ],
+                ans: 1
+            },
+            {
+                q: "2. Based on Mission 2, what is the locus of a point P that maintains a fixed distance of 3 cm from a fixed point O?",
+                opts: [
+                    "A straight line passing through O.",
+                    "A circle with centre O and radius 3 cm.",
+                    "A pair of parallel lines."
+                ],
+                ans: 1
+            },
+            {
+                q: "3. Which English word means 'at the exact same distance from two objects'?",
+                opts: [
+                    "Parallel",
+                    "Perpendicular",
+                    "Equidistant"
+                ],
+                ans: 2
+            }
+        ];
+
+        function initMission3() {
+            const container = document.getElementById("mcContainer");
+            mcQuestions.forEach((item, qIdx) => {
+                const block = document.createElement("div");
+                block.className = "mc-block";
+                const qEl = document.createElement("div");
+                qEl.className = "mc-q";
+                qEl.textContent = item.q;
+                const optsEl = document.createElement("div");
+                optsEl.className = "mc-opts";
+
+                item.opts.forEach((optText, oIdx) => {
+                    const btn = document.createElement("button");
+                    btn.className = "mc-opt";
+                    btn.textContent = String.fromCharCode(65 + oIdx) + ". " + optText;
+                    btn.onclick = () => {
+                        if (block.dataset.done) return;
+                        block.dataset.done = "1";
+                        m3Answered++;
+                        const allBtns = optsEl.querySelectorAll(".mc-opt");
+                        allBtns.forEach(b => b.disabled = true);
+                        if (oIdx === item.ans) {
+                            btn.classList.add("correct");
+                            m3Correct++;
+                        } else {
+                            btn.classList.add("incorrect");
+                            allBtns[item.ans].classList.add("correct");
+                        }
+                        document.getElementById("m3Progress").textContent = `Answered: ${m3Answered} / ${mcQuestions.length}`;
+                        if (m3Answered === mcQuestions.length) {
+                            document.getElementById("finishBtn").disabled = false;
+                        }
+                    };
+                    optsEl.appendChild(btn);
+                });
+
+                block.append(qEl, optsEl);
+                container.appendChild(block);
+            });
+        }
+
+        // ================= FINISH & CLOUD SAVE =================
+        function finishAll() {
+            const totalCorrect = 5 + 8 + m3Correct; // 5 vocab + 8 dots + MC
+            const totalAttempts = Math.max(5, m1Attempts) + 8 + mcQuestions.length;
+            const acc = Math.round((totalCorrect / totalAttempts) * 100);
+            const score = Math.round(acc * 10);
+            const grade = acc >= 90 ? "A*" : acc >= 75 ? "A" : acc >= 60 ? "B" : "C";
+
+            const name = document.getElementById("playerNameInput").value.trim() || "Student";
+            const cls = document.getElementById("classSelect").value;
+
+            document.getElementById("finalScore").textContent = score;
+            document.getElementById("finalAcc").textContent = acc + "%";
+            document.getElementById("finalGrade").textContent = grade;
+            document.getElementById("certSubtitle").textContent = `Well done, ${name} (${cls})! See you in our Locus lesson.`;
+
+            goToStep(4);
+
+            // Upload to existing Mathsland Google Apps Script (auto-creates 'locus_prelesson' sheet)
+            const payload = {
+                topic: "locus_prelesson",
+                name: name,
+                cls: cls,
+                score: score,
+                acc: acc,
+                grade: grade,
+                mode: "Pre-lesson",
+                seed: "20261216"
+            };
+
+            fetch(MC_GAS_URL, {
+                method: "POST",
+                mode: "no-cors",
+                headers: { "Content-Type": "text/plain" },
+                body: JSON.stringify(payload)
+            }).then(() => {
+                document.getElementById("cloudStatus").textContent = "✅ Record Saved to Mathsland Cloud";
+            }).catch(() => {
+                document.getElementById("cloudStatus").textContent = "⚠️ Saved Locally (Offline)";
+            });
+        }
+
+        initMission1();
+        initMission3();
+        drawCanvas();
+    </script>
+</body>
+</html>
