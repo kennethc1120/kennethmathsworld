@@ -375,6 +375,7 @@
                     <button class="chip" data-sec="B">僅 Section B</button>
                     <button class="chip" data-sec="BOSS" style="border-color:rgba(255,107,157,0.55);color:#ff9ebb;">🔥 5** 超深魔王題</button>
                     <button class="chip" id="mix-mode-btn" type="button" onclick="toggleMixMode()" style="border-color:rgba(78,204,163,0.55);color:#4ecca3;">🔀 混合多選：關</button>
+                    <button class="chip" id="lang-toggle-btn" type="button" onclick="toggleLang()" style="border-color:rgba(86,204,242,0.55);color:#56ccf2;">🌐 語言：English</button>
                 </div>
             </div>
             <div id="mix-bar" style="display:none;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px;padding:8px 12px;border-radius:10px;background:rgba(78,204,163,0.1);border:1px solid rgba(78,204,163,0.35);font-size:13px;">
@@ -511,6 +512,20 @@
 <script src="../data/dse_mc/mens_ext.js"></script>
 <script src="../data/dse_mc/trig.js"></script>
 <script src="../data/dse_mc/trig_ext.js"></script>
+<script>window.DSE_MC_ZH = window.DSE_MC_ZH || {};</script>
+<script src="../data/dse_mc/zh/coord_zh.js"></script>
+<script src="../data/dse_mc/zh/stats_zh.js"></script>
+<script src="../data/dse_mc/zh/prob_zh.js"></script>
+<script src="../data/dse_mc/zh/alg_zh.js"></script>
+<script src="../data/dse_mc/zh/poly_zh.js"></script>
+<script src="../data/dse_mc/zh/quad_zh.js"></script>
+<script src="../data/dse_mc/zh/vary_zh.js"></script>
+<script src="../data/dse_mc/zh/log_zh.js"></script>
+<script src="../data/dse_mc/zh/ineq_zh.js"></script>
+<script src="../data/dse_mc/zh/seq_zh.js"></script>
+<script src="../data/dse_mc/zh/geo_zh.js"></script>
+<script src="../data/dse_mc/zh/mens_zh.js"></script>
+<script src="../data/dse_mc/zh/trig_zh.js"></script>
 <script>
 // =========================================================================
 // 狀態與儲存設定
@@ -520,6 +535,46 @@ const MC_GAS_URL = "https://script.google.com/macros/s/AKfycbzDiXqmd5X34HNICf_yt
 
 const STATS_KEY = "mathsland_dse_mc_stats_v1";
 const LB_KEY    = "mathsland_dse_mc_lb_v1";
+const LANG_KEY  = "mathsland_dse_mc_lang_v1";
+
+let currentLang = localStorage.getItem(LANG_KEY) || "en";
+const ROMAN_ZH_MAP = {
+    "I only": "只有 I",
+    "II only": "只有 II",
+    "III only": "只有 III",
+    "I and II only": "只有 I 及 II",
+    "I and III only": "只有 I 及 III",
+    "II and III only": "只有 II 及 III",
+    "I, II and III": "I、II 及 III",
+    "None of them": "以上皆非"
+};
+
+function getQText(q) {
+    if (currentLang === "zh" && window.DSE_MC_ZH && DSE_MC_ZH[q.id] && DSE_MC_ZH[q.id].q) {
+        return DSE_MC_ZH[q.id].q;
+    }
+    return q.q;
+}
+function getQOpts(q) {
+    if (currentLang === "zh" && window.DSE_MC_ZH && DSE_MC_ZH[q.id] && Array.isArray(DSE_MC_ZH[q.id].opts)) {
+        return DSE_MC_ZH[q.id].opts;
+    }
+    if (currentLang === "zh") {
+        return q.opts.map(o => ROMAN_ZH_MAP[o] || o);
+    }
+    return q.opts;
+}
+function updateLangBtn() {
+    const btn = $("lang-toggle-btn");
+    if (!btn) return;
+    btn.textContent = currentLang === "zh" ? "🌐 語言：繁體中文" : "🌐 語言：English";
+    btn.classList.toggle("active", currentLang === "zh");
+}
+function toggleLang() {
+    currentLang = currentLang === "zh" ? "en" : "zh";
+    localStorage.setItem(LANG_KEY, currentLang);
+    updateLangBtn();
+}
 
 let selectedTopic = "all";
 let mixMode = false;
@@ -914,10 +969,11 @@ function showCurrentQuestion() {
         ${activeSeed ? `<span class="pill">PK碼: ${activeSeed}</span>` : ""}
     `;
     $("q-svg").innerHTML = currentQ.svg || "";
-    $("q-text").innerHTML = currentQ.q;
+    $("q-text").innerHTML = getQText(currentQ);
 
     // 組合題 (I, II, III) 鎖定原順序；其餘題自動洗牌
-    const indexed = currentQ.opts.map((text, idx) => ({ text, isCorrect: idx === currentQ.ans }));
+    const displayOpts = getQOpts(currentQ);
+    const indexed = displayOpts.map((text, idx) => ({ text, isCorrect: idx === currentQ.ans }));
     currentOpts = currentQ.lockOrder ? indexed : shuffleWithRng(indexed, matchRng);
     currentCorrectIdx = currentOpts.findIndex(o => o.isCorrect);
 
@@ -994,7 +1050,7 @@ function submitAnswer(choiceIdx) {
         combo = 0;
         if (selectedMode === "survival") lives--;
         wrongLog.push({
-            q: currentQ.q,
+            q: getQText(currentQ),
             chosen: choiceIdx >= 0 ? `${letters[choiceIdx]}. ${currentOpts[choiceIdx].text}` : "⏰ 超時未答",
             correct: `${letters[currentCorrectIdx]}. ${currentOpts[currentCorrectIdx].text}`,
             trick: currentQ.trick,
@@ -1207,6 +1263,12 @@ window.addEventListener("keydown", (e) => {
     }
     const seed = params.get("seed");
     if (seed) $("seed-input").value = seed;
+    const lang = params.get("lang");
+    if (lang === "zh" || lang === "en") {
+        currentLang = lang;
+        localStorage.setItem(LANG_KEY, currentLang);
+    }
+    updateLangBtn();
 
     renderTopics();
     renderLobbyLB();
