@@ -1,9 +1,9 @@
-// 5D 聖誕天才匯演《Pokémon 天才會演》核心資料檔
+// 5D 聖誕天才匯演《Pokémon 天才匯演》核心資料檔
 // 如需更改密碼、匯演日期或預設 Google 連結，可直接修改以下設定
 
 const APP_CONFIG = {
   className: "5D 班",
-  showTitle: "《Pokémon 天才會演》",
+  showTitle: "《Pokémon 天才匯演》",
   passcode: "5D607",
   // 匯演日期：2026 年 12 月 22 日（可按實際時間調整）
   showDateISO: "2026-12-22T09:00:00+08:00",
