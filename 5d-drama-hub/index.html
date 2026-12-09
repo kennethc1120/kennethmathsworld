@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>5D 劇組總控台｜《Pokémon 天才會演》</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- 5D 班密碼鎖 -->
+  <div id="gateOverlay" class="gate-overlay">
+    <div class="gate-card">
+      <div class="pokeball-badge"></div>
+      <h1>5D 班劇組總控台</h1>
+      <p>《Pokémon 天才會演》・聖誕天才匯演（12月22日）<br />請輸入 5D 班內通行密碼進入</p>
+      <input id="passcodeInput" class="gate-input" type="password" placeholder="輸入班內密碼" autocomplete="off" />
+      <div id="gateError" class="gate-error"></div>
+      <button id="unlockBtn" class="btn btn-gold" style="width: 100%;">進入總控台</button>
+    </div>
+  </div>
+
+  <!-- 頂部導覽列 -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="pokeball-badge" style="width:36px;height:36px;margin:0;"></div>
+        <div>
+          <div class="brand-title">5D 劇組總控台｜《Pokémon 天才會演》</div>
+          <div class="brand-sub">目標時長：5–7 分鐘 ｜ 劇本版本：v3（修訂版）</div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <div id="countdownPill" class="countdown-pill">計算倒數中...</div>
+        <button id="openLinksModalBtn" class="btn btn-outline btn-sm">⚙️ 設定 Google 連結</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 分頁切換 -->
+  <nav class="nav-tabs" id="navTabs">
+    <button class="nav-tab active" data-tab="dashboard">🏠 總部大廳</button>
+    <button class="nav-tab" data-tab="cuesheet">🎬 互動時間軸 (Cue Sheet)</button>
+    <button class="nav-tab" data-tab="tasks">✅ 部門任務 & 道具表</button>
+    <button class="nav-tab" data-tab="hub">📂 Google 檔案協作室</button>
+    <button class="nav-tab" data-tab="discuss">💬 5D 討論板</button>
+  </nav>
+
+  <!-- 主內容區 -->
+  <main class="container">
+    <!-- 1. 總部大廳 -->
+    <section id="tab-dashboard" class="tab-panel active">
+      <div class="alert-warn">
+        ⚠️ <strong>時長提醒：</strong>聖誕天才匯演要求 <strong>5–7 分鐘</strong>，現時 v3 劇本標示為 8 分鐘。請劇本部與演員部利用「互動時間軸」內嘅<strong>排練計時器</strong>微調節奏！
+      </div>
+
+      <div class="grid-3">
+        <div class="card">
+          <div class="card-title">📅 匯演日期</div>
+          <div style="font-size:1.5rem;font-weight:800;color:var(--poke-gold);margin-top:6px;">2026年12月22日</div>
+          <div style="color:var(--text-muted);font-size:0.85rem;margin-top:4px;">5D 班聖誕天才匯演</div>
+        </div>
+        <div class="card">
+          <div class="card-title">✅ 任務總進度</div>
+          <div id="statTasks" style="font-size:1.5rem;font-weight:800;color:var(--poke-green);margin-top:6px;">0 / 0</div>
+          <div style="color:var(--text-muted);font-size:0.85rem;margin-top:4px;">五大部門 To-Do 完成數</div>
+        </div>
+        <div class="card">
+          <div class="card-title">🛠️ 道具準備進度</div>
+          <div id="statProps" style="font-size:1.5rem;font-weight:800;color:var(--poke-blue);margin-top:6px;">0 / 0</div>
+          <div style="color:var(--text-muted);font-size:0.85rem;margin-top:4px;">角色道具 ＋ 場景道具</div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">📊 各部門完成度</div>
+          </div>
+          <div id="deptProgressList"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">🔗 Google 協作快捷入口</div>
+            <button class="btn btn-outline btn-sm" onclick="openLinksModal()">編輯連結</button>
+          </div>
+          <div id="quickLinksBox" style="display:flex;flex-direction:column;gap:10px;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. 互動時間軸 (Cue Sheet) -->
+    <section id="tab-cuesheet" class="tab-panel">
+      <div class="stopwatch-bar">
+        <div>
+          <div style="font-size:0.8rem;color:var(--text-muted);">⏱️ 排練計時器（綠燈 ≤ 5:00 ｜ 黃燈 5:00–7:00 ｜ 紅燈 > 7:00 超時）</div>
+          <div id="stopwatchDisplay" class="stopwatch-time sw-ok">00:00</div>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button id="swStartBtn" class="btn btn-gold btn-sm">▶ 開始計時</button>
+          <button id="swResetBtn" class="btn btn-outline btn-sm">↺ 重設</button>
+        </div>
+      </div>
+
+      <div class="filter-bar" id="cueDeptFilters"></div>
+      <div id="cueList"></div>
+    </section>
+
+    <!-- 3. 部門任務 & 道具表 -->
+    <section id="tab-tasks" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">✅ 部門 To-Do List</div>
+        </div>
+        <div class="form-row">
+          <select id="newTaskDept" class="select"></select>
+          <input id="newTaskTitle" class="input flex-1" type="text" placeholder="新增任務（例如：測試噴煙槍電量）..." />
+          <input id="newTaskAssignee" class="input" style="width:130px;" type="text" placeholder="負責人" />
+          <button id="addTaskBtn" class="btn btn-primary">＋ 新增</button>
+        </div>
+        <div class="filter-bar" id="taskDeptFilters"></div>
+        <div id="taskList"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">🛠️ 角色與場景道具進度表（撳狀態掣可切換進度）</div>
+          <div class="filter-bar" style="margin:0;" id="propFilterBar">
+            <button class="pill active" data-pfilter="all">全部</button>
+            <button class="pill" data-pfilter="買">需採購 (買)</button>
+            <button class="pill" data-pfilter="紙皮">紙皮 / A4 自製</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>分類</th>
+                <th>角色 / 場次</th>
+                <th>道具內容</th>
+                <th>製作 / 來源</th>
+                <th>狀態</th>
+              </tr>
+            </thead>
+            <tbody id="propsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Google 檔案協作室 -->
+    <section id="tab-hub" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">📜 劇本協作區（Google Docs 嵌入）</div>
+          <div style="display:flex;gap:8px;">
+            <a id="openDocExternal" href="#" target="_blank" class="btn btn-gold btn-sm" style="display:none;">✏️ 用 Google Docs 編輯劇本</a>
+            <button class="btn btn-outline btn-sm" onclick="openLinksModal()">⚙️ 設定連結</button>
+          </div>
+        </div>
+        <div id="docEmbedContainer"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">📁 音效・投影・排練片資料夾（Google Drive）</div>
+          <a id="openDriveExternal" href="#" target="_blank" class="btn btn-primary btn-sm" style="display:none;">↗ 打開 Google Drive 資料夾</a>
+        </div>
+        <div id="driveEmbedContainer"></div>
+      </div>
+    </section>
+
+    <!-- 5. 5D 討論板 -->
+    <section id="tab-discuss" class="tab-panel">
+      <div class="card">
+        <div class="card-title" style="margin-bottom:12px;">💬 發表意見 / 跨部門對接</div>
+        <div class="form-row">
+          <select id="postDept" class="select"></select>
+          <input id="postAuthor" class="input" style="width:160px;" type="text" placeholder="你嘅名（例如：Simon）" />
+        </div>
+        <textarea id="postContent" class="textarea" rows="3" style="width:100%;margin-bottom:10px;" placeholder="寫低你嘅建議、需要邊個部門配合、或者改劇本意見..."></textarea>
+        <button id="submitPostBtn" class="btn btn-gold">發佈留言</button>
+      </div>
+
+      <div class="filter-bar" id="discussDeptFilters"></div>
+      <div id="discussionList"></div>
+    </section>
+  </main>
+
+  <!-- 設定 Google 連結 Modal -->
+  <div id="linksModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="card-header">
+        <div class="card-title">⚙️ 設定 Google 協作連結</div>
+        <button class="btn btn-outline btn-sm" onclick="closeLinksModal()">✕</button>
+      </div>
+      <p style="font-size:0.85rem;color:var(--text-muted);margin-bottom:10px;">
+        貼上你哋班嘅 Google Docs 或 Google Drive 分享連結（建議權限設為「知道連結嘅人可檢視／編輯」），網站會自動嵌入預覽。
+      </p>
+      <label>📜 劇本 Google Docs 連結</label>
+      <input id="inputScriptDocUrl" class="input" placeholder="https://docs.google.com/document/d/..." />
+
+      <label>📁 班級主 Google Drive 資料夾連結</label>
+      <input id="inputDriveFolderUrl" class="input" placeholder="https://drive.google.com/drive/folders/..." />
+
+      <label>🎵 音效 / 投影素材資料夾連結（選填）</label>
+      <input id="inputAvAssetsUrl" class="input" placeholder="https://drive.google.com/drive/folders/..." />
+
+      <label>🎥 排練影片資料夾連結（選填）</label>
+      <input id="inputRehearsalUrl" class="input" placeholder="https://drive.google.com/drive/folders/..." />
+
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:18px;">
+        <button class="btn btn-outline" onclick="closeLinksModal()">取消</button>
+        <button class="btn btn-gold" onclick="saveGoogleLinks()">儲存連結</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
