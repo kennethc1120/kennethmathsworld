@@ -191,13 +191,75 @@
 
     <!-- 分頁按鈕 -->
     <div class="tabs">
-        <button class="tab-btn active" onclick="switchTab('topics', this)">🎯 13 課題強弱分析</button>
+        <button class="tab-btn active" onclick="switchTab('prelesson', this)">✨ S.5 Locus 預習分析</button>
+        <button class="tab-btn" onclick="switchTab('topics', this)">🎯 13 課題強弱分析</button>
         <button class="tab-btn" onclick="switchTab('scores', this)">🏆 班別與學生成績查詢</button>
         <button class="tab-btn" onclick="switchTab('logins', this)">👥 登入紀錄 (LoginLogs)</button>
     </div>
 
+    <!-- 分頁 0：S.5 Locus 預習分析 -->
+    <section id="pane-prelesson" class="tab-pane active">
+        <div class="kpi-grid" style="margin-bottom:14px;">
+            <div class="kpi">
+                <div class="kpi-label">✅ 已完成預習人數 (目標 28 人)</div>
+                <div class="kpi-val sky" id="pl-completed">-</div>
+                <div class="kpi-sub" id="pl-rate">完成率：-</div>
+            </div>
+            <div class="kpi">
+                <div class="kpi-label">🎯 全班平均準確率</div>
+                <div class="kpi-val mint" id="pl-avg-acc">-</div>
+                <div class="kpi-sub" id="pl-attempts">總提交次數：-</div>
+            </div>
+            <div class="kpi">
+                <div class="kpi-label">🌟 A / A* 優良表現</div>
+                <div class="kpi-val gold" id="pl-high">-</div>
+                <div class="kpi-sub" id="pl-high-pct">佔已完成學生比例</div>
+            </div>
+            <div class="kpi">
+                <div class="kpi-label">⚠️ 需堂上重點跟進 (&lt;70%)</div>
+                <div class="kpi-val pink" id="pl-watch">-</div>
+                <div class="kpi-sub">建議於 Activity 1–2 優先關顧</div>
+            </div>
+        </div>
+
+        <div class="panel">
+            <div class="panel-head">
+                <h2>📊 評級分佈與各班表現（12/16 觀課投影用）</h2>
+            </div>
+            <div id="pl-bars" class="bar-list"></div>
+        </div>
+
+        <div class="panel">
+            <div class="panel-head">
+                <h2>📋 S.5 Locus 預習學生名單明細</h2>
+                <div class="filter-row">
+                    <select id="pl-filter-class" class="field" onchange="renderPrelessonAnalysis()">
+                        <option value="ALL">全部班別</option>
+                        <option value="5A">S.5A</option>
+                        <option value="5C">S.5C</option>
+                        <option value="5D">S.5D</option>
+                        <option value="5B">S.5B</option>
+                        <option value="Guest">Guest</option>
+                    </select>
+                    <label style="font-size:13px;color:var(--pink);font-weight:700;display:inline-flex;align-items:center;gap:5px;cursor:pointer;">
+                        <input type="checkbox" id="pl-only-watch" onchange="renderPrelessonAnalysis()"> 只顯示需跟進 (&lt;70%)
+                    </label>
+                    <button class="btn btn-mint" onclick="exportPrelessonCsv()">📥 匯出預習 CSV</button>
+                </div>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr><th>完成時間</th><th>姓名</th><th>班別</th><th>分數</th><th>準確率</th><th>評級</th><th>狀態提示</th></tr>
+                    </thead>
+                    <tbody id="pl-table-body"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
     <!-- 分頁 1：課題強弱分析 -->
-    <section id="pane-topics" class="tab-pane active">
+    <section id="pane-topics" class="tab-pane">
         <div class="panel">
             <div class="panel-head">
                 <h2>📊 各課題平均正確率與挑戰熱度</h2>
@@ -271,7 +333,7 @@
 
 <script>
 const TOPIC_NAMES = {
-    all: "全課題綜合", coord: "直線、圓方程與軌跡", stats: "統計學", prob: "排列組合與概率",
+    all: "全課題綜合", locus_prelesson: "✨ S.5 Locus 互動預習", coord: "直線、圓方程與軌跡", stats: "統計學", prob: "排列組合與概率",
     alg: "指數、因式分解與主項變換", poly: "多項式、餘式與因式定理", quad: "二次方程、函數與複數",
     vary: "變分、百分法與估算", log: "指數與對數", ineq: "不等式與線性規劃",
     seq: "等差與等比數列", geo: "平面幾何與圓性質", mens: "面積、體積與相似立體", trig: "三角學 (2D/3D)"
@@ -462,6 +524,104 @@ function downloadCsv(filename, headers, rows) {
     a.click();
 }
 
+function exportPrelessonCsv() {
+    const rows = getPrelessonRows().map(r => [fmtTime(r.time), r.name, r.cls, r.score, r.acc, r.grade]);
+    downloadCsv("s5_locus_prelesson_report.csv", ["完成時間", "姓名", "班別", "分數", "準確率(%)", "評級"], rows);
+}
+
+function getPrelessonRows() {
+    const cls = document.getElementById("pl-filter-class").value;
+    const onlyWatch = document.getElementById("pl-only-watch").checked;
+    return (adminData.scores || []).filter(s => {
+        if (s.topic !== "locus_prelesson") return false;
+        if (cls !== "ALL" && String(s.cls || "") !== cls) return false;
+        if (onlyWatch && (Number(s.acc) || 0) >= 70) return false;
+        return true;
+    });
+}
+
+function renderPrelessonAnalysis() {
+    const allPl = (adminData.scores || []).filter(s => s.topic === "locus_prelesson");
+    // Deduplicate by student name (keep highest accuracy/score per student)
+    const bestByStudent = {};
+    allPl.forEach(r => {
+        const key = String(r.name || "Unknown").trim().toLowerCase();
+        if (!bestByStudent[key] || (Number(r.acc) || 0) > (Number(bestByStudent[key].acc) || 0)) {
+            bestByStudent[key] = r;
+        }
+    });
+    const uniqueStudents = Object.values(bestByStudent);
+    const totalTarget = 28;
+    const doneCount = uniqueStudents.length;
+    const donePct = Math.round((doneCount / totalTarget) * 100);
+    const avgAcc = doneCount ? Math.round(uniqueStudents.reduce((a, b) => a + (Number(b.acc) || 0), 0) / doneCount) : 0;
+    const highCount = uniqueStudents.filter(s => s.grade === "A*" || s.grade === "A").length;
+    const highPct = doneCount ? Math.round((highCount / doneCount) * 100) : 0;
+    const watchCount = uniqueStudents.filter(s => (Number(s.acc) || 0) < 70).length;
+
+    document.getElementById("pl-completed").textContent = `${doneCount} / ${totalTarget}`;
+    document.getElementById("pl-rate").textContent = `完成率：${donePct}%`;
+    document.getElementById("pl-avg-acc").textContent = doneCount ? `${avgAcc}%` : "-";
+    document.getElementById("pl-attempts").textContent = `總提交次數：${allPl.length} 次`;
+    document.getElementById("pl-high").textContent = `${highCount} 人`;
+    document.getElementById("pl-high-pct").textContent = `佔已完成學生 ${highPct}%`;
+    document.getElementById("pl-watch").textContent = `${watchCount} 人`;
+
+    // Grade & Class breakdown bars
+    const barsEl = document.getElementById("pl-bars");
+    barsEl.innerHTML = "";
+    if (doneCount === 0) {
+        barsEl.innerHTML = '<div style="color:var(--muted);text-align:center;padding:16px;">暫未有 S.5 Locus 預習提交紀錄（12月14日開放後將自動更新）</div>';
+    } else {
+        const grades = [
+            { label: "🌟 Grade A* (≥90%)", key: "A*", col: "#4ecca3" },
+            { label: "✨ Grade A (75–89%)", key: "A", col: "#56ccf2" },
+            { label: "👍 Grade B (60–74%)", key: "B", col: "#ffd166" },
+            { label: "⚠️ Grade C (<60%)", key: "C", col: "#ff6b9d" }
+        ];
+        grades.forEach(g => {
+            const cnt = uniqueStudents.filter(s => s.grade === g.key).length;
+            const pct = Math.round((cnt / doneCount) * 100);
+            const div = document.createElement("div");
+            div.className = "bar-item";
+            div.innerHTML = `
+                <div style="font-weight:700;">${g.label}</div>
+                <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${g.col};"></div></div>
+                <div style="text-align:right;font-weight:800;color:${g.col};">${cnt} 人 (${pct}%)</div>
+            `;
+            barsEl.appendChild(div);
+        });
+    }
+
+    // Student detail table
+    const rows = getPrelessonRows();
+    const tbody = document.getElementById("pl-table-body");
+    tbody.innerHTML = "";
+    if (rows.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--muted);">沒有符合條件的預習紀錄</td></tr>';
+        return;
+    }
+    rows.forEach(r => {
+        const accNum = Number(r.acc) || 0;
+        const statusHtml = accNum >= 75
+            ? '<span class="pill" style="background:rgba(78,204,163,0.18);color:#4ecca3;">✅ 掌握良好</span>'
+            : (accNum >= 70
+                ? '<span class="pill" style="background:rgba(255,209,102,0.18);color:#ffd166;">👍 基本達標</span>'
+                : '<span class="pill" style="background:rgba(255,107,157,0.2);color:#ff6b9d;">⚠️ 建議堂上跟進</span>');
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+            <td>${fmtTime(r.time)}</td>
+            <td style="font-weight:700;">${r.name}</td>
+            <td>${r.cls || "-"}</td>
+            <td style="color:var(--gold);font-weight:800;">${r.score}</td>
+            <td style="font-weight:800;">${accNum}%</td>
+            <td>${r.grade || "-"}</td>
+            <td>${statusHtml}</td>
+        `;
+        tbody.appendChild(tr);
+    });
+}
+
 function exportScoresCsv() {
     const rows = getFilteredScores().map(r => [fmtTime(r.time), r.topic, TOPIC_NAMES[r.topic] || r.topic, r.name, r.cls, r.score, r.acc, r.grade, r.mode]);
     downloadCsv("mathsland_mc_scores.csv", ["時間", "課題代碼", "課題名稱", "姓名", "班別", "分數", "正確率(%)", "段位", "模式"], rows);
@@ -483,6 +643,7 @@ async function loadAdminData() {
         }
         adminData = data;
         renderKPIs();
+        renderPrelessonAnalysis();
         renderTopicsAnalysis();
         renderScoresTable();
         renderLoginsTable();
