@@ -158,6 +158,43 @@ function getHeroImgPath(id) {
     return "../assets/img/heroes/" + id + ".jpg?v=20261212";
 }
 
+// 🔗 歷史人物「戰隊羈絆」(Team Synergy)
+const ARENA_SYNERGIES = [
+    {
+        id: "calculus_rivals",
+        name: "⚡《微積分世紀之爭》",
+        req: ["newton", "leibniz"],
+        reqText: "牛頓 ＋ 萊布尼茨",
+        desc: "全隊攻擊力 +18%"
+    },
+    {
+        id: "greek_sages",
+        name: "🏛️《古希臘幾何三賢》",
+        req: ["euclid", "archimedes", "pythagoras"],
+        reqText: "歐幾里得 ＋ 阿基米德 ＋ 畢達哥拉斯",
+        desc: "全隊開場獲得 +35 點護盾"
+    },
+    {
+        id: "algebra_dynasty",
+        name: "👑《代數皇朝》",
+        req: ["euler", "gauss", "galois"],
+        reqText: "歐拉 ＋ 高斯 ＋ 伽羅瓦",
+        desc: "會心一擊倍率由 1.35× 提升至 1.55×"
+    },
+    {
+        id: "modern_titans",
+        name: "🌌《近代科學巨擘》",
+        req: ["einstein", "curie", "turing"],
+        reqText: "愛因斯坦 ＋ 居禮夫人 ＋ 圖靈",
+        desc: "超必殺技額外無視護盾破防且傷害 +15%"
+    }
+];
+
+function getActiveSynergies(teamIds) {
+    const set = new Set(teamIds || []);
+    return ARENA_SYNERGIES.filter(syn => syn.req.every(id => set.has(id)));
+}
+
 // 🎒 Pokémon 攜帶道具：6 大數學神器 (Held Items)
 const ARENA_ITEMS = [
     {

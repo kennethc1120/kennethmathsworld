@@ -154,6 +154,38 @@
             border-color: #56ccf2;
             background: linear-gradient(155deg, #152b4a 0%, #0e1633 100%);
         }
+        .h-card.mega {
+            border: 3px solid #ffd166;
+            background: linear-gradient(145deg, #121016 0%, #2e220a 48%, #0a090d 100%);
+            box-shadow: 0 0 26px rgba(255, 209, 102, 0.62), inset 0 0 18px rgba(255, 209, 102, 0.2);
+            animation: megaPulse 2.4s ease-in-out infinite alternate;
+        }
+        @keyframes megaPulse {
+            0%   { border-color: #ffd166; box-shadow: 0 0 20px rgba(255,209,102,0.52); }
+            100% { border-color: #fff2b2; box-shadow: 0 0 34px rgba(255,209,102,0.85); }
+        }
+        .mega-pill {
+            position: absolute; top: 6px; left: 6px;
+            padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 900;
+            background: linear-gradient(90deg, #111, #3b2a08);
+            color: #ffd166; border: 1.5px solid #ffd166;
+            box-shadow: 0 0 10px rgba(255,209,102,0.65);
+        }
+        .synergy-bar {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(225px, 1fr));
+            gap: 8px; margin: 10px 0 8px;
+        }
+        .syn-chip {
+            padding: 8px 11px; border-radius: 12px; font-size: 12px; line-height: 1.45;
+            background: rgba(9, 13, 30, 0.72); border: 1px solid rgba(255, 255, 255, 0.12);
+            color: var(--muted); opacity: 0.65;
+        }
+        .syn-chip.on {
+            opacity: 1; color: #fff6cc;
+            background: linear-gradient(135deg, rgba(255, 209, 102, 0.22), rgba(167, 139, 250, 0.18));
+            border: 1.5px solid #ffd166;
+            box-shadow: 0 0 16px rgba(255, 209, 102, 0.35);
+        }
         .pk-head {
             display: flex; justify-content: space-between; align-items: center; gap: 6px;
         }
@@ -366,8 +398,9 @@
         .battle-log {
             padding: 14px 16px; border-radius: 16px;
             background: rgba(9, 13, 30, 0.94); border: 2px solid rgba(255,209,102,0.45);
-            font-size: 14px; color: #ffe699; line-height: 1.6;
-            display: flex; align-items: center;
+            font-size: 14px; color: #ffe699; line-height: 1.65;
+            display: block;
+            word-break: break-word;
         }
         .cmd-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
         @media (max-width: 520px) { .cmd-grid { grid-template-columns: 1fr; } }
@@ -480,6 +513,8 @@
                 <button type="button" class="btn btn-mint" onclick="syncSquadToCloud()">☁️ 同步戰隊與神器至全班道館</button>
             </div>
             <div id="my-team-preview" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-bottom:8px;"></div>
+            <div style="font-size:12.5px;font-weight:800;color:var(--gold);margin-top:8px;">🔗 歷史人物戰隊羈絆（3v3 同時上陣自動發光觸發！）</div>
+            <div id="synergy-strip" class="synergy-bar"></div>
             <div id="sync-msg" style="font-size:12.5px;color:var(--sky);"></div>
         </div>
         <div class="panel">
@@ -610,8 +645,26 @@
     </div>
 </div>
 
-<!-- 載入 15 位數學家 + 624 題中英文 DSE MC 題庫 -->
-<script src="../data/arena_heroes.js?v=20261212"></script>
+<!-- 🔥 MEGA 黑金閃卡 5** 覺醒試煉彈窗 -->
+<div id="mega-modal" class="modal-bg">
+    <div class="modal-card" style="border-color:#ffd166;box-shadow:0 0 36px rgba(255,209,102,0.45);">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+            <span class="pill pill-gold" id="mega-title">🔥 MEGA 黑金覺醒試煉</span>
+            <span class="pill pill-mint" id="mega-progress">連勝進度：0 / 3（須連續全對 5** 魔王題）</span>
+        </div>
+        <div id="mega-svg" style="text-align:center;margin-bottom:10px;"></div>
+        <div id="mega-q" style="font-size:15.5px;line-height:1.6;"></div>
+        <div id="mega-opts" class="opt-grid"></div>
+        <div id="mega-fb" style="display:none;margin-top:12px;padding:10px 12px;border-radius:10px;background:rgba(11,16,38,0.88);font-size:13.5px;line-height:1.5;"></div>
+        <div style="display:flex;justify-content:space-between;gap:10px;margin-top:14px;">
+            <button type="button" class="btn" onclick="closeMegaModal()">退出試煉</button>
+            <button type="button" id="mega-next-btn" class="btn btn-gold" style="display:none;" onclick="nextMegaStep()">下一關 ▶</button>
+        </div>
+    </div>
+</div>
+
+<!-- 載入 16 位數學家 + 624 題中英文 DSE MC 題庫 -->
+<script src="../data/arena_heroes.js?v=20261212c"></script>
 <script src="../data/dse_mc/bank.js"></script>
 <script src="../data/dse_mc/coord_ext.js"></script>
 <script src="../data/dse_mc/stats_ext.js"></script>
@@ -855,12 +908,13 @@ async function loadCloudSave() {
     } catch {}
 }
 
-function scaledStats(heroId, stars) {
+function scaledStats(heroId, stars, isMega) {
     const h = ARENA_HERO_MAP[heroId];
-    const mult = 1 + (Math.max(1, stars) - 1) * 0.14;
+    const mult = (1 + (Math.max(1, stars) - 1) * 0.14) * (isMega ? 1.2 : 1.0);
     return {
         ...h,
         stars: Math.max(1, stars),
+        mega: Boolean(isMega),
         maxHp: Math.round(h.hp * mult),
         atk: Math.round(h.atk * mult)
     };
@@ -1039,32 +1093,53 @@ function renderDeck() {
     teamBox.innerHTML = "";
     save.team.forEach((id, idx) => {
         const h = ARENA_HERO_MAP[id];
-        const st = save.cards[id] ? save.cards[id].stars : 1;
+        const cardData = save.cards[id] || { stars: 1 };
+        const st = cardData.stars || 1;
+        const isMega = Boolean(cardData.mega);
         const el = ARENA_ELEMENTS[h.el];
         const curItem = save.equips[id] || "";
         const div = document.createElement("div");
-        div.style.cssText = "padding:10px 12px;border-radius:12px;background:rgba(11,16,38,0.85);border:1px solid rgba(78,204,163,0.4);display:grid;gap:6px;";
+        div.style.cssText = `padding:10px 12px;border-radius:12px;background:rgba(11,16,38,0.85);border:1.5px solid ${isMega ? "#ffd166" : "rgba(78,204,163,0.4)"};display:grid;gap:6px;`;
         const optsHtml = `<option value="">🎒 未裝備神器</option>` + ownedItems.map(it =>
             `<option value="${it.id}" ${curItem === it.id ? "selected" : ""}>${it.icon} ${it.name}</option>`
         ).join("");
         div.innerHTML = `
-            <div style="font-weight:900;font-size:14px;">#${idx + 1} ${h.avatar} ${h.name} ${el.icon} <span style="color:var(--gold);">${"★".repeat(st)}</span></div>
+            <div style="font-weight:900;font-size:14px;">#${idx + 1} ${h.avatar} ${h.name} ${el.icon} <span style="color:var(--gold);">${"★".repeat(st)}</span> ${isMega ? '<span style="color:#ffd166;font-size:11.5px;">🔥MEGA</span>' : ""}</div>
             <select style="width:100%;padding:6px 8px;border-radius:8px;background:#090d22;color:#ffe699;border:1px solid rgba(255,209,102,0.4);font-size:12.5px;font-weight:700;">${optsHtml}</select>
         `;
         div.querySelector("select").onchange = (ev) => equipItemForHero(id, ev.target.value);
         teamBox.appendChild(div);
     });
 
+    // 渲染歷史人物戰隊羈絆狀態
+    const synStrip = document.getElementById("synergy-strip");
+    if (synStrip && window.ARENA_SYNERGIES) {
+        const activeSyns = getActiveSynergies(save.team).map(s => s.id);
+        synStrip.innerHTML = ARENA_SYNERGIES.map(syn => {
+            const on = activeSyns.includes(syn.id);
+            const names = syn.members.map(mid => (ARENA_HERO_MAP[mid] ? ARENA_HERO_MAP[mid].name : mid)).join(" ＋ ");
+            return `
+                <div class="syn-chip ${on ? "on" : ""}">
+                    <div style="font-weight:900;">${syn.icon} ${syn.name} ${on ? "✅ 已啟動" : "🔒 未啟動"}</div>
+                    <div style="font-size:11.5px;margin-top:2px;">成員：${names}</div>
+                    <div style="font-size:11.5px;color:${on ? "#ffd166" : "var(--muted)"};margin-top:2px;">效果：${syn.desc}</div>
+                </div>
+            `;
+        }).join("");
+    }
+
     const grid = document.getElementById("hero-grid");
     grid.innerHTML = "";
     ARENA_HEROES.forEach(h => {
         const owned = save.cards[h.id];
+        const isMega = Boolean(owned && owned.mega);
         const inTeam = save.team.includes(h.id);
         const el = ARENA_ELEMENTS[h.el];
-        const st = owned ? scaledStats(h.id, owned.stars) : scaledStats(h.id, 1);
+        const st = owned ? scaledStats(h.id, owned.stars, isMega) : scaledStats(h.id, 1, false);
+        const canAwaken = Boolean(owned && owned.stars >= 5 && !isMega);
 
         const card = document.createElement("div");
-        card.className = `h-card ${h.rarity.toLowerCase()} ${owned ? "owned" : "locked"} ${inTeam ? "in-team" : ""}`;
+        card.className = `h-card ${h.rarity.toLowerCase()} ${isMega ? "mega" : ""} ${owned ? "owned" : "locked"} ${inTeam ? "in-team" : ""}`;
         card.innerHTML = `
             <div class="pk-head">
                 <span class="pk-title">${h.name} <span style="font-size:12px;">${el.icon}</span></span>
@@ -1072,6 +1147,7 @@ function renderDeck() {
             </div>
             <div class="pk-art-wrap">
                 <img class="pk-art" src="${getHeroImgPath(h.id)}" alt="${h.name}" loading="lazy">
+                ${isMega ? '<span class="mega-pill">🔥 MEGA</span>' : ""}
                 <span class="pk-rarity-corner rarity-${h.rarity}">${h.rarity}</span>
                 <span class="pk-stars">${owned ? "★".repeat(owned.stars) : "🔒 未解鎖"}</span>
             </div>
@@ -1081,7 +1157,9 @@ function renderDeck() {
                 <span style="color:${el.color};">${el.name}</span>
             </div>
             <div class="h-ult">🔥 <strong>${h.ultName}</strong><br>${h.ultDesc}</div>
+            ${isMega ? '<div style="font-size:11px;font-weight:800;color:#ffd166;background:rgba(255,209,102,0.14);padding:4px 7px;border-radius:7px;border:1px solid rgba(255,209,102,0.45);">🔥 MEGA 被動：答對回盾 +15、招式傷害 +10%</div>' : ""}
             <div class="pk-quote">${h.quote}</div>
+            ${canAwaken ? `<button type="button" class="btn btn-gold" style="padding:7px 10px;font-size:12px;" onclick="event.stopPropagation();startMegaTrial('${h.id}')">🔥 開啟 MEGA 覺醒試煉（連答 3 題 5**）</button>` : ""}
             <div style="text-align:center;font-size:12px;font-weight:800;color:${inTeam ? '#4ecca3' : 'var(--muted)'};margin-top:auto;">
                 ${owned ? (inTeam ? "✅ 已編入 3v3 戰隊" : "點擊加入戰隊") : "尚未解鎖（抽卡或搶奪分身）"}
             </div>
@@ -1115,6 +1193,7 @@ async function syncSquadToCloud(silent) {
         team: save.team.map(id => ({
             id,
             stars: (save.cards[id] && save.cards[id].stars) || 1,
+            mega: Boolean(save.cards[id] && save.cards[id].mega),
             item: (save.equips && save.equips[id]) || ""
         })),
         wins: save.wins,
@@ -1166,7 +1245,8 @@ function renderGyms() {
             const h = ARENA_HERO_MAP[m.id] || ARENA_HEROES[0];
             const el = ARENA_ELEMENTS[h.el];
             const it = m.item && ARENA_ITEM_MAP[m.item] ? ` ${ARENA_ITEM_MAP[m.item].icon}` : "";
-            return `<span class="mini-hero">${h.avatar} ${h.name} ${el.icon} ★${m.stars || 1}${it}</span>`;
+            const mg = m.mega ? " 🔥MEGA" : "";
+            return `<span class="mini-hero">${h.avatar} ${h.name} ${el.icon} ★${m.stars || 1}${mg}${it}</span>`;
         }).join("");
         card.innerHTML = `
             <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -1292,6 +1372,8 @@ function startRaidBattle() {
         ki: 1, shield: 0, poison: 0, weaken: 0, stunned: false,
         item: "", sashUsed: false, isWorldBoss: true
     };
+    const pTeam = save.team.map(id => makeUnit(id, (save.cards[id] && save.cards[id].stars) || 1, save.equips && save.equips[id], save.cards[id] && save.cards[id].mega));
+    const pSynergies = applyTeamSynergies(pTeam);
     battle = {
         gym: { id: worldBoss.bossId, name: worldBoss.name, team: [] },
         isHotSeat: false,
@@ -1301,8 +1383,10 @@ function startRaidBattle() {
         turn: "p1",
         p1Name: localStorage.getItem("kenneth_mathsland_player") || session.name,
         p2Name: worldBoss.name,
-        pTeam: save.team.map(id => makeUnit(id, (save.cards[id] && save.cards[id].stars) || 1, save.equips && save.equips[id])),
+        pTeam,
         eTeam: [bossUnit],
+        pSynergies,
+        eSynergies: [],
         pIdx: 0,
         eIdx: 0,
         over: false,
@@ -1311,7 +1395,8 @@ function startRaidBattle() {
     document.getElementById("battle-review-panel").style.display = "none";
     document.getElementById("tab-battle").style.display = "inline-block";
     switchPane("battle", document.getElementById("tab-battle"));
-    setLog(`👾 全校共鬥開始！限時 <strong>5 回合</strong>，全力對「${worldBoss.name}」傾瀉最高傷害！`);
+    const synNote = pSynergies.length ? ` 🔗 觸發戰隊羈絆：${pSynergies.map(s => `${s.icon}<strong>${s.name}</strong>`).join("、")}！` : "";
+    setLog(`👾 全校共鬥開始！限時 <strong>5 回合</strong>，全力對「${worldBoss.name}」傾瀉最高傷害！${synNote}`);
     renderBattle();
 
     showSfAnnounce("BOSS RAID", 700);
@@ -1385,13 +1470,26 @@ let pendingMove = null;
 let quizState = null;
 let quizTimerId = null;
 
-function makeUnit(heroId, stars, itemId) {
-    const s = scaledStats(heroId, stars);
+function makeUnit(heroId, stars, itemId, isMega) {
+    const s = scaledStats(heroId, stars, isMega);
     const it = itemId && ARENA_ITEM_MAP[itemId] ? itemId : "";
     const atkBoost = it === "golden_compass" ? Math.round(s.atk * 1.18) : s.atk;
     const initKi = it === "five_scroll" ? 2 : 1;
     const initShield = it === "mobius_ring" ? 25 : 0;
     return { ...s, atk: atkBoost, hp: s.maxHp, ki: initKi, shield: initShield, poison: 0, weaken: 0, stunned: false, item: it, sashUsed: false };
+}
+
+function applyTeamSynergies(teamUnits) {
+    if (typeof getActiveSynergies !== "function") return [];
+    const active = getActiveSynergies(teamUnits.map(u => u.id));
+    active.forEach(syn => {
+        if (syn.id === "calculus_rivals") {
+            teamUnits.forEach(u => { u.atk = Math.round(u.atk * 1.18); });
+        } else if (syn.id === "greek_sages") {
+            teamUnits.forEach(u => { u.shield += 35; });
+        }
+    });
+    return active;
 }
 
 function elMultiplier(attEl, defEl) {
@@ -1425,14 +1523,20 @@ function startHotSeatBattle() {
 
     ArenaSFX.unlock();
     ArenaSFX.fightGong();
+    const pTeam = p1Ids.map(id => makeUnit(id, 2));
+    const eTeam = p2Ids.map(id => makeUnit(id, 2));
+    const pSynergies = applyTeamSynergies(pTeam);
+    const eSynergies = applyTeamSynergies(eTeam);
     battle = {
         gym: { id: "hotseat", name: p2Name, team: p2Ids.map(id => ({ id, stars: 2 })) },
         isHotSeat: true,
         turn: "p1",
         p1Name,
         p2Name,
-        pTeam: p1Ids.map(id => makeUnit(id, 2)),
-        eTeam: p2Ids.map(id => makeUnit(id, 2)),
+        pTeam,
+        eTeam,
+        pSynergies,
+        eSynergies,
         pIdx: 0,
         eIdx: 0,
         over: false,
@@ -1441,7 +1545,11 @@ function startHotSeatBattle() {
     document.getElementById("battle-review-panel").style.display = "none";
     document.getElementById("tab-battle").style.display = "inline-block";
     switchPane("battle", document.getElementById("tab-battle"));
-    setLog(`👥 雙人同機 PK 開始！🔵 <strong>${p1Name}</strong> VS 🔴 <strong>${p2Name}</strong> — 先由 <strong>${p1Name}</strong> 出招！`);
+    const synMsg = [
+        pSynergies.length ? `🔵 ${p1Name} 羈絆：${pSynergies.map(s => s.icon + s.name).join("、")}` : "",
+        eSynergies.length ? `🔴 ${p2Name} 羈絆：${eSynergies.map(s => s.icon + s.name).join("、")}` : ""
+    ].filter(Boolean).join(" ｜ ");
+    setLog(`👥 雙人同機 PK 開始！🔵 <strong>${p1Name}</strong> VS 🔴 <strong>${p2Name}</strong> — 先由 <strong>${p1Name}</strong> 出招！${synMsg ? " " + synMsg : ""}`);
     renderBattle();
 
     showSfAnnounce("ROUND 1", 700);
@@ -1461,14 +1569,20 @@ function startBattle(gym) {
     // 必須在按鈕點擊當下同步解鎖瀏覽器 AudioContext
     ArenaSFX.unlock();
     ArenaSFX.fightGong();
+    const pTeam = save.team.map(id => makeUnit(id, (save.cards[id] && save.cards[id].stars) || 1, save.equips && save.equips[id], save.cards[id] && save.cards[id].mega));
+    const eTeam = gym.team.map(m => makeUnit(m.id, m.stars || 1, m.item, m.mega));
+    const pSynergies = applyTeamSynergies(pTeam);
+    const eSynergies = applyTeamSynergies(eTeam);
     battle = {
         gym,
         isHotSeat: false,
         turn: "p1",
         p1Name: localStorage.getItem("kenneth_mathsland_player") || session.name,
         p2Name: gym.name,
-        pTeam: save.team.map(id => makeUnit(id, (save.cards[id] && save.cards[id].stars) || 1, save.equips && save.equips[id])),
-        eTeam: gym.team.map(m => makeUnit(m.id, m.stars || 1, m.item)),
+        pTeam,
+        eTeam,
+        pSynergies,
+        eSynergies,
         pIdx: 0,
         eIdx: 0,
         over: false,
@@ -1477,7 +1591,8 @@ function startBattle(gym) {
     document.getElementById("battle-review-panel").style.display = "none";
     document.getElementById("tab-battle").style.display = "inline-block";
     switchPane("battle", document.getElementById("tab-battle"));
-    setLog(`⚔️ 挑戰「${gym.name}」開始！答對 DSE 數學題即可發動攻擊！`);
+    const synNote = pSynergies.length ? ` 🔗 觸發戰隊羈絆：${pSynergies.map(s => `${s.icon}<strong>${s.name}</strong>`).join("、")}！` : "";
+    setLog(`⚔️ 挑戰「${gym.name}」開始！答對 DSE 數學題即可發動攻擊！${synNote}`);
     renderBattle();
 
     // 街霸開場：ROUND 1 -> FIGHT! + 熱血戰鬥 BGM
@@ -1510,10 +1625,11 @@ function renderSfHud(hudId, spriteId, unit, team, isEnemy) {
 
     const itemObj = unit.item && ARENA_ITEM_MAP[unit.item] ? ARENA_ITEM_MAP[unit.item] : null;
     const itemTag = itemObj ? `<span title="${itemObj.name}：${itemObj.desc}" style="cursor:help;">${itemObj.icon}</span>` : "";
+    const megaTag = unit.mega ? `<span style="color:#ffd166;font-size:11px;font-weight:900;">🔥MEGA</span>` : "";
 
     document.getElementById(hudId).innerHTML = `
         <div class="pk-plate-top">
-            <span>${unit.name} ${el.icon} ${itemTag} <span style="color:var(--gold);font-size:11.5px;">${"★".repeat(unit.stars)}</span></span>
+            <span>${unit.name} ${el.icon} ${itemTag} ${megaTag} <span style="color:var(--gold);font-size:11.5px;">${"★".repeat(unit.stars)}</span></span>
             <span style="font-size:11px;">${orbs}</span>
         </div>
         <div class="pk-hp-bar"><div class="pk-hp-fill ${hpCls}" style="width:${pct}%"></div></div>
@@ -1844,7 +1960,11 @@ function closeQuizAndResolve() {
     const logs = [];
 
     if (quizState.isCorrect) {
-        const critMult = p.item === "calc_fx50" ? 1.45 : 1.35;
+        const atkSyns = isP2Turn ? (battle.eSynergies || []) : (battle.pSynergies || []);
+        const hasAlgDynasty = atkSyns.some(s => s.id === "algebra_dynasty");
+        const hasModernTitans = atkSyns.some(s => s.id === "modern_titans");
+        let critMult = p.item === "calc_fx50" ? 1.45 : 1.35;
+        if (hasAlgDynasty) critMult = Math.max(critMult, 1.55);
         const mult = elMultiplier(p.el, e.el) * (quizState.isCrit ? critMult : 1.0);
         let dmg = p.atk * mult;
         let pierce = false;
@@ -1893,6 +2013,17 @@ function closeQuizAndResolve() {
         } else {
             p.ki = Math.min(3, p.ki + 1);
             logs.push(`🗡️ <strong>${p.name}</strong> 發動普通攻擊！`);
+        }
+
+        if (pendingMove === "ult" && hasModernTitans) {
+            pierce = true;
+            dmg *= 1.15;
+            logs.push(`🌌【近代科學巨擘】超必殺附帶破防與 +15% 傷害！`);
+        }
+        if (p.mega) {
+            p.shield += 15;
+            if (pendingMove !== "ult") dmg *= 1.10;
+            logs.push(`🔥【MEGA 黑金覺醒】獲得 15 護盾${pendingMove !== "ult" ? "、招式傷害 +10%" : ""}！`);
         }
 
         const dealt = applyDamage(e, dmg, pierce, logs);
@@ -2147,6 +2278,114 @@ function claimLoot(heroId) {
 }
 
 function awaitFinishRaid(logs) { finishRaidRun(logs); }
+
+// ==================== 5. 🔥 MEGA 黑金閃卡 5** 覺醒試煉 ====================
+let megaTrial = null;
+
+function startMegaTrial(heroId) {
+    const owned = save.cards[heroId];
+    if (!owned || owned.stars < 5 || owned.mega) return;
+    const bossQs = DSE_MC_BANK.filter(q => q.diff === 4).slice().sort(() => Math.random() - 0.5);
+    if (bossQs.length < 3) { alert("5** 魔王題庫不足！"); return; }
+    megaTrial = {
+        heroId,
+        questions: bossQs.slice(0, 3),
+        step: 0,
+        answered: false,
+        failed: false
+    };
+    const h = ARENA_HERO_MAP[heroId];
+    document.getElementById("mega-title").textContent = `🔥 【${h.name}】MEGA 黑金覺醒試煉`;
+    document.getElementById("mega-modal").classList.add("show");
+    renderMegaQuestion();
+}
+
+function renderMegaQuestion() {
+    if (!megaTrial) return;
+    const q = megaTrial.questions[megaTrial.step];
+    const opts = getQOpts(q).map((text, idx) => ({ text, isCorrect: idx === q.ans }));
+    if (!q.lockOrder) opts.sort(() => Math.random() - 0.5);
+    megaTrial.curOpts = opts;
+    megaTrial.answered = false;
+
+    document.getElementById("mega-progress").textContent = `第 ${megaTrial.step + 1} / 3 題（須連續全對 5** 超深魔王題）`;
+    document.getElementById("mega-svg").innerHTML = q.svg || "";
+    document.getElementById("mega-q").innerHTML = getQText(q);
+    document.getElementById("mega-fb").style.display = "none";
+    document.getElementById("mega-next-btn").style.display = "none";
+
+    const grid = document.getElementById("mega-opts");
+    grid.innerHTML = "";
+    const letters = ["A", "B", "C", "D"];
+    opts.forEach((o, i) => {
+        const b = document.createElement("button");
+        b.className = "opt-btn";
+        b.innerHTML = `<strong>${letters[i]}.</strong> ${o.text}`;
+        b.onclick = () => answerMegaQuestion(i);
+        grid.appendChild(b);
+    });
+    if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([document.getElementById("mega-modal")]);
+}
+
+function answerMegaQuestion(idx) {
+    if (!megaTrial || megaTrial.answered) return;
+    megaTrial.answered = true;
+    const q = megaTrial.questions[megaTrial.step];
+    const correctIdx = megaTrial.curOpts.findIndex(o => o.isCorrect);
+    const isCorrect = idx === correctIdx;
+
+    document.querySelectorAll("#mega-opts .opt-btn").forEach((b, i) => {
+        b.disabled = true;
+        if (i === correctIdx) b.classList.add("correct");
+        else if (i === idx) b.classList.add("wrong");
+    });
+
+    const fb = document.getElementById("mega-fb");
+    fb.style.display = "block";
+    const nextBtn = document.getElementById("mega-next-btn");
+
+    if (isCorrect) {
+        ArenaSFX.hit(true);
+        const isLast = megaTrial.step >= 2;
+        fb.innerHTML = `<strong style="color:#4ecca3;">✅ 通過第 ${megaTrial.step + 1} 關！${isLast ? " 3 題 5** 魔王題全數制霸！" : ""}</strong><br>⚡ <strong>DSE 秒殺技：</strong>${q.trick}`;
+        nextBtn.textContent = isLast ? "✨ 完成 MEGA 黑金覺醒！" : "進入下一關 ▶";
+        nextBtn.style.display = "inline-block";
+    } else {
+        ArenaSFX.miss();
+        megaTrial.failed = true;
+        fb.innerHTML = `<strong style="color:#ff6b9d;">❌ 試煉中斷！必須連續答對 3 題 5** 魔王題才可覺醒。</strong><br>⚡ <strong>DSE 秒殺技：</strong>${q.trick}<br><span style="color:#9eb0d6;">📘 詳解：${q.explain}</span>`;
+        nextBtn.textContent = "🔄 重新挑戰試煉";
+        nextBtn.style.display = "inline-block";
+    }
+    if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([fb]);
+}
+
+function nextMegaStep() {
+    if (!megaTrial) return;
+    if (megaTrial.failed) {
+        startMegaTrial(megaTrial.heroId);
+        return;
+    }
+    if (megaTrial.step < 2) {
+        megaTrial.step++;
+        renderMegaQuestion();
+        return;
+    }
+    // 連續答對 3 題 5** 魔王題：完成 MEGA 黑金覺醒！
+    const heroId = megaTrial.heroId;
+    save.cards[heroId].mega = true;
+    persistSave();
+    ArenaSFX.gacha("UR");
+    const h = ARENA_HERO_MAP[heroId];
+    closeMegaModal();
+    renderDeck();
+    alert(`🔥 恭喜覺醒！【${h.name}】進化為 MEGA 黑金閃卡形態！\n✨ HP & 攻擊力再 +20%，並解鎖被動：每次答對自動獲得 15 護盾、招式傷害 +10%！`);
+}
+
+function closeMegaModal() {
+    megaTrial = null;
+    document.getElementById("mega-modal").classList.remove("show");
+}
 
 (function init() {
     updateTopBar();
