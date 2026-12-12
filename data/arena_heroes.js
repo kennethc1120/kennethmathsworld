@@ -1,0 +1,178 @@
+// Kenneth Mathsland — 數學家大亂鬥 (Mathsland Battle Arena)
+// 15 位首發經典數學家／科學家圖鑑（五大屬性 × R / SR / SSR）
+
+const ARENA_ELEMENTS = {
+    alg:  { id: "alg",  name: "代數系",       icon: "🔴", color: "#ff6b6b", beats: "geo",  mcTopics: ["alg", "poly", "quad", "vary", "log", "ineq", "seq"] },
+    geo:  { id: "geo",  name: "幾何系",       icon: "🟠", color: "#ff9f43", beats: "trig", mcTopics: ["geo", "mens", "coord"] },
+    trig: { id: "trig", name: "三角／物理系", icon: "🟢", color: "#4ecca3", beats: "stat", mcTopics: ["trig"] },
+    stat: { id: "stat", name: "統計／資訊系", icon: "🔵", color: "#56ccf2", beats: "calc", mcTopics: ["stats", "prob"] },
+    calc: { id: "calc", name: "微積分／量子", icon: "🟣", color: "#a78bfa", beats: "alg",  mcTopics: ["quad", "log", "seq", "coord"] }
+};
+
+const ARENA_HEROES = [
+    // ==================== 🔴 代數系 (alg) ====================
+    {
+        id: "euler", name: "歐拉", en: "Leonhard Euler", rarity: "SSR", el: "alg", avatar: "👑",
+        hp: 165, atk: 44, spd: 88,
+        ultName: "歐拉恆等式 e^(iπ)+1=0",
+        ultDesc: "無視防禦造成 1.85× 傷害，並回復自身 25% 血量",
+        ultType: "pierce_heal",
+        quote: "「閱讀歐拉吧，他是我們所有人的導師。」"
+    },
+    {
+        id: "gauss", name: "高斯", en: "Carl F. Gauss", rarity: "SR", el: "alg", avatar: "⚡",
+        hp: 148, atk: 40, spd: 92,
+        ultName: "等差極速連擊",
+        ultDesc: "發動 3 段連擊（共 1.65× 傷害）並偷取對手 1 格氣",
+        ultType: "drain_ki",
+        quote: "「數學是科學的皇后。」"
+    },
+    {
+        id: "galois", name: "伽羅瓦", en: "Évariste Galois", rarity: "R", el: "alg", avatar: "🗡️",
+        hp: 132, atk: 37, spd: 90,
+        ultName: "群論突襲斬",
+        ultDesc: "必定會心一擊，造成 1.6× 爆發傷害",
+        ultType: "crit_burst",
+        quote: "「我沒有時間了，但群論將永遠流傳。」"
+    },
+
+    // ==================== 🟠 幾何系 (geo) ====================
+    {
+        id: "euclid", name: "歐幾里得", en: "Euclid", rarity: "SSR", el: "geo", avatar: "📐",
+        hp: 178, atk: 41, spd: 78,
+        ultName: "幾何原本・公理領域",
+        ultDesc: "造成 1.7× 傷害並獲得 45 點絕對護盾",
+        ultType: "shield",
+        quote: "「幾何學沒有王者之路。」"
+    },
+    {
+        id: "archimedes", name: "阿基米德", en: "Archimedes", rarity: "SR", el: "geo", avatar: "🏛️",
+        hp: 155, atk: 39, spd: 80,
+        ultName: "槓桿浮力重壓",
+        ultDesc: "造成 1.65× 傷害並令對手下回合攻擊減半",
+        ultType: "weaken",
+        quote: "「給我一個支點，我就能撬起整個地球！」"
+    },
+    {
+        id: "descartes", name: "笛卡兒", en: "René Descartes", rarity: "R", el: "geo", avatar: "🧭",
+        hp: 136, atk: 35, spd: 85,
+        ultName: "解析坐標鎖定",
+        ultDesc: "造成 1.55× 傷害並為自身補充 1 格氣",
+        ultType: "gain_ki",
+        quote: "「我思故我在，萬物皆可化為坐標。」"
+    },
+
+    // ==================== 🟢 三角／物理系 (trig) ====================
+    {
+        id: "newton", name: "牛頓", en: "Isaac Newton", rarity: "SSR", el: "trig", avatar: "🍎",
+        hp: 170, atk: 45, spd: 84,
+        ultName: "萬有引力壓頂",
+        ultDesc: "造成 1.9× 超重擊，並令對手本回合無法反擊（眩暈）",
+        ultType: "stun",
+        quote: "「如果我看得更遠，是因為站在巨人的肩膀上。」"
+    },
+    {
+        id: "pythagoras", name: "畢達哥拉斯", en: "Pythagoras", rarity: "SR", el: "trig", avatar: "🔺",
+        hp: 146, atk: 40, spd: 86,
+        ultName: "畢氏弦切光束",
+        ultDesc: "造成 1.65× 傷害並為自身補充 1 格氣",
+        ultType: "gain_ki",
+        quote: "「萬物皆數，直角三角形藏著宇宙和諧。」"
+    },
+    {
+        id: "faraday", name: "法拉第", en: "Michael Faraday", rarity: "R", el: "trig", avatar: "🧲",
+        hp: 138, atk: 36, spd: 87,
+        ultName: "電磁感應脈衝",
+        ultDesc: "造成 1.5× 傷害並清除對手 1 格氣",
+        ultType: "drain_ki",
+        quote: "「沒有什麼美妙得不可能是真的。」"
+    },
+
+    // ==================== 🔵 統計／資訊系 (stat) ====================
+    {
+        id: "turing", name: "圖靈", en: "Alan Turing", rarity: "SSR", el: "stat", avatar: "💻",
+        hp: 162, atk: 43, spd: 95,
+        ultName: "恩尼格瑪破解",
+        ultDesc: "造成 1.75× 傷害並開啟「反傷護盾」（獲得 35 護盾）",
+        ultType: "shield",
+        quote: "「機器能思考嗎？先破解我的密碼再說。」"
+    },
+    {
+        id: "bayes", name: "貝葉斯", en: "Thomas Bayes", rarity: "SR", el: "stat", avatar: "🎲",
+        hp: 145, atk: 39, spd: 88,
+        ultName: "條件概率逆轉",
+        ultDesc: "自身血量越低傷害越高（最高 2.0× 真實爆發）",
+        ultType: "comeback",
+        quote: "「新證據出現時，勝率就會徹底改寫。」"
+    },
+    {
+        id: "nightingale", name: "南丁格爾", en: "Florence Nightingale", rarity: "R", el: "stat", avatar: "🌹",
+        hp: 144, atk: 33, spd: 84,
+        ultName: "玫瑰圖治癒之光",
+        ultDesc: "造成 1.35× 傷害並回復自身 35% 最大血量",
+        ultType: "pierce_heal",
+        quote: "「數據圖表能拯救生命，也能逆轉戰局。」"
+    },
+
+    // ==================== 🟣 微積分／量子系 (calc) ====================
+    {
+        id: "einstein", name: "愛因斯坦", en: "Albert Einstein", rarity: "SSR", el: "calc", avatar: "🌌",
+        hp: 168, atk: 47, spd: 90,
+        ultName: "質能方程 E=mc²",
+        ultDesc: "毀滅級 2.05× 超必殺重擊，貫穿一切護盾",
+        ultType: "pierce_burst",
+        quote: "「想像力比知識更重要。」"
+    },
+    {
+        id: "curie", name: "居禮夫人", en: "Marie Curie", rarity: "SR", el: "calc", avatar: "☢️",
+        hp: 150, atk: 39, spd: 85,
+        ultName: "鐳光輻射",
+        ultDesc: "造成 1.5× 傷害並附加 3 回合「輻射持續扣血」",
+        ultType: "poison",
+        quote: "「生活中沒有什麼是可怕的，只有需要被理解的。」"
+    },
+    {
+        id: "leibniz", name: "萊布尼茨", en: "Gottfried Leibniz", rarity: "R", el: "calc", avatar: "∫",
+        hp: 135, atk: 36, spd: 86,
+        ultName: "微積分連環鎖鏈",
+        ultDesc: "造成 1.55× 傷害並補充 1 格氣",
+        ultType: "gain_ki",
+        quote: "「讓我們算一算吧！(Calculemus!)」"
+    }
+];
+
+const ARENA_HERO_MAP = Object.fromEntries(ARENA_HEROES.map(h => [h.id, h]));
+
+// 內建 3 支電腦導師道館（隨時可練手＋奪取分身卡）
+const ARENA_BOT_GYMS = [
+    {
+        id: "bot_rookie",
+        name: "🎯 新手數學道館（電腦）",
+        cls: "NPC",
+        team: [
+            { id: "galois", stars: 1 },
+            { id: "descartes", stars: 1 },
+            { id: "nightingale", stars: 1 }
+        ]
+    },
+    {
+        id: "bot_pro",
+        name: "⚡ 精英物理資訊道館（電腦）",
+        cls: "NPC",
+        team: [
+            { id: "gauss", stars: 2 },
+            { id: "pythagoras", stars: 2 },
+            { id: "curie", stars: 2 }
+        ]
+    },
+    {
+        id: "bot_legend",
+        name: "👑 5** 傳說大師殿堂（電腦）",
+        cls: "BOSS",
+        team: [
+            { id: "euler", stars: 3 },
+            { id: "newton", stars: 3 },
+            { id: "einstein", stars: 3 }
+        ]
+    }
+];

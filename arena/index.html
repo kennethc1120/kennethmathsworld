@@ -1,0 +1,991 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>⚔️ 數學家大亂鬥 · Kenneth Mathsland Battle Arena</title>
+    <script src="../shared/mathsland-auth.js"></script>
+    <script>MathslandAuth.requireAuth("../login.html");</script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <style>
+        :root {
+            --bg-top: #090d22;
+            --bg-bot: #19133a;
+            --card: rgba(20, 26, 58, 0.92);
+            --border: rgba(255, 209, 102, 0.28);
+            --gold: #ffd166;
+            --mint: #4ecca3;
+            --pink: #ff6b9d;
+            --sky: #56ccf2;
+            --violet: #a78bfa;
+            --text: #f4f7ff;
+            --muted: #9eb0d6;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0; min-height: 100dvh;
+            font-family: "Segoe UI", "Microsoft JhengHei", "PingFang HK", sans-serif;
+            color: var(--text);
+            background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-bot) 100%);
+            background-attachment: fixed;
+            padding: 16px 14px 60px;
+        }
+        .wrap { max-width: 1080px; margin: 0 auto; }
+
+        /* 頂部標題列 */
+        .hero-bar {
+            display: flex; align-items: center; justify-content: space-between;
+            flex-wrap: wrap; gap: 12px;
+            padding: 18px 20px; border-radius: 20px;
+            background: linear-gradient(135deg, rgba(40, 26, 88, 0.92), rgba(18, 32, 72, 0.92));
+            border: 1.5px solid rgba(255, 209, 102, 0.45);
+            margin-bottom: 14px;
+        }
+        .hero-bar h1 {
+            margin: 0; font-size: clamp(20px, 3.6vw, 28px);
+            background: linear-gradient(90deg, #fff6cc, #ffd166, #ff6b9d);
+            -webkit-background-clip: text; background-clip: text; color: transparent;
+        }
+        .hero-bar p { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+        .res-pills { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+        .pill {
+            padding: 5px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 800;
+            background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.18);
+        }
+        .pill-gold { background: rgba(255,209,102,0.18); color: var(--gold); border-color: rgba(255,209,102,0.5); }
+        .pill-mint { background: rgba(78,204,163,0.18); color: var(--mint); border-color: rgba(78,204,163,0.5); }
+        .pill-sky  { background: rgba(86,204,242,0.18); color: var(--sky);  border-color: rgba(86,204,242,0.5); cursor: pointer; }
+
+        /* 分頁導覽 */
+        .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+        .tab-btn {
+            padding: 9px 16px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.16);
+            background: rgba(20, 26, 58, 0.78); color: var(--muted); font-weight: 800; font-size: 13.5px; cursor: pointer;
+        }
+        .tab-btn.active {
+            background: linear-gradient(135deg, #ffd166, #ff9f43);
+            color: #161d42; border-color: var(--gold);
+        }
+        .pane { display: none; }
+        .pane.active { display: block; }
+
+        .panel {
+            background: var(--card); border: 1px solid var(--border);
+            border-radius: 18px; padding: 18px; margin-bottom: 16px;
+        }
+        .sec-head {
+            display: flex; align-items: center; justify-content: space-between;
+            flex-wrap: wrap; gap: 10px; margin-bottom: 12px;
+        }
+        .sec-head h2 { margin: 0; font-size: 17px; color: var(--gold); }
+
+        .btn {
+            padding: 9px 16px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.2);
+            background: rgba(255,255,255,0.08); color: #fff; font-weight: 800; font-size: 13.5px;
+            cursor: pointer; transition: transform 0.12s, filter 0.2s;
+        }
+        .btn:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.08); }
+        .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+        .btn-gold { background: linear-gradient(135deg, #ffd166, #ff9f43); color: #161d42; border-color: var(--gold); }
+        .btn-mint { background: linear-gradient(135deg, #4ecca3, #2dd4bf); color: #0b1026; border-color: var(--mint); }
+        .btn-pink { background: linear-gradient(135deg, #ff6b9d, #ff4d6d); color: #fff; border-color: var(--pink); }
+        .btn-sky  { background: linear-gradient(135deg, #56ccf2, #38bdf8); color: #0b1026; border-color: var(--sky); }
+
+        /* 抽卡祭壇 */
+        .gacha-stage {
+            text-align: center; padding: 26px 16px;
+            border-radius: 16px;
+            background: radial-gradient(circle at 50% 30%, rgba(167,139,250,0.22), rgba(9,13,34,0.88));
+            border: 1px dashed rgba(255,209,102,0.45);
+        }
+        .gacha-result {
+            margin: 18px auto 0; max-width: 340px; padding: 20px;
+            border-radius: 18px; background: rgba(12, 18, 42, 0.95);
+            border: 2px solid var(--gold); display: none;
+            animation: popIn 0.35s ease-out;
+        }
+        .gacha-result.show { display: block; }
+        @keyframes popIn { from { opacity: 0; transform: scale(0.85); } to { opacity: 1; transform: scale(1); } }
+
+        /* 卡片網格 */
+        .hero-grid {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+            gap: 12px;
+        }
+        .h-card {
+            position: relative; padding: 14px; border-radius: 16px;
+            background: rgba(11, 16, 38, 0.85); border: 1.5px solid rgba(255,255,255,0.14);
+            display: flex; flex-direction: column; gap: 6px;
+            transition: transform 0.15s, border-color 0.2s;
+        }
+        .h-card.owned { cursor: pointer; }
+        .h-card.owned:hover { transform: translateY(-2px); border-color: var(--gold); }
+        .h-card.locked { opacity: 0.42; filter: grayscale(0.8); }
+        .h-card.in-team { border-color: var(--mint); box-shadow: 0 0 18px rgba(78,204,163,0.3); }
+        .h-card.ssr { border-top: 3px solid #ffd166; }
+        .h-card.sr  { border-top: 3px solid #a78bfa; }
+        .h-card.r   { border-top: 3px solid #56ccf2; }
+        .h-top { display: flex; justify-content: space-between; align-items: center; }
+        .rarity-tag { font-size: 11px; font-weight: 900; padding: 2px 8px; border-radius: 999px; }
+        .rarity-SSR { background: rgba(255,209,102,0.22); color: #ffd166; }
+        .rarity-SR  { background: rgba(167,139,250,0.24); color: #d8b4fe; }
+        .rarity-R   { background: rgba(86,204,242,0.2);  color: #56ccf2; }
+        .h-avatar { font-size: 34px; text-align: center; margin: 4px 0; }
+        .h-name { font-size: 16px; font-weight: 900; text-align: center; }
+        .h-stats { font-size: 12px; color: var(--muted); text-align: center; }
+        .h-ult { font-size: 12px; color: #dbeafe; background: rgba(255,255,255,0.05); padding: 6px 8px; border-radius: 8px; line-height: 1.4; }
+
+        /* 道館列表 */
+        .gym-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
+        .gym-card {
+            padding: 15px; border-radius: 16px;
+            background: rgba(11, 16, 38, 0.85); border: 1px solid rgba(86,204,242,0.3);
+            display: flex; flex-direction: column; gap: 10px;
+        }
+        .gym-team { display: flex; gap: 6px; flex-wrap: wrap; }
+        .mini-hero {
+            padding: 4px 9px; border-radius: 999px; font-size: 12px; font-weight: 800;
+            background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.14);
+        }
+
+        /* Pokémon × 街霸對戰畫面 */
+        .battle-arena {
+            display: grid; gap: 14px;
+        }
+        .fighter-box {
+            padding: 16px 18px; border-radius: 18px;
+            background: rgba(11, 16, 38, 0.9); border: 1.5px solid rgba(255,255,255,0.16);
+            display: flex; align-items: center; justify-content: space-between;
+            flex-wrap: wrap; gap: 12px;
+        }
+        .fighter-box.enemy { border-color: rgba(255, 107, 157, 0.5); }
+        .fighter-box.player { border-color: rgba(78, 204, 163, 0.55); }
+        .hp-track { width: 220px; max-width: 100%; height: 14px; border-radius: 999px; background: rgba(255,255,255,0.1); overflow: hidden; margin: 6px 0; }
+        .hp-fill { height: 100%; background: linear-gradient(90deg, #4ecca3, #2ecc71); transition: width 0.35s; }
+        .hp-fill.low { background: linear-gradient(90deg, #ff4d6d, #ff9f43); }
+        .ki-bar { font-size: 15px; letter-spacing: 3px; color: var(--gold); font-weight: 900; }
+        .battle-log {
+            padding: 12px 14px; border-radius: 12px;
+            background: rgba(9, 13, 30, 0.9); border: 1px solid rgba(255,209,102,0.3);
+            font-size: 13.5px; color: #ffe699; min-height: 48px; line-height: 1.5;
+        }
+        .cmd-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+        @media (max-width: 580px) { .cmd-grid { grid-template-columns: 1fr; } }
+
+        /* 答題出招彈窗 / 搶卡彈窗 */
+        .modal-bg {
+            position: fixed; inset: 0; z-index: 999;
+            background: rgba(7, 10, 26, 0.9); backdrop-filter: blur(6px);
+            display: none; align-items: center; justify-content: center; padding: 16px;
+            overflow-y: auto;
+        }
+        .modal-bg.show { display: flex; }
+        .modal-card {
+            width: 100%; max-width: 680px;
+            background: #141c3d; border: 2px solid var(--gold);
+            border-radius: 20px; padding: 20px; max-height: 92dvh; overflow-y: auto;
+        }
+        .opt-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 12px; }
+        @media (max-width: 560px) { .opt-grid { grid-template-columns: 1fr; } }
+        .opt-btn {
+            text-align: left; padding: 12px 14px; border-radius: 12px;
+            border: 1.5px solid rgba(255,255,255,0.18); background: rgba(11,16,38,0.85);
+            color: #fff; font-size: 14px; cursor: pointer;
+        }
+        .opt-btn:hover:not(:disabled) { border-color: var(--gold); }
+        .opt-btn.correct { background: rgba(46,204,113,0.25); border-color: #2ecc71; }
+        .opt-btn.wrong   { background: rgba(255,77,109,0.25); border-color: #ff4d6d; }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <header class="hero-bar">
+        <div>
+            <h1>⚔️ 數學家大亂鬥 · Mathsland Battle Arena</h1>
+            <p>每日抽卡收集 15 位數學家與科學家 · 五色屬性相剋 · 答 DSE 題發動街霸超必殺技 · 搶奪對手分身卡！</p>
+        </div>
+        <div class="res-pills">
+            <span class="pill pill-gold" id="pill-tickets">🎫 召喚券：0</span>
+            <span class="pill pill-mint" id="pill-record">🏆 戰績：0勝 0敗</span>
+            <button type="button" class="pill pill-sky" id="lang-btn" onclick="toggleLang()">🌐 題庫：繁體中文</button>
+        </div>
+    </header>
+
+    <nav class="tabs" id="main-tabs">
+        <button class="tab-btn active" onclick="switchPane('gacha', this)">🎰 每日抽卡祭壇</button>
+        <button class="tab-btn" onclick="switchPane('deck', this)">🃏 我的卡庫 &amp; 3v3 戰隊</button>
+        <button class="tab-btn" onclick="switchPane('gyms', this)">🏟️ 全班道館 PVP</button>
+        <button class="tab-btn" id="tab-battle" style="display:none;" onclick="switchPane('battle', this)">⚔️ 對戰中</button>
+    </nav>
+
+    <!-- 1. 每日抽卡祭壇 -->
+    <section id="pane-gacha" class="pane active">
+        <div class="panel gacha-stage">
+            <h2 style="margin:0 0 6px;color:var(--gold);">✨ 數學家召喚祭壇 ✨</h2>
+            <p style="margin:0 0 16px;color:var(--muted);font-size:13.5px;">
+                機率：SSR 15%（歐拉、歐幾里得、牛頓、圖靈、愛因斯坦）｜ SR 35% ｜ R 50%<br>
+                重複抽到相同角色將自動<strong>升星突破（★1 → ★5）</strong>，大幅強化血量與攻擊力！
+            </p>
+            <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+                <button type="button" id="btn-daily-draw" class="btn btn-gold" onclick="doGacha(true)">🎁 領取今日免費 1 抽</button>
+                <button type="button" id="btn-ticket-draw" class="btn btn-sky" onclick="doGacha(false)">🎫 使用召喚券抽卡 (1張)</button>
+            </div>
+            <div id="gacha-result" class="gacha-result"></div>
+        </div>
+
+        <div class="panel">
+            <div class="sec-head"><h2>🔥 五色屬性相剋表（效果絕佳 1.5× 傷害！）</h2></div>
+            <div style="font-size:13.5px;color:#e2e8f0;line-height:1.8;">
+                🔴 <strong>代數系</strong> 克 🟠 <strong>幾何系</strong> → 🟠 <strong>幾何系</strong> 克 🟢 <strong>三角／物理系</strong> → 🟢 <strong>三角／物理系</strong> 克 🔵 <strong>統計／資訊系</strong> → 🔵 <strong>統計／資訊系</strong> 克 🟣 <strong>微積分／量子</strong> → 🟣 <strong>微積分／量子</strong> 克 🔴 <strong>代數系</strong>
+            </div>
+        </div>
+    </section>
+
+    <!-- 2. 我的卡庫 & 3v3 戰隊 -->
+    <section id="pane-deck" class="pane">
+        <div class="panel">
+            <div class="sec-head">
+                <h2>🛡️ 我的 3v3 出戰／防守戰隊（點擊下方卡片切換）</h2>
+                <button type="button" class="btn btn-mint" onclick="syncSquadToCloud()">☁️ 同步戰隊至全班道館</button>
+            </div>
+            <div id="my-team-preview" class="gym-team" style="margin-bottom:8px;"></div>
+            <div id="sync-msg" style="font-size:12.5px;color:var(--sky);"></div>
+        </div>
+        <div class="panel">
+            <div class="sec-head">
+                <h2>📖 數學家／科學家圖鑑（共 15 位）</h2>
+                <span id="dex-count" style="font-size:13px;color:var(--mint);font-weight:800;"></span>
+            </div>
+            <div id="hero-grid" class="hero-grid"></div>
+        </div>
+    </section>
+
+    <!-- 3. 全班道館 PVP -->
+    <section id="pane-gyms" class="pane">
+        <div class="panel">
+            <div class="sec-head">
+                <h2>🏟️ 選擇挑戰對手（贏了可複製對手 1 張數學家分身！）</h2>
+                <button type="button" class="btn btn-sky" onclick="loadCloudGyms()">↻ 刷新全班道館</button>
+            </div>
+            <div id="gym-status" style="font-size:13px;color:var(--muted);margin-bottom:10px;"></div>
+            <div id="gym-grid" class="gym-grid"></div>
+        </div>
+    </section>
+
+    <!-- 4. 對戰畫面 -->
+    <section id="pane-battle" class="pane">
+        <div class="battle-arena">
+            <div class="fighter-box enemy" id="enemy-box"></div>
+            <div class="battle-log" id="battle-log">⚔️ 對戰開始！選擇招式並答對 DSE 數學題即可發動攻擊！</div>
+            <div class="fighter-box player" id="player-box"></div>
+            <div class="panel" style="margin:0;">
+                <div class="cmd-grid" id="cmd-grid"></div>
+                <div id="switch-row" style="display:none;margin-top:10px;gap:8px;flex-wrap:wrap;"></div>
+            </div>
+        </div>
+    </section>
+</div>
+
+<!-- 答題出招彈窗 -->
+<div id="quiz-modal" class="modal-bg">
+    <div class="modal-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+            <span class="pill pill-gold" id="quiz-move-label">🗡️ 出招驗證</span>
+            <span class="pill pill-mint" id="quiz-crit-timer">⚡ 10s 內答對觸發會心一擊！</span>
+        </div>
+        <div id="quiz-svg" style="text-align:center;margin-bottom:10px;"></div>
+        <div id="quiz-q" style="font-size:15.5px;line-height:1.6;"></div>
+        <div id="quiz-opts" class="opt-grid"></div>
+        <div id="quiz-fb" style="display:none;margin-top:12px;padding:10px 12px;border-radius:10px;background:rgba(11,16,38,0.85);font-size:13.5px;line-height:1.5;"></div>
+        <div style="text-align:right;margin-top:12px;">
+            <button type="button" id="quiz-continue-btn" class="btn btn-gold" style="display:none;" onclick="closeQuizAndResolve()">繼續對戰 ▶</button>
+        </div>
+    </div>
+</div>
+
+<!-- 勝利搶奪分身卡彈窗 -->
+<div id="loot-modal" class="modal-bg">
+    <div class="modal-card" style="text-align:center;">
+        <h2 style="margin:0 0 8px;color:var(--gold);">🏆 勝利！選擇要搶奪的數學家分身卡</h2>
+        <p style="margin:0 0 14px;color:var(--muted);font-size:13.5px;">
+            將複製 1 張對手的數學家進入你的卡庫（重複自動升星），對手該角色將進入 12 小時冷卻！<br>
+            同時獲得 <strong>🎫 召喚券 +1</strong>！
+        </p>
+        <div id="loot-choices" class="hero-grid" style="text-align:left;"></div>
+    </div>
+</div>
+
+<!-- 載入 15 位數學家 + 624 題中英文 DSE MC 題庫 -->
+<script src="../data/arena_heroes.js"></script>
+<script src="../data/dse_mc/bank.js"></script>
+<script src="../data/dse_mc/coord_ext.js"></script>
+<script src="../data/dse_mc/stats_ext.js"></script>
+<script src="../data/dse_mc/prob_ext.js"></script>
+<script src="../data/dse_mc/alg.js"></script>
+<script src="../data/dse_mc/alg_ext.js"></script>
+<script src="../data/dse_mc/poly.js"></script>
+<script src="../data/dse_mc/poly_ext.js"></script>
+<script src="../data/dse_mc/quad.js"></script>
+<script src="../data/dse_mc/quad_ext.js"></script>
+<script src="../data/dse_mc/vary.js"></script>
+<script src="../data/dse_mc/vary_ext.js"></script>
+<script src="../data/dse_mc/log.js"></script>
+<script src="../data/dse_mc/log_ext.js"></script>
+<script src="../data/dse_mc/ineq.js"></script>
+<script src="../data/dse_mc/ineq_ext.js"></script>
+<script src="../data/dse_mc/seq.js"></script>
+<script src="../data/dse_mc/seq_ext.js"></script>
+<script src="../data/dse_mc/geo.js"></script>
+<script src="../data/dse_mc/geo_ext.js"></script>
+<script src="../data/dse_mc/mens.js"></script>
+<script src="../data/dse_mc/mens_ext.js"></script>
+<script src="../data/dse_mc/trig.js"></script>
+<script src="../data/dse_mc/trig_ext.js"></script>
+<script>window.DSE_MC_ZH = window.DSE_MC_ZH || {};</script>
+<script src="../data/dse_mc/zh/coord_zh.js"></script>
+<script src="../data/dse_mc/zh/stats_zh.js"></script>
+<script src="../data/dse_mc/zh/prob_zh.js"></script>
+<script src="../data/dse_mc/zh/alg_zh.js"></script>
+<script src="../data/dse_mc/zh/poly_zh.js"></script>
+<script src="../data/dse_mc/zh/quad_zh.js"></script>
+<script src="../data/dse_mc/zh/vary_zh.js"></script>
+<script src="../data/dse_mc/zh/log_zh.js"></script>
+<script src="../data/dse_mc/zh/ineq_zh.js"></script>
+<script src="../data/dse_mc/zh/seq_zh.js"></script>
+<script src="../data/dse_mc/zh/geo_zh.js"></script>
+<script src="../data/dse_mc/zh/mens_zh.js"></script>
+<script src="../data/dse_mc/zh/trig_zh.js"></script>
+
+<script>
+const session = MathslandAuth.getSession() || { email: "guest@visitor", name: "VIP 訪客", type: "visitor" };
+const SAVE_KEY = "mathsland_arena_save_" + (session.email || "guest").toLowerCase();
+const LANG_KEY = "mathsland_dse_mc_lang_v1";
+let currentLang = localStorage.getItem(LANG_KEY) || "zh";
+
+function todayStr() { return new Date().toISOString().slice(0, 10); }
+
+function loadSave() {
+    try {
+        const raw = localStorage.getItem(SAVE_KEY);
+        if (raw) return JSON.parse(raw);
+    } catch {}
+    // 新手禮包：送 3 位初始 R 卡 + 3 張召喚券
+    return {
+        cards: {
+            galois:      { stars: 1, count: 1 },
+            descartes:   { stars: 1, count: 1 },
+            nightingale: { stars: 1, count: 1 }
+        },
+        team: ["galois", "descartes", "nightingale"],
+        tickets: 3,
+        lastDailyDraw: "",
+        wins: 0,
+        losses: 0
+    };
+}
+let save = loadSave();
+function persistSave() { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); }
+
+function scaledStats(heroId, stars) {
+    const h = ARENA_HERO_MAP[heroId];
+    const mult = 1 + (Math.max(1, stars) - 1) * 0.14;
+    return {
+        ...h,
+        stars: Math.max(1, stars),
+        maxHp: Math.round(h.hp * mult),
+        atk: Math.round(h.atk * mult)
+    };
+}
+
+function toggleLang() {
+    currentLang = currentLang === "zh" ? "en" : "zh";
+    localStorage.setItem(LANG_KEY, currentLang);
+    updateTopBar();
+}
+
+function updateTopBar() {
+    document.getElementById("pill-tickets").textContent = `🎫 召喚券：${save.tickets}`;
+    document.getElementById("pill-record").textContent = `🏆 戰績：${save.wins}勝 ${save.losses}敗`;
+    document.getElementById("lang-btn").textContent = currentLang === "zh" ? "🌐 題庫：繁體中文" : "🌐 題庫：English";
+
+    const dailyDone = save.lastDailyDraw === todayStr();
+    const dBtn = document.getElementById("btn-daily-draw");
+    dBtn.disabled = dailyDone;
+    dBtn.textContent = dailyDone ? "✅ 今日免費 1 抽已領取" : "🎁 領取今日免費 1 抽";
+    document.getElementById("btn-ticket-draw").disabled = save.tickets <= 0;
+}
+
+function switchPane(id, btn) {
+    document.querySelectorAll(".pane").forEach(p => p.classList.remove("active"));
+    document.querySelectorAll("#main-tabs .tab-btn").forEach(b => b.classList.remove("active"));
+    document.getElementById("pane-" + id).classList.add("active");
+    if (btn) btn.classList.add("active");
+    if (id === "deck") renderDeck();
+    if (id === "gyms") renderGyms();
+}
+
+// ==================== 1. 抽卡系統 ====================
+function grantHero(heroId) {
+    let isNew = false;
+    let upgraded = false;
+    if (!save.cards[heroId]) {
+        save.cards[heroId] = { stars: 1, count: 1 };
+        isNew = true;
+    } else {
+        save.cards[heroId].count++;
+        if (save.cards[heroId].stars < 5) {
+            save.cards[heroId].stars++;
+            upgraded = true;
+        }
+    }
+    persistSave();
+    return { isNew, upgraded, stars: save.cards[heroId].stars };
+}
+
+function doGacha(isDaily) {
+    if (isDaily) {
+        if (save.lastDailyDraw === todayStr()) return;
+        save.lastDailyDraw = todayStr();
+    } else {
+        if (save.tickets <= 0) return;
+        save.tickets--;
+    }
+
+    const r = Math.random();
+    const rarity = r < 0.15 ? "SSR" : (r < 0.50 ? "SR" : "R");
+    const pool = ARENA_HEROES.filter(h => h.rarity === rarity);
+    const picked = pool[Math.floor(Math.random() * pool.length)];
+    const res = grantHero(picked.id);
+    const el = ARENA_ELEMENTS[picked.el];
+
+    const box = document.getElementById("gacha-result");
+    box.style.borderColor = rarity === "SSR" ? "#ffd166" : (rarity === "SR" ? "#a78bfa" : "#56ccf2");
+    box.innerHTML = `
+        <div class="rarity-tag rarity-${rarity}" style="display:inline-block;margin-bottom:8px;">${rarity} · ${el.icon} ${el.name}</div>
+        <div style="font-size:52px;margin:4px 0;">${picked.avatar}</div>
+        <h3 style="margin:4px 0;font-size:22px;color:#fff;">${picked.name} <span style="font-size:14px;color:var(--gold);">${"★".repeat(res.stars)}</span></h3>
+        <div style="font-size:12.5px;color:var(--muted);margin-bottom:8px;">${picked.quote}</div>
+        <div class="h-ult" style="text-align:left;">🔥 <strong>${picked.ultName}</strong>：${picked.ultDesc}</div>
+        <div style="margin-top:10px;font-weight:900;color:${res.isNew ? '#4ecca3' : '#ffd166'};">
+            ${res.isNew ? "🎉 獲得全新數學家！" : (res.upgraded ? `⬆️ 重複召喚！自動突破升至 ★${res.stars}！` : "✨ 已達滿星 ★5！")}
+        </div>
+    `;
+    box.classList.remove("show");
+    void box.offsetWidth;
+    box.classList.add("show");
+    updateTopBar();
+}
+
+// ==================== 2. 卡庫 & 3v3 戰隊 ====================
+function renderDeck() {
+    const ownedCount = Object.keys(save.cards).length;
+    document.getElementById("dex-count").textContent = `已收集 ${ownedCount} / ${ARENA_HEROES.length} 位`;
+
+    const teamBox = document.getElementById("my-team-preview");
+    teamBox.innerHTML = "";
+    save.team.forEach((id, idx) => {
+        const h = ARENA_HERO_MAP[id];
+        const st = save.cards[id] ? save.cards[id].stars : 1;
+        const el = ARENA_ELEMENTS[h.el];
+        const span = document.createElement("span");
+        span.className = "mini-hero";
+        span.innerHTML = `#${idx + 1} ${h.avatar} ${h.name} ${el.icon} ${"★".repeat(st)}`;
+        teamBox.appendChild(span);
+    });
+
+    const grid = document.getElementById("hero-grid");
+    grid.innerHTML = "";
+    ARENA_HEROES.forEach(h => {
+        const owned = save.cards[h.id];
+        const inTeam = save.team.includes(h.id);
+        const el = ARENA_ELEMENTS[h.el];
+        const st = owned ? scaledStats(h.id, owned.stars) : scaledStats(h.id, 1);
+
+        const card = document.createElement("div");
+        card.className = `h-card ${h.rarity.toLowerCase()} ${owned ? "owned" : "locked"} ${inTeam ? "in-team" : ""}`;
+        card.innerHTML = `
+            <div class="h-top">
+                <span class="rarity-tag rarity-${h.rarity}">${h.rarity}</span>
+                <span style="font-size:12px;color:${el.color};font-weight:800;">${el.icon} ${el.name}</span>
+            </div>
+            <div class="h-avatar">${h.avatar}</div>
+            <div class="h-name">${h.name} ${owned ? `<span style="color:var(--gold);font-size:13px;">${"★".repeat(owned.stars)}</span>` : "🔒"}</div>
+            <div class="h-stats">HP ${st.maxHp} ｜ ATK ${st.atk} ｜ SPD ${h.spd}</div>
+            <div class="h-ult">🔥 <strong>${h.ultName}</strong><br>${h.ultDesc}</div>
+            <div style="text-align:center;font-size:12px;font-weight:800;color:${inTeam ? '#4ecca3' : 'var(--muted)'};margin-top:auto;">
+                ${owned ? (inTeam ? "✅ 已編入 3v3 戰隊" : "點擊加入戰隊") : "尚未解鎖（抽卡或搶奪分身）"}
+            </div>
+        `;
+        if (owned) {
+            card.onclick = () => {
+                if (save.team.includes(h.id)) {
+                    if (save.team.length <= 1) return;
+                    save.team = save.team.filter(x => x !== h.id);
+                } else {
+                    if (save.team.length >= 3) save.team.shift();
+                    save.team.push(h.id);
+                }
+                persistSave();
+                renderDeck();
+            };
+        }
+        grid.appendChild(card);
+    });
+}
+
+async function syncSquadToCloud() {
+    if (save.team.length < 3) { alert("請先選滿 3 位數學家組成戰隊！"); return; }
+    const msg = document.getElementById("sync-msg");
+    msg.textContent = "☁️ 正在同步戰隊至全班道館...";
+    const payload = {
+        action: "arena_sync",
+        email: session.email,
+        name: localStorage.getItem("kenneth_mathsland_player") || session.name,
+        cls: localStorage.getItem("kenneth_mathsland_class") || "",
+        team: save.team.map(id => ({ id, stars: (save.cards[id] && save.cards[id].stars) || 1 })),
+        wins: save.wins,
+        losses: save.losses
+    };
+    try {
+        await fetch(MATHSLAND_AUTH_CONFIG.logEndpoint, {
+            method: "POST", mode: "no-cors",
+            headers: { "Content-Type": "text/plain" },
+            body: JSON.stringify(payload)
+        });
+        msg.textContent = "✅ 戰隊已同步！全班同學現在可以在道館大廳挑戰你的陣容！";
+    } catch {
+        msg.textContent = "⚠️ 雲端同步失敗，但本機戰隊已儲存。";
+    }
+}
+
+// ==================== 3. 全班道館 PVP ====================
+let cloudGyms = [];
+async function loadCloudGyms() {
+    const st = document.getElementById("gym-status");
+    st.textContent = "📡 正在讀取全班道館名單...";
+    try {
+        const res = await fetch(MATHSLAND_AUTH_CONFIG.logEndpoint + "?action=arena_gyms");
+        const data = await res.json();
+        if (data && data.ok && Array.isArray(data.gyms)) {
+            cloudGyms = data.gyms.filter(g => String(g.email || "").toLowerCase() !== String(session.email || "").toLowerCase());
+            st.textContent = `✅ 已載入 ${cloudGyms.length} 位同學道館 + 3 座內建電腦導師道館`;
+        } else {
+            st.textContent = "💡 目前顯示 3 座內建電腦道館（更新 Apps Script 後即自動顯示全班同學道館）";
+        }
+    } catch {
+        st.textContent = "💡 目前顯示 3 座內建電腦道館（離線模式）";
+    }
+    renderGyms();
+}
+
+function renderGyms() {
+    const grid = document.getElementById("gym-grid");
+    grid.innerHTML = "";
+    const allGyms = [...ARENA_BOT_GYMS, ...cloudGyms];
+    allGyms.forEach(g => {
+        const card = document.createElement("div");
+        card.className = "gym-card";
+        const teamHtml = (g.team || []).map(m => {
+            const h = ARENA_HERO_MAP[m.id] || ARENA_HEROES[0];
+            const el = ARENA_ELEMENTS[h.el];
+            return `<span class="mini-hero">${h.avatar} ${h.name} ${el.icon} ★${m.stars || 1}</span>`;
+        }).join("");
+        card.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+                <strong style="font-size:15.5px;color:#fff;">${g.name}</strong>
+                <span class="pill" style="font-size:11px;">${g.cls || "同學"}</span>
+            </div>
+            <div class="gym-team">${teamHtml}</div>
+            <button type="button" class="btn btn-pink" style="margin-top:auto;">⚔️ 挑戰道館（贏可奪分身卡）</button>
+        `;
+        card.querySelector("button").onclick = () => startBattle(g);
+        grid.appendChild(card);
+    });
+}
+
+// ==================== 4. Pokémon × 街霸回合制對戰 ====================
+let battle = null;
+let pendingMove = null;
+let quizState = null;
+let quizTimerId = null;
+
+function makeUnit(heroId, stars) {
+    const s = scaledStats(heroId, stars);
+    return { ...s, hp: s.maxHp, ki: 1, shield: 0, poison: 0, weaken: 0, stunned: false };
+}
+
+function elMultiplier(attEl, defEl) {
+    if (ARENA_ELEMENTS[attEl].beats === defEl) return 1.5;
+    if (ARENA_ELEMENTS[defEl].beats === attEl) return 0.75;
+    return 1.0;
+}
+
+function startBattle(gym) {
+    if (save.team.length < 3) { alert("請先在「我的卡庫」選滿 3 位數學家！"); return; }
+    battle = {
+        gym,
+        pTeam: save.team.map(id => makeUnit(id, (save.cards[id] && save.cards[id].stars) || 1)),
+        eTeam: gym.team.map(m => makeUnit(m.id, m.stars || 1)),
+        pIdx: 0,
+        eIdx: 0,
+        over: false
+    };
+    document.getElementById("tab-battle").style.display = "inline-block";
+    switchPane("battle", document.getElementById("tab-battle"));
+    setLog(`⚔️ 挑戰「${gym.name}」開始！答對 DSE 數學題即可發動攻擊！`);
+    renderBattle();
+}
+
+function setLog(txt) { document.getElementById("battle-log").innerHTML = txt; }
+
+function renderFighter(boxId, unit, team, isEnemy) {
+    const el = ARENA_ELEMENTS[unit.el];
+    const pct = Math.max(0, Math.round((unit.hp / unit.maxHp) * 100));
+    const orbs = team.map(u => u.hp > 0 ? "🟢" : "⚫").join(" ");
+    const statuses = [
+        unit.shield > 0 ? `🛡️護盾${unit.shield}` : "",
+        unit.poison > 0 ? `☢️輻射(${unit.poison})` : "",
+        unit.weaken > 0 ? `⬇️降攻` : "",
+        unit.stunned ? `💫眩暈` : ""
+    ].filter(Boolean).join(" ");
+
+    document.getElementById(boxId).innerHTML = `
+        <div style="display:flex;align-items:center;gap:14px;">
+            <div style="font-size:46px;">${unit.avatar}</div>
+            <div>
+                <div style="font-weight:900;font-size:17px;">
+                    ${isEnemy ? "【敵】" : "【我】"}${unit.name}
+                    <span style="color:var(--gold);font-size:13px;">${"★".repeat(unit.stars)}</span>
+                    <span style="font-size:12px;color:${el.color};">${el.icon}${el.name}</span>
+                </div>
+                <div class="hp-track"><div class="hp-fill ${pct <= 30 ? "low" : ""}" style="width:${pct}%"></div></div>
+                <div style="font-size:12.5px;color:var(--muted);">HP ${unit.hp} / ${unit.maxHp} ${statuses}</div>
+            </div>
+        </div>
+        <div style="text-align:right;">
+            <div class="ki-bar">${"⚡".repeat(unit.ki)}${"▫️".repeat(Math.max(0, 3 - unit.ki))}</div>
+            <div style="font-size:12px;color:var(--muted);margin-top:4px;">隊伍：${orbs}</div>
+        </div>
+    `;
+}
+
+function renderBattle() {
+    if (!battle) return;
+    const p = battle.pTeam[battle.pIdx];
+    const e = battle.eTeam[battle.eIdx];
+    renderFighter("enemy-box", e, battle.eTeam, true);
+    renderFighter("player-box", p, battle.pTeam, false);
+
+    const mult = elMultiplier(p.el, e.el);
+    const multHint = mult > 1 ? "🔥效果絕佳 1.5×" : (mult < 1 ? "🛡️屬性不利 0.75×" : "均衡 1.0×");
+
+    const cmd = document.getElementById("cmd-grid");
+    cmd.innerHTML = `
+        <button class="btn btn-sky" ${battle.over ? "disabled" : ""} onclick="openMoveQuiz('normal')">
+            🗡️ 普通攻擊（答 Sec A，+1氣 · ${multHint}）
+        </button>
+        <button class="btn btn-mint" ${battle.over ? "disabled" : ""} onclick="openMoveQuiz('skill')">
+            ✨ ${ARENA_ELEMENTS[p.el].name}特技（答對應課題，1.3×傷 +1氣）
+        </button>
+        <button class="btn btn-gold" ${battle.over || p.ki < 3 ? "disabled" : ""} onclick="openMoveQuiz('ult')">
+            🔥 超必殺：${p.ultName}（需 3 氣 · 答 Sec B）
+        </button>
+        <button class="btn" ${battle.over ? "disabled" : ""} onclick="toggleSwitchRow()">
+            🔄 切換隊友（不耗題，應對屬性相剋）
+        </button>
+    `;
+}
+
+function toggleSwitchRow() {
+    const row = document.getElementById("switch-row");
+    if (row.style.display === "flex") { row.style.display = "none"; return; }
+    row.innerHTML = "";
+    battle.pTeam.forEach((u, i) => {
+        if (i === battle.pIdx || u.hp <= 0) return;
+        const b = document.createElement("button");
+        b.className = "btn btn-mint";
+        b.textContent = `派上 ${u.avatar} ${u.name} (${ARENA_ELEMENTS[u.el].icon} HP ${u.hp}/${u.maxHp})`;
+        b.onclick = () => {
+            battle.pIdx = i;
+            row.style.display = "none";
+            setLog(`🔄 你派出了 <strong>${u.name}</strong> 迎戰！`);
+            renderBattle();
+        };
+        row.appendChild(b);
+    });
+    row.style.display = "flex";
+}
+
+function pickQuestion(moveType) {
+    const p = battle.pTeam[battle.pIdx];
+    const topics = ARENA_ELEMENTS[p.el].mcTopics;
+    let pool = [];
+    if (moveType === "ult") pool = DSE_MC_BANK.filter(q => q.section === "B");
+    else if (moveType === "skill") pool = DSE_MC_BANK.filter(q => topics.includes(q.topic));
+    else pool = DSE_MC_BANK.filter(q => q.section === "A");
+    if (pool.length === 0) pool = DSE_MC_BANK;
+    return pool[Math.floor(Math.random() * pool.length)];
+}
+
+function getQText(q) {
+    if (currentLang === "zh" && window.DSE_MC_ZH && DSE_MC_ZH[q.id] && DSE_MC_ZH[q.id].q) return DSE_MC_ZH[q.id].q;
+    return q.q;
+}
+function getQOpts(q) {
+    const roman = { "I only": "只有 I", "II only": "只有 II", "III only": "只有 III", "I and II only": "只有 I 及 II", "I and III only": "只有 I 及 III", "II and III only": "只有 II 及 III", "I, II and III": "I、II 及 III" };
+    if (currentLang === "zh" && window.DSE_MC_ZH && DSE_MC_ZH[q.id] && Array.isArray(DSE_MC_ZH[q.id].opts)) return DSE_MC_ZH[q.id].opts;
+    return currentLang === "zh" ? q.opts.map(o => roman[o] || o) : q.opts;
+}
+
+function openMoveQuiz(moveType) {
+    const q = pickQuestion(moveType);
+    pendingMove = moveType;
+    const opts = getQOpts(q).map((text, idx) => ({ text, isCorrect: idx === q.ans }));
+    if (!q.lockOrder) opts.sort(() => Math.random() - 0.5);
+
+    quizState = { q, opts, startMs: Date.now(), answered: false, isCorrect: false, isCrit: false };
+    document.getElementById("quiz-move-label").textContent =
+        moveType === "ult" ? "🔥 超必殺技蓄力驗證！" : (moveType === "skill" ? "✨ 屬性特技驗證" : "🗡️ 普通攻擊驗證");
+    document.getElementById("quiz-svg").innerHTML = q.svg || "";
+    document.getElementById("quiz-q").innerHTML = getQText(q);
+    document.getElementById("quiz-fb").style.display = "none";
+    document.getElementById("quiz-continue-btn").style.display = "none";
+
+    const grid = document.getElementById("quiz-opts");
+    grid.innerHTML = "";
+    const letters = ["A", "B", "C", "D"];
+    opts.forEach((o, i) => {
+        const b = document.createElement("button");
+        b.className = "opt-btn";
+        b.innerHTML = `<strong>${letters[i]}.</strong> ${o.text}`;
+        b.onclick = () => answerMoveQuiz(i);
+        grid.appendChild(b);
+    });
+
+    clearInterval(quizTimerId);
+    let left = 10;
+    document.getElementById("quiz-crit-timer").textContent = `⚡ ${left}s 內答對觸發會心一擊！`;
+    quizTimerId = setInterval(() => {
+        left--;
+        document.getElementById("quiz-crit-timer").textContent = left > 0 ? `⚡ ${left}s 內答對觸發會心一擊！` : "⏱️ 一般攻擊速度";
+        if (left <= 0) clearInterval(quizTimerId);
+    }, 1000);
+
+    document.getElementById("quiz-modal").classList.add("show");
+    if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([document.getElementById("quiz-modal")]);
+}
+
+function answerMoveQuiz(idx) {
+    if (quizState.answered) return;
+    quizState.answered = true;
+    clearInterval(quizTimerId);
+
+    const elapsed = (Date.now() - quizState.startMs) / 1000;
+    const correctIdx = quizState.opts.findIndex(o => o.isCorrect);
+    quizState.isCorrect = idx === correctIdx;
+    quizState.isCrit = quizState.isCorrect && elapsed <= 10;
+
+    const btns = document.querySelectorAll("#quiz-opts .opt-btn");
+    btns.forEach((b, i) => {
+        b.disabled = true;
+        if (i === correctIdx) b.classList.add("correct");
+        else if (i === idx) b.classList.add("wrong");
+    });
+
+    const fb = document.getElementById("quiz-fb");
+    fb.style.display = "block";
+    fb.innerHTML = (quizState.isCorrect
+        ? `<strong style="color:#4ecca3;">✅ 答對了！${quizState.isCrit ? "⚡ 10秒內秒殺，觸發會心一擊 1.35×！" : "發動攻擊！"}</strong>`
+        : `<strong style="color:#ff6b9d;">❌ 答錯了！招式落空，輪到對手反擊！</strong>`)
+        + `<br>⚡ <strong>DSE 秒殺技：</strong>${quizState.q.trick}`;
+    document.getElementById("quiz-continue-btn").style.display = "inline-block";
+    if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([fb]);
+}
+
+function applyDamage(target, dmg, pierce) {
+    let rem = Math.max(1, Math.round(dmg));
+    if (!pierce && target.shield > 0) {
+        const absorbed = Math.min(target.shield, rem);
+        target.shield -= absorbed;
+        rem -= absorbed;
+    }
+    target.hp = Math.max(0, target.hp - rem);
+    return rem;
+}
+
+function closeQuizAndResolve() {
+    document.getElementById("quiz-modal").classList.remove("show");
+    const p = battle.pTeam[battle.pIdx];
+    const e = battle.eTeam[battle.eIdx];
+    const logs = [];
+
+    if (quizState.isCorrect) {
+        const mult = elMultiplier(p.el, e.el) * (quizState.isCrit ? 1.35 : 1.0);
+        let dmg = p.atk * mult;
+        let pierce = false;
+
+        if (pendingMove === "ult") {
+            p.ki = 0;
+            if (p.ultType === "pierce_heal") {
+                dmg *= 1.85; pierce = true;
+                const heal = Math.round(p.maxHp * 0.25);
+                p.hp = Math.min(p.maxHp, p.hp + heal);
+                logs.push(`🔥 <strong>${p.name}</strong> 發動超必殺【${p.ultName}】並回復 ${heal} HP！`);
+            } else if (p.ultType === "shield") {
+                dmg *= 1.7; p.shield += 45;
+                logs.push(`🔥 <strong>${p.name}</strong> 發動【${p.ultName}】並展開 45 點護盾！`);
+            } else if (p.ultType === "stun") {
+                dmg *= 1.9; e.stunned = true;
+                logs.push(`🔥 <strong>${p.name}</strong> 發動【${p.ultName}】，對手陷入眩暈！`);
+            } else if (p.ultType === "poison") {
+                dmg *= 1.5; e.poison = 3;
+                logs.push(`🔥 <strong>${p.name}</strong> 發動【${p.ultName}】，對手陷入 3 回合輻射扣血！`);
+            } else if (p.ultType === "drain_ki") {
+                dmg *= 1.65; e.ki = Math.max(0, e.ki - 1); p.ki = Math.min(3, p.ki + 1);
+                logs.push(`🔥 <strong>${p.name}</strong> 發動【${p.ultName}】並偷取對手 1 格氣！`);
+            } else if (p.ultType === "weaken") {
+                dmg *= 1.65; e.weaken = 1;
+                logs.push(`🔥 <strong>${p.name}</strong> 發動【${p.ultName}】，對手下回合攻擊減半！`);
+            } else if (p.ultType === "comeback") {
+                const missingPct = 1 - (p.hp / p.maxHp);
+                dmg *= (1.4 + missingPct * 0.8);
+                logs.push(`🔥 <strong>${p.name}</strong> 發動【${p.ultName}】逆轉爆發！`);
+            } else if (p.ultType === "pierce_burst") {
+                dmg *= 2.05; pierce = true;
+                logs.push(`🔥 <strong>${p.name}</strong> 發動毀滅級【${p.ultName}】貫穿護盾！`);
+            } else {
+                dmg *= 1.6; p.ki = Math.min(3, p.ki + 1);
+                logs.push(`🔥 <strong>${p.name}</strong> 發動【${p.ultName}】！`);
+            }
+        } else if (pendingMove === "skill") {
+            dmg *= 1.3; p.ki = Math.min(3, p.ki + 1);
+            logs.push(`✨ <strong>${p.name}</strong> 使出屬性特技！`);
+        } else {
+            p.ki = Math.min(3, p.ki + 1);
+            logs.push(`🗡️ <strong>${p.name}</strong> 發動普通攻擊！`);
+        }
+
+        const dealt = applyDamage(e, dmg, pierce);
+        logs.push(`造成 <strong>${dealt}</strong> 點傷害${elMultiplier(p.el, e.el) > 1 ? "（🔥效果絕佳！）" : ""}！`);
+    } else {
+        logs.push(`❌ 答題失誤，<strong>${p.name}</strong> 錯失攻擊機會！`);
+    }
+
+    // 檢查敵方倒下
+    if (e.hp <= 0) {
+        logs.push(`💥 對手的 <strong>${e.name}</strong> 倒下了！`);
+        const nextE = battle.eTeam.findIndex(u => u.hp > 0);
+        if (nextE === -1) {
+            battle.over = true;
+            save.wins++;
+            save.tickets++;
+            persistSave();
+            updateTopBar();
+            setLog(logs.join(" "));
+            renderBattle();
+            openLootModal();
+            return;
+        }
+        battle.eIdx = nextE;
+        logs.push(`對手派出了 <strong>${battle.eTeam[nextE].name}</strong>！`);
+    } else {
+        // 敵方回合（中毒扣血 + 反擊）
+        if (e.poison > 0) {
+            e.poison--;
+            const pdmg = applyDamage(e, 18, true);
+            logs.push(`☢️ 輻射造成 ${pdmg} 點持續傷害！`);
+        }
+        if (e.hp > 0) {
+            if (e.stunned) {
+                e.stunned = false;
+                logs.push(`💫 對手 <strong>${e.name}</strong> 眩暈中，無法行動！`);
+            } else {
+                const eMult = elMultiplier(e.el, p.el) * (e.weaken > 0 ? 0.5 : 1.0);
+                if (e.weaken > 0) e.weaken--;
+                let eDmg = e.atk * eMult * 0.9;
+                if (e.ki >= 3) {
+                    e.ki = 0; eDmg *= 1.5;
+                    logs.push(`⚡ 對手 <strong>${e.name}</strong> 釋放【${e.ultName}】！`);
+                } else {
+                    e.ki = Math.min(3, e.ki + 1);
+                    logs.push(`⚔️ 對手 <strong>${e.name}</strong> 反擊！`);
+                }
+                const taken = applyDamage(p, eDmg, false);
+                logs.push(`我方受到 <strong>${taken}</strong> 點傷害！`);
+            }
+        }
+    }
+
+    // 檢查我方倒下
+    if (p.hp <= 0) {
+        logs.push(`💀 我方 <strong>${p.name}</strong> 倒下了！`);
+        const nextP = battle.pTeam.findIndex(u => u.hp > 0);
+        if (nextP === -1) {
+            battle.over = true;
+            save.losses++;
+            persistSave();
+            updateTopBar();
+            logs.push(`😢 惜敗給「${battle.gym.name}」，快去抽卡升星再來復仇吧！`);
+        } else {
+            battle.pIdx = nextP;
+            logs.push(`自動派出 <strong>${battle.pTeam[nextP].name}</strong> 接棒！`);
+        }
+    }
+
+    setLog(logs.join(" "));
+    renderBattle();
+}
+
+function openLootModal() {
+    const wrap = document.getElementById("loot-choices");
+    wrap.innerHTML = "";
+    battle.gym.team.forEach(m => {
+        const h = ARENA_HERO_MAP[m.id];
+        const el = ARENA_ELEMENTS[h.el];
+        const card = document.createElement("div");
+        card.className = `h-card owned ${h.rarity.toLowerCase()}`;
+        card.innerHTML = `
+            <div class="h-top"><span class="rarity-tag rarity-${h.rarity}">${h.rarity}</span><span>${el.icon}${el.name}</span></div>
+            <div class="h-avatar">${h.avatar}</div>
+            <div class="h-name">${h.name}</div>
+            <button type="button" class="btn btn-gold" style="margin-top:8px;">🎁 複製此分身卡！</button>
+        `;
+        card.querySelector("button").onclick = () => claimLoot(h.id);
+        wrap.appendChild(card);
+    });
+    document.getElementById("loot-modal").classList.add("show");
+}
+
+function claimLoot(heroId) {
+    const res = grantHero(heroId);
+    const h = ARENA_HERO_MAP[heroId];
+    document.getElementById("loot-modal").classList.remove("show");
+
+    // 雲端記錄勝場與對戰搶卡戰報
+    try {
+        fetch(MATHSLAND_AUTH_CONFIG.logEndpoint, {
+            method: "POST", mode: "no-cors",
+            headers: { "Content-Type": "text/plain" },
+            body: JSON.stringify({
+                action: "arena_battle",
+                winnerEmail: session.email,
+                winnerName: localStorage.getItem("kenneth_mathsland_player") || session.name,
+                loserName: battle.gym.name,
+                stolenHero: h.name
+            })
+        }).catch(() => {});
+    } catch {}
+
+    alert(`🎉 成功奪取【${h.name}】分身卡！${res.isNew ? "（全新入隊！）" : `（突破升至 ★${res.stars}！）`}\n對手該角色已進入 12 小時冷卻！`);
+    switchPane("deck", document.querySelectorAll("#main-tabs .tab-btn")[1]);
+}
+
+(function init() {
+    updateTopBar();
+    renderDeck();
+    loadCloudGyms();
+})();
+</script>
+<script src="../shared/mathsland-nav.js" data-pos="top-right" data-home="../index.html"></script>
+</body>
+</html>
