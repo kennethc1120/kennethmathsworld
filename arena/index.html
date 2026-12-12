@@ -523,7 +523,10 @@
         <div class="panel">
             <div class="sec-head">
                 <h2>🏟️ 選擇挑戰對手（贏了可複製對手 1 張數學家分身！）</h2>
-                <button type="button" class="btn btn-sky" onclick="loadCloudGyms()">↻ 刷新全班道館</button>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <button type="button" class="btn btn-gold" onclick="openHotSeatModal()">👥 雙人同機 PK（課堂對決）</button>
+                    <button type="button" class="btn btn-sky" onclick="loadCloudGyms()">↻ 刷新全班道館</button>
+                </div>
             </div>
             <div id="gym-status" style="font-size:13px;color:var(--muted);margin-bottom:10px;"></div>
             <div id="gym-grid" class="gym-grid"></div>
@@ -578,6 +581,28 @@
         <div id="quiz-fb" style="display:none;margin-top:12px;padding:10px 12px;border-radius:10px;background:rgba(11,16,38,0.85);font-size:13.5px;line-height:1.5;"></div>
         <div style="text-align:right;margin-top:12px;">
             <button type="button" id="quiz-continue-btn" class="btn btn-gold" style="display:none;" onclick="closeQuizAndResolve()">繼續對戰 ▶</button>
+        </div>
+    </div>
+</div>
+
+<!-- 雙人同機 PK 設定彈窗 -->
+<div id="hotseat-modal" class="modal-bg">
+    <div class="modal-card">
+        <h2 style="margin:0 0 8px;color:var(--gold);">👥 雙人同機 PK（課堂大螢幕 / 小息 1v1）</h2>
+        <p style="margin:0 0 14px;color:var(--muted);font-size:13.5px;">兩位同學輪流答 DSE 數學題出招，支援屬性相剋、切換隊友與 3 氣街霸超必殺技！</p>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;">
+            <div>
+                <label style="font-size:12.5px;color:var(--mint);font-weight:800;">🔵 1P 選手姓名</label>
+                <input id="hs-p1-name" value="1P 挑戰者" maxlength="14" style="width:100%;margin-top:4px;padding:8px 10px;border-radius:10px;border:1px solid rgba(78,204,163,0.5);background:#0b1026;color:#fff;font-size:14px;">
+            </div>
+            <div>
+                <label style="font-size:12.5px;color:var(--pink);font-weight:800;">🔴 2P 選手姓名</label>
+                <input id="hs-p2-name" value="2P 挑戰者" maxlength="14" style="width:100%;margin-top:4px;padding:8px 10px;border-radius:10px;border:1px solid rgba(255,107,157,0.5);background:#0b1026;color:#fff;font-size:14px;">
+            </div>
+        </div>
+        <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;">
+            <button type="button" class="btn" onclick="document.getElementById('hotseat-modal').classList.remove('show')">取消</button>
+            <button type="button" class="btn btn-gold" onclick="startHotSeatBattle()">⚔️ 隨機公平分配 3v3 開戰！</button>
         </div>
     </div>
 </div>
@@ -1075,6 +1100,8 @@ function renderGyms() {
     grid.innerHTML = "";
     const allGyms = [...ARENA_BOT_GYMS, ...cloudGyms];
     allGyms.forEach(g => {
+        const gymKey = g.id || g.email || g.name;
+        const lootedToday = save.dailyGymLoots && save.dailyGymLoots[gymKey] === todayStr();
         const card = document.createElement("div");
         card.className = "gym-card";
         const teamHtml = (g.team || []).map(m => {
@@ -1088,7 +1115,9 @@ function renderGyms() {
                 <span class="pill" style="font-size:11px;">${g.cls || "同學"}</span>
             </div>
             <div class="gym-team">${teamHtml}</div>
-            <button type="button" class="btn btn-pink" style="margin-top:auto;">⚔️ 挑戰道館（贏可奪分身卡）</button>
+            <button type="button" class="btn ${lootedToday ? "btn-sky" : "btn-pink"}" style="margin-top:auto;">
+                ${lootedToday ? "✅ 今日已搶卡（仍可切磋練功）" : "⚔️ 挑戰道館（贏可奪分身卡）"}
+            </button>
         `;
         card.querySelector("button").onclick = () => startBattle(g);
         grid.appendChild(card);
@@ -1122,6 +1151,52 @@ function showSfAnnounce(text, ms) {
     setTimeout(() => el.classList.remove("show"), ms || 750);
 }
 
+function openHotSeatModal() {
+    document.getElementById("hotseat-modal").classList.add("show");
+}
+
+function startHotSeatBattle() {
+    const p1Name = (document.getElementById("hs-p1-name").value || "").trim() || "1P 挑戰者";
+    const p2Name = (document.getElementById("hs-p2-name").value || "").trim() || "2P 挑戰者";
+    document.getElementById("hotseat-modal").classList.remove("show");
+
+    const pool = ARENA_HEROES.filter(h => h.rarity !== "UR").slice().sort(() => Math.random() - 0.5);
+    const p1Ids = pool.slice(0, 3).map(h => h.id);
+    const p2Ids = pool.slice(3, 6).map(h => h.id);
+
+    ArenaSFX.unlock();
+    ArenaSFX.fightGong();
+    battle = {
+        gym: { id: "hotseat", name: p2Name, team: p2Ids.map(id => ({ id, stars: 2 })) },
+        isHotSeat: true,
+        turn: "p1",
+        p1Name,
+        p2Name,
+        pTeam: p1Ids.map(id => makeUnit(id, 2)),
+        eTeam: p2Ids.map(id => makeUnit(id, 2)),
+        pIdx: 0,
+        eIdx: 0,
+        over: false,
+        wrongLog: []
+    };
+    document.getElementById("battle-review-panel").style.display = "none";
+    document.getElementById("tab-battle").style.display = "inline-block";
+    switchPane("battle", document.getElementById("tab-battle"));
+    setLog(`👥 雙人同機 PK 開始！🔵 <strong>${p1Name}</strong> VS 🔴 <strong>${p2Name}</strong> — 先由 <strong>${p1Name}</strong> 出招！`);
+    renderBattle();
+
+    showSfAnnounce("ROUND 1", 700);
+    ArenaSFX.announceVoice("Round One");
+    setTimeout(() => {
+        showSfAnnounce("FIGHT!", 750);
+        ArenaSFX.fightGong();
+        ArenaSFX.announceVoice("Fight!");
+        document.getElementById("sf-stage").classList.add("shake");
+        setTimeout(() => document.getElementById("sf-stage").classList.remove("shake"), 350);
+        ArenaSFX.startBgm();
+    }, 820);
+}
+
 function startBattle(gym) {
     if (save.team.length < 3) { alert("請先在「我的卡庫」選滿 3 位數學家！"); return; }
     // 必須在按鈕點擊當下同步解鎖瀏覽器 AudioContext
@@ -1129,6 +1204,10 @@ function startBattle(gym) {
     ArenaSFX.fightGong();
     battle = {
         gym,
+        isHotSeat: false,
+        turn: "p1",
+        p1Name: localStorage.getItem("kenneth_mathsland_player") || session.name,
+        p2Name: gym.name,
         pTeam: save.team.map(id => makeUnit(id, (save.cards[id] && save.cards[id].stars) || 1)),
         eTeam: gym.team.map(m => makeUnit(m.id, m.stars || 1)),
         pIdx: 0,
@@ -1238,22 +1317,27 @@ function renderBattle() {
     renderSfHud("sf-hud-player", "sf-ki-player", "sf-sprite-player", p, battle.pTeam, false);
     renderSfHud("sf-hud-enemy", "sf-ki-enemy", "sf-sprite-enemy", e, battle.eTeam, true);
 
-    const mult = elMultiplier(p.el, e.el);
+    const isP2Turn = battle.isHotSeat && battle.turn === "p2";
+    const actor = isP2Turn ? e : p;
+    const defender = isP2Turn ? p : e;
+    const actorLabel = isP2Turn ? `🔴 【${battle.p2Name}】` : (battle.isHotSeat ? `🔵 【${battle.p1Name}】` : "");
+
+    const mult = elMultiplier(actor.el, defender.el);
     const multHint = mult > 1 ? "🔥效果絕佳 1.5×" : (mult < 1 ? "🛡️屬性不利 0.75×" : "均衡 1.0×");
 
     const cmd = document.getElementById("cmd-grid");
     cmd.innerHTML = `
         <button class="btn btn-sky" ${battle.over ? "disabled" : ""} onclick="openMoveQuiz('normal')">
-            🗡️ 普通攻擊（答 Sec A，+1氣 · ${multHint}）
+            ${actorLabel}🗡️ 普通攻擊（答 Sec A，+1氣 · ${multHint}）
         </button>
         <button class="btn btn-mint" ${battle.over ? "disabled" : ""} onclick="openMoveQuiz('skill')">
-            ✨ ${ARENA_ELEMENTS[p.el].name}特技（答對應課題，1.3×傷 +1氣）
+            ${actorLabel}✨ ${ARENA_ELEMENTS[actor.el].name}特技（答對應課題，1.3×傷 +1氣）
         </button>
-        <button class="btn btn-gold" ${battle.over || p.ki < 3 ? "disabled" : ""} onclick="openMoveQuiz('ult')">
-            🔥 超必殺：${p.ultName}（需 3 氣 · 答 Sec B）
+        <button class="btn btn-gold" ${battle.over || actor.ki < 3 ? "disabled" : ""} onclick="openMoveQuiz('ult')">
+            ${actorLabel}🔥 超必殺：${actor.ultName}（需 3 氣 · 答 Sec B）
         </button>
         <button class="btn" ${battle.over ? "disabled" : ""} onclick="toggleSwitchRow()">
-            🔄 切換隊友（不耗題，應對屬性相剋）
+            ${actorLabel}🔄 切換隊友（不耗題，應對屬性相剋）
         </button>
     `;
 }
@@ -1262,15 +1346,18 @@ function toggleSwitchRow() {
     const row = document.getElementById("switch-row");
     if (row.style.display === "flex") { row.style.display = "none"; return; }
     row.innerHTML = "";
-    battle.pTeam.forEach((u, i) => {
-        if (i === battle.pIdx || u.hp <= 0) return;
+    const isP2Turn = battle.isHotSeat && battle.turn === "p2";
+    const teamArr = isP2Turn ? battle.eTeam : battle.pTeam;
+    const curIdx = isP2Turn ? battle.eIdx : battle.pIdx;
+    teamArr.forEach((u, i) => {
+        if (i === curIdx || u.hp <= 0) return;
         const b = document.createElement("button");
         b.className = "btn btn-mint";
         b.textContent = `派上 ${u.avatar} ${u.name} (${ARENA_ELEMENTS[u.el].icon} HP ${u.hp}/${u.maxHp})`;
         b.onclick = () => {
-            battle.pIdx = i;
+            if (isP2Turn) battle.eIdx = i; else battle.pIdx = i;
             row.style.display = "none";
-            setLog(`🔄 你派出了 <strong>${u.name}</strong> 迎戰！`);
+            setLog(`🔄 ${isP2Turn ? battle.p2Name : battle.p1Name} 派出了 <strong>${u.name}</strong> 迎戰！`);
             renderBattle();
         };
         row.appendChild(b);
@@ -1279,8 +1366,9 @@ function toggleSwitchRow() {
 }
 
 function pickQuestion(moveType) {
-    const p = battle.pTeam[battle.pIdx];
-    const topics = ARENA_ELEMENTS[p.el].mcTopics;
+    const isP2Turn = battle.isHotSeat && battle.turn === "p2";
+    const actor = isP2Turn ? battle.eTeam[battle.eIdx] : battle.pTeam[battle.pIdx];
+    const topics = ARENA_ELEMENTS[actor.el].mcTopics;
     let pool = [];
     if (moveType === "ult") pool = DSE_MC_BANK.filter(q => q.section === "B");
     else if (moveType === "skill") pool = DSE_MC_BANK.filter(q => topics.includes(q.topic));
@@ -1377,8 +1465,10 @@ function applyDamage(target, dmg, pierce) {
 
 function closeQuizAndResolve() {
     document.getElementById("quiz-modal").classList.remove("show");
-    const p = battle.pTeam[battle.pIdx];
-    const e = battle.eTeam[battle.eIdx];
+    const isP2Turn = battle.isHotSeat && battle.turn === "p2";
+    const p = isP2Turn ? battle.eTeam[battle.eIdx] : battle.pTeam[battle.pIdx];
+    const e = isP2Turn ? battle.pTeam[battle.pIdx] : battle.eTeam[battle.eIdx];
+    const attackerSide = isP2Turn ? "enemy" : "player";
     const logs = [];
 
     if (quizState.isCorrect) {
@@ -1433,7 +1523,7 @@ function closeQuizAndResolve() {
         }
 
         const dealt = applyDamage(e, dmg, pierce);
-        triggerSfEffect("player", `-${dealt}${quizState.isCrit ? " ⚡CRIT!" : ""}`, pendingMove === "ult" ? p.ultName : "", ARENA_ELEMENTS[p.el].color);
+        triggerSfEffect(attackerSide, `-${dealt}${quizState.isCrit ? " ⚡CRIT!" : ""}`, pendingMove === "ult" ? p.ultName : "", ARENA_ELEMENTS[p.el].color);
         logs.push(`造成 <strong>${dealt}</strong> 點傷害${elMultiplier(p.el, e.el) > 1 ? "（🔥效果絕佳！）" : ""}！`);
     } else {
         ArenaSFX.miss();
@@ -1447,7 +1537,36 @@ function closeQuizAndResolve() {
         logs.push(`❌ 答題失誤，<strong>${p.name}</strong> 錯失攻擊機會！`);
     }
 
-    // 檢查敵方倒下
+    // 雙人同機 PK 結算與換手
+    if (battle.isHotSeat) {
+        const defTeam = isP2Turn ? battle.pTeam : battle.eTeam;
+        if (e.hp <= 0) {
+            logs.push(`💥 <strong>${e.name}</strong> 倒下了！`);
+            const nextDef = defTeam.findIndex(u => u.hp > 0);
+            if (nextDef === -1) {
+                battle.over = true;
+                ArenaSFX.stopBgm();
+                const winner = isP2Turn ? battle.p2Name : battle.p1Name;
+                showSfAnnounce("K.O.!", 1200);
+                ArenaSFX.announceVoice("K O! " + winner + " wins!");
+                ArenaSFX.ko(true);
+                logs.push(`🏆 恭喜 <strong>${winner}</strong> 贏得雙人同機 PK 冠軍！`);
+                setLog(logs.join(" "));
+                renderBattle();
+                renderBattleReview();
+                return;
+            }
+            if (isP2Turn) battle.pIdx = nextDef; else battle.eIdx = nextDef;
+            logs.push(`自動派出 <strong>${defTeam[nextDef].name}</strong> 接棒！`);
+        }
+        battle.turn = isP2Turn ? "p1" : "p2";
+        logs.push(`👉 輪到 <strong>${battle.turn === "p1" ? battle.p1Name : battle.p2Name}</strong> 出招！`);
+        setLog(logs.join(" "));
+        renderBattle();
+        return;
+    }
+
+    // 單人挑戰道館：檢查敵方倒下
     if (e.hp <= 0) {
         logs.push(`💥 對手的 <strong>${e.name}</strong> 倒下了！`);
         const nextE = battle.eTeam.findIndex(u => u.hp > 0);
@@ -1458,13 +1577,22 @@ function closeQuizAndResolve() {
             ArenaSFX.announceVoice("K O! You win!");
             ArenaSFX.ko(true);
             save.wins++;
-            save.tickets++;
+            const gymKey = battle.gym.id || battle.gym.email || battle.gym.name;
+            if (!save.dailyGymLoots) save.dailyGymLoots = {};
+            const alreadyLooted = save.dailyGymLoots[gymKey] === todayStr();
+            if (!alreadyLooted) {
+                save.dailyGymLoots[gymKey] = todayStr();
+                save.tickets++;
+            }
             persistSave();
             updateTopBar();
+            if (alreadyLooted) {
+                logs.push(`🏆 切磋勝利！（今日已向此道館搶過卡，明天可再搶，或挑戰其他同學道館！）`);
+            }
             setLog(logs.join(" "));
             renderBattle();
             renderBattleReview();
-            openLootModal();
+            if (!alreadyLooted) openLootModal();
             return;
         }
         battle.eIdx = nextE;

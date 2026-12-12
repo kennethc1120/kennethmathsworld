@@ -194,6 +194,8 @@
         <button class="tab-btn active" onclick="switchTab('prelesson', this)">✨ S.5 Locus 預習分析</button>
         <button class="tab-btn" onclick="switchTab('topics', this)">🎯 13 課題強弱分析</button>
         <button class="tab-btn" onclick="switchTab('scores', this)">🏆 班別與學生成績查詢</button>
+        <button class="tab-btn" onclick="switchTab('arena', this)">⚔️ 大亂鬥戰報</button>
+        <button class="tab-btn" onclick="switchTab('activity', this)">⏱️ 遊玩項目與停留時間</button>
         <button class="tab-btn" onclick="switchTab('logins', this)">👥 登入紀錄 (LoginLogs)</button>
     </div>
 
@@ -299,6 +301,77 @@
                         <tr><th>時間</th><th>課題</th><th>姓名</th><th>班別</th><th>分數</th><th>正確率</th><th>段位</th><th>模式</th></tr>
                     </thead>
                     <tbody id="scores-table-body"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- 分頁 3：大亂鬥戰報 -->
+    <section id="pane-arena" class="tab-pane">
+        <div class="kpi-grid" style="margin-bottom:14px;">
+            <div class="kpi" style="border-color:rgba(255,209,102,0.55);">
+                <div class="kpi-label">🌈 抽中 0.3% UR「Kenneth Chan」幸運兒</div>
+                <div class="kpi-val gold" id="arena-ur-count">0 人</div>
+                <div class="kpi-sub" id="arena-ur-list">暫未有人抽中</div>
+            </div>
+            <div class="kpi" style="border-color:rgba(255,107,157,0.55);">
+                <div class="kpi-label">👑 成功挑戰終極魔王殿勇士</div>
+                <div class="kpi-val pink" id="arena-boss-count">0 人</div>
+                <div class="kpi-sub" id="arena-boss-list">暫未有人通關</div>
+            </div>
+            <div class="kpi">
+                <div class="kpi-label">🏟️ 已登記道館選手數</div>
+                <div class="kpi-val sky" id="arena-player-count">0</div>
+                <div class="kpi-sub" id="arena-battle-count">總對戰場次：0</div>
+            </div>
+        </div>
+        <div class="panel">
+            <div class="panel-head">
+                <h2>🏆 全校大亂鬥勝率與卡庫總覽 (ArenaGyms)</h2>
+                <button class="btn btn-mint" onclick="exportArenaCsv()">📥 匯出 CSV</button>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr><th>姓名</th><th>班別</th><th>電郵</th><th>勝 / 敗</th><th>勝率</th><th>收集角色</th><th>UR Kenneth Chan</th><th>最後同步</th></tr>
+                    </thead>
+                    <tbody id="arena-gyms-body"></tbody>
+                </table>
+            </div>
+        </div>
+        <div class="panel">
+            <div class="panel-head"><h2>⚔️ 最新奪卡戰報 (ArenaBattles)</h2></div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr><th>時間</th><th>勝者</th><th>電郵</th><th>擊敗道館</th><th>奪取分身卡</th></tr>
+                    </thead>
+                    <tbody id="arena-battles-body"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- 分頁 4：遊玩項目與停留時間 -->
+    <section id="pane-activity" class="tab-pane">
+        <div class="panel">
+            <div class="panel-head"><h2>📊 各園區造訪人次與總停留時間</h2></div>
+            <div id="activity-bars" class="bar-list"></div>
+        </div>
+        <div class="panel">
+            <div class="panel-head">
+                <h2>⏱️ 登入者遊玩紀錄與停留時間明細 (ActivityLogs)</h2>
+                <div class="filter-row">
+                    <input id="filter-act-q" class="field" placeholder="搜尋姓名、電郵或園區..." style="width:200px;" oninput="renderActivityTable()">
+                    <button class="btn btn-mint" onclick="exportActivityCsv()">📥 匯出 CSV</button>
+                </div>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr><th>記錄時間</th><th>身分</th><th>姓名 / 暱稱</th><th>電郵 / 帳號</th><th>遊玩項目 / 頁面</th><th>停留時間</th></tr>
+                    </thead>
+                    <tbody id="activity-table-body"></tbody>
                 </table>
             </div>
         </div>
@@ -632,6 +705,128 @@ function exportLoginsCsv() {
     downloadCsv("mathsland_login_logs.csv", ["登入時間", "身分", "姓名/暱稱", "電郵/帳號", "裝置資訊"], rows);
 }
 
+function fmtDuration(sec) {
+    const s = Math.max(0, Math.round(Number(sec) || 0));
+    if (s < 60) return s + " 秒";
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return m + " 分 " + r + " 秒";
+}
+
+function renderArenaTab() {
+    const gyms = adminData.arenaGyms || [];
+    const battles = adminData.arenaBattles || [];
+    const urOwners = [];
+    const parsedGyms = gyms.map(g => {
+        let saveObj = null;
+        try { saveObj = g.saveJson ? JSON.parse(g.saveJson) : null; } catch {}
+        const cards = (saveObj && saveObj.cards) ? saveObj.cards : {};
+        const cardCount = Object.keys(cards).length;
+        const hasUR = Boolean(cards.kenneth_chan) || (Array.isArray(g.team) && g.team.some(m => m.id === "kenneth_chan"));
+        if (hasUR) urOwners.push(g.name + (g.cls ? `(${g.cls})` : ""));
+        const wins = Number(g.wins) || 0;
+        const losses = Number(g.losses) || 0;
+        const total = wins + losses;
+        const winRate = total > 0 ? Math.round((wins / total) * 100) : 0;
+        return { ...g, wins, losses, winRate, cardCount, hasUR };
+    }).sort((a, b) => b.winRate - a.winRate || b.wins - a.wins);
+
+    const bossSlayers = Array.from(new Set(
+        battles.filter(b => String(b.loserName || "").includes("Kenneth Chan")).map(b => b.winnerName)
+    ));
+
+    document.getElementById("arena-ur-count").textContent = urOwners.length + " 人";
+    document.getElementById("arena-ur-list").textContent = urOwners.length ? urOwners.join("、") : "暫未有人抽中 0.3% UR";
+    document.getElementById("arena-boss-count").textContent = bossSlayers.length + " 人";
+    document.getElementById("arena-boss-list").textContent = bossSlayers.length ? bossSlayers.join("、") : "暫未有人擊敗終極魔王殿";
+    document.getElementById("arena-player-count").textContent = parsedGyms.length;
+    document.getElementById("arena-battle-count").textContent = "總對戰奪卡紀錄：" + battles.length + " 場";
+
+    const gBody = document.getElementById("arena-gyms-body");
+    gBody.innerHTML = parsedGyms.length ? parsedGyms.map(g => `
+        <tr>
+            <td style="font-weight:700;">${g.name}</td>
+            <td>${g.cls || "-"}</td>
+            <td>${g.email}</td>
+            <td>${g.wins}勝 / ${g.losses}敗</td>
+            <td style="color:${g.winRate >= 60 ? '#4ecca3' : '#ffd166'};font-weight:800;">${g.winRate}%</td>
+            <td>${g.cardCount || "-"} / 16</td>
+            <td>${g.hasUR ? '<span class="pill" style="background:linear-gradient(90deg,#ffd166,#ff6b9d);color:#0b1026;">🌈 已擁有 UR</span>' : "-"}</td>
+            <td>${fmtTime(g.updatedAt)}</td>
+        </tr>
+    `).join("") : '<tr><td colspan="8" style="text-align:center;color:var(--muted);">暫無道館選手資料</td></tr>';
+
+    const bBody = document.getElementById("arena-battles-body");
+    bBody.innerHTML = battles.length ? battles.slice(0, 200).map(b => `
+        <tr>
+            <td>${fmtTime(b.time)}</td>
+            <td style="font-weight:700;color:var(--mint);">${b.winnerName}</td>
+            <td>${b.winnerEmail}</td>
+            <td>${b.loserName}</td>
+            <td style="color:var(--gold);font-weight:800;">🎁 ${b.stolenHero}</td>
+        </tr>
+    `).join("") : '<tr><td colspan="5" style="text-align:center;color:var(--muted);">暫無對戰戰報</td></tr>';
+}
+
+function getFilteredActivities() {
+    const q = (document.getElementById("filter-act-q").value || "").trim().toLowerCase();
+    return (adminData.activities || []).filter(a => {
+        if (!q) return true;
+        return `${a.name} ${a.email} ${a.page}`.toLowerCase().includes(q);
+    });
+}
+
+function renderActivityTab() {
+    const acts = adminData.activities || [];
+    const byPage = {};
+    acts.forEach(a => {
+        const k = a.page || "未知頁面";
+        if (!byPage[k]) byPage[k] = { page: k, visits: 0, totalSec: 0 };
+        byPage[k].visits++;
+        byPage[k].totalSec += Number(a.durationSec) || 0;
+    });
+    const list = Object.values(byPage).sort((a, b) => b.totalSec - a.totalSec);
+    const maxSec = list.length ? Math.max(1, list[0].totalSec) : 1;
+    const bars = document.getElementById("activity-bars");
+    bars.innerHTML = list.length ? list.map(item => `
+        <div class="bar-item">
+            <div style="font-weight:700;">${item.page}</div>
+            <div class="bar-track"><div class="bar-fill" style="width:${Math.round((item.totalSec / maxSec) * 100)}%;background:#56ccf2;"></div></div>
+            <div style="text-align:right;font-weight:800;color:var(--sky);">${fmtDuration(item.totalSec)} (${item.visits}次)</div>
+        </div>
+    `).join("") : '<div style="color:var(--muted);text-align:center;padding:14px;">暫未有停留時間紀錄（更新 Apps Script 後即自動收集）</div>';
+
+    renderActivityTable();
+}
+
+function renderActivityTable() {
+    const rows = getFilteredActivities();
+    const tbody = document.getElementById("activity-table-body");
+    tbody.innerHTML = rows.length ? rows.slice(0, 300).map(a => {
+        const isTcss = a.type === "tcss";
+        return `
+            <tr>
+                <td>${fmtTime(a.time)}</td>
+                <td><span class="pill ${isTcss ? "pill-tcss" : "pill-vis"}">${isTcss ? "🎓 師生" : "🎟️ 訪客"}</span></td>
+                <td style="font-weight:700;">${a.name || "-"}</td>
+                <td>${a.email || "-"}</td>
+                <td style="color:var(--gold);font-weight:700;">${a.page || "-"}</td>
+                <td style="color:var(--mint);font-weight:800;">${fmtDuration(a.durationSec)}</td>
+            </tr>
+        `;
+    }).join("") : '<tr><td colspan="6" style="text-align:center;color:var(--muted);">沒有符合條件的活動紀錄</td></tr>';
+}
+
+function exportArenaCsv() {
+    const rows = (adminData.arenaGyms || []).map(g => [g.name, g.cls, g.email, g.wins, g.losses, fmtTime(g.updatedAt)]);
+    downloadCsv("mathsland_arena_gyms.csv", ["姓名", "班別", "電郵", "勝場", "敗場", "最後同步"], rows);
+}
+
+function exportActivityCsv() {
+    const rows = getFilteredActivities().map(a => [fmtTime(a.time), a.type, a.name, a.email, a.page, a.durationSec]);
+    downloadCsv("mathsland_activity_logs.csv", ["時間", "身分", "姓名", "電郵", "遊玩項目", "停留秒數"], rows);
+}
+
 async function loadAdminData() {
     const endpoint = MATHSLAND_AUTH_CONFIG.logEndpoint;
     setStatus("📡 正在從 Google Sheet 讀取最新後台數據...", false);
@@ -646,6 +841,8 @@ async function loadAdminData() {
         renderPrelessonAnalysis();
         renderTopicsAnalysis();
         renderScoresTable();
+        renderArenaTab();
+        renderActivityTab();
         renderLoginsTable();
         setStatus("✅ 數據已更新（最後更新：" + new Date().toLocaleTimeString("zh-HK", { hour12: false }) + "）", false);
     } catch (err) {

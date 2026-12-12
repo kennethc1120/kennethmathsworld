@@ -221,6 +221,69 @@
         }
     }
 
+    function detectPageLabel() {
+        const p = (global.location && global.location.pathname || "").toLowerCase();
+        if (p.includes("/mc/")) return "🎯 DSE MC 競技場";
+        if (p.includes("/arena/")) return "⚔️ 數學家大亂鬥";
+        if (p.includes("/notes/")) return "📖 S6 五色魔法筆記館";
+        if (p.includes("/m2/")) return "🌌 M2 歷屆公開試武器庫";
+        if (p.includes("/admin")) return "🛠️ 教師後台";
+        if (p.includes("robotgame")) return "🤖 Math SRW 陽電子炮";
+        if (p.includes("trig")) return "🎵 Trig-Beat 三角節奏";
+        if (p.includes("ffantasy")) return "🐉 First Fantasy RPG";
+        if (p.includes("/login")) return "🎟️ 入園驗票處";
+        return "🏰 樂園大廳";
+    }
+
+    // 自動追蹤每個登入者遊玩了什麼及停留時間（秒）
+    (function initActivityTracker() {
+        const p = (global.location && global.location.pathname || "").toLowerCase();
+        if (p.includes("/login") || p.includes("/admin")) return;
+        let activeStart = Date.now();
+        let sentFinal = false;
+
+        function flushActivity(isFinal) {
+            const s = getSession();
+            if (!s) return;
+            const sec = Math.round((Date.now() - activeStart) / 1000);
+            if (sec < 3) return;
+            activeStart = Date.now();
+            if (isFinal) sentFinal = true;
+
+            const payload = JSON.stringify({
+                action: "activity_log",
+                type: s.type,
+                name: localStorage.getItem(MATHSLAND_AUTH_CONFIG.playerKey) || s.name || "",
+                email: s.email || "",
+                page: detectPageLabel(),
+                durationSec: Math.min(sec, 7200)
+            });
+            const ep = (MATHSLAND_AUTH_CONFIG.logEndpoint || "").trim();
+            if (!ep) return;
+            try {
+                if (global.navigator && typeof global.navigator.sendBeacon === "function") {
+                    const blob = new Blob([payload], { type: "text/plain;charset=utf-8" });
+                    global.navigator.sendBeacon(ep, blob);
+                } else if (typeof global.fetch === "function") {
+                    global.fetch(ep, { method: "POST", mode: "no-cors", keepalive: true, headers: { "Content-Type": "text/plain" }, body: payload }).catch(function () {});
+                }
+            } catch (e) {}
+        }
+
+        if (global.document) {
+            global.document.addEventListener("visibilitychange", function () {
+                if (global.document.visibilityState === "hidden") {
+                    flushActivity(false);
+                } else {
+                    activeStart = Date.now();
+                }
+            });
+        }
+        global.addEventListener("pagehide", function () {
+            if (!sentFinal) flushActivity(true);
+        });
+    })();
+
     global.MATHSLAND_AUTH_CONFIG = MATHSLAND_AUTH_CONFIG;
     global.MathslandAuth = {
         config: MATHSLAND_AUTH_CONFIG,
