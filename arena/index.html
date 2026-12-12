@@ -351,6 +351,22 @@
         }
         .sf-cutin.show { transform: translateY(-50%) scaleY(1); }
 
+        /* 街霸開場 ROUND 1 -> FIGHT! 大字特效 */
+        .sf-announce {
+            position: absolute; inset: 0; z-index: 25;
+            display: flex; align-items: center; justify-content: center;
+            pointer-events: none; opacity: 0;
+            font-size: clamp(42px, 8vw, 76px); font-weight: 900; font-style: italic;
+            letter-spacing: 3px;
+            background: radial-gradient(circle, rgba(255,77,109,0.28), transparent 65%);
+            color: #ffe699;
+            -webkit-text-stroke: 2px #b91c1c;
+            text-shadow: 0 6px 20px #000, 0 0 30px #ff4d6d;
+            transform: scale(1.8);
+            transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .sf-announce.show { opacity: 1; transform: scale(1); }
+
         /* 底部 SUPER COMBO 三格氣槽 */
         .sf-hud-bot {
             position: relative; z-index: 3;
@@ -484,6 +500,7 @@
                 </div>
                 <div class="sf-fx-layer" id="sf-fx-layer"></div>
                 <div class="sf-cutin" id="sf-cutin"></div>
+                <div class="sf-announce" id="sf-announce"></div>
                 <div class="sf-fighters">
                     <div class="sf-fighter player" id="sf-sprite-player"></div>
                     <div class="sf-fighter enemy" id="sf-sprite-enemy"></div>
@@ -607,7 +624,49 @@ const ArenaSFX = (function () {
         osc.start(t0);
         osc.stop(t0 + dur + 0.02);
     }
+    let bgmTimer = null;
+    let bgmStep = 0;
+    // 16-bit 街霸熱血戰鬥旋律（142 BPM 循環）
+    const BASS_SEQ = [110, 110, 130.8, 110, 146.8, 146.8, 130.8, 98, 110, 110, 164.8, 146.8, 130.8, 123.5, 98, 110];
+    const LEAD_SEQ = [440, 0, 523.3, 587.3, 659.3, 0, 587.3, 523.3, 440, 523.3, 659.3, 784, 659.3, 587.3, 523.3, 0];
+
+    function startBgm() {
+        stopBgm();
+        if (!sfxEnabled) return;
+        bgmStep = 0;
+        bgmTimer = setInterval(() => {
+            if (!sfxEnabled) { stopBgm(); return; }
+            const i = bgmStep % 16;
+            tone(BASS_SEQ[i], 0.16, "sawtooth", 0.045, 0);
+            if (LEAD_SEQ[i] > 0) tone(LEAD_SEQ[i], 0.15, "square", 0.032, 0);
+            if (i % 4 === 0) tone(90, 0.08, "triangle", 0.07, 0, 35); // Kick
+            if (i % 4 === 2) tone(240, 0.05, "sawtooth", 0.035, 0, 90); // Snare
+            bgmStep++;
+        }, 210);
+    }
+    function stopBgm() {
+        if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; }
+    }
+    function announceVoice(text) {
+        if (!sfxEnabled) return;
+        try {
+            if ("speechSynthesis" in window) {
+                window.speechSynthesis.cancel();
+                const u = new SpeechSynthesisUtterance(text);
+                u.lang = "en-US"; u.rate = 1.15; u.pitch = 0.85; u.volume = 0.9;
+                window.speechSynthesis.speak(u);
+            }
+        } catch {}
+    }
+
     return {
+        startBgm,
+        stopBgm,
+        announceVoice,
+        fightGong() {
+            tone(180, 0.28, "sawtooth", 0.18, 0, 70);
+            tone(523, 0.22, "square", 0.12, 0.05, 784);
+        },
         hit(isCrit) {
             tone(isCrit ? 220 : 150, 0.14, "sawtooth", isCrit ? 0.2 : 0.14, 0, 45);
             if (isCrit) { tone(880, 0.16, "square", 0.12, 0.04, 1320); }
@@ -636,7 +695,12 @@ function toggleSfx() {
     sfxEnabled = !sfxEnabled;
     localStorage.setItem(SFX_KEY, sfxEnabled ? "on" : "off");
     updateTopBar();
-    if (sfxEnabled) ArenaSFX.hit(false);
+    if (sfxEnabled) {
+        ArenaSFX.hit(false);
+        if (battle && !battle.over && document.getElementById("pane-battle").classList.contains("active")) ArenaSFX.startBgm();
+    } else {
+        ArenaSFX.stopBgm();
+    }
 }
 
 function todayStr() { return new Date().toISOString().slice(0, 10); }
@@ -726,6 +790,7 @@ function switchPane(id, btn) {
     document.querySelectorAll("#main-tabs .tab-btn").forEach(b => b.classList.remove("active"));
     document.getElementById("pane-" + id).classList.add("active");
     if (btn) btn.classList.add("active");
+    if (id !== "battle") ArenaSFX.stopBgm();
     if (id === "deck") renderDeck();
     if (id === "gyms") renderGyms();
 }
@@ -942,6 +1007,14 @@ function elMultiplier(attEl, defEl) {
     return 1.0;
 }
 
+function showSfAnnounce(text, ms) {
+    const el = document.getElementById("sf-announce");
+    if (!el) return;
+    el.textContent = text;
+    el.classList.add("show");
+    setTimeout(() => el.classList.remove("show"), ms || 750);
+}
+
 function startBattle(gym) {
     if (save.team.length < 3) { alert("請先在「我的卡庫」選滿 3 位數學家！"); return; }
     battle = {
@@ -956,6 +1029,18 @@ function startBattle(gym) {
     switchPane("battle", document.getElementById("tab-battle"));
     setLog(`⚔️ 挑戰「${gym.name}」開始！答對 DSE 數學題即可發動攻擊！`);
     renderBattle();
+
+    // 街霸開場：ROUND 1 -> FIGHT! + 熱血戰鬥 BGM
+    showSfAnnounce("ROUND 1", 700);
+    ArenaSFX.announceVoice("Round One");
+    setTimeout(() => {
+        showSfAnnounce("FIGHT!", 750);
+        ArenaSFX.fightGong();
+        ArenaSFX.announceVoice("Fight!");
+        document.getElementById("sf-stage").classList.add("shake");
+        setTimeout(() => document.getElementById("sf-stage").classList.remove("shake"), 350);
+        ArenaSFX.startBgm();
+    }, 820);
 }
 
 function setLog(txt) { document.getElementById("battle-log").innerHTML = txt; }
@@ -1244,6 +1329,9 @@ function closeQuizAndResolve() {
         const nextE = battle.eTeam.findIndex(u => u.hp > 0);
         if (nextE === -1) {
             battle.over = true;
+            ArenaSFX.stopBgm();
+            showSfAnnounce("K.O.!", 1100);
+            ArenaSFX.announceVoice("K O! You win!");
             ArenaSFX.ko(true);
             save.wins++;
             save.tickets++;
@@ -1291,6 +1379,9 @@ function closeQuizAndResolve() {
         const nextP = battle.pTeam.findIndex(u => u.hp > 0);
         if (nextP === -1) {
             battle.over = true;
+            ArenaSFX.stopBgm();
+            showSfAnnounce("K.O.!", 1100);
+            ArenaSFX.announceVoice("K O!");
             ArenaSFX.ko(false);
             save.losses++;
             persistSave();
