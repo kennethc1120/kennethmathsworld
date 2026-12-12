@@ -4,6 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Kenneth Mathsland 🏰 數學主題樂園</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Berkshire+Swash&display=swap" rel="stylesheet">
     <script src="./shared/mathsland-auth.js"></script>
     <script>MathslandAuth.requireAuth("./login.html");</script>
     <style>
@@ -173,73 +176,143 @@
             cursor: pointer;
         }
 
-        /* ===== 樂園城堡 Hero 橫幅 ===== */
+        /* ===== 🏰 迪士尼風格 Kenneth Mathsland 魔法城堡招牌 Hero ===== */
         .hero {
             position: relative;
-            border-radius: 26px;
-            padding: 36px 24px 32px;
+            border-radius: 28px;
+            padding: 44px 24px 30px;
             text-align: center;
             overflow: hidden;
-            background: radial-gradient(circle at 50% 0%, rgba(124, 77, 255, 0.42), rgba(22, 33, 62, 0.92) 68%);
-            border: 1.5px solid rgba(255, 209, 102, 0.4);
-            box-shadow: 0 16px 45px rgba(0, 0, 0, 0.45), inset 0 0 60px rgba(255, 209, 102, 0.08);
+            background:
+                linear-gradient(180deg, rgba(13, 12, 42, 0.42) 0%, rgba(16, 18, 52, 0.56) 55%, rgba(11, 15, 38, 0.92) 100%),
+                url("./assets/img/mathsland_castle_hero.jpg") center 35% / cover no-repeat,
+                radial-gradient(circle at 50% 0%, rgba(124, 77, 255, 0.52), rgba(22, 33, 62, 0.95) 70%);
+            border: 2.5px solid rgba(255, 209, 102, 0.72);
+            box-shadow: 0 22px 58px rgba(0, 0, 0, 0.6), 0 0 38px rgba(255, 209, 102, 0.22), inset 0 0 60px rgba(255, 209, 102, 0.14);
             margin-bottom: 24px;
+            cursor: pointer;
         }
-        .castle-bg {
-            position: absolute;
-            left: 50%;
-            bottom: -6px;
-            transform: translateX(-50%);
-            width: min(560px, 95%);
-            opacity: 0.22;
-            pointer-events: none;
+        #hero-fireworks {
+            position: absolute; inset: 0; width: 100%; height: 100%;
+            pointer-events: none; z-index: 1;
+        }
+        /* 嘉年華七彩三角彩旗 */
+        .bunting-row {
+            position: absolute; top: -2px; left: -10px; right: -10px;
+            height: 28px; z-index: 3; pointer-events: none;
+            display: flex; justify-content: space-around; align-items: flex-start;
+        }
+        .bunting-flag {
+            width: 0; height: 0;
+            border-left: 16px solid transparent;
+            border-right: 16px solid transparent;
+            border-top: 24px solid var(--fcol, #ffd166);
+            filter: drop-shadow(0 3px 6px rgba(0,0,0,0.45));
+            transform-origin: top center;
+            animation: flagSway 3.2s ease-in-out infinite alternate;
+        }
+        @keyframes flagSway {
+            0%   { transform: rotate(-5deg); }
+            100% { transform: rotate(5deg); }
+        }
+        /* 歡樂漂浮數學氣球 */
+        .park-balloon {
+            position: absolute; z-index: 2; pointer-events: none;
+            width: 46px; height: 56px; border-radius: 50% 50% 48% 48%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 20px; font-weight: 900; color: #fff;
+            text-shadow: 0 2px 6px rgba(0,0,0,0.45);
+            box-shadow: inset -6px -8px 14px rgba(0,0,0,0.22), 0 8px 18px rgba(0,0,0,0.35);
+            animation: balloonBob 4.2s ease-in-out infinite alternate;
+        }
+        .park-balloon::after {
+            content: ""; position: absolute; bottom: -26px; left: 50%;
+            width: 1.5px; height: 26px; background: rgba(255,255,255,0.45);
+        }
+        @keyframes balloonBob {
+            0%   { transform: translateY(0) rotate(-4deg); }
+            100% { transform: translateY(-16px) rotate(4deg); }
+        }
+        @media (max-width: 720px) { .park-balloon { display: none; } }
+
+        /* 迪士尼弧形魔法招牌 */
+        .disney-marquee {
+            position: relative; z-index: 3;
+            max-width: 720px; margin: 6px auto 4px;
+            filter: drop-shadow(0 6px 22px rgba(0,0,0,0.75)) drop-shadow(0 0 22px rgba(255,209,102,0.45));
+        }
+        .disney-title-text {
+            font-family: "Berkshire Swash", "Georgia", "Times New Roman", serif;
+            font-size: clamp(36px, 7.2vw, 68px);
+            font-weight: 400;
+            letter-spacing: 1.5px;
+            line-height: 1.12;
+            margin: 0;
+            background: linear-gradient(180deg, #ffffff 0%, #fff4b8 42%, #ffd166 75%, #ff9f43 100%);
+            -webkit-background-clip: text; background-clip: text; color: transparent;
+            filter: drop-shadow(0 4px 0 rgba(92, 42, 134, 0.92)) drop-shadow(0 0 22px rgba(255, 209, 102, 0.72));
+        }
+        .disney-arc-svg {
+            display: block; width: min(560px, 94%); height: 54px;
+            margin: -6px auto -24px; overflow: visible;
+        }
+        .arc-star-dot {
+            animation: sparkle 1.8s ease-in-out infinite;
+            transform-origin: center;
         }
         .hero-badge {
-            display: inline-block;
-            padding: 5px 14px;
+            position: relative; z-index: 3;
+            display: inline-flex; align-items: center; gap: 6px;
+            padding: 5px 16px;
             border-radius: 999px;
-            background: rgba(255, 209, 102, 0.16);
-            border: 1px solid rgba(255, 209, 102, 0.5);
-            color: var(--gold-bright);
-            font-size: 13px;
-            font-weight: 700;
-            letter-spacing: 1px;
-            margin-bottom: 10px;
-        }
-        .hero h1 {
-            margin: 0;
-            font-size: clamp(30px, 6vw, 52px);
+            background: linear-gradient(90deg, rgba(255,107,157,0.35), rgba(255,209,102,0.35), rgba(86,204,242,0.35));
+            border: 1.5px solid rgba(255, 230, 153, 0.75);
+            color: #fff8d6;
+            font-size: 12.5px;
             font-weight: 900;
-            letter-spacing: 1px;
-            background: linear-gradient(90deg, #fff5cc 0%, #ffd166 45%, #4ecca3 100%);
-            -webkit-background-clip: text;
-            background-clip: text;
-            color: transparent;
-            text-shadow: 0 4px 25px rgba(255, 209, 102, 0.18);
+            letter-spacing: 1.4px;
+            margin-bottom: 4px;
+            backdrop-filter: blur(6px);
         }
         .hero p {
-            margin: 10px auto 18px;
-            max-width: 640px;
-            color: #dce4ff;
+            position: relative; z-index: 3;
+            margin: 10px auto 16px;
+            max-width: 680px;
+            color: #f4f7ff;
             font-size: 15px;
             line-height: 1.65;
+            text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
+            font-weight: 600;
+        }
+        .joy-ribbon {
+            position: relative; z-index: 3;
+            display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 8px;
+            margin-bottom: 14px;
+        }
+        .joy-chip {
+            padding: 5px 12px; border-radius: 999px;
+            background: rgba(15, 20, 52, 0.78);
+            border: 1px solid rgba(255, 209, 102, 0.48);
+            color: #fff; font-size: 12.5px; font-weight: 800;
+            backdrop-filter: blur(6px);
         }
         .hero-stats {
             display: flex;
             justify-content: center;
             flex-wrap: wrap;
-            gap: 12px;
+            gap: 10px;
             position: relative;
-            z-index: 2;
+            z-index: 3;
         }
         .stat-pill {
-            background: rgba(11, 16, 38, 0.65);
-            border: 1px solid rgba(255, 255, 255, 0.16);
+            background: rgba(11, 16, 38, 0.78);
+            border: 1px solid rgba(255, 230, 153, 0.35);
             border-radius: 999px;
             padding: 6px 14px;
             font-size: 13px;
             color: var(--gold-bright);
-            font-weight: 700;
+            font-weight: 800;
+            backdrop-filter: blur(6px);
         }
 
         /* ===== 園區導覽與篩選列 ===== */
@@ -530,23 +603,65 @@
         </div>
     </header>
 
-    <!-- 奇幻城堡橫幅 -->
-    <section class="hero">
-        <!-- 夢幻數學城堡剪影 SVG -->
-        <svg class="castle-bg" viewBox="0 0 600 220" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M40 220V145H70V110L85 80L100 110V145H135V120H160V75L180 35L200 75V120H235V90H265V45L300 5L335 45V90H365V120H400V75L420 35L440 75V120H465V145H500V110L515 80L530 110V145H560V220H40Z" fill="url(#castleGrad)"/>
-            <path d="M270 220V165C270 148 283 135 300 135C317 135 330 148 330 165V220H270Z" fill="#0b1026"/>
-            <defs>
-                <linearGradient id="castleGrad" x1="300" y1="5" x2="300" y2="220" gradientUnits="userSpaceOnUse">
-                    <stop stop-color="#ffd166"/>
-                    <stop offset="1" stop-color="#7c4dff"/>
-                </linearGradient>
-            </defs>
-        </svg>
+    <!-- 🏰 迪士尼風格奇幻城堡招牌橫幅（點擊夜空放煙火！） -->
+    <section class="hero" id="park-hero" title="點擊城堡夜空施放慶祝煙火！">
+        <canvas id="hero-fireworks" aria-hidden="true"></canvas>
 
-        <div class="hero-badge">✨ WELCOME TO THE MATH THEME PARK ✨</div>
-        <h1>Kenneth Mathsland</h1>
-        <p>歡迎踏入數學奇幻樂園！在這裡，你可以闖關打怪練 RPG、跟著節奏化簡三角函數、操控陽電子炮射擊函數圖像，未來還會有各級精讀筆記與 DSE MC 分類試煉場陸續開幕！</p>
+        <!-- 嘉年華七彩三角彩旗 -->
+        <div class="bunting-row" aria-hidden="true">
+            <span class="bunting-flag" style="--fcol:#ff6b9d;animation-delay:0.0s"></span>
+            <span class="bunting-flag" style="--fcol:#ffd166;animation-delay:0.2s"></span>
+            <span class="bunting-flag" style="--fcol:#4ecca3;animation-delay:0.4s"></span>
+            <span class="bunting-flag" style="--fcol:#56ccf2;animation-delay:0.6s"></span>
+            <span class="bunting-flag" style="--fcol:#c084fc;animation-delay:0.8s"></span>
+            <span class="bunting-flag" style="--fcol:#ff9f43;animation-delay:1.0s"></span>
+            <span class="bunting-flag" style="--fcol:#ff6b9d;animation-delay:1.2s"></span>
+            <span class="bunting-flag" style="--fcol:#ffd166;animation-delay:1.4s"></span>
+            <span class="bunting-flag" style="--fcol:#4ecca3;animation-delay:1.6s"></span>
+            <span class="bunting-flag" style="--fcol:#56ccf2;animation-delay:1.8s"></span>
+            <span class="bunting-flag" style="--fcol:#c084fc;animation-delay:2.0s"></span>
+            <span class="bunting-flag" style="--fcol:#ff9f43;animation-delay:2.2s"></span>
+        </div>
+
+        <!-- 漂浮歡樂數學氣球 -->
+        <div class="park-balloon" aria-hidden="true" style="left:28px;top:72px;background:radial-gradient(circle at 30% 30%,#ff9ebb,#ff4d6d);">π</div>
+        <div class="park-balloon" aria-hidden="true" style="left:82px;top:140px;background:radial-gradient(circle at 30% 30%,#ffe699,#ff9f43);animation-delay:0.8s;">∑</div>
+        <div class="park-balloon" aria-hidden="true" style="right:28px;top:76px;background:radial-gradient(circle at 30% 30%,#7dd3fc,#3b82f6);animation-delay:0.4s;">∞</div>
+        <div class="park-balloon" aria-hidden="true" style="right:84px;top:144px;background:radial-gradient(circle at 30% 30%,#6ee7b7,#10b981);animation-delay:1.2s;">★</div>
+
+        <div class="hero-badge">🏰 THE HAPPIEST MATHS PARK · 歡迎光臨魔法數學樂園 🎆</div>
+
+        <!-- 迪士尼經典流星弧光 + 夢幻手寫體大招牌 -->
+        <div class="disney-marquee">
+            <svg class="disney-arc-svg" viewBox="0 0 560 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <defs>
+                    <linearGradient id="disneyArcGrad" x1="20" y1="54" x2="540" y2="20" gradientUnits="userSpaceOnUse">
+                        <stop offset="0%" stop-color="#ffd166" stop-opacity="0"/>
+                        <stop offset="30%" stop-color="#ffe699" stop-opacity="0.9"/>
+                        <stop offset="75%" stop-color="#ffffff" stop-opacity="1"/>
+                        <stop offset="100%" stop-color="#ff6b9d" stop-opacity="0.95"/>
+                    </linearGradient>
+                </defs>
+                <path d="M 35 56 Q 280 -14 520 34" stroke="url(#disneyArcGrad)" stroke-width="4" stroke-linecap="round" fill="none"/>
+                <path d="M 55 58 Q 280 -4 505 38" stroke="rgba(255,209,102,0.45)" stroke-width="1.5" stroke-dasharray="5 6" fill="none"/>
+                <polygon class="arc-star-dot" points="520,21 524,31 534,34 524,37 520,47 516,37 506,34 516,31" fill="#fff6cc"/>
+                <circle cx="145" cy="22" r="3" fill="#ffe699"/>
+                <circle cx="385" cy="14" r="2.5" fill="#7dd3fc"/>
+                <circle cx="452" cy="20" r="3.5" fill="#ff9ebb"/>
+            </svg>
+            <h1 class="disney-title-text">Kenneth Mathsland</h1>
+        </div>
+
+        <p>✨ 踏入充滿魔法、煙火與驚喜的香港中學數學主題樂園！闖關打怪、每日抽卡收集數學家、挑戰 1,144 題雙語 DSE MC、翻閱 S6 五色魔法筆記，讓溫習變得像去主題樂園一樣好玩！</p>
+
+        <div class="joy-ribbon">
+            <span class="joy-chip">🎢 趣味 RPG 闖關</span>
+            <span class="joy-chip">🏆 1,144 題 DSE 競技場</span>
+            <span class="joy-chip">📖 S6 五色魔法筆記</span>
+            <span class="joy-chip">🌌 M2 308 題武器庫</span>
+            <span class="joy-chip" style="border-color:#ff6b9d;color:#ffe699;">🎆 點擊城堡夜空放煙火！</span>
+        </div>
+
         <div class="hero-stats" id="hero-stats"></div>
     </section>
 
@@ -759,15 +874,15 @@ const ATTRACTIONS = [
         status: "open"
     },
 
-    // ==================== 🎯 DSE MC 分類試煉場（全 13 課題 624 題！） ====================
+    // ==================== 🎯 DSE MC 分類試煉場（全 13 課題 1,144 題！） ====================
     {
         title: "🏆 DSE MC 數學競技場（全課題大亂鬥）",
-        desc: "齊集 13 大 DSE Paper 2 課題共 624 題（含 78 題 5** 超深魔王題）！支援自選混合課題、限時排位段位、3 命生存戰與同題 PK 挑戰碼。",
+        desc: "齊集 13 大 DSE Paper 2 課題共 1,144 題（每科 88 題，含 182 題 5** 超深魔王題）！支援中英文切換、自選混合課題、限時排位段位與 3 命生存戰。",
         url: "./mc/index.html",
         category: "mc",
         grades: ["S4", "S5", "DSE"],
-        tags: ["624題庫", "混合課題", "5**魔王題"],
-        badge: { text: "🔥 624題擴充", type: "hot" },
+        tags: ["1144題庫", "混合課題", "5**魔王題"],
+        badge: { text: "🔥 1144題擴充", type: "hot" },
         icon: "🏆",
         status: "open"
     },
@@ -1207,6 +1322,72 @@ initSky();
 loadVisitor();
 renderStats();
 renderLands();
+
+// 🎆 城堡夜空互動慶祝煙火（自動綻放 + 點擊任意處加碼放煙火！）
+(function initHeroFireworks() {
+    const hero = document.getElementById("park-hero");
+    const canvas = document.getElementById("hero-fireworks");
+    if (!hero || !canvas) return;
+    const ctx = canvas.getContext("2d");
+    const sparks = [];
+    const colors = ["#ffd166", "#ff6b9d", "#4ecca3", "#56ccf2", "#c084fc", "#fff6cc", "#ff9f43"];
+
+    function resize() {
+        canvas.width = hero.clientWidth || 900;
+        canvas.height = hero.clientHeight || 340;
+    }
+    resize();
+    window.addEventListener("resize", resize);
+
+    function burst(x, y, count) {
+        const baseCol = colors[Math.floor(Math.random() * colors.length)];
+        const altCol = colors[Math.floor(Math.random() * colors.length)];
+        for (let i = 0; i < (count || 32); i++) {
+            const ang = Math.random() * Math.PI * 2;
+            const spd = 1.2 + Math.random() * 4.2;
+            sparks.push({
+                x, y,
+                vx: Math.cos(ang) * spd,
+                vy: Math.sin(ang) * spd,
+                r: 1.5 + Math.random() * 2.4,
+                life: 1,
+                c: Math.random() > 0.35 ? baseCol : altCol
+            });
+        }
+    }
+
+    hero.addEventListener("click", (e) => {
+        const rect = hero.getBoundingClientRect();
+        burst(e.clientX - rect.left, e.clientY - rect.top, 42);
+    });
+
+    // 開場雙連發歡迎煙火 + 每 2.8 秒柔和慶典煙火
+    setTimeout(() => burst(canvas.width * 0.22, canvas.height * 0.28, 34), 350);
+    setTimeout(() => burst(canvas.width * 0.78, canvas.height * 0.26, 34), 750);
+    setInterval(() => {
+        if (document.hidden) return;
+        burst(canvas.width * (0.14 + Math.random() * 0.72), canvas.height * (0.16 + Math.random() * 0.36), 28);
+    }, 2800);
+
+    function loop() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        for (let i = sparks.length - 1; i >= 0; i--) {
+            const s = sparks[i];
+            s.x += s.vx; s.y += s.vy;
+            s.vx *= 0.97; s.vy = s.vy * 0.97 + 0.045;
+            s.life -= 0.018;
+            if (s.life <= 0) { sparks.splice(i, 1); continue; }
+            ctx.save();
+            ctx.globalAlpha = s.life;
+            ctx.fillStyle = s.c;
+            ctx.shadowColor = s.c; ctx.shadowBlur = 10;
+            ctx.beginPath(); ctx.arc(s.x, s.y, s.r * s.life, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+        }
+        requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+})();
 const lockedParam = new URLSearchParams(window.location.search).get("locked");
 if (lockedParam === "notes") {
     showToast("🔒 魔法筆記館僅限 @tcss.edu.hk 師生登入瀏覽！");
