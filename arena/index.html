@@ -299,7 +299,45 @@
             100% { opacity: 0; transform: translate(-50%, -52px) scale(0.95); }
         }
 
-        /* 街霸超必殺技 Cut-in 橫幅 */
+        /* 街霸超必殺技 Cut-in 橫幅 & 屬性光波特效 */
+        .sf-fx-layer {
+            position: absolute; inset: 0; z-index: 15; pointer-events: none; overflow: hidden;
+        }
+        .sf-beam {
+            position: absolute; top: 52%; left: 16%; right: 16%; height: 24px;
+            border-radius: 999px;
+            background: linear-gradient(90deg, transparent, var(--fx-col, #ffd166), #fff, var(--fx-col, #ffd166), transparent);
+            box-shadow: 0 0 28px var(--fx-col, #ffd166), 0 0 56px var(--fx-col, #ffd166);
+            transform: translateY(-50%) scaleX(0);
+            animation: beamFire 0.65s ease-out forwards;
+        }
+        @keyframes beamFire {
+            0%   { opacity: 0.9; transform: translateY(-50%) scaleX(0.1) scaleY(0.5); }
+            45%  { opacity: 1;   transform: translateY(-50%) scaleX(1.1) scaleY(1.6); }
+            100% { opacity: 0;   transform: translateY(-50%) scaleX(1.3) scaleY(0.2); }
+        }
+        .sf-ring {
+            position: absolute; top: 54%; left: 74%; width: 40px; height: 40px;
+            border-radius: 50%;
+            border: 5px solid var(--fx-col, #ffd166);
+            box-shadow: 0 0 24px var(--fx-col, #ffd166);
+            transform: translate(-50%, -50%) scale(0.3);
+            animation: ringExpand 0.7s ease-out forwards;
+        }
+        @keyframes ringExpand {
+            0%   { opacity: 1; transform: translate(-50%, -50%) scale(0.3); }
+            100% { opacity: 0; transform: translate(-50%, -50%) scale(4.5); }
+        }
+        .sf-flash {
+            position: absolute; inset: 0;
+            background: radial-gradient(circle, var(--fx-col, #ffd166) 0%, transparent 72%);
+            opacity: 0;
+            animation: stageFlash 0.55s ease-out forwards;
+        }
+        @keyframes stageFlash {
+            0%   { opacity: 0.65; }
+            100% { opacity: 0; }
+        }
         .sf-cutin {
             position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%) scaleY(0);
             z-index: 20;
@@ -369,6 +407,7 @@
         <div class="res-pills">
             <span class="pill pill-gold" id="pill-tickets">🎫 召喚券：0</span>
             <span class="pill pill-mint" id="pill-record">🏆 戰績：0勝 0敗</span>
+            <button type="button" class="pill pill-sky" id="sfx-btn" onclick="toggleSfx()">🔊 音效：開</button>
             <button type="button" class="pill pill-sky" id="lang-btn" onclick="toggleLang()">🌐 題庫：繁體中文</button>
         </div>
     </header>
@@ -443,6 +482,7 @@
                     <div class="sf-ko-badge">KO</div>
                     <div class="sf-bar-side enemy" id="sf-hud-enemy"></div>
                 </div>
+                <div class="sf-fx-layer" id="sf-fx-layer"></div>
                 <div class="sf-cutin" id="sf-cutin"></div>
                 <div class="sf-fighters">
                     <div class="sf-fighter player" id="sf-sprite-player"></div>
@@ -536,7 +576,68 @@
 const session = MathslandAuth.getSession() || { email: "guest@visitor", name: "VIP 訪客", type: "visitor" };
 const SAVE_KEY = "mathsland_arena_save_" + (session.email || "guest").toLowerCase();
 const LANG_KEY = "mathsland_dse_mc_lang_v1";
+const SFX_KEY  = "mathsland_arena_sfx_v1";
 let currentLang = localStorage.getItem(LANG_KEY) || "zh";
+let sfxEnabled = localStorage.getItem(SFX_KEY) !== "off";
+
+// ==================== Web Audio 街機音效合成器 ====================
+const ArenaSFX = (function () {
+    let ctx = null;
+    function getCtx() {
+        if (!sfxEnabled) return null;
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        if (!ctx) ctx = new AC();
+        if (ctx.state === "suspended") ctx.resume().catch(() => {});
+        return ctx;
+    }
+    function tone(freq, dur, type, vol, delay, endFreq) {
+        const c = getCtx();
+        if (!c) return;
+        const t0 = c.currentTime + (delay || 0);
+        const osc = c.createOscillator();
+        const gain = c.createGain();
+        osc.type = type || "triangle";
+        osc.frequency.setValueAtTime(freq, t0);
+        if (endFreq) osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), t0 + dur);
+        gain.gain.setValueAtTime(vol || 0.14, t0);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+        osc.connect(gain);
+        gain.connect(c.destination);
+        osc.start(t0);
+        osc.stop(t0 + dur + 0.02);
+    }
+    return {
+        hit(isCrit) {
+            tone(isCrit ? 220 : 150, 0.14, "sawtooth", isCrit ? 0.2 : 0.14, 0, 45);
+            if (isCrit) { tone(880, 0.16, "square", 0.12, 0.04, 1320); }
+        },
+        miss() {
+            tone(220, 0.18, "sawtooth", 0.12, 0, 110);
+            tone(150, 0.22, "sawtooth", 0.1, 0.12, 75);
+        },
+        superMove() {
+            tone(260, 0.35, "sawtooth", 0.16, 0, 1040);
+            tone(520, 0.35, "square", 0.12, 0.1, 1560);
+            tone(140, 0.45, "sawtooth", 0.22, 0.32, 36);
+        },
+        gacha(rarity) {
+            const notes = rarity === "SSR" ? [523, 659, 784, 1046, 1318] : (rarity === "SR" ? [440, 554, 659, 880] : [392, 494, 587]);
+            notes.forEach((f, i) => tone(f, 0.22, "triangle", 0.14, i * 0.08));
+        },
+        ko(isWin) {
+            const notes = isWin ? [523, 659, 784, 1046] : [392, 349, 311, 261];
+            notes.forEach((f, i) => tone(f, 0.26, "square", 0.12, i * 0.11));
+        }
+    };
+})();
+
+function toggleSfx() {
+    sfxEnabled = !sfxEnabled;
+    localStorage.setItem(SFX_KEY, sfxEnabled ? "on" : "off");
+    updateTopBar();
+    if (sfxEnabled) ArenaSFX.hit(false);
+}
 
 function todayStr() { return new Date().toISOString().slice(0, 10); }
 
@@ -560,7 +661,35 @@ function loadSave() {
     };
 }
 let save = loadSave();
-function persistSave() { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); }
+let cloudSyncTimer = null;
+function persistSave(skipCloud) {
+    save.updatedAt = Date.now();
+    localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+    if (!skipCloud && session.type === "tcss") {
+        clearTimeout(cloudSyncTimer);
+        cloudSyncTimer = setTimeout(() => syncSquadToCloud(true), 1200);
+    }
+}
+
+async function loadCloudSave() {
+    if (session.type !== "tcss" || !session.email) return;
+    try {
+        const res = await fetch(MATHSLAND_AUTH_CONFIG.logEndpoint + "?action=arena_load&email=" + encodeURIComponent(session.email));
+        const data = await res.json();
+        if (data && data.ok && data.save && data.save.cards) {
+            const cloudTs = Number(data.save.updatedAt) || 0;
+            const localTs = Number(save.updatedAt) || 0;
+            const cloudCardCount = Object.keys(data.save.cards).length;
+            const localCardCount = Object.keys(save.cards).length;
+            if (cloudTs > localTs || cloudCardCount > localCardCount) {
+                save = { ...save, ...data.save };
+                persistSave(true);
+                updateTopBar();
+                renderDeck();
+            }
+        }
+    } catch {}
+}
 
 function scaledStats(heroId, stars) {
     const h = ARENA_HERO_MAP[heroId];
@@ -582,6 +711,7 @@ function toggleLang() {
 function updateTopBar() {
     document.getElementById("pill-tickets").textContent = `🎫 召喚券：${save.tickets}`;
     document.getElementById("pill-record").textContent = `🏆 戰績：${save.wins}勝 ${save.losses}敗`;
+    document.getElementById("sfx-btn").textContent = sfxEnabled ? "🔊 音效：開" : "🔇 音效：關";
     document.getElementById("lang-btn").textContent = currentLang === "zh" ? "🌐 題庫：繁體中文" : "🌐 題庫：English";
 
     const dailyDone = save.lastDailyDraw === todayStr();
@@ -632,6 +762,7 @@ function doGacha(isDaily) {
     const pool = ARENA_HEROES.filter(h => h.rarity === rarity);
     const picked = pool[Math.floor(Math.random() * pool.length)];
     const res = grantHero(picked.id);
+    ArenaSFX.gacha(rarity);
     const el = ARENA_ELEMENTS[picked.el];
 
     const box = document.getElementById("gacha-result");
@@ -723,10 +854,10 @@ function renderDeck() {
     });
 }
 
-async function syncSquadToCloud() {
-    if (save.team.length < 3) { alert("請先選滿 3 位數學家組成戰隊！"); return; }
+async function syncSquadToCloud(silent) {
+    if (save.team.length < 3) { if (!silent) alert("請先選滿 3 位數學家組成戰隊！"); return; }
     const msg = document.getElementById("sync-msg");
-    msg.textContent = "☁️ 正在同步戰隊至全班道館...";
+    if (!silent && msg) msg.textContent = "☁️ 正在同步卡庫與戰隊至雲端...";
     const payload = {
         action: "arena_sync",
         email: session.email,
@@ -734,7 +865,8 @@ async function syncSquadToCloud() {
         cls: localStorage.getItem("kenneth_mathsland_class") || "",
         team: save.team.map(id => ({ id, stars: (save.cards[id] && save.cards[id].stars) || 1 })),
         wins: save.wins,
-        losses: save.losses
+        losses: save.losses,
+        saveJson: JSON.stringify(save)
     };
     try {
         await fetch(MATHSLAND_AUTH_CONFIG.logEndpoint, {
@@ -742,9 +874,9 @@ async function syncSquadToCloud() {
             headers: { "Content-Type": "text/plain" },
             body: JSON.stringify(payload)
         });
-        msg.textContent = "✅ 戰隊已同步！全班同學現在可以在道館大廳挑戰你的陣容！";
+        if (!silent && msg) msg.textContent = "✅ 卡庫與戰隊已同步至雲端（換電腦／手機登入也會自動還原）！";
     } catch {
-        msg.textContent = "⚠️ 雲端同步失敗，但本機戰隊已儲存。";
+        if (!silent && msg) msg.textContent = "⚠️ 雲端同步失敗，但本機戰隊已儲存。";
     }
 }
 
@@ -861,16 +993,26 @@ function renderSfHud(hudId, kiId, spriteId, unit, team, isEnemy) {
     `;
 }
 
-function triggerSfEffect(attackerSide, dmgText, superTitle) {
+function triggerSfEffect(attackerSide, dmgText, superTitle, fxColor) {
     const stage = document.getElementById("sf-stage");
+    const fxLayer = document.getElementById("sf-fx-layer");
     const atkEl = document.getElementById(attackerSide === "player" ? "sf-sprite-player" : "sf-sprite-enemy");
     const defEl = document.getElementById(attackerSide === "player" ? "sf-sprite-enemy" : "sf-sprite-player");
 
     if (superTitle) {
+        ArenaSFX.superMove();
         const cut = document.getElementById("sf-cutin");
         cut.textContent = "🔥 SUPER COMBO · " + superTitle + " !!";
         cut.classList.add("show");
         setTimeout(() => cut.classList.remove("show"), 950);
+
+        if (fxLayer) {
+            const col = fxColor || "#ffd166";
+            fxLayer.innerHTML = `<div class="sf-flash" style="--fx-col:${col}"></div><div class="sf-beam" style="--fx-col:${col}"></div><div class="sf-ring" style="--fx-col:${col};left:${attackerSide === 'player' ? '74%' : '26%'}"></div>`;
+            setTimeout(() => { fxLayer.innerHTML = ""; }, 800);
+        }
+    } else {
+        ArenaSFX.hit(dmgText && dmgText.includes("CRIT"));
     }
 
     atkEl.classList.add(attackerSide === "player" ? "lunge-right" : "lunge-left");
@@ -1089,9 +1231,10 @@ function closeQuizAndResolve() {
         }
 
         const dealt = applyDamage(e, dmg, pierce);
-        triggerSfEffect("player", `-${dealt}${quizState.isCrit ? " ⚡CRIT!" : ""}`, pendingMove === "ult" ? p.ultName : "");
+        triggerSfEffect("player", `-${dealt}${quizState.isCrit ? " ⚡CRIT!" : ""}`, pendingMove === "ult" ? p.ultName : "", ARENA_ELEMENTS[p.el].color);
         logs.push(`造成 <strong>${dealt}</strong> 點傷害${elMultiplier(p.el, e.el) > 1 ? "（🔥效果絕佳！）" : ""}！`);
     } else {
+        ArenaSFX.miss();
         logs.push(`❌ 答題失誤，<strong>${p.name}</strong> 錯失攻擊機會！`);
     }
 
@@ -1101,6 +1244,7 @@ function closeQuizAndResolve() {
         const nextE = battle.eTeam.findIndex(u => u.hp > 0);
         if (nextE === -1) {
             battle.over = true;
+            ArenaSFX.ko(true);
             save.wins++;
             save.tickets++;
             persistSave();
@@ -1135,7 +1279,7 @@ function closeQuizAndResolve() {
                     logs.push(`⚔️ 對手 <strong>${e.name}</strong> 反擊！`);
                 }
                 const taken = applyDamage(p, eDmg, false);
-                setTimeout(() => triggerSfEffect("enemy", `-${taken}`, ""), 550);
+                setTimeout(() => triggerSfEffect("enemy", `-${taken}`, "", ARENA_ELEMENTS[e.el].color), 550);
                 logs.push(`我方受到 <strong>${taken}</strong> 點傷害！`);
             }
         }
@@ -1147,6 +1291,7 @@ function closeQuizAndResolve() {
         const nextP = battle.pTeam.findIndex(u => u.hp > 0);
         if (nextP === -1) {
             battle.over = true;
+            ArenaSFX.ko(false);
             save.losses++;
             persistSave();
             updateTopBar();
@@ -1207,6 +1352,7 @@ function claimLoot(heroId) {
 (function init() {
     updateTopBar();
     renderDeck();
+    loadCloudSave();
     loadCloudGyms();
 })();
 </script>
