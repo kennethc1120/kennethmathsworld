@@ -626,7 +626,8 @@ const ArenaSFX = (function () {
     }
     let bgmTimer = null;
     let bgmStep = 0;
-    // 16-bit 街霸熱血戰鬥旋律（142 BPM 循環）
+    let bgmAudio = null;
+    // 16-bit 街霸熱血戰鬥旋律（142 BPM 備援循環）
     const BASS_SEQ = [110, 110, 130.8, 110, 146.8, 146.8, 130.8, 98, 110, 110, 164.8, 146.8, 130.8, 123.5, 98, 110];
     const LEAD_SEQ = [440, 0, 523.3, 587.3, 659.3, 0, 587.3, 523.3, 440, 523.3, 659.3, 784, 659.3, 587.3, 523.3, 0];
 
@@ -635,10 +636,8 @@ const ArenaSFX = (function () {
         if (c && c.state === "suspended") c.resume().catch(() => {});
     }
 
-    function startBgm() {
-        stopBgm();
-        if (!sfxEnabled) return;
-        unlock();
+    function startSynthBgm() {
+        if (bgmTimer || !sfxEnabled) return;
         bgmStep = 0;
         bgmTimer = setInterval(() => {
             if (!sfxEnabled) { stopBgm(); return; }
@@ -650,8 +649,29 @@ const ArenaSFX = (function () {
             bgmStep++;
         }, 210);
     }
+
+    function startBgm() {
+        stopBgm();
+        if (!sfxEnabled) return;
+        unlock();
+        try {
+            if (!bgmAudio) {
+                bgmAudio = new Audio("../assets/audio/arena_bgm.mp3");
+                bgmAudio.loop = true;
+                bgmAudio.volume = 0.45;
+            }
+            bgmAudio.currentTime = 0;
+            const p = bgmAudio.play();
+            if (p && typeof p.catch === "function") {
+                p.catch(() => startSynthBgm());
+            }
+        } catch {
+            startSynthBgm();
+        }
+    }
     function stopBgm() {
         if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; }
+        if (bgmAudio) { try { bgmAudio.pause(); bgmAudio.currentTime = 0; } catch {} }
     }
     function announceVoice(text) {
         if (!sfxEnabled) return;
