@@ -155,10 +155,63 @@ const ARENA_HEROES = [
 const ARENA_HERO_MAP = Object.fromEntries(ARENA_HEROES.map(h => [h.id, h]));
 
 function getHeroImgPath(id) {
-    return "../assets/img/heroes/" + id + ".jpg";
+    return "../assets/img/heroes/" + id + ".jpg?v=20261212";
 }
 
-// 內建 3 支電腦導師道館（隨時可練手＋奪取分身卡）
+// 🎒 Pokémon 攜帶道具：6 大數學神器 (Held Items)
+const ARENA_ITEMS = [
+    {
+        id: "calc_fx50",
+        name: "fx-50FH II 計數機",
+        icon: "🧮",
+        desc: "會心一擊時限由 10 秒延長至 16 秒，且暴擊倍率提升至 1.45×"
+    },
+    {
+        id: "newton_apple",
+        name: "牛頓的萬有引力蘋果",
+        icon: "🍎",
+        desc: "每回合行動後自動回復自身 10% 最大 HP"
+    },
+    {
+        id: "abs_sash",
+        name: "絕對值護符 |x|",
+        icon: "🛡️",
+        desc: "受到致命一擊時保留 1 HP 不死（每場限觸發 1 次）"
+    },
+    {
+        id: "five_scroll",
+        name: "五色魔法書卷軸",
+        icon: "📜",
+        desc: "登場即擁有 2 格氣，第二回合即可發動超必殺技"
+    },
+    {
+        id: "golden_compass",
+        name: "黃金比例圓規 φ",
+        icon: "📐",
+        desc: "所有招式攻擊力提升 18%"
+    },
+    {
+        id: "mobius_ring",
+        name: "莫比烏斯反傷環",
+        icon: "♾️",
+        desc: "登場獲得 25 點護盾，受擊時反彈 25% 傷害給對手"
+    }
+];
+const ARENA_ITEM_MAP = Object.fromEntries(ARENA_ITEMS.map(it => [it.id, it]));
+
+// 👾 全校共鬥世界王預設資料（老師可在後台自訂名稱、血量與指定測驗課題）
+const ARENA_DEFAULT_BOSS = {
+    bossId: "mock_leviathan_v1",
+    name: "👾 期考終極微積分巨獸 · Leviathan",
+    maxHp: 50000,
+    hp: 50000,
+    atk: 46,
+    el: "calc",
+    topics: "ALL",
+    active: true
+};
+
+// 內建 4 支電腦導師道館（隨時可練手＋奪取分身卡）
 const ARENA_BOT_GYMS = [
     {
         id: "bot_rookie",

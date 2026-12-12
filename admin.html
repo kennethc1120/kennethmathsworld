@@ -325,6 +325,30 @@
                 <div class="kpi-sub" id="arena-battle-count">總對戰場次：0</div>
             </div>
         </div>
+        <div class="panel" style="border-color:rgba(255,107,157,0.55);">
+            <div class="panel-head">
+                <h2>👾 全校共鬥「測驗／考試世界王」控制台</h2>
+                <span id="admin-raid-status" style="font-size:12.5px;color:var(--mint);font-weight:800;"></span>
+            </div>
+            <div class="filter-row" style="margin-bottom:10px;">
+                <input id="rb-name" class="field" placeholder="世界王名稱" value="👾 期考終極微積分巨獸 · Leviathan" style="flex:1;min-width:210px;">
+                <input id="rb-hp" type="number" class="field" placeholder="總血量 Max HP" value="50000" style="width:130px;">
+                <select id="rb-el" class="field">
+                    <option value="calc">🟣 微積分／量子</option>
+                    <option value="alg">🔴 代數系</option>
+                    <option value="geo">🟠 幾何系</option>
+                    <option value="trig">🟢 三角／物理</option>
+                    <option value="stat">🔵 統計／資訊</option>
+                    <option value="omni">🌈 全能至尊</option>
+                </select>
+                <input id="rb-topics" class="field" placeholder="課題範圍（ALL 或 coord,geo,trig）" value="ALL" style="width:220px;">
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button class="btn btn-gold" onclick="publishWorldBoss(true, true)">🚀 開啟／滿血重置新世界王</button>
+                <button class="btn btn-mint" onclick="publishWorldBoss(true, false)">💾 更新設定（保留目前剩餘血量）</button>
+                <button class="btn btn-pink" onclick="publishWorldBoss(false, false)">⏸️ 暫停世界王活動</button>
+            </div>
+        </div>
         <div class="panel">
             <div class="panel-head">
                 <h2>🏆 全校大亂鬥勝率與卡庫總覽 (ArenaGyms)</h2>
@@ -766,6 +790,39 @@ function renderArenaTab() {
             <td style="color:var(--gold);font-weight:800;">🎁 ${b.stolenHero}</td>
         </tr>
     `).join("") : '<tr><td colspan="5" style="text-align:center;color:var(--muted);">暫無對戰戰報</td></tr>';
+
+    if (adminData.worldBoss) {
+        const wb = adminData.worldBoss;
+        document.getElementById("rb-name").value = wb.name || "👾 期考終極微積分巨獸 · Leviathan";
+        document.getElementById("rb-hp").value = wb.maxHp || 50000;
+        document.getElementById("rb-el").value = wb.el || "calc";
+        document.getElementById("rb-topics").value = wb.topics || "ALL";
+        document.getElementById("admin-raid-status").textContent =
+            `${wb.active ? "🟢 進行中" : "⏸️ 已暫停"} ｜ 剩餘 HP：${Number(wb.hp || 0).toLocaleString()} / ${Number(wb.maxHp || 50000).toLocaleString()}`;
+    }
+}
+
+async function publishWorldBoss(active, resetHp) {
+    const name = document.getElementById("rb-name").value.trim() || "👾 期考終極微積分巨獸";
+    const maxHp = Math.max(500, Number(document.getElementById("rb-hp").value) || 50000);
+    const el = document.getElementById("rb-el").value || "calc";
+    const topics = document.getElementById("rb-topics").value.trim() || "ALL";
+    const st = document.getElementById("admin-raid-status");
+    st.textContent = "☁️ 正在同步世界王設定...";
+    try {
+        await fetch(MATHSLAND_AUTH_CONFIG.logEndpoint, {
+            method: "POST", mode: "no-cors",
+            headers: { "Content-Type": "text/plain" },
+            body: JSON.stringify({
+                action: "arena_raid_config",
+                name, maxHp, el, topics, active, resetHp
+            })
+        });
+        st.textContent = resetHp ? "✅ 已滿血開啟新世界王！" : (active ? "✅ 已更新世界王設定！" : "⏸️ 已暫停世界王！");
+        setTimeout(loadAdminData, 1000);
+    } catch (e) {
+        st.textContent = "⚠️ 更新失敗：" + e.message;
+    }
 }
 
 function getFilteredActivities() {

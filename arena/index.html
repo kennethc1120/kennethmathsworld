@@ -414,8 +414,9 @@
 
     <nav class="tabs" id="main-tabs">
         <button class="tab-btn active" onclick="switchPane('gacha', this)">🎰 每日抽卡祭壇</button>
-        <button class="tab-btn" onclick="switchPane('deck', this)">🃏 我的卡庫 &amp; 3v3 戰隊</button>
+        <button class="tab-btn" onclick="switchPane('deck', this)">🃏 卡庫 &amp; 神器裝備</button>
         <button class="tab-btn" onclick="switchPane('gyms', this)">🏟️ 全班道館 PVP</button>
+        <button class="tab-btn" onclick="switchPane('raid', this)">👾 全校世界王共鬥</button>
         <button class="tab-btn" id="tab-battle" style="display:none;" onclick="switchPane('battle', this)">⚔️ 對戰中</button>
     </nav>
 
@@ -471,19 +472,26 @@
         </div>
     </section>
 
-    <!-- 2. 我的卡庫 & 3v3 戰隊 -->
+    <!-- 2. 我的卡庫 & 3v3 戰隊 & 數學神器 -->
     <section id="pane-deck" class="pane">
         <div class="panel">
             <div class="sec-head">
-                <h2>🛡️ 我的 3v3 出戰／防守戰隊（點擊下方卡片切換）</h2>
-                <button type="button" class="btn btn-mint" onclick="syncSquadToCloud()">☁️ 同步戰隊至全班道館</button>
+                <h2>🛡️ 我的 3v3 出戰／防守戰隊 &amp; 攜帶數學神器</h2>
+                <button type="button" class="btn btn-mint" onclick="syncSquadToCloud()">☁️ 同步戰隊與神器至全班道館</button>
             </div>
-            <div id="my-team-preview" class="gym-team" style="margin-bottom:8px;"></div>
+            <div id="my-team-preview" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-bottom:8px;"></div>
             <div id="sync-msg" style="font-size:12.5px;color:var(--sky);"></div>
         </div>
         <div class="panel">
             <div class="sec-head">
-                <h2>📖 數學家／科學家圖鑑（共 15 位）</h2>
+                <h2>🎒 數學神器收藏架（Pokémon 攜帶道具 · 抽卡 35% 掉落或打世界王獲得）</h2>
+                <span id="item-count" style="font-size:13px;color:var(--gold);font-weight:800;"></span>
+            </div>
+            <div id="item-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;"></div>
+        </div>
+        <div class="panel">
+            <div class="sec-head">
+                <h2>📖 數學家／科學家圖鑑（共 16 位，含 0.3% UR）</h2>
                 <span id="dex-count" style="font-size:13px;color:var(--mint);font-weight:800;"></span>
             </div>
             <div id="hero-grid" class="hero-grid"></div>
@@ -502,6 +510,24 @@
             </div>
             <div id="gym-status" style="font-size:13px;color:var(--muted);margin-bottom:10px;"></div>
             <div id="gym-grid" class="gym-grid"></div>
+        </div>
+    </section>
+
+    <!-- 3.5 全校共鬥世界王 -->
+    <section id="pane-raid" class="pane">
+        <div class="panel" style="background:radial-gradient(circle at 50% 20%, rgba(167,139,250,0.24), rgba(14,18,44,0.95));border-color:rgba(255,107,157,0.55);">
+            <div class="sec-head">
+                <h2>👾 全校共鬥世界王（測驗／期考特訓 Raid Boss）</h2>
+                <button type="button" class="btn btn-sky" onclick="loadWorldBoss()">↻ 刷新世界王血量</button>
+            </div>
+            <div id="raid-boss-card" style="display:grid;gap:14px;"></div>
+        </div>
+        <div class="panel">
+            <div class="sec-head">
+                <h2>🏆 全校討伐傷害貢獻排行榜</h2>
+                <span id="raid-my-dmg" style="font-size:13px;color:var(--gold);font-weight:800;"></span>
+            </div>
+            <div id="raid-lb-list"></div>
         </div>
     </section>
 
@@ -585,7 +611,7 @@
 </div>
 
 <!-- 載入 15 位數學家 + 624 題中英文 DSE MC 題庫 -->
-<script src="../data/arena_heroes.js"></script>
+<script src="../data/arena_heroes.js?v=20261212"></script>
 <script src="../data/dse_mc/bank.js"></script>
 <script src="../data/dse_mc/coord_ext.js"></script>
 <script src="../data/dse_mc/stats_ext.js"></script>
@@ -773,9 +799,14 @@ function todayStr() { return new Date().toISOString().slice(0, 10); }
 function loadSave() {
     try {
         const raw = localStorage.getItem(SAVE_KEY);
-        if (raw) return JSON.parse(raw);
+        if (raw) {
+            const parsed = JSON.parse(raw);
+            if (!parsed.items) parsed.items = { calc_fx50: 1 };
+            if (!parsed.equips) parsed.equips = { galois: "calc_fx50" };
+            return parsed;
+        }
     } catch {}
-    // 新手禮包：送 3 位初始 R 卡 + 3 張召喚券
+    // 新手禮包：送 3 位初始 R 卡 + 3 張召喚券 + 1 件計數機神器
     return {
         cards: {
             galois:      { stars: 1, count: 1 },
@@ -783,6 +814,8 @@ function loadSave() {
             nightingale: { stars: 1, count: 1 }
         },
         team: ["galois", "descartes", "nightingale"],
+        items: { calc_fx50: 1 },
+        equips: { galois: "calc_fx50" },
         tickets: 3,
         lastDailyDraw: "",
         wins: 0,
@@ -790,6 +823,8 @@ function loadSave() {
     };
 }
 let save = loadSave();
+if (!save.items) save.items = { calc_fx50: 1 };
+if (!save.equips) save.equips = {};
 let cloudSyncTimer = null;
 function persistSave(skipCloud) {
     save.updatedAt = Date.now();
@@ -867,6 +902,19 @@ function switchPane(id, btn) {
     if (id !== "battle") ArenaSFX.stopBgm();
     if (id === "deck") renderDeck();
     if (id === "gyms") renderGyms();
+    if (id === "raid") renderWorldBoss();
+}
+
+function grantRandomRelic(chance) {
+    if (Math.random() > chance) return null;
+    if (!save.items) save.items = {};
+    const unowned = ARENA_ITEMS.filter(it => !save.items[it.id]);
+    const pool = unowned.length > 0 ? unowned : ARENA_ITEMS;
+    const picked = pool[Math.floor(Math.random() * pool.length)];
+    const isNew = !save.items[picked.id];
+    save.items[picked.id] = (Number(save.items[picked.id]) || 0) + 1;
+    persistSave();
+    return { item: picked, isNew };
 }
 
 // ==================== 1. 抽卡系統 ====================
@@ -921,11 +969,12 @@ function doGacha(isDaily) {
     const pool = ARENA_HEROES.filter(h => h.rarity === rarity);
     const picked = pool[Math.floor(Math.random() * pool.length)];
     const res = grantHero(picked.id);
+    const relicDrop = grantRandomRelic(0.35);
     ArenaSFX.gacha(rarity);
     const el = ARENA_ELEMENTS[picked.el];
 
     const box = document.getElementById("gacha-result");
-    box.style.borderColor = rarity === "SSR" ? "#ffd166" : (rarity === "SR" ? "#a78bfa" : "#56ccf2");
+    box.style.borderColor = rarity === "SSR" || rarity === "UR" ? "#ffd166" : (rarity === "SR" ? "#a78bfa" : "#56ccf2");
     box.innerHTML = `
         ${pityNote ? `<div style="margin-bottom:6px;font-size:12.5px;font-weight:900;color:#ffd166;">${pityNote}</div>` : ""}
         <div class="pk-head" style="margin-bottom:8px;">
@@ -942,6 +991,7 @@ function doGacha(isDaily) {
         <div style="margin-top:10px;font-weight:900;color:${res.isNew ? '#4ecca3' : '#ffd166'};">
             ${res.isNew ? "🎉 獲得全新數學家閃卡！" : (res.upgraded ? `⬆️ 重複召喚！自動突破升至 ★${res.stars}！` : "✨ 已達滿星 ★5！")}
         </div>
+        ${relicDrop ? `<div style="margin-top:8px;padding:6px 10px;border-radius:10px;background:rgba(255,209,102,0.16);border:1px solid rgba(255,209,102,0.5);font-size:12.5px;color:#ffe699;font-weight:800;">🎒 驚喜掉落神器：${relicDrop.item.icon} ${relicDrop.item.name}${relicDrop.isNew ? "（新解鎖！）" : ""}</div>` : ""}
     `;
     box.classList.remove("show");
     void box.offsetWidth;
@@ -950,9 +1000,40 @@ function doGacha(isDaily) {
 }
 
 // ==================== 2. 卡庫 & 3v3 戰隊 ====================
+function equipItemForHero(heroId, itemId) {
+    if (!save.equips) save.equips = {};
+    if (itemId) {
+        // 每件神器在隊伍中限一人攜帶（自動從其他角色卸下）
+        Object.keys(save.equips).forEach(k => {
+            if (save.equips[k] === itemId) delete save.equips[k];
+        });
+        save.equips[heroId] = itemId;
+    } else {
+        delete save.equips[heroId];
+    }
+    persistSave();
+    renderDeck();
+}
+
 function renderDeck() {
     const ownedCount = Object.keys(save.cards).length;
     document.getElementById("dex-count").textContent = `已收集 ${ownedCount} / ${ARENA_HEROES.length} 位`;
+    if (!save.items) save.items = { calc_fx50: 1 };
+    if (!save.equips) save.equips = {};
+
+    const ownedItems = ARENA_ITEMS.filter(it => save.items[it.id]);
+    document.getElementById("item-count").textContent = `已解鎖 ${ownedItems.length} / ${ARENA_ITEMS.length} 件神器`;
+
+    const itemGrid = document.getElementById("item-grid");
+    itemGrid.innerHTML = ARENA_ITEMS.map(it => {
+        const has = Boolean(save.items[it.id]);
+        return `
+            <div style="padding:10px 12px;border-radius:12px;background:rgba(11,16,38,0.85);border:1.5px solid ${has ? 'rgba(255,209,102,0.5)' : 'rgba(255,255,255,0.1)'};opacity:${has ? '1' : '0.45'};">
+                <div style="font-weight:900;font-size:14px;color:${has ? '#ffd166' : '#cbd5e1'};">${it.icon} ${it.name} ${has ? '✅' : '🔒'}</div>
+                <div style="font-size:12px;color:var(--muted);margin-top:4px;line-height:1.45;">${it.desc}</div>
+            </div>
+        `;
+    }).join("");
 
     const teamBox = document.getElementById("my-team-preview");
     teamBox.innerHTML = "";
@@ -960,10 +1041,18 @@ function renderDeck() {
         const h = ARENA_HERO_MAP[id];
         const st = save.cards[id] ? save.cards[id].stars : 1;
         const el = ARENA_ELEMENTS[h.el];
-        const span = document.createElement("span");
-        span.className = "mini-hero";
-        span.innerHTML = `#${idx + 1} ${h.avatar} ${h.name} ${el.icon} ${"★".repeat(st)}`;
-        teamBox.appendChild(span);
+        const curItem = save.equips[id] || "";
+        const div = document.createElement("div");
+        div.style.cssText = "padding:10px 12px;border-radius:12px;background:rgba(11,16,38,0.85);border:1px solid rgba(78,204,163,0.4);display:grid;gap:6px;";
+        const optsHtml = `<option value="">🎒 未裝備神器</option>` + ownedItems.map(it =>
+            `<option value="${it.id}" ${curItem === it.id ? "selected" : ""}>${it.icon} ${it.name}</option>`
+        ).join("");
+        div.innerHTML = `
+            <div style="font-weight:900;font-size:14px;">#${idx + 1} ${h.avatar} ${h.name} ${el.icon} <span style="color:var(--gold);">${"★".repeat(st)}</span></div>
+            <select style="width:100%;padding:6px 8px;border-radius:8px;background:#090d22;color:#ffe699;border:1px solid rgba(255,209,102,0.4);font-size:12.5px;font-weight:700;">${optsHtml}</select>
+        `;
+        div.querySelector("select").onchange = (ev) => equipItemForHero(id, ev.target.value);
+        teamBox.appendChild(div);
     });
 
     const grid = document.getElementById("hero-grid");
@@ -1023,7 +1112,11 @@ async function syncSquadToCloud(silent) {
         email: session.email,
         name: localStorage.getItem("kenneth_mathsland_player") || session.name,
         cls: localStorage.getItem("kenneth_mathsland_class") || "",
-        team: save.team.map(id => ({ id, stars: (save.cards[id] && save.cards[id].stars) || 1 })),
+        team: save.team.map(id => ({
+            id,
+            stars: (save.cards[id] && save.cards[id].stars) || 1,
+            item: (save.equips && save.equips[id]) || ""
+        })),
         wins: save.wins,
         losses: save.losses,
         saveJson: JSON.stringify(save)
@@ -1072,7 +1165,8 @@ function renderGyms() {
         const teamHtml = (g.team || []).map(m => {
             const h = ARENA_HERO_MAP[m.id] || ARENA_HEROES[0];
             const el = ARENA_ELEMENTS[h.el];
-            return `<span class="mini-hero">${h.avatar} ${h.name} ${el.icon} ★${m.stars || 1}</span>`;
+            const it = m.item && ARENA_ITEM_MAP[m.item] ? ` ${ARENA_ITEM_MAP[m.item].icon}` : "";
+            return `<span class="mini-hero">${h.avatar} ${h.name} ${el.icon} ★${m.stars || 1}${it}</span>`;
         }).join("");
         card.innerHTML = `
             <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -1089,15 +1183,215 @@ function renderGyms() {
     });
 }
 
+// ==================== 3.5 全校共鬥世界王 (World Boss Raid) ====================
+let worldBoss = { ...ARENA_DEFAULT_BOSS };
+let raidRanking = [];
+
+async function loadWorldBoss() {
+    try {
+        const res = await fetch(MATHSLAND_AUTH_CONFIG.logEndpoint + "?action=arena_raid");
+        const data = await res.json();
+        if (data && data.ok && data.boss) {
+            worldBoss = { ...ARENA_DEFAULT_BOSS, ...data.boss };
+            raidRanking = Array.isArray(data.ranking) ? data.ranking : [];
+        }
+    } catch {}
+    renderWorldBoss();
+}
+
+function renderWorldBoss() {
+    const box = document.getElementById("raid-boss-card");
+    if (!box) return;
+    const pct = Math.max(0, Math.min(100, Math.round((worldBoss.hp / Math.max(1, worldBoss.maxHp)) * 100)));
+    const el = ARENA_ELEMENTS[worldBoss.el] || ARENA_ELEMENTS.calc;
+    const topicText = (!worldBoss.topics || worldBoss.topics === "ALL")
+        ? "全 13 課題綜合"
+        : worldBoss.topics.split(",").map(t => (window.DSE_MC_TOPICS && DSE_MC_TOPICS[t] ? DSE_MC_TOPICS[t].name : t)).join("、");
+    const defeated = worldBoss.hp <= 0;
+    const rewardKey = "raid_clear_" + worldBoss.bossId;
+    const claimedClear = save.claimedRewards && save.claimedRewards[rewardKey];
+
+    box.innerHTML = `
+        <div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap;">
+            <div style="width:118px;height:118px;border-radius:50%;overflow:hidden;border:3px solid #ff6b9d;box-shadow:0 0 28px rgba(255,107,157,0.65);background:#0b1026;flex-shrink:0;">
+                <img src="../assets/img/heroes/world_boss.jpg" onerror="this.src='../assets/img/heroes/einstein.jpg'" alt="World Boss" style="width:100%;height:100%;object-fit:cover;">
+            </div>
+            <div style="flex:1;min-width:240px;">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <span class="pill" style="background:rgba(255,107,157,0.22);color:#ff9ebb;border-color:#ff6b9d;">WORLD BOSS</span>
+                    <span style="font-size:13px;color:${el.color};font-weight:800;">${el.icon} ${el.name}</span>
+                    <span style="font-size:12.5px;color:var(--gold);font-weight:800;">📚 指定測驗範圍：${topicText}</span>
+                </div>
+                <h3 style="margin:6px 0;font-size:21px;color:#fff;">${worldBoss.name}</h3>
+                <div style="height:18px;border-radius:999px;background:rgba(255,255,255,0.1);border:1.5px solid rgba(255,107,157,0.6);overflow:hidden;margin:8px 0;">
+                    <div style="height:100%;width:${pct}%;background:linear-gradient(90deg,#ff4d6d,#ff9f43,#ffd166);transition:width 0.45s;"></div>
+                </div>
+                <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:900;color:#ffe699;">
+                    <span>${defeated ? "🎉 全校已合力擊敗世界王！" : `全校共鬥剩餘 HP：${worldBoss.hp.toLocaleString()} / ${worldBoss.maxHp.toLocaleString()} (${pct}%)`}</span>
+                    <span>每次討伐限時 5 回合 ｜ 滿 120 傷害必掉神器或召喚券！</span>
+                </div>
+            </div>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-pink" ${!worldBoss.active || defeated ? "disabled" : ""} onclick="startRaidBattle()">
+                ${defeated ? "🏆 世界王已被擊敗！" : (worldBoss.active ? "⚔️ 出擊討伐世界王！（5 回合全力輸出）" : "⏸️ 老師暫停了世界王活動")}
+            </button>
+            ${defeated ? `<button type="button" class="btn btn-gold" ${claimedClear ? "disabled" : ""} onclick="claimRaidClearReward()">
+                ${claimedClear ? "✅ 已領取全校討伐大禮包" : "🎁 領取全校討伐成功大禮包（🎫 召喚券 ×3）"}
+            </button>` : ""}
+        </div>
+    `;
+
+    const myEntry = raidRanking.find(r => String(r.email || "").toLowerCase() === String(session.email || "").toLowerCase());
+    document.getElementById("raid-my-dmg").textContent = myEntry ? `我的累積貢獻：${myEntry.damage.toLocaleString()} 傷害（出擊 ${myEntry.hits} 次）` : "尚未出擊";
+
+    const lb = document.getElementById("raid-lb-list");
+    if (!raidRanking.length) {
+        lb.innerHTML = '<div style="color:var(--muted);text-align:center;padding:14px;">暫未有同學出擊紀錄，快來搶下全校第一刀！</div>';
+        return;
+    }
+    lb.innerHTML = raidRanking.slice(0, 15).map((r, i) => {
+        const crown = i === 0 ? "👑" : (i === 1 ? "🥈" : (i === 2 ? "🥉" : `#${i + 1}`));
+        return `
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-bottom:1px solid rgba(255,255,255,0.08);font-size:13.5px;">
+                <span><strong>${crown} ${r.name}</strong> ${r.cls ? `(${r.cls})` : ""} <span style="color:var(--muted);font-size:12px;">· 出擊 ${r.hits} 次</span></span>
+                <span style="color:var(--gold);font-weight:900;">💥 ${Number(r.damage).toLocaleString()} 傷害</span>
+            </div>
+        `;
+    }).join("");
+}
+
+function claimRaidClearReward() {
+    const rewardKey = "raid_clear_" + worldBoss.bossId;
+    if (!save.claimedRewards) save.claimedRewards = {};
+    if (save.claimedRewards[rewardKey]) return;
+    save.claimedRewards[rewardKey] = Date.now();
+    save.tickets = (Number(save.tickets) || 0) + 3;
+    persistSave();
+    updateTopBar();
+    renderWorldBoss();
+    ArenaSFX.gacha("UR");
+    alert("🎉 恭喜全校合力討伐成功！獲得【🎫 召喚券 ×3】！");
+}
+
+function startRaidBattle() {
+    if (save.team.length < 3) { alert("請先在「卡庫 & 神器裝備」選滿 3 位數學家！"); return; }
+    ArenaSFX.unlock();
+    ArenaSFX.fightGong();
+    const bossUnit = {
+        id: "world_boss",
+        name: worldBoss.name,
+        avatar: "👾",
+        el: worldBoss.el || "calc",
+        stars: 5,
+        maxHp: Math.max(1, worldBoss.maxHp),
+        hp: Math.max(1, worldBoss.hp),
+        atk: Number(worldBoss.atk) || 46,
+        spd: 90,
+        ultName: "期考毀滅衝擊波",
+        ki: 1, shield: 0, poison: 0, weaken: 0, stunned: false,
+        item: "", sashUsed: false, isWorldBoss: true
+    };
+    battle = {
+        gym: { id: worldBoss.bossId, name: worldBoss.name, team: [] },
+        isHotSeat: false,
+        isRaid: true,
+        raidTurnsLeft: 5,
+        raidDamage: 0,
+        turn: "p1",
+        p1Name: localStorage.getItem("kenneth_mathsland_player") || session.name,
+        p2Name: worldBoss.name,
+        pTeam: save.team.map(id => makeUnit(id, (save.cards[id] && save.cards[id].stars) || 1, save.equips && save.equips[id])),
+        eTeam: [bossUnit],
+        pIdx: 0,
+        eIdx: 0,
+        over: false,
+        wrongLog: []
+    };
+    document.getElementById("battle-review-panel").style.display = "none";
+    document.getElementById("tab-battle").style.display = "inline-block";
+    switchPane("battle", document.getElementById("tab-battle"));
+    setLog(`👾 全校共鬥開始！限時 <strong>5 回合</strong>，全力對「${worldBoss.name}」傾瀉最高傷害！`);
+    renderBattle();
+
+    showSfAnnounce("BOSS RAID", 700);
+    ArenaSFX.announceVoice("World Boss Raid");
+    setTimeout(() => {
+        showSfAnnounce("FIGHT!", 750);
+        ArenaSFX.fightGong();
+        ArenaSFX.announceVoice("Fight!");
+        document.getElementById("sf-stage").classList.add("shake");
+        setTimeout(() => document.getElementById("sf-stage").classList.remove("shake"), 350);
+        ArenaSFX.startBgm();
+    }, 820);
+}
+
+async function finishRaidRun(logs) {
+    battle.over = true;
+    ArenaSFX.stopBgm();
+    showSfAnnounce("FINISH!", 1100);
+    ArenaSFX.ko(true);
+
+    const dmg = Math.max(0, Math.round(battle.raidDamage));
+    worldBoss.hp = Math.max(0, worldBoss.hp - dmg);
+
+    let rewardMsg = "";
+    if (dmg >= 120) {
+        const unowned = ARENA_ITEMS.filter(it => !save.items[it.id]);
+        if (unowned.length > 0) {
+            const drop = unowned[Math.floor(Math.random() * unowned.length)];
+            save.items[drop.id] = 1;
+            rewardMsg = `🎒 討伐獎勵：解鎖全新數學神器【${drop.icon} ${drop.name}】！`;
+        } else {
+            const dKey = "raid_ticket_" + todayStr();
+            if (!save.claimedRewards) save.claimedRewards = {};
+            if (!save.claimedRewards[dKey]) {
+                save.claimedRewards[dKey] = Date.now();
+                save.tickets++;
+                rewardMsg = `🎫 今日討伐達標獎勵：獲得【召喚券 +1】！`;
+            }
+        }
+    }
+    persistSave();
+    updateTopBar();
+
+    logs.push(`🏁 5 回合討伐結束！你本場共對世界王造成 <strong>${dmg.toLocaleString()}</strong> 點傷害！${rewardMsg}`);
+    setLog(logs.join(" "));
+    renderBattle();
+    renderBattleReview();
+
+    if (dmg > 0) {
+        try {
+            await fetch(MATHSLAND_AUTH_CONFIG.logEndpoint, {
+                method: "POST", mode: "no-cors",
+                headers: { "Content-Type": "text/plain" },
+                body: JSON.stringify({
+                    action: "arena_raid_hit",
+                    bossId: worldBoss.bossId,
+                    email: session.email,
+                    name: localStorage.getItem("kenneth_mathsland_player") || session.name,
+                    cls: localStorage.getItem("kenneth_mathsland_class") || "",
+                    damage: dmg
+                })
+            });
+            setTimeout(loadWorldBoss, 900);
+        } catch {}
+    }
+}
+
 // ==================== 4. Pokémon × 街霸回合制對戰 ====================
 let battle = null;
 let pendingMove = null;
 let quizState = null;
 let quizTimerId = null;
 
-function makeUnit(heroId, stars) {
+function makeUnit(heroId, stars, itemId) {
     const s = scaledStats(heroId, stars);
-    return { ...s, hp: s.maxHp, ki: 1, shield: 0, poison: 0, weaken: 0, stunned: false };
+    const it = itemId && ARENA_ITEM_MAP[itemId] ? itemId : "";
+    const atkBoost = it === "golden_compass" ? Math.round(s.atk * 1.18) : s.atk;
+    const initKi = it === "five_scroll" ? 2 : 1;
+    const initShield = it === "mobius_ring" ? 25 : 0;
+    return { ...s, atk: atkBoost, hp: s.maxHp, ki: initKi, shield: initShield, poison: 0, weaken: 0, stunned: false, item: it, sashUsed: false };
 }
 
 function elMultiplier(attEl, defEl) {
@@ -1173,8 +1467,8 @@ function startBattle(gym) {
         turn: "p1",
         p1Name: localStorage.getItem("kenneth_mathsland_player") || session.name,
         p2Name: gym.name,
-        pTeam: save.team.map(id => makeUnit(id, (save.cards[id] && save.cards[id].stars) || 1)),
-        eTeam: gym.team.map(m => makeUnit(m.id, m.stars || 1)),
+        pTeam: save.team.map(id => makeUnit(id, (save.cards[id] && save.cards[id].stars) || 1, save.equips && save.equips[id])),
+        eTeam: gym.team.map(m => makeUnit(m.id, m.stars || 1, m.item)),
         pIdx: 0,
         eIdx: 0,
         over: false,
@@ -1214,21 +1508,26 @@ function renderSfHud(hudId, spriteId, unit, team, isEnemy) {
     ].filter(Boolean).join(" ");
     const kiDots = [0, 1, 2].map(i => `<span class="ki-dot ${i < unit.ki ? "on" : ""}"></span>`).join("");
 
+    const itemObj = unit.item && ARENA_ITEM_MAP[unit.item] ? ARENA_ITEM_MAP[unit.item] : null;
+    const itemTag = itemObj ? `<span title="${itemObj.name}：${itemObj.desc}" style="cursor:help;">${itemObj.icon}</span>` : "";
+
     document.getElementById(hudId).innerHTML = `
         <div class="pk-plate-top">
-            <span>${unit.name} ${el.icon} <span style="color:var(--gold);font-size:11.5px;">${"★".repeat(unit.stars)}</span></span>
+            <span>${unit.name} ${el.icon} ${itemTag} <span style="color:var(--gold);font-size:11.5px;">${"★".repeat(unit.stars)}</span></span>
             <span style="font-size:11px;">${orbs}</span>
         </div>
         <div class="pk-hp-bar"><div class="pk-hp-fill ${hpCls}" style="width:${pct}%"></div></div>
         <div class="pk-plate-bot">
-            <span>HP ${unit.hp}/${unit.maxHp} ${statuses}</span>
+            <span>HP ${unit.hp.toLocaleString()}/${unit.maxHp.toLocaleString()} ${statuses}</span>
             <span class="ki-dots">⚡${kiDots}</span>
         </div>
     `;
 
+    const imgSrc = unit.isWorldBoss ? "../assets/img/heroes/world_boss.jpg" : getHeroImgPath(unit.id);
+    const fallbackAttr = unit.isWorldBoss ? `onerror="this.src='../assets/img/heroes/einstein.jpg'"` : "";
     document.getElementById(spriteId).innerHTML = `
-        <div class="pk-unit-orb" style="--aura:${el.color};">
-            <img src="${getHeroImgPath(unit.id)}" alt="${unit.name}">
+        <div class="pk-unit-orb" style="--aura:${el.color};${unit.isWorldBoss ? 'width:clamp(145px,22vw,185px);' : ''}">
+            <img src="${imgSrc}" ${fallbackAttr} alt="${unit.name}">
         </div>
         <div class="pk-pad" style="--aura:${el.color};"></div>
     `;
@@ -1423,12 +1722,19 @@ function toggleSwitchRow() {
 function pickQuestion(moveType) {
     const isP2Turn = battle.isHotSeat && battle.turn === "p2";
     const actor = isP2Turn ? battle.eTeam[battle.eIdx] : battle.pTeam[battle.pIdx];
+    const raidTopics = (battle.isRaid && worldBoss.topics && worldBoss.topics !== "ALL")
+        ? worldBoss.topics.split(",").map(s => s.trim()).filter(Boolean)
+        : null;
+    const baseBank = raidTopics && raidTopics.length
+        ? DSE_MC_BANK.filter(q => raidTopics.includes(q.topic))
+        : DSE_MC_BANK;
+    const bank = baseBank.length ? baseBank : DSE_MC_BANK;
     const topics = ARENA_ELEMENTS[actor.el].mcTopics;
     let pool = [];
-    if (moveType === "ult") pool = DSE_MC_BANK.filter(q => q.section === "B");
-    else if (moveType === "skill") pool = DSE_MC_BANK.filter(q => topics.includes(q.topic));
-    else pool = DSE_MC_BANK.filter(q => q.section === "A");
-    if (pool.length === 0) pool = DSE_MC_BANK;
+    if (moveType === "ult") pool = bank.filter(q => q.section === "B");
+    else if (moveType === "skill") pool = raidTopics ? bank : bank.filter(q => topics.includes(q.topic));
+    else pool = bank.filter(q => q.section === "A");
+    if (pool.length === 0) pool = bank;
     return pool[Math.floor(Math.random() * pool.length)];
 }
 
@@ -1448,7 +1754,11 @@ function openMoveQuiz(moveType) {
     const opts = getQOpts(q).map((text, idx) => ({ text, isCorrect: idx === q.ans }));
     if (!q.lockOrder) opts.sort(() => Math.random() - 0.5);
 
-    quizState = { q, opts, startMs: Date.now(), answered: false, isCorrect: false, isCrit: false };
+    const isP2Turn = battle.isHotSeat && battle.turn === "p2";
+    const actor = isP2Turn ? battle.eTeam[battle.eIdx] : battle.pTeam[battle.pIdx];
+    const critLimit = actor.item === "calc_fx50" ? 16 : 10;
+
+    quizState = { q, opts, startMs: Date.now(), critLimit, answered: false, isCorrect: false, isCrit: false };
     document.getElementById("quiz-move-label").textContent =
         moveType === "ult" ? "🔥 超必殺技蓄力驗證！" : (moveType === "skill" ? "✨ 屬性特技驗證" : "🗡️ 普通攻擊驗證");
     document.getElementById("quiz-svg").innerHTML = q.svg || "";
@@ -1468,8 +1778,8 @@ function openMoveQuiz(moveType) {
     });
 
     clearInterval(quizTimerId);
-    let left = 10;
-    document.getElementById("quiz-crit-timer").textContent = `⚡ ${left}s 內答對觸發會心一擊！`;
+    let left = critLimit;
+    document.getElementById("quiz-crit-timer").textContent = `⚡ ${left}s 內答對觸發會心一擊！${critLimit > 10 ? " (🧮計數機加持)" : ""}`;
     quizTimerId = setInterval(() => {
         left--;
         document.getElementById("quiz-crit-timer").textContent = left > 0 ? `⚡ ${left}s 內答對觸發會心一擊！` : "⏱️ 一般攻擊速度";
@@ -1488,7 +1798,7 @@ function answerMoveQuiz(idx) {
     const elapsed = (Date.now() - quizState.startMs) / 1000;
     const correctIdx = quizState.opts.findIndex(o => o.isCorrect);
     quizState.isCorrect = idx === correctIdx;
-    quizState.isCrit = quizState.isCorrect && elapsed <= 10;
+    quizState.isCrit = quizState.isCorrect && elapsed <= (quizState.critLimit || 10);
 
     const btns = document.querySelectorAll("#quiz-opts .opt-btn");
     btns.forEach((b, i) => {
@@ -1507,12 +1817,19 @@ function answerMoveQuiz(idx) {
     if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([fb]);
 }
 
-function applyDamage(target, dmg, pierce) {
+function applyDamage(target, dmg, pierce, logsArr) {
     let rem = Math.max(1, Math.round(dmg));
     if (!pierce && target.shield > 0) {
         const absorbed = Math.min(target.shield, rem);
         target.shield -= absorbed;
         rem -= absorbed;
+    }
+    if (rem >= target.hp && target.hp > 1 && target.item === "abs_sash" && !target.sashUsed) {
+        target.sashUsed = true;
+        const actual = target.hp - 1;
+        target.hp = 1;
+        if (logsArr) logsArr.push(`🛡️ <strong>${target.name}</strong> 的【絕對值護符 |x|】發動，鎖血 1 HP 不死！`);
+        return actual;
     }
     target.hp = Math.max(0, target.hp - rem);
     return rem;
@@ -1527,7 +1844,8 @@ function closeQuizAndResolve() {
     const logs = [];
 
     if (quizState.isCorrect) {
-        const mult = elMultiplier(p.el, e.el) * (quizState.isCrit ? 1.35 : 1.0);
+        const critMult = p.item === "calc_fx50" ? 1.45 : 1.35;
+        const mult = elMultiplier(p.el, e.el) * (quizState.isCrit ? critMult : 1.0);
         let dmg = p.atk * mult;
         let pierce = false;
 
@@ -1577,9 +1895,20 @@ function closeQuizAndResolve() {
             logs.push(`🗡️ <strong>${p.name}</strong> 發動普通攻擊！`);
         }
 
-        const dealt = applyDamage(e, dmg, pierce);
+        const dealt = applyDamage(e, dmg, pierce, logs);
+        if (battle.isRaid) battle.raidDamage += dealt;
         triggerSfEffect(attackerSide, `-${dealt}${quizState.isCrit ? " ⚡CRIT!" : ""}`, pendingMove === "ult" ? p.ultName : "", ARENA_ELEMENTS[p.el].color);
         logs.push(`造成 <strong>${dealt}</strong> 點傷害${elMultiplier(p.el, e.el) > 1 ? "（🔥效果絕佳！）" : ""}！`);
+
+        if (e.item === "mobius_ring" && dealt > 0) {
+            const refl = applyDamage(p, Math.max(1, Math.round(dealt * 0.25)), true, logs);
+            logs.push(`♾️ 莫比烏斯環反彈 ${refl} 點傷害！`);
+        }
+        if (p.item === "newton_apple" && p.hp > 0 && p.hp < p.maxHp) {
+            const healA = Math.max(1, Math.round(p.maxHp * 0.10));
+            p.hp = Math.min(p.maxHp, p.hp + healA);
+            logs.push(`🍎 牛頓蘋果回復 ${healA} HP！`);
+        }
     } else {
         ArenaSFX.miss();
         const correctOpt = quizState.opts.find(o => o.isCorrect);
@@ -1616,6 +1945,46 @@ function closeQuizAndResolve() {
         }
         battle.turn = isP2Turn ? "p1" : "p2";
         logs.push(`👉 輪到 <strong>${battle.turn === "p1" ? battle.p1Name : battle.p2Name}</strong> 出招！`);
+        setLog(logs.join(" "));
+        renderBattle();
+        return;
+    }
+
+    // 世界王共鬥 5 回合結算
+    if (battle.isRaid) {
+        battle.raidTurnsLeft--;
+        if (e.hp <= 0) {
+            awaitFinishRaid(logs);
+            return;
+        }
+        if (e.stunned) {
+            e.stunned = false;
+            logs.push(`💫 世界王被眩暈，本回合無法反擊！`);
+        } else {
+            const taken = applyDamage(p, e.atk * elMultiplier(e.el, p.el), false, logs);
+            setTimeout(() => triggerSfEffect("enemy", `-${taken}`, "", ARENA_ELEMENTS[e.el].color), 520);
+            logs.push(`👾 世界王反擊造成 <strong>${taken}</strong> 點傷害！`);
+            if (p.item === "mobius_ring" && taken > 0) {
+                const refl = applyDamage(e, Math.max(1, Math.round(taken * 0.25)), true, logs);
+                battle.raidDamage += refl;
+                logs.push(`♾️ 莫比烏斯環反彈世界王 ${refl} 點傷害！`);
+            }
+        }
+        if (p.hp <= 0) {
+            logs.push(`💀 <strong>${p.name}</strong> 倒下了！`);
+            const nextP = battle.pTeam.findIndex(u => u.hp > 0);
+            if (nextP === -1) {
+                awaitFinishRaid(logs);
+                return;
+            }
+            battle.pIdx = nextP;
+            logs.push(`自動派出 <strong>${battle.pTeam[nextP].name}</strong> 接棒！`);
+        }
+        if (battle.raidTurnsLeft <= 0) {
+            awaitFinishRaid(logs);
+            return;
+        }
+        logs.push(`（⏳ 剩餘討伐回合：<strong>${battle.raidTurnsLeft}</strong> ｜ 累積輸出：<strong>${battle.raidDamage}</strong>）`);
         setLog(logs.join(" "));
         renderBattle();
         return;
@@ -1674,9 +2043,17 @@ function closeQuizAndResolve() {
                     e.ki = Math.min(3, e.ki + 1);
                     logs.push(`⚔️ 對手 <strong>${e.name}</strong> 反擊！`);
                 }
-                const taken = applyDamage(p, eDmg, false);
+                const taken = applyDamage(p, eDmg, false, logs);
                 setTimeout(() => triggerSfEffect("enemy", `-${taken}`, "", ARENA_ELEMENTS[e.el].color), 550);
                 logs.push(`我方受到 <strong>${taken}</strong> 點傷害！`);
+                if (p.item === "mobius_ring" && taken > 0) {
+                    const refl = applyDamage(e, Math.max(1, Math.round(taken * 0.25)), true, logs);
+                    logs.push(`♾️ 莫比烏斯環反彈對手 ${refl} 點傷害！`);
+                }
+                if (e.item === "newton_apple" && e.hp > 0 && e.hp < e.maxHp) {
+                    const healE = Math.max(1, Math.round(e.maxHp * 0.10));
+                    e.hp = Math.min(e.maxHp, e.hp + healE);
+                }
             }
         }
     }
@@ -1769,11 +2146,14 @@ function claimLoot(heroId) {
     switchPane("deck", document.querySelectorAll("#main-tabs .tab-btn")[1]);
 }
 
+function awaitFinishRaid(logs) { finishRaidRun(logs); }
+
 (function init() {
     updateTopBar();
     renderDeck();
     loadCloudSave();
     loadCloudGyms();
+    loadWorldBoss();
 })();
 </script>
 <script src="../shared/mathsland-nav.js" data-pos="top-right" data-home="../index.html"></script>
