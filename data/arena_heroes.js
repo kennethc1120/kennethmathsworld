@@ -143,6 +143,11 @@ const ARENA_HEROES = [
 
 const ARENA_HERO_MAP = Object.fromEntries(ARENA_HEROES.map(h => [h.id, h]));
 
+const ARENA_SVG_HEROES = { descartes: true, faraday: true, nightingale: true };
+function getHeroImgPath(id) {
+    return "../assets/img/heroes/" + id + (ARENA_SVG_HEROES[id] ? ".svg" : ".jpg");
+}
+
 // 內建 3 支電腦導師道館（隨時可練手＋奪取分身卡）
 const ARENA_BOT_GYMS = [
     {
