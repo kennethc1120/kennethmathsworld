@@ -148,7 +148,7 @@ const ARENA_HEROES = [
         ultName: "DSE 5** 終極秒殺領域",
         ultDesc: "貫穿護盾造成 2.3× 毀滅重擊，回復 30% 血量並令對手眩暈！",
         ultType: "god_mode",
-        quote: "「數海無涯，學好每招秒殺技，DSE 5** 手到拿來！✌️」"
+        quote: "「DSE最後的任務就是...戰勝我!✌️」"
     }
 ];
 
