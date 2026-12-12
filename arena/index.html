@@ -610,6 +610,63 @@
         .opt-btn:hover:not(:disabled) { border-color: var(--gold); }
         .opt-btn.correct { background: rgba(46,204,113,0.25); border-color: #2ecc71; }
         .opt-btn.wrong   { background: rgba(255,77,109,0.25); border-color: #ff4d6d; }
+
+        /* ===== 🎰 全螢幕抽卡流星召喚動畫 & 3D 翻牌揭示 ===== */
+        #gacha-ceremony {
+            position: fixed; inset: 0; z-index: 2000;
+            background: radial-gradient(circle at 50% 45%, #16103a, #040614 85%);
+            display: none; align-items: center; justify-content: center;
+            overflow: hidden;
+        }
+        #gacha-ceremony.show { display: flex; }
+        #gacha-fx-canvas {
+            position: absolute; inset: 0; width: 100%; height: 100%;
+            pointer-events: none; z-index: 1;
+        }
+        #gacha-flash {
+            position: absolute; inset: 0; z-index: 4; pointer-events: none;
+            background: #fff; opacity: 0; transition: opacity 0.28s ease;
+        }
+        #gacha-flash.show { opacity: 1; }
+        #gacha-banner {
+            position: absolute; top: 10%; left: 50%; transform: translateX(-50%) scale(0.8);
+            z-index: 5; pointer-events: none; opacity: 0;
+            padding: 8px 24px; border-radius: 999px;
+            font-size: clamp(18px, 3.6vw, 28px); font-weight: 900; font-style: italic;
+            letter-spacing: 1.5px; white-space: nowrap;
+            text-shadow: 0 3px 14px rgba(0,0,0,0.9);
+            transition: opacity 0.25s, transform 0.3s cubic-bezier(0.22,1,0.36,1);
+        }
+        #gacha-banner.show { opacity: 1; transform: translateX(-50%) scale(1); }
+        .gacha-card-stage {
+            position: relative; z-index: 6; perspective: 1000px;
+            display: flex; flex-direction: column; align-items: center; gap: 14px;
+            padding: 16px; width: min(370px, 92vw);
+        }
+        #gacha-reveal-card {
+            width: 100%; padding: 18px; border-radius: 20px;
+            background: rgba(12, 18, 44, 0.96);
+            border: 3px solid var(--gold);
+            box-shadow: 0 24px 60px rgba(0,0,0,0.85);
+            opacity: 0; transform: rotateY(180deg) scale(0.55);
+            transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s ease;
+        }
+        #gacha-reveal-card.revealed {
+            opacity: 1; transform: rotateY(0deg) scale(1);
+        }
+        #gacha-reveal-card.is-ssr {
+            border-color: #ffd166;
+            box-shadow: 0 0 42px rgba(255,209,102,0.8), 0 0 80px rgba(255,159,67,0.45);
+        }
+        #gacha-reveal-card.is-ur {
+            border: 3px solid #fff6cc;
+            background: linear-gradient(135deg, #4a154b 0%, #1b1448 35%, #0f3a4a 70%, #4d3510 100%);
+            box-shadow: 0 0 50px rgba(255,209,102,0.95), 0 0 90px rgba(255,107,157,0.75), 0 0 120px rgba(86,204,242,0.65);
+            animation: urGlow 1.5s ease-in-out infinite alternate;
+        }
+        #gacha-skip-btn {
+            position: absolute; top: 18px; right: 18px; z-index: 10;
+        }
     </style>
 </head>
 <body>
@@ -854,6 +911,18 @@
     </div>
 </div>
 
+<!-- 🎰 全螢幕抽卡流星召喚動畫層 -->
+<div id="gacha-ceremony">
+    <canvas id="gacha-fx-canvas"></canvas>
+    <div id="gacha-flash"></div>
+    <div id="gacha-banner"></div>
+    <button type="button" id="gacha-skip-btn" class="btn" onclick="skipGachaCeremony()">⏭ 略過動畫</button>
+    <div class="gacha-card-stage">
+        <div id="gacha-reveal-card"></div>
+        <button type="button" id="gacha-close-btn" class="btn btn-gold" style="display:none;min-width:190px;font-size:15px;" onclick="closeGachaCeremony()">✨ 收下數學家閃卡！</button>
+    </div>
+</div>
+
 <!-- 勝利搶奪分身卡彈窗 -->
 <div id="loot-modal" class="modal-bg">
     <div class="modal-card" style="text-align:center;">
@@ -1060,6 +1129,9 @@ const ArenaSFX = (function () {
             tone(520, 0.35, "square", 0.12, 0.1, 1560);
             tone(140, 0.45, "sawtooth", 0.22, 0.32, 36);
         },
+        gachaCharge() {
+            [220, 277, 330, 440, 554, 659, 880].forEach((f, i) => tone(f, 0.18, "sine", 0.09, i * 0.11));
+        },
         gacha(rarity) {
             const notes = rarity === "UR"
                 ? [523, 659, 784, 1046, 1318, 1568, 2093]
@@ -1263,12 +1335,9 @@ function doGacha(isDaily) {
     const picked = pool[Math.floor(Math.random() * pool.length)];
     const res = grantHero(picked.id);
     const relicDrop = grantRandomRelic(0.35);
-    ArenaSFX.gacha(rarity);
     const el = ARENA_ELEMENTS[picked.el];
 
-    const box = document.getElementById("gacha-result");
-    box.style.borderColor = rarity === "SSR" || rarity === "UR" ? "#ffd166" : (rarity === "SR" ? "#a78bfa" : "#56ccf2");
-    box.innerHTML = `
+    const cardHtml = `
         ${pityNote ? `<div style="margin-bottom:6px;font-size:12.5px;font-weight:900;color:#ffd166;">${pityNote}</div>` : ""}
         <div class="pk-head" style="margin-bottom:8px;">
             <span class="pk-title">${picked.name} <span style="font-size:12px;color:${el.color};">${el.icon}</span></span>
@@ -1286,10 +1355,193 @@ function doGacha(isDaily) {
         </div>
         ${relicDrop ? `<div style="margin-top:8px;padding:6px 10px;border-radius:10px;background:rgba(255,209,102,0.16);border:1px solid rgba(255,209,102,0.5);font-size:12.5px;color:#ffe699;font-weight:800;">🎒 驚喜掉落神器：${relicDrop.item.icon} ${relicDrop.item.name}${relicDrop.isNew ? "（新解鎖！）" : ""}</div>` : ""}
     `;
-    box.classList.remove("show");
-    void box.offsetWidth;
+
+    const box = document.getElementById("gacha-result");
+    box.style.borderColor = rarity === "SSR" || rarity === "UR" ? "#ffd166" : (rarity === "SR" ? "#a78bfa" : "#56ccf2");
+    box.innerHTML = cardHtml;
     box.classList.add("show");
     updateTopBar();
+    playGachaCeremony(rarity, cardHtml);
+}
+
+// ==================== 🎰 全螢幕抽卡流星召喚動畫（含 UR 假金翻虹！） ====================
+let gachaAnimRaf = null;
+let gachaTimers = [];
+let gachaCeremonyState = null;
+
+function clearGachaAnim() {
+    if (gachaAnimRaf) { cancelAnimationFrame(gachaAnimRaf); gachaAnimRaf = null; }
+    gachaTimers.forEach(t => clearTimeout(t));
+    gachaTimers = [];
+}
+
+function playGachaCeremony(rarity, cardHtml) {
+    clearGachaAnim();
+    ArenaSFX.unlock();
+    ArenaSFX.gachaCharge();
+
+    const overlay = document.getElementById("gacha-ceremony");
+    const canvas = document.getElementById("gacha-fx-canvas");
+    const flash = document.getElementById("gacha-flash");
+    const banner = document.getElementById("gacha-banner");
+    const cardEl = document.getElementById("gacha-reveal-card");
+    const closeBtn = document.getElementById("gacha-close-btn");
+    const skipBtn = document.getElementById("gacha-skip-btn");
+
+    cardEl.className = rarity === "UR" ? "is-ur" : (rarity === "SSR" ? "is-ssr" : "");
+    cardEl.innerHTML = cardHtml;
+    cardEl.classList.remove("revealed");
+    closeBtn.style.display = "none";
+    skipBtn.style.display = "inline-block";
+    banner.classList.remove("show");
+    flash.classList.remove("show");
+    overlay.classList.add("show");
+
+    const ctx = canvas.getContext("2d");
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    const W = canvas.width, H = canvas.height;
+    const cx = W / 2, cy = H / 2;
+
+    const palette = {
+        R:   { main: "#56ccf2", glow: "#38bdf8", text: "✨ R 級學者召喚！", bg: "rgba(56,189,248,0.28)" },
+        SR:  { main: "#c084fc", glow: "#a78bfa", text: "💜 SR 菁英數學家降臨！", bg: "rgba(167,139,250,0.32)" },
+        SSR: { main: "#ffd166", glow: "#ff9f43", text: "🌟 SSR 傳說級巨匠降臨！！", bg: "rgba(255,209,102,0.35)" },
+        UR:  { main: "#ffd166", glow: "#ff6b9d", text: "🌈 0.3% 奇蹟翻虹！UR 超級魔王降世！！", bg: "linear-gradient(90deg,rgba(255,209,102,0.45),rgba(255,107,157,0.45),rgba(86,204,242,0.45))" }
+    }[rarity] || { main: "#56ccf2", glow: "#38bdf8", text: "✨ 召喚完成！", bg: "rgba(56,189,248,0.25)" };
+
+    const stars = Array.from({ length: 65 }, () => ({ x: Math.random() * W, y: Math.random() * H, r: 0.8 + Math.random() * 2, a: Math.random() }));
+    const burst = [];
+    let frame = 0;
+    const impactFrame = 54;
+    const urFlipFrame = 88;
+    let revealed = false;
+
+    function spawnBurst(count, isRainbow) {
+        for (let i = 0; i < count; i++) {
+            const ang = Math.random() * Math.PI * 2;
+            const spd = 2.5 + Math.random() * (isRainbow ? 13 : 9);
+            burst.push({
+                x: cx, y: cy, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
+                r: 2.5 + Math.random() * 5.5, life: 1,
+                c: isRainbow ? `hsl(${Math.random() * 360}, 95%, 66%)` : (Math.random() > 0.35 ? palette.main : "#ffffff")
+            });
+        }
+    }
+
+    function revealNow() {
+        if (revealed) return;
+        revealed = true;
+        ArenaSFX.gacha(rarity);
+        flash.style.background = rarity === "UR"
+            ? "linear-gradient(135deg, #ffd166, #ff6b9d, #56ccf2)"
+            : (rarity === "SSR" ? "#fff6cc" : "#ffffff");
+        flash.classList.add("show");
+        gachaTimers.push(setTimeout(() => flash.classList.remove("show"), 260));
+        banner.textContent = palette.text;
+        banner.style.background = palette.bg;
+        banner.style.border = `2px solid ${palette.main}`;
+        banner.style.color = "#fff";
+        banner.classList.add("show");
+        cardEl.classList.add("revealed");
+        closeBtn.style.display = "inline-block";
+        skipBtn.style.display = "none";
+        spawnBurst(rarity === "UR" ? 130 : (rarity === "SSR" ? 85 : 48), rarity === "UR");
+    }
+
+    gachaCeremonyState = { revealNow };
+
+    function tick() {
+        frame++;
+        ctx.clearRect(0, 0, W, H);
+
+        // 背景閃爍星海
+        stars.forEach(s => {
+            s.a += 0.03;
+            ctx.fillStyle = `rgba(255,255,255,${0.25 + Math.abs(Math.sin(s.a)) * 0.65})`;
+            ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+        });
+
+        // 旋轉黃金數學召喚法陣
+        const circleAlpha = revealed ? 0.25 : 0.78;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(frame * 0.025);
+        ctx.globalAlpha = circleAlpha;
+        ctx.strokeStyle = (rarity === "UR" && frame >= urFlipFrame) ? `hsl(${(frame * 8) % 360}, 95%, 65%)` : palette.main;
+        ctx.lineWidth = 2.5;
+        ctx.shadowColor = palette.glow; ctx.shadowBlur = 22;
+        ctx.beginPath(); ctx.arc(0, 0, 125, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath();
+        for (let i = 0; i < 6; i++) {
+            const a = (i * Math.PI) / 3;
+            const px = Math.cos(a) * 120, py = Math.sin(a) * 120;
+            if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.closePath(); ctx.stroke();
+        ctx.restore();
+
+        // 流星從右上高速俯衝至法陣中心
+        if (frame <= impactFrame && !revealed) {
+            const t = frame / impactFrame;
+            const ease = t * t;
+            const mx = W * 0.92 + (cx - W * 0.92) * ease;
+            const my = H * 0.06 + (cy - H * 0.06) * ease;
+            const meteorCol = (rarity === "UR" || rarity === "SSR") ? "#ffd166" : palette.main;
+            ctx.save();
+            const grad = ctx.createLinearGradient(mx + 140, my - 110, mx, my);
+            grad.addColorStop(0, "transparent"); grad.addColorStop(1, meteorCol);
+            ctx.strokeStyle = grad; ctx.lineWidth = (rarity === "SSR" || rarity === "UR") ? 18 : 11;
+            ctx.lineCap = "round"; ctx.shadowColor = meteorCol; ctx.shadowBlur = 30;
+            ctx.beginPath(); ctx.moveTo(mx + 140, my - 110); ctx.lineTo(mx, my); ctx.stroke();
+            ctx.fillStyle = "#fff";
+            ctx.beginPath(); ctx.arc(mx, my, (rarity === "SSR" || rarity === "UR") ? 16 : 11, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+        }
+
+        if (frame === impactFrame && !revealed) {
+            if (rarity === "UR") {
+                // UR 專屬「假金爆裂 → 破碎轉七彩翻虹！」
+                ArenaSFX.hit(true);
+                spawnBurst(60, false);
+                banner.textContent = "⚡ 金光震裂... 等等，這股壓倒性力量是！？";
+                banner.style.background = "rgba(255,209,102,0.35)";
+                banner.style.border = "2px solid #ffd166";
+                banner.style.color = "#fff6cc";
+                banner.classList.add("show");
+            } else {
+                revealNow();
+            }
+        }
+        if (rarity === "UR" && frame === urFlipFrame && !revealed) {
+            revealNow();
+        }
+
+        // 爆裂星塵與七彩煙火粒子
+        for (let i = burst.length - 1; i >= 0; i--) {
+            const p = burst[i];
+            p.x += p.vx; p.y += p.vy; p.vx *= 0.97; p.vy = p.vy * 0.97 + 0.06;
+            p.life -= 0.015;
+            if (p.life <= 0) { burst.splice(i, 1); continue; }
+            ctx.save();
+            ctx.globalAlpha = p.life;
+            ctx.fillStyle = p.c;
+            ctx.beginPath(); ctx.arc(p.x, p.y, p.r * p.life, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+        }
+
+        if (overlay.classList.contains("show")) gachaAnimRaf = requestAnimationFrame(tick);
+    }
+    gachaAnimRaf = requestAnimationFrame(tick);
+}
+
+function skipGachaCeremony() {
+    if (gachaCeremonyState && gachaCeremonyState.revealNow) gachaCeremonyState.revealNow();
+}
+
+function closeGachaCeremony() {
+    clearGachaAnim();
+    document.getElementById("gacha-ceremony").classList.remove("show");
 }
 
 // ==================== 2. 卡庫 & 3v3 戰隊 ====================
