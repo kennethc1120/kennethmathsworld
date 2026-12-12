@@ -639,8 +639,9 @@ const ATTRACTIONS = [
         category: "game",
         grades: ["S4", "S5", "DSE"],
         tags: ["每日抽卡", "3v3道館PVP", "超必殺技"],
-        badge: { text: "🔥 全新開幕", type: "hot" },
+        badge: { text: "🔥 測試中 (僅管理員)", type: "hot" },
         img: "./assets/img/arena_stage.jpg",
+        adminOnly: true,
         status: "open"
     },
     /* 已暫時收起，需要時取消註解即可重新顯示
@@ -1074,8 +1075,9 @@ function matchesFilter(item) {
 }
 
 function createCard(item) {
+    const isAdminUser = !!(window.MathslandAuth && MathslandAuth.isAdmin());
     const isNotesLocked = item.category === "notes" && !(window.MathslandAuth && MathslandAuth.canAccessNotes());
-    const isSoon = item.status === "soon";
+    const isSoon = item.status === "soon" || (item.adminOnly && !isAdminUser);
     const isBlocked = isSoon || isNotesLocked;
     const el = document.createElement(isBlocked ? "div" : "a");
     el.className = "card" + (isBlocked ? " coming" : "");
@@ -1107,8 +1109,8 @@ function createCard(item) {
     }
     if (item.badge) {
         const b = document.createElement("span");
-        b.className = "badge badge-" + (isNotesLocked ? "soon" : (item.badge.type || "new"));
-        b.textContent = isNotesLocked ? "🔒 師生專屬" : item.badge.text;
+        b.className = "badge badge-" + (isNotesLocked || isSoon ? "soon" : (item.badge.type || "new"));
+        b.textContent = isNotesLocked ? "🔒 師生專屬" : (isSoon ? "🚧 敬請期待" : item.badge.text);
         cover.appendChild(b);
     }
 
@@ -1210,6 +1212,8 @@ if (lockedParam === "notes") {
     showToast("🔒 魔法筆記館僅限 @tcss.edu.hk 師生登入瀏覽！");
 } else if (lockedParam === "admin") {
     showToast("🔒 教師後台僅限管理員帳戶（khchan@tcss.edu.hk）進入！");
+} else if (lockedParam === "arena") {
+    showToast("🚧「數學家大亂鬥」正在籌備中，敬請期待開幕！");
 }
 </script>
 </body>
