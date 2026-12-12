@@ -260,10 +260,28 @@
             60% { transform: translate(-6px, -3px); }
             80% { transform: translate(5px, 3px); }
         }
+        #pk-weather-canvas {
+            position: absolute; inset: 0; width: 100%; height: 100%;
+            z-index: 3; pointer-events: none;
+        }
         #pk-fx-canvas {
             position: absolute; inset: 0; width: 100%; height: 100%;
             z-index: 16; pointer-events: none;
         }
+        .sf-hitflash {
+            position: absolute; inset: 0; z-index: 21; pointer-events: none;
+            background: rgba(255, 255, 255, 0.85);
+            opacity: 0; transition: opacity 0.08s ease;
+        }
+        .sf-hitflash.show { opacity: 1; }
+        .sf-super-dim {
+            position: absolute; inset: 0; z-index: 20; pointer-events: none;
+            background:
+                repeating-conic-gradient(from 0deg at 50% 50%, rgba(255,209,102,0.16) 0deg 4deg, transparent 4deg 14deg),
+                radial-gradient(circle, rgba(15,10,40,0.45), rgba(4,6,18,0.92));
+            opacity: 0; transition: opacity 0.18s ease;
+        }
+        .sf-super-dim.show { opacity: 1; }
 
         /* Pokémon 浮動血條名牌（左上敵方 / 右下我方） */
         .pk-plate {
@@ -283,13 +301,21 @@
             font-size: 13.5px; font-weight: 900; margin-bottom: 5px;
         }
         .pk-hp-bar {
+            position: relative;
             width: 100%; height: 12px; border-radius: 999px;
             background: rgba(255,255,255,0.12); overflow: hidden;
             border: 1px solid rgba(255,255,255,0.2);
         }
+        .pk-hp-trail {
+            position: absolute; top: 0; left: 0; bottom: 0;
+            background: linear-gradient(90deg, #fff6cc, #fb923c);
+            transition: width 1.15s cubic-bezier(0.22, 1, 0.36, 1) 0.28s;
+            z-index: 1;
+        }
         .pk-hp-fill {
+            position: relative; z-index: 2;
             height: 100%; background: linear-gradient(90deg, #4ade80, #22c55e);
-            transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+            transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
         }
         .pk-hp-fill.mid { background: linear-gradient(90deg, #facc15, #f59e0b); }
         .pk-hp-fill.low { background: linear-gradient(90deg, #ef4444, #f97316); }
@@ -346,35 +372,79 @@
             50%      { transform: translateY(-7px); }
         }
         .pk-spot.hit-flash .pk-unit-orb {
-            filter: brightness(2.3) saturate(1.8);
-            transform: scale(0.9);
+            filter: brightness(2.6) saturate(1.9) contrast(1.2);
+            transform: scale(0.86);
+        }
+        .pk-spot.lunge-player { animation: lungePlayer 0.36s cubic-bezier(0.22, 1, 0.36, 1); }
+        .pk-spot.lunge-enemy  { animation: lungeEnemy  0.36s cubic-bezier(0.22, 1, 0.36, 1); }
+        .pk-spot.knock-enemy  { animation: knockEnemy  0.38s ease; }
+        .pk-spot.knock-player { animation: knockPlayer 0.38s ease; }
+        @keyframes lungePlayer {
+            0%   { transform: translate(0, 0) scale(1); }
+            35%  { transform: translate(92px, -54px) scale(1.12); filter: drop-shadow(-14px 10px 10px rgba(255,209,102,0.75)); }
+            100% { transform: translate(0, 0) scale(1); }
+        }
+        @keyframes lungeEnemy {
+            0%   { transform: translate(0, 0) scale(1); }
+            35%  { transform: translate(-92px, 54px) scale(1.12); filter: drop-shadow(14px -10px 10px rgba(255,107,157,0.75)); }
+            100% { transform: translate(0, 0) scale(1); }
+        }
+        @keyframes knockEnemy {
+            0%   { transform: translate(0, 0); }
+            25%  { transform: translate(24px, -16px) rotate(6deg); }
+            60%  { transform: translate(-10px, 6px) rotate(-3deg); }
+            100% { transform: translate(0, 0); }
+        }
+        @keyframes knockPlayer {
+            0%   { transform: translate(0, 0); }
+            25%  { transform: translate(-24px, 16px) rotate(-6deg); }
+            60%  { transform: translate(10px, -6px) rotate(3deg); }
+            100% { transform: translate(0, 0); }
         }
         .dmg-float {
             position: absolute; top: -18px; left: 50%; transform: translateX(-50%);
-            font-size: 26px; font-weight: 900; color: #ffe699;
-            text-shadow: 0 3px 10px #000, 0 0 14px #ff4d6d;
+            font-size: 28px; font-weight: 900; color: #ffe699;
+            text-shadow: 0 3px 10px #000, 0 0 16px #ff4d6d;
             pointer-events: none; white-space: nowrap;
-            animation: floatUp 1.1s ease-out forwards;
+            animation: floatUp 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
             z-index: 22;
         }
+        .dmg-float.crit {
+            font-size: 36px; color: #fff6cc;
+            -webkit-text-stroke: 1.5px #b91c1c;
+            text-shadow: 0 4px 14px #000, 0 0 24px #ffd166, 0 0 36px #ff4d6d;
+        }
         @keyframes floatUp {
-            0% { opacity: 1; transform: translate(-50%, 0) scale(1.25); }
-            100% { opacity: 0; transform: translate(-50%, -52px) scale(0.95); }
+            0%   { opacity: 0; transform: translate(-50%, 10px) scale(0.5); }
+            18%  { opacity: 1; transform: translate(-50%, -8px) scale(1.3); }
+            100% { opacity: 0; transform: translate(-50%, -62px) scale(0.95); }
         }
 
-        /* 超必殺 Cut-in 橫幅 & 開場 ROUND 1 -> FIGHT! */
+        /* 遊戲機級「超必殺全螢幕特寫 Cut-in」 */
         .sf-cutin {
-            position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%) scaleY(0);
+            position: absolute; left: -6%; right: -6%; top: 50%;
+            transform: translateY(-50%) skewY(-3deg) scaleY(0);
             z-index: 24;
-            background: linear-gradient(90deg, rgba(15,10,35,0.95), rgba(180,30,90,0.95), rgba(255,180,40,0.95), rgba(15,10,35,0.95));
-            border-top: 3px solid #ffe699; border-bottom: 3px solid #ffe699;
-            padding: 16px 20px; text-align: center;
-            font-size: clamp(18px, 3.2vw, 26px); font-weight: 900; color: #fff;
-            text-shadow: 0 3px 10px #000;
+            display: flex; align-items: center; justify-content: center; gap: 18px;
+            background: linear-gradient(90deg, rgba(8,10,28,0.96), rgba(165,24,84,0.96) 28%, rgba(255,176,32,0.96) 72%, rgba(8,10,28,0.96));
+            border-top: 4px solid #fff6cc; border-bottom: 4px solid #fff6cc;
+            box-shadow: 0 0 42px rgba(255, 180, 40, 0.85);
+            padding: 12px 24px;
             pointer-events: none;
-            transition: transform 0.22s ease;
+            transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
         }
-        .sf-cutin.show { transform: translateY(-50%) scaleY(1); }
+        .sf-cutin.show { transform: translateY(-50%) skewY(-3deg) scaleY(1); }
+        .sf-cutin-portrait {
+            width: 86px; height: 86px; border-radius: 50%; object-fit: cover;
+            border: 3px solid #fff6cc; box-shadow: 0 0 24px #ffd166;
+            flex-shrink: 0;
+        }
+        .sf-cutin-text { text-align: left; }
+        .sf-cutin-sub { font-size: 12px; font-weight: 900; letter-spacing: 2px; color: #ffe699; text-transform: uppercase; }
+        .sf-cutin-main {
+            font-size: clamp(20px, 3.4vw, 30px); font-weight: 900; font-style: italic;
+            color: #fff; text-shadow: 0 3px 12px #000;
+        }
         .sf-announce {
             position: absolute; inset: 0; z-index: 25;
             display: flex; align-items: center; justify-content: center;
@@ -389,6 +459,37 @@
             transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
         }
         .sf-announce.show { opacity: 1; transform: scale(1); }
+
+        /* 🌦️ 考場天氣膠囊 & 場地氛圍濾鏡 & ⚡ 街霸連段 Combo 徽章 */
+        .pk-weather-pill {
+            position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+            z-index: 12;
+            padding: 4px 12px; border-radius: 999px;
+            background: rgba(9, 13, 30, 0.86);
+            border: 1.5px solid rgba(255, 209, 102, 0.65);
+            color: #fff6cc; font-size: 11.5px; font-weight: 900;
+            white-space: nowrap; max-width: 92%; overflow: hidden; text-overflow: ellipsis;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+            backdrop-filter: blur(4px);
+        }
+        .sf-stage[data-weather="alg_sun"]::before  { background: radial-gradient(circle at 50% 25%, rgba(251,191,36,0.28), rgba(8,11,28,0.72) 100%); }
+        .sf-stage[data-weather="geo_rain"]::before { background: radial-gradient(circle at 50% 25%, rgba(56,189,248,0.28), rgba(8,11,28,0.76) 100%); }
+        .sf-stage[data-weather="calc_storm"]::before { background: radial-gradient(circle at 50% 25%, rgba(192,132,252,0.32), rgba(8,11,28,0.78) 100%); }
+        .sf-stage[data-weather="dse_gale"]::before { background: radial-gradient(circle at 50% 25%, rgba(251,113,133,0.30), rgba(8,11,28,0.78) 100%); }
+
+        .sf-combo-badge {
+            position: absolute; bottom: 128px; right: 18px;
+            z-index: 14;
+            padding: 5px 13px; border-radius: 12px;
+            background: linear-gradient(135deg, #ff4d6d, #ff9f43);
+            border: 2px solid #ffe699;
+            color: #fff; font-size: 14px; font-weight: 900; font-style: italic;
+            text-shadow: 0 2px 6px rgba(0,0,0,0.7);
+            box-shadow: 0 0 22px rgba(255, 159, 67, 0.75);
+            display: none;
+            animation: popIn 0.25s ease-out;
+        }
+        .sf-combo-badge.show { display: block; }
 
         /* 經典 Pokémon 底部對話框 + 2x2 指令盒 */
         .pk-deck {
@@ -570,11 +671,16 @@
     <section id="pane-battle" class="pane">
         <div class="battle-arena">
             <div class="sf-stage" id="sf-stage">
+                <canvas id="pk-weather-canvas"></canvas>
+                <div class="pk-weather-pill" id="sf-weather-pill"></div>
                 <div class="pk-plate enemy" id="sf-hud-enemy"></div>
                 <div class="pk-spot enemy" id="sf-sprite-enemy"></div>
                 <div class="pk-spot player" id="sf-sprite-player"></div>
                 <div class="pk-plate player" id="sf-hud-player"></div>
+                <div class="sf-combo-badge" id="sf-combo-badge"></div>
                 <canvas id="pk-fx-canvas"></canvas>
+                <div class="sf-super-dim" id="sf-super-dim"></div>
+                <div class="sf-hitflash" id="sf-hitflash"></div>
                 <div class="sf-cutin" id="sf-cutin"></div>
                 <div class="sf-announce" id="sf-announce"></div>
             </div>
@@ -663,8 +769,25 @@
     </div>
 </div>
 
+<!-- 🛡️ 街霸極限格擋（PARRY）8 秒快算彈窗 -->
+<div id="parry-modal" class="modal-bg">
+    <div class="modal-card" style="border:2px solid #ff6b9d;box-shadow:0 0 38px rgba(255,107,157,0.55);">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+            <span class="pill" style="background:rgba(255,107,157,0.25);color:#ffe699;border-color:#ff6b9d;" id="parry-title">🛡️ 危險！敵方超必殺來襲 — 極限格擋 (PARRY)！</span>
+            <span class="pill pill-gold" id="parry-timer">⏱️ 8.0s</span>
+        </div>
+        <div style="height:8px;border-radius:999px;background:rgba(255,255,255,0.12);overflow:hidden;margin-bottom:10px;">
+            <div id="parry-bar" style="height:100%;width:100%;background:linear-gradient(90deg,#4ecca3,#ffd166,#ff4d6d);transition:width 0.1s linear;"></div>
+        </div>
+        <p style="margin:0 0 10px;font-size:13px;color:#ffd166;font-weight:800;">⚡ 8 秒內答對立即觸發【完美格擋】：減免 80% 傷害並反彈 40% 威力！</p>
+        <div id="parry-svg" style="text-align:center;margin-bottom:8px;"></div>
+        <div id="parry-q" style="font-size:15.5px;line-height:1.6;"></div>
+        <div id="parry-opts" class="opt-grid"></div>
+    </div>
+</div>
+
 <!-- 載入 16 位數學家 + 624 題中英文 DSE MC 題庫 -->
-<script src="../data/arena_heroes.js?v=20261212c"></script>
+<script src="../data/arena_heroes.js?v=20261212d"></script>
 <script src="../data/dse_mc/bank.js"></script>
 <script src="../data/dse_mc/coord_ext.js"></script>
 <script src="../data/dse_mc/stats_ext.js"></script>
@@ -953,7 +1076,8 @@ function switchPane(id, btn) {
     document.querySelectorAll("#main-tabs .tab-btn").forEach(b => b.classList.remove("active"));
     document.getElementById("pane-" + id).classList.add("active");
     if (btn) btn.classList.add("active");
-    if (id !== "battle") ArenaSFX.stopBgm();
+    if (id !== "battle") { ArenaSFX.stopBgm(); stopWeatherLoop(); }
+    else { startWeatherLoop(); }
     if (id === "deck") renderDeck();
     if (id === "gyms") renderGyms();
     if (id === "raid") renderWorldBoss();
@@ -1374,6 +1498,7 @@ function startRaidBattle() {
     };
     const pTeam = save.team.map(id => makeUnit(id, (save.cards[id] && save.cards[id].stars) || 1, save.equips && save.equips[id], save.cards[id] && save.cards[id].mega));
     const pSynergies = applyTeamSynergies(pTeam);
+    const initWeather = pickRandomWeather();
     battle = {
         gym: { id: worldBoss.bossId, name: worldBoss.name, team: [] },
         isHotSeat: false,
@@ -1387,6 +1512,10 @@ function startRaidBattle() {
         eTeam: [bossUnit],
         pSynergies,
         eSynergies: [],
+        weather: initWeather,
+        weatherTurns: 3,
+        pCombo: 0,
+        eCombo: 0,
         pIdx: 0,
         eIdx: 0,
         over: false,
@@ -1396,7 +1525,8 @@ function startRaidBattle() {
     document.getElementById("tab-battle").style.display = "inline-block";
     switchPane("battle", document.getElementById("tab-battle"));
     const synNote = pSynergies.length ? ` 🔗 觸發戰隊羈絆：${pSynergies.map(s => `${s.icon}<strong>${s.name}</strong>`).join("、")}！` : "";
-    setLog(`👾 全校共鬥開始！限時 <strong>5 回合</strong>，全力對「${worldBoss.name}」傾瀉最高傷害！${synNote}`);
+    const wObj = ARENA_WEATHER_MAP[initWeather];
+    setLog(`👾 全校共鬥開始！限時 <strong>5 回合</strong>，全力對「${worldBoss.name}」傾瀉最高傷害！${synNote} 🌦️ 考場天氣：<strong>${wObj.icon}${wObj.name}</strong>（${wObj.short}）`);
     renderBattle();
 
     showSfAnnounce("BOSS RAID", 700);
@@ -1492,6 +1622,23 @@ function applyTeamSynergies(teamUnits) {
     return active;
 }
 
+function pickRandomWeather(excludeId) {
+    const pool = (window.ARENA_WEATHERS || []).filter(w => w.id !== excludeId);
+    if (!pool.length) return "alg_sun";
+    return pool[Math.floor(Math.random() * pool.length)].id;
+}
+
+function advanceWeather(logs) {
+    if (!battle || battle.over) return;
+    battle.weatherTurns = (battle.weatherTurns || 3) - 1;
+    if (battle.weatherTurns <= 0) {
+        battle.weather = pickRandomWeather(battle.weather);
+        battle.weatherTurns = 3;
+        const w = ARENA_WEATHER_MAP[battle.weather];
+        if (w && logs) logs.push(`🌦️ 考場天氣驟變為【${w.icon} ${w.name}】（${w.short}）！`);
+    }
+}
+
 function elMultiplier(attEl, defEl) {
     if (attEl === "omni" && defEl !== "omni") return 1.25;
     if (defEl === "omni") return 1.0;
@@ -1527,6 +1674,7 @@ function startHotSeatBattle() {
     const eTeam = p2Ids.map(id => makeUnit(id, 2));
     const pSynergies = applyTeamSynergies(pTeam);
     const eSynergies = applyTeamSynergies(eTeam);
+    const initWeather = pickRandomWeather();
     battle = {
         gym: { id: "hotseat", name: p2Name, team: p2Ids.map(id => ({ id, stars: 2 })) },
         isHotSeat: true,
@@ -1537,6 +1685,10 @@ function startHotSeatBattle() {
         eTeam,
         pSynergies,
         eSynergies,
+        weather: initWeather,
+        weatherTurns: 3,
+        pCombo: 0,
+        eCombo: 0,
         pIdx: 0,
         eIdx: 0,
         over: false,
@@ -1549,7 +1701,8 @@ function startHotSeatBattle() {
         pSynergies.length ? `🔵 ${p1Name} 羈絆：${pSynergies.map(s => s.icon + s.name).join("、")}` : "",
         eSynergies.length ? `🔴 ${p2Name} 羈絆：${eSynergies.map(s => s.icon + s.name).join("、")}` : ""
     ].filter(Boolean).join(" ｜ ");
-    setLog(`👥 雙人同機 PK 開始！🔵 <strong>${p1Name}</strong> VS 🔴 <strong>${p2Name}</strong> — 先由 <strong>${p1Name}</strong> 出招！${synMsg ? " " + synMsg : ""}`);
+    const wObj = ARENA_WEATHER_MAP[initWeather];
+    setLog(`👥 雙人同機 PK 開始！🔵 <strong>${p1Name}</strong> VS 🔴 <strong>${p2Name}</strong> — 先由 <strong>${p1Name}</strong> 出招！${synMsg ? " " + synMsg : ""} 🌦️ 天氣：<strong>${wObj.icon}${wObj.name}</strong>`);
     renderBattle();
 
     showSfAnnounce("ROUND 1", 700);
@@ -1573,6 +1726,7 @@ function startBattle(gym) {
     const eTeam = gym.team.map(m => makeUnit(m.id, m.stars || 1, m.item, m.mega));
     const pSynergies = applyTeamSynergies(pTeam);
     const eSynergies = applyTeamSynergies(eTeam);
+    const initWeather = pickRandomWeather();
     battle = {
         gym,
         isHotSeat: false,
@@ -1583,6 +1737,10 @@ function startBattle(gym) {
         eTeam,
         pSynergies,
         eSynergies,
+        weather: initWeather,
+        weatherTurns: 3,
+        pCombo: 0,
+        eCombo: 0,
         pIdx: 0,
         eIdx: 0,
         over: false,
@@ -1592,7 +1750,8 @@ function startBattle(gym) {
     document.getElementById("tab-battle").style.display = "inline-block";
     switchPane("battle", document.getElementById("tab-battle"));
     const synNote = pSynergies.length ? ` 🔗 觸發戰隊羈絆：${pSynergies.map(s => `${s.icon}<strong>${s.name}</strong>`).join("、")}！` : "";
-    setLog(`⚔️ 挑戰「${gym.name}」開始！答對 DSE 數學題即可發動攻擊！${synNote}`);
+    const wObj = ARENA_WEATHER_MAP[initWeather];
+    setLog(`⚔️ 挑戰「${gym.name}」開始！答對 DSE 數學題即可發動攻擊！${synNote} 🌦️ 考場天氣：<strong>${wObj.icon}${wObj.name}</strong>（${wObj.short}）`);
     renderBattle();
 
     // 街霸開場：ROUND 1 -> FIGHT! + 熱血戰鬥 BGM
@@ -1610,9 +1769,14 @@ function startBattle(gym) {
 
 function setLog(txt) { document.getElementById("battle-log").innerHTML = txt; }
 
+const prevHpMap = {};
 function renderSfHud(hudId, spriteId, unit, team, isEnemy) {
     const el = ARENA_ELEMENTS[unit.el];
     const pct = Math.max(0, Math.round((unit.hp / unit.maxHp) * 100));
+    const prevKey = hudId + "_" + unit.id;
+    const prevPct = prevHpMap[prevKey] !== undefined ? prevHpMap[prevKey] : pct;
+    prevHpMap[prevKey] = pct;
+
     const hpCls = pct <= 25 ? "low" : (pct <= 55 ? "mid" : "");
     const orbs = team.map(u => u.hp > 0 ? "🟢" : "⚫").join("");
     const statuses = [
@@ -1627,17 +1791,28 @@ function renderSfHud(hudId, spriteId, unit, team, isEnemy) {
     const itemTag = itemObj ? `<span title="${itemObj.name}：${itemObj.desc}" style="cursor:help;">${itemObj.icon}</span>` : "";
     const megaTag = unit.mega ? `<span style="color:#ffd166;font-size:11px;font-weight:900;">🔥MEGA</span>` : "";
 
-    document.getElementById(hudId).innerHTML = `
+    const hudEl = document.getElementById(hudId);
+    hudEl.innerHTML = `
         <div class="pk-plate-top">
             <span>${unit.name} ${el.icon} ${itemTag} ${megaTag} <span style="color:var(--gold);font-size:11.5px;">${"★".repeat(unit.stars)}</span></span>
             <span style="font-size:11px;">${orbs}</span>
         </div>
-        <div class="pk-hp-bar"><div class="pk-hp-fill ${hpCls}" style="width:${pct}%"></div></div>
+        <div class="pk-hp-bar">
+            <div class="pk-hp-trail" style="width:${Math.max(prevPct, pct)}%"></div>
+            <div class="pk-hp-fill ${hpCls}" style="width:${pct}%"></div>
+        </div>
         <div class="pk-plate-bot">
             <span>HP ${unit.hp.toLocaleString()}/${unit.maxHp.toLocaleString()} ${statuses}</span>
             <span class="ki-dots">⚡${kiDots}</span>
         </div>
     `;
+    // 觸發街霸延遲扣血白條動畫
+    if (prevPct > pct) {
+        requestAnimationFrame(() => {
+            const tr = hudEl.querySelector(".pk-hp-trail");
+            if (tr) tr.style.width = pct + "%";
+        });
+    }
 
     const imgSrc = unit.isWorldBoss ? "../assets/img/heroes/world_boss.jpg" : getHeroImgPath(unit.id);
     const fallbackAttr = unit.isWorldBoss ? `onerror="this.src='../assets/img/heroes/einstein.jpg'"` : "";
@@ -1649,8 +1824,68 @@ function renderSfHud(hudId, spriteId, unit, team, isEnemy) {
     `;
 }
 
-// HTML5 Canvas 飛行光彈 + 超必殺光束 + 粒子爆炸引擎
-function playCanvasProjectile(attackerSide, fxColor, isSuper) {
+// ==================== 🌦️ 即時動態天氣粒子 Canvas 引擎 ====================
+let weatherRafId = null;
+const weatherParticles = Array.from({ length: 46 }, () => ({
+    x: Math.random(), y: Math.random(),
+    v: 0.4 + Math.random() * 0.9,
+    s: 1.5 + Math.random() * 3
+}));
+
+function stopWeatherLoop() {
+    if (weatherRafId) { cancelAnimationFrame(weatherRafId); weatherRafId = null; }
+}
+
+function startWeatherLoop() {
+    stopWeatherLoop();
+    const canvas = document.getElementById("pk-weather-canvas");
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+
+    function tick() {
+        const pane = document.getElementById("pane-battle");
+        if (!pane || !pane.classList.contains("active")) { weatherRafId = null; return; }
+        const rect = canvas.getBoundingClientRect();
+        if (canvas.width !== Math.round(rect.width) || canvas.height !== Math.round(rect.height)) {
+            canvas.width = rect.width || 800;
+            canvas.height = rect.height || 420;
+        }
+        const W = canvas.width, H = canvas.height;
+        ctx.clearRect(0, 0, W, H);
+        const w = (battle && battle.weather) || "alg_sun";
+
+        weatherParticles.forEach(p => {
+            if (w === "alg_sun") {
+                p.y -= 0.002 * p.v; p.x += Math.sin(p.y * 12) * 0.0008;
+                if (p.y < -0.05) { p.y = 1.05; p.x = Math.random(); }
+                ctx.fillStyle = "rgba(255, 224, 120, 0.55)";
+                ctx.beginPath(); ctx.arc(p.x * W, p.y * H, p.s, 0, Math.PI * 2); ctx.fill();
+            } else if (w === "geo_rain") {
+                p.y += 0.024 * p.v; p.x -= 0.007 * p.v;
+                if (p.y > 1.05) { p.y = -0.05; p.x = Math.random() * 1.2; }
+                ctx.strokeStyle = "rgba(96, 210, 255, 0.52)";
+                ctx.lineWidth = 1.6;
+                ctx.beginPath(); ctx.moveTo(p.x * W, p.y * H); ctx.lineTo(p.x * W - 8, p.y * H + 20); ctx.stroke();
+            } else if (w === "calc_storm") {
+                p.y += 0.009 * p.v; p.x += (Math.random() - 0.5) * 0.008;
+                if (p.y > 1.05) { p.y = -0.05; p.x = Math.random(); }
+                ctx.fillStyle = "rgba(196, 132, 252, 0.72)";
+                ctx.fillRect(p.x * W, p.y * H, p.s * 1.1, p.s * 1.1);
+            } else if (w === "dse_gale") {
+                p.x -= 0.032 * p.v; p.y += 0.004 * p.v;
+                if (p.x < -0.1) { p.x = 1.1; p.y = Math.random(); }
+                ctx.strokeStyle = "rgba(255, 113, 145, 0.55)";
+                ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.moveTo(p.x * W, p.y * H); ctx.lineTo(p.x * W + 34, p.y * H - 4); ctx.stroke();
+            }
+        });
+        weatherRafId = requestAnimationFrame(tick);
+    }
+    weatherRafId = requestAnimationFrame(tick);
+}
+
+// ==================== 💥 6 大屬性專屬招式 + 超必殺 Canvas 特效引擎 ====================
+function playCanvasProjectile(attackerSide, fxColor, isSuper, elType) {
     const canvas = document.getElementById("pk-fx-canvas");
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
@@ -1663,80 +1898,154 @@ function playCanvasProjectile(attackerSide, fxColor, isSuper) {
     const toX   = attackerSide === "player" ? canvas.width * 0.78 : canvas.width * 0.22;
     const toY   = attackerSide === "player" ? canvas.height * 0.28 : canvas.height * 0.70;
     const col   = fxColor || "#ffd166";
+    const kind  = elType || "alg";
 
     let frame = 0;
-    const travelFrames = isSuper ? 22 : 16;
-    const totalFrames = isSuper ? 48 : 34;
+    const travelFrames = isSuper ? 22 : 15;
+    const totalFrames = isSuper ? 52 : 36;
     const particles = [];
 
     function spawnBurst() {
-        const count = isSuper ? 42 : 20;
+        const count = isSuper ? 54 : 26;
         for (let i = 0; i < count; i++) {
             const ang = Math.random() * Math.PI * 2;
-            const spd = (isSuper ? 3.5 : 2.2) + Math.random() * (isSuper ? 7 : 4.5);
+            const spd = (isSuper ? 3.8 : 2.4) + Math.random() * (isSuper ? 8.5 : 5);
             particles.push({
                 x: toX, y: toY,
                 vx: Math.cos(ang) * spd,
                 vy: Math.sin(ang) * spd,
-                r: (isSuper ? 4 : 2.5) + Math.random() * 4,
-                life: 1
+                r: (isSuper ? 4.5 : 2.8) + Math.random() * 4.5,
+                life: 1,
+                c: kind === "omni" ? `hsl(${Math.random() * 360}, 95%, 68%)` : (Math.random() > 0.35 ? col : "#ffffff")
             });
         }
+    }
+
+    function drawPolygon(cx, cy, r, sides, rot) {
+        ctx.beginPath();
+        for (let i = 0; i < sides; i++) {
+            const a = rot + (i * Math.PI * 2) / sides;
+            const px = cx + Math.cos(a) * r, py = cy + Math.sin(a) * r;
+            if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
     }
 
     function step() {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         frame++;
 
+        if (kind === "parry") {
+            // 🛡️ 完美格擋：翠綠六邊形光盾 + 反制斬擊
+            const pt = Math.min(1, frame / 20);
+            ctx.save();
+            ctx.strokeStyle = "#4ecca3";
+            ctx.lineWidth = 5;
+            ctx.shadowColor = "#4ecca3"; ctx.shadowBlur = 24;
+            ctx.globalAlpha = Math.max(0, 1 - pt * 0.7);
+            drawPolygon(fromX, fromY, 45 + pt * 55, 6, frame * 0.08);
+            ctx.stroke();
+            ctx.restore();
+        }
+
         if (frame <= travelFrames) {
             const t = frame / travelFrames;
             const cx = fromX + (toX - fromX) * t;
             const cy = fromY + (toY - fromY) * t;
 
-            if (isSuper) {
-                ctx.save();
-                ctx.strokeStyle = col;
-                ctx.lineWidth = 22;
-                ctx.shadowColor = col;
-                ctx.shadowBlur = 28;
-                ctx.beginPath(); ctx.moveTo(fromX, fromY); ctx.lineTo(cx, cy); ctx.stroke();
-                ctx.strokeStyle = "#ffffff";
-                ctx.lineWidth = 8;
-                ctx.beginPath(); ctx.moveTo(fromX, fromY); ctx.lineTo(cx, cy); ctx.stroke();
-                ctx.restore();
-            }
-
             ctx.save();
-            ctx.fillStyle = "#ffffff";
-            ctx.shadowColor = col;
-            ctx.shadowBlur = 24;
-            ctx.beginPath();
-            ctx.arc(cx, cy, isSuper ? 20 : 12, 0, Math.PI * 2);
-            ctx.fill();
+            ctx.shadowColor = col; ctx.shadowBlur = isSuper ? 30 : 18;
+
+            if (kind === "calc") {
+                // 🟣 微積分／量子：鋸齒分叉閃電鏈
+                ctx.strokeStyle = col; ctx.lineWidth = isSuper ? 10 : 5;
+                ctx.beginPath(); ctx.moveTo(fromX, fromY);
+                const segs = 7;
+                for (let s = 1; s < segs; s++) {
+                    const st = (s / segs) * t;
+                    const jx = (Math.random() - 0.5) * (isSuper ? 44 : 26);
+                    const jy = (Math.random() - 0.5) * (isSuper ? 44 : 26);
+                    ctx.lineTo(fromX + (toX - fromX) * st + jx, fromY + (toY - fromY) * st + jy);
+                }
+                ctx.lineTo(cx, cy); ctx.stroke();
+                ctx.strokeStyle = "#fff"; ctx.lineWidth = isSuper ? 4 : 2; ctx.stroke();
+            } else if (kind === "trig") {
+                // 🟢 三角／物理：正弦波能量雷射
+                const dx = toX - fromX, dy = toY - fromY;
+                const len = Math.hypot(dx, dy) || 1;
+                const nx = -dy / len, ny = dx / len;
+                ctx.strokeStyle = col; ctx.lineWidth = isSuper ? 12 : 6;
+                ctx.beginPath();
+                for (let s = 0; s <= 24; s++) {
+                    const st = (s / 24) * t;
+                    const wave = Math.sin(st * Math.PI * 6 - frame * 0.5) * (isSuper ? 26 : 16);
+                    const wx = fromX + dx * st + nx * wave;
+                    const wy = fromY + dy * st + ny * wave;
+                    if (s === 0) ctx.moveTo(wx, wy); else ctx.lineTo(wx, wy);
+                }
+                ctx.stroke();
+            } else if (kind === "geo") {
+                // 🟠 幾何系：旋轉神聖幾何多邊形陣
+                ctx.strokeStyle = col; ctx.lineWidth = isSuper ? 6 : 4;
+                drawPolygon(cx, cy, isSuper ? 36 : 24, 6, frame * 0.25); ctx.stroke();
+                ctx.strokeStyle = "#fff"; ctx.lineWidth = 2.5;
+                drawPolygon(cx, cy, isSuper ? 22 : 14, 3, -frame * 0.35); ctx.stroke();
+            } else if (kind === "stat") {
+                // 🔵 統計／資訊：矩陣光塊彈幕
+                for (let k = 0; k < (isSuper ? 6 : 3); k++) {
+                    const kt = Math.max(0, t - k * 0.08);
+                    const bx = fromX + (toX - fromX) * kt + Math.sin(frame + k) * 14;
+                    const by = fromY + (toY - fromY) * kt + Math.cos(frame + k) * 14;
+                    ctx.fillStyle = k === 0 ? "#fff" : col;
+                    ctx.fillRect(bx - 10, by - 10, 20, 20);
+                }
+            } else if (kind === "omni" || isSuper) {
+                // 🌈 全能／超必殺：雙層光束砲
+                const grad = ctx.createLinearGradient(fromX, fromY, cx, cy);
+                if (kind === "omni") {
+                    grad.addColorStop(0, "#ffd166"); grad.addColorStop(0.5, "#ff6b9d"); grad.addColorStop(1, "#56ccf2");
+                } else {
+                    grad.addColorStop(0, col); grad.addColorStop(1, "#fff6cc");
+                }
+                ctx.strokeStyle = grad; ctx.lineWidth = isSuper ? 26 : 14;
+                ctx.beginPath(); ctx.moveTo(fromX, fromY); ctx.lineTo(cx, cy); ctx.stroke();
+                ctx.strokeStyle = "#fff"; ctx.lineWidth = isSuper ? 9 : 4;
+                ctx.beginPath(); ctx.moveTo(fromX, fromY); ctx.lineTo(cx, cy); ctx.stroke();
+            } else {
+                // 🔴 代數／通用：烈焰光球＋殘影尾跡
+                ctx.strokeStyle = col; ctx.lineWidth = 10; ctx.globalAlpha = 0.65;
+                ctx.beginPath(); ctx.moveTo(fromX + (toX - fromX) * Math.max(0, t - 0.35), fromY + (toY - fromY) * Math.max(0, t - 0.35));
+                ctx.lineTo(cx, cy); ctx.stroke();
+                ctx.globalAlpha = 1; ctx.fillStyle = "#fff";
+                ctx.beginPath(); ctx.arc(cx, cy, 13, 0, Math.PI * 2); ctx.fill();
+            }
             ctx.restore();
 
             if (frame === travelFrames) spawnBurst();
         } else {
+            // 命中衝擊波 + X 型斬擊閃光
             const ringT = (frame - travelFrames) / (totalFrames - travelFrames);
             ctx.save();
             ctx.strokeStyle = col;
             ctx.globalAlpha = Math.max(0, 1 - ringT);
-            ctx.lineWidth = isSuper ? 6 : 3.5;
-            ctx.beginPath();
-            ctx.arc(toX, toY, 18 + ringT * (isSuper ? 120 : 70), 0, Math.PI * 2);
-            ctx.stroke();
+            ctx.lineWidth = isSuper ? 7 : 4;
+            ctx.beginPath(); ctx.arc(toX, toY, 20 + ringT * (isSuper ? 140 : 80), 0, Math.PI * 2); ctx.stroke();
+            if (ringT < 0.45) {
+                ctx.strokeStyle = "#ffffff"; ctx.lineWidth = isSuper ? 6 : 3.5;
+                const sl = isSuper ? 68 : 42;
+                ctx.beginPath(); ctx.moveTo(toX - sl, toY - sl); ctx.lineTo(toX + sl, toY + sl); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(toX + sl, toY - sl); ctx.lineTo(toX - sl, toY + sl); ctx.stroke();
+            }
             ctx.restore();
         }
 
         particles.forEach(p => {
-            p.x += p.vx; p.y += p.vy; p.life -= 0.04;
+            p.x += p.vx; p.y += p.vy; p.vx *= 0.96; p.vy *= 0.96; p.life -= 0.036;
             if (p.life <= 0) return;
             ctx.save();
             ctx.globalAlpha = p.life;
-            ctx.fillStyle = Math.random() > 0.4 ? col : "#ffffff";
-            ctx.beginPath();
-            ctx.arc(p.x, p.y, p.r * p.life, 0, Math.PI * 2);
-            ctx.fill();
+            ctx.fillStyle = p.c;
+            ctx.beginPath(); ctx.arc(p.x, p.y, p.r * p.life, 0, Math.PI * 2); ctx.fill();
             ctx.restore();
         });
 
@@ -1746,38 +2055,65 @@ function playCanvasProjectile(attackerSide, fxColor, isSuper) {
     requestAnimationFrame(step);
 }
 
-function triggerSfEffect(attackerSide, dmgText, superTitle, fxColor) {
+function triggerSfEffect(attackerSide, dmgText, superTitle, fxColor, elType, heroImg, heroName) {
     const stage = document.getElementById("sf-stage");
+    const atkEl = document.getElementById(attackerSide === "player" ? "sf-sprite-player" : "sf-sprite-enemy");
     const defEl = document.getElementById(attackerSide === "player" ? "sf-sprite-enemy" : "sf-sprite-player");
     const isSuper = Boolean(superTitle);
+    const isCrit = Boolean(dmgText && dmgText.includes("CRIT"));
 
+    // 1) 攻擊者前衝突進動畫
+    const lungeCls = attackerSide === "player" ? "lunge-player" : "lunge-enemy";
+    atkEl.classList.remove(lungeCls); void atkEl.offsetWidth; atkEl.classList.add(lungeCls);
+    setTimeout(() => atkEl.classList.remove(lungeCls), 400);
+
+    // 2) 超必殺技：全螢幕暗化速度線 + 英雄肖像特寫 Cut-in
     if (isSuper) {
         ArenaSFX.superMove();
+        const dim = document.getElementById("sf-super-dim");
         const cut = document.getElementById("sf-cutin");
-        cut.textContent = "🔥 SUPER COMBO · " + superTitle + " !!";
+        if (dim) dim.classList.add("show");
+        cut.innerHTML = `
+            ${heroImg ? `<img class="sf-cutin-portrait" src="${heroImg}" alt="${heroName || ''}">` : ""}
+            <div class="sf-cutin-text">
+                <div class="sf-cutin-sub">🔥 SUPER ART · ${heroName || "MATHEMATICIAN"}</div>
+                <div class="sf-cutin-main">${superTitle} !!</div>
+            </div>
+        `;
         cut.classList.add("show");
-        setTimeout(() => cut.classList.remove("show"), 950);
+        setTimeout(() => {
+            cut.classList.remove("show");
+            if (dim) dim.classList.remove("show");
+        }, 980);
     } else {
-        ArenaSFX.hit(dmgText && dmgText.includes("CRIT"));
+        ArenaSFX.hit(isCrit);
     }
 
-    playCanvasProjectile(attackerSide, fxColor, isSuper);
+    // 3) 屬性專屬 Canvas 粒子彈道
+    playCanvasProjectile(attackerSide, fxColor, isSuper, elType);
 
+    // 4) 命中頓幀閃白 (Hitstop) + 擊退抖動 + 大字跳傷
     setTimeout(() => {
-        defEl.classList.add("hit-flash");
+        const flash = document.getElementById("sf-hitflash");
+        if ((isSuper || isCrit) && flash) {
+            flash.classList.add("show");
+            setTimeout(() => flash.classList.remove("show"), 95);
+        }
+        const knockCls = attackerSide === "player" ? "knock-enemy" : "knock-player";
+        defEl.classList.add("hit-flash", knockCls);
         stage.classList.add("shake");
         if (dmgText) {
             const pop = document.createElement("div");
-            pop.className = "dmg-float";
+            pop.className = "dmg-float" + (isCrit || isSuper ? " crit" : "");
             pop.textContent = dmgText;
             defEl.appendChild(pop);
-            setTimeout(() => pop.remove(), 1100);
+            setTimeout(() => pop.remove(), 1150);
         }
         setTimeout(() => {
-            defEl.classList.remove("hit-flash");
+            defEl.classList.remove("hit-flash", knockCls);
             stage.classList.remove("shake");
-        }, 360);
-    }, isSuper ? 340 : 250);
+        }, 380);
+    }, isSuper ? 360 : 240);
 }
 
 function renderBattle() {
@@ -1786,6 +2122,28 @@ function renderBattle() {
     const e = battle.eTeam[battle.eIdx];
     renderSfHud("sf-hud-player", "sf-sprite-player", p, battle.pTeam, false);
     renderSfHud("sf-hud-enemy", "sf-sprite-enemy", e, battle.eTeam, true);
+
+    // 渲染考場天氣膠囊與舞台氛圍
+    const stageEl = document.getElementById("sf-stage");
+    const wPill = document.getElementById("sf-weather-pill");
+    const wObj = battle.weather && ARENA_WEATHER_MAP[battle.weather];
+    if (stageEl && wPill && wObj) {
+        stageEl.setAttribute("data-weather", wObj.id);
+        wPill.style.borderColor = wObj.color;
+        wPill.innerHTML = `${wObj.icon} <strong>${wObj.name}</strong> · ${wObj.short} · 剩 ${battle.weatherTurns || 1} 回合`;
+    }
+    // 渲染街霸連段 Combo 徽章
+    const comboBadge = document.getElementById("sf-combo-badge");
+    const curCombo = (battle.isHotSeat && battle.turn === "p2") ? (battle.eCombo || 0) : (battle.pCombo || 0);
+    if (comboBadge) {
+        if (curCombo >= 2) {
+            const pct = Math.min(40, (curCombo - 1) * 10);
+            comboBadge.textContent = `🔥 ${curCombo} HIT COMBO! (+${pct}%)`;
+            comboBadge.classList.add("show");
+        } else {
+            comboBadge.classList.remove("show");
+        }
+    }
 
     const isP2Turn = battle.isHotSeat && battle.turn === "p2";
     const actor = isP2Turn ? e : p;
@@ -1872,7 +2230,10 @@ function openMoveQuiz(moveType) {
 
     const isP2Turn = battle.isHotSeat && battle.turn === "p2";
     const actor = isP2Turn ? battle.eTeam[battle.eIdx] : battle.pTeam[battle.pIdx];
-    const critLimit = actor.item === "calc_fx50" ? 16 : 10;
+    let critLimit = actor.item === "calc_fx50" ? 16 : 10;
+    let weatherTimeNote = "";
+    if (battle.weather === "alg_sun") { critLimit += 3; weatherTimeNote = " ☀️烈日+3s"; }
+    else if (battle.weather === "dse_gale") { critLimit = Math.max(6, critLimit - 3); weatherTimeNote = " 🌪️風暴1.8×暴擊"; }
 
     quizState = { q, opts, startMs: Date.now(), critLimit, answered: false, isCorrect: false, isCrit: false };
     document.getElementById("quiz-move-label").textContent =
@@ -1895,7 +2256,7 @@ function openMoveQuiz(moveType) {
 
     clearInterval(quizTimerId);
     let left = critLimit;
-    document.getElementById("quiz-crit-timer").textContent = `⚡ ${left}s 內答對觸發會心一擊！${critLimit > 10 ? " (🧮計數機加持)" : ""}`;
+    document.getElementById("quiz-crit-timer").textContent = `⚡ ${left}s 內答對觸發會心一擊！${actor.item === "calc_fx50" ? " (🧮計數機)" : ""}${weatherTimeNote}`;
     quizTimerId = setInterval(() => {
         left--;
         document.getElementById("quiz-crit-timer").textContent = left > 0 ? `⚡ ${left}s 內答對觸發會心一擊！` : "⏱️ 一般攻擊速度";
@@ -1960,14 +2321,22 @@ function closeQuizAndResolve() {
     const logs = [];
 
     if (quizState.isCorrect) {
+        // 街霸連段 Combo 累計
+        if (isP2Turn) battle.eCombo = (battle.eCombo || 0) + 1;
+        else battle.pCombo = (battle.pCombo || 0) + 1;
+        const curCombo = isP2Turn ? battle.eCombo : battle.pCombo;
+        const comboBonus = Math.min(0.40, Math.max(0, curCombo - 1) * 0.10);
+
         const atkSyns = isP2Turn ? (battle.eSynergies || []) : (battle.pSynergies || []);
         const hasAlgDynasty = atkSyns.some(s => s.id === "algebra_dynasty");
         const hasModernTitans = atkSyns.some(s => s.id === "modern_titans");
         let critMult = p.item === "calc_fx50" ? 1.45 : 1.35;
         if (hasAlgDynasty) critMult = Math.max(critMult, 1.55);
-        const mult = elMultiplier(p.el, e.el) * (quizState.isCrit ? critMult : 1.0);
+        if (battle.weather === "dse_gale") critMult = Math.max(critMult, 1.80);
+        const mult = elMultiplier(p.el, e.el) * (quizState.isCrit ? critMult : 1.0) * (1 + comboBonus);
         let dmg = p.atk * mult;
         let pierce = false;
+        if (curCombo >= 2) logs.push(`🔥【${curCombo} HIT COMBO】傷害 +${Math.round(comboBonus * 100)}%！`);
 
         if (pendingMove === "ult") {
             p.ki = 0;
@@ -2026,9 +2395,32 @@ function closeQuizAndResolve() {
             logs.push(`🔥【MEGA 黑金覺醒】獲得 15 護盾${pendingMove !== "ult" ? "、招式傷害 +10%" : ""}！`);
         }
 
+        // 🌦️ 考場天氣即時效果
+        if (battle.weather === "alg_sun" && p.el === "alg") {
+            dmg *= 1.25;
+            logs.push(`☀️【代數烈日】代數系傷害 +25%！`);
+        } else if (battle.weather === "geo_rain") {
+            if (p.el === "geo") { p.shield += 12; logs.push(`🌧️【幾何暴雨】幾何系自動回盾 +12！`); }
+            else if (p.el === "trig") { dmg *= 1.15; logs.push(`🌧️【幾何暴雨】三角／物理傷害 +15%！`); }
+        } else if (battle.weather === "calc_storm") {
+            p.ki = Math.min(3, p.ki + 1);
+            if (p.el === "calc") { dmg *= 1.20; logs.push(`⚡【微積分雷暴】額外 +1 氣且微積分傷害 +20%！`); }
+            else logs.push(`⚡【微積分雷暴】額外充能 +1 氣！`);
+        } else if (battle.weather === "dse_gale" && quizState.isCrit) {
+            logs.push(`🌪️【DSE 死線風暴】極速會心爆發 1.8×！`);
+        }
+
         const dealt = applyDamage(e, dmg, pierce, logs);
         if (battle.isRaid) battle.raidDamage += dealt;
-        triggerSfEffect(attackerSide, `-${dealt}${quizState.isCrit ? " ⚡CRIT!" : ""}`, pendingMove === "ult" ? p.ultName : "", ARENA_ELEMENTS[p.el].color);
+        triggerSfEffect(
+            attackerSide,
+            `-${dealt}${quizState.isCrit ? " ⚡CRIT!" : ""}`,
+            pendingMove === "ult" ? p.ultName : "",
+            ARENA_ELEMENTS[p.el].color,
+            p.el,
+            getHeroImgPath(p.id),
+            p.name
+        );
         logs.push(`造成 <strong>${dealt}</strong> 點傷害${elMultiplier(p.el, e.el) > 1 ? "（🔥效果絕佳！）" : ""}！`);
 
         if (e.item === "mobius_ring" && dealt > 0) {
@@ -2041,6 +2433,7 @@ function closeQuizAndResolve() {
             logs.push(`🍎 牛頓蘋果回復 ${healA} HP！`);
         }
     } else {
+        if (isP2Turn) battle.eCombo = 0; else battle.pCombo = 0;
         ArenaSFX.miss();
         const correctOpt = quizState.opts.find(o => o.isCorrect);
         battle.wrongLog.push({
@@ -2075,6 +2468,7 @@ function closeQuizAndResolve() {
             logs.push(`自動派出 <strong>${defTeam[nextDef].name}</strong> 接棒！`);
         }
         battle.turn = isP2Turn ? "p1" : "p2";
+        advanceWeather(logs);
         logs.push(`👉 輪到 <strong>${battle.turn === "p1" ? battle.p1Name : battle.p2Name}</strong> 出招！`);
         setLog(logs.join(" "));
         renderBattle();
@@ -2091,33 +2485,24 @@ function closeQuizAndResolve() {
         if (e.stunned) {
             e.stunned = false;
             logs.push(`💫 世界王被眩暈，本回合無法反擊！`);
+            finalizeRaidAfterEnemy(logs);
         } else {
-            const taken = applyDamage(p, e.atk * elMultiplier(e.el, p.el), false, logs);
-            setTimeout(() => triggerSfEffect("enemy", `-${taken}`, "", ARENA_ELEMENTS[e.el].color), 520);
+            const rawBossDmg = e.atk * elMultiplier(e.el, p.el);
+            // 世界王第 2、4 回合發動狂暴必殺 → 觸發 🛡️ 極限格擋 (Parry)！
+            if (battle.raidTurnsLeft === 3 || battle.raidTurnsLeft === 1) {
+                openParryModal(rawBossDmg * 1.35, "期考毀滅衝擊波", logs, true);
+                return;
+            }
+            const taken = applyDamage(p, rawBossDmg, false, logs);
+            setTimeout(() => triggerSfEffect("enemy", `-${taken}`, "", ARENA_ELEMENTS[e.el].color, e.el, "../assets/img/heroes/world_boss.jpg", e.name), 520);
             logs.push(`👾 世界王反擊造成 <strong>${taken}</strong> 點傷害！`);
             if (p.item === "mobius_ring" && taken > 0) {
                 const refl = applyDamage(e, Math.max(1, Math.round(taken * 0.25)), true, logs);
                 battle.raidDamage += refl;
                 logs.push(`♾️ 莫比烏斯環反彈世界王 ${refl} 點傷害！`);
             }
+            finalizeRaidAfterEnemy(logs);
         }
-        if (p.hp <= 0) {
-            logs.push(`💀 <strong>${p.name}</strong> 倒下了！`);
-            const nextP = battle.pTeam.findIndex(u => u.hp > 0);
-            if (nextP === -1) {
-                awaitFinishRaid(logs);
-                return;
-            }
-            battle.pIdx = nextP;
-            logs.push(`自動派出 <strong>${battle.pTeam[nextP].name}</strong> 接棒！`);
-        }
-        if (battle.raidTurnsLeft <= 0) {
-            awaitFinishRaid(logs);
-            return;
-        }
-        logs.push(`（⏳ 剩餘討伐回合：<strong>${battle.raidTurnsLeft}</strong> ｜ 累積輸出：<strong>${battle.raidDamage}</strong>）`);
-        setLog(logs.join(" "));
-        renderBattle();
         return;
     }
 
@@ -2169,13 +2554,15 @@ function closeQuizAndResolve() {
                 let eDmg = e.atk * eMult * 0.9;
                 if (e.ki >= 3) {
                     e.ki = 0; eDmg *= 1.5;
-                    logs.push(`⚡ 對手 <strong>${e.name}</strong> 釋放【${e.ultName}】！`);
+                    // 敵方施放 3 氣超必殺 → 觸發 🛡️ 8 秒極限格擋 (PARRY)！
+                    openParryModal(eDmg, e.ultName, logs, false);
+                    return;
                 } else {
-                    e.ki = Math.min(3, e.ki + 1);
+                    e.ki = Math.min(3, e.ki + (battle.weather === "calc_storm" ? 2 : 1));
                     logs.push(`⚔️ 對手 <strong>${e.name}</strong> 反擊！`);
                 }
                 const taken = applyDamage(p, eDmg, false, logs);
-                setTimeout(() => triggerSfEffect("enemy", `-${taken}`, "", ARENA_ELEMENTS[e.el].color), 550);
+                setTimeout(() => triggerSfEffect("enemy", `-${taken}`, "", ARENA_ELEMENTS[e.el].color, e.el, getHeroImgPath(e.id), e.name), 550);
                 logs.push(`我方受到 <strong>${taken}</strong> 點傷害！`);
                 if (p.item === "mobius_ring" && taken > 0) {
                     const refl = applyDamage(e, Math.max(1, Math.round(taken * 0.25)), true, logs);
@@ -2189,6 +2576,54 @@ function closeQuizAndResolve() {
         }
     }
 
+    finalizeGymTurn(logs);
+}
+
+function finalizeRaidAfterEnemy(logs) {
+    const p = battle.pTeam[battle.pIdx];
+    if (p.hp <= 0) {
+        logs.push(`💀 <strong>${p.name}</strong> 倒下了！`);
+        const nextP = battle.pTeam.findIndex(u => u.hp > 0);
+        if (nextP === -1) { awaitFinishRaid(logs); return; }
+        battle.pIdx = nextP;
+        logs.push(`自動派出 <strong>${battle.pTeam[nextP].name}</strong> 接棒！`);
+    }
+    if (battle.raidTurnsLeft <= 0) { awaitFinishRaid(logs); return; }
+    advanceWeather(logs);
+    logs.push(`（⏳ 剩餘討伐回合：<strong>${battle.raidTurnsLeft}</strong> ｜ 累積輸出：<strong>${battle.raidDamage}</strong>）`);
+    setLog(logs.join(" "));
+    renderBattle();
+}
+
+function finalizeGymTurn(logs) {
+    const p = battle.pTeam[battle.pIdx];
+    const e = battle.eTeam[battle.eIdx];
+    // 若反彈傷害把敵方打倒，直接判勝
+    if (e.hp <= 0) {
+        logs.push(`💥 對手的 <strong>${e.name}</strong> 被反擊擊倒！`);
+        const nextE = battle.eTeam.findIndex(u => u.hp > 0);
+        if (nextE === -1) {
+            battle.over = true;
+            ArenaSFX.stopBgm();
+            showSfAnnounce("K.O.!", 1100);
+            ArenaSFX.announceVoice("K O! You win!");
+            ArenaSFX.ko(true);
+            save.wins++;
+            const gymKey = battle.gym.id || battle.gym.email || battle.gym.name;
+            if (!save.dailyGymLoots) save.dailyGymLoots = {};
+            const alreadyLooted = save.dailyGymLoots[gymKey] === todayStr();
+            if (!alreadyLooted) { save.dailyGymLoots[gymKey] = todayStr(); save.tickets++; }
+            persistSave();
+            updateTopBar();
+            setLog(logs.join(" "));
+            renderBattle();
+            renderBattleReview();
+            if (!alreadyLooted) openLootModal();
+            return;
+        }
+        battle.eIdx = nextE;
+        logs.push(`對手派出了 <strong>${battle.eTeam[nextE].name}</strong>！`);
+    }
     // 檢查我方倒下
     if (p.hp <= 0) {
         logs.push(`💀 我方 <strong>${p.name}</strong> 倒下了！`);
@@ -2209,9 +2644,90 @@ function closeQuizAndResolve() {
             logs.push(`自動派出 <strong>${battle.pTeam[nextP].name}</strong> 接棒！`);
         }
     }
-
+    advanceWeather(logs);
     setLog(logs.join(" "));
     renderBattle();
+}
+
+// ==================== 🛡️ 極限格擋 (PARRY) 8 秒快算反制 ====================
+let parryState = null;
+let parryTimerId = null;
+
+function openParryModal(rawDmg, moveName, logs, isRaidBoss) {
+    const fastPool = DSE_MC_BANK.filter(q => q.section === "A" && (q.diff || 1) <= 2);
+    const pool = fastPool.length ? fastPool : DSE_MC_BANK;
+    const q = pool[Math.floor(Math.random() * pool.length)];
+    const opts = getQOpts(q).map((text, idx) => ({ text, isCorrect: idx === q.ans }));
+    if (!q.lockOrder) opts.sort(() => Math.random() - 0.5);
+
+    parryState = { rawDmg, moveName, logs, isRaidBoss, q, opts, resolved: false };
+    document.getElementById("parry-title").textContent = `🛡️ 危險！【${moveName}】來襲 — 極限格擋 (PARRY)！`;
+    document.getElementById("parry-svg").innerHTML = q.svg || "";
+    document.getElementById("parry-q").innerHTML = getQText(q);
+    const grid = document.getElementById("parry-opts");
+    grid.innerHTML = "";
+    const letters = ["A", "B", "C", "D"];
+    opts.forEach((o, i) => {
+        const b = document.createElement("button");
+        b.className = "opt-btn";
+        b.innerHTML = `<strong>${letters[i]}.</strong> ${o.text}`;
+        b.onclick = () => resolveParry(o.isCorrect);
+        grid.appendChild(b);
+    });
+
+    const totalMs = 8000;
+    const startMs = Date.now();
+    clearInterval(parryTimerId);
+    document.getElementById("parry-bar").style.width = "100%";
+    document.getElementById("parry-timer").textContent = "⏱️ 8.0s";
+    parryTimerId = setInterval(() => {
+        const rem = Math.max(0, totalMs - (Date.now() - startMs));
+        document.getElementById("parry-bar").style.width = `${(rem / totalMs) * 100}%`;
+        document.getElementById("parry-timer").textContent = `⏱️ ${(rem / 1000).toFixed(1)}s`;
+        if (rem <= 0) {
+            clearInterval(parryTimerId);
+            resolveParry(false, true);
+        }
+    }, 100);
+
+    document.getElementById("parry-modal").classList.add("show");
+    if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([document.getElementById("parry-modal")]);
+}
+
+function resolveParry(isSuccess, isTimeout) {
+    if (!parryState || parryState.resolved) return;
+    parryState.resolved = true;
+    clearInterval(parryTimerId);
+    document.getElementById("parry-modal").classList.remove("show");
+
+    const { rawDmg, moveName, logs, isRaidBoss } = parryState;
+    const p = battle.pTeam[battle.pIdx];
+    const e = battle.eTeam[battle.eIdx];
+
+    if (isSuccess) {
+        showSfAnnounce("PARRY!", 850);
+        ArenaSFX.announceVoice("Perfect Parry!");
+        ArenaSFX.hit(true);
+        const taken = applyDamage(p, Math.max(1, Math.round(rawDmg * 0.20)), false, logs);
+        const counter = applyDamage(e, Math.max(1, Math.round(rawDmg * 0.40)), true, logs);
+        if (isRaidBoss) battle.raidDamage += counter;
+        setTimeout(() => triggerSfEffect("player", `🛡️ PARRY -${counter}!`, "", "#4ecca3", "parry", getHeroImgPath(p.id), p.name), 220);
+        logs.push(`🛡️ <strong>完美格擋 (PARRY)！</strong>成功化解【${moveName}】80% 威力（僅受 ${taken} 傷），並反彈 <strong>${counter}</strong> 點傷害！`);
+    } else {
+        ArenaSFX.miss();
+        const taken = applyDamage(p, rawDmg, false, logs);
+        const eImg = e.isWorldBoss ? "../assets/img/heroes/world_boss.jpg" : getHeroImgPath(e.id);
+        setTimeout(() => triggerSfEffect("enemy", `-${taken}`, moveName, ARENA_ELEMENTS[e.el].color, e.el, eImg, e.name), 220);
+        logs.push(`${isTimeout ? "⏱️ 格擋超時！" : "❌ 格擋失敗！"}敵方【${moveName}】重創我方 <strong>${taken}</strong> 點傷害！`);
+        if (p.item === "mobius_ring" && taken > 0) {
+            const refl = applyDamage(e, Math.max(1, Math.round(taken * 0.25)), true, logs);
+            if (isRaidBoss) battle.raidDamage += refl;
+            logs.push(`♾️ 莫比烏斯環反彈 ${refl} 點傷害！`);
+        }
+    }
+
+    if (isRaidBoss) finalizeRaidAfterEnemy(logs);
+    else finalizeGymTurn(logs);
 }
 
 function renderBattleReview() {
@@ -2351,6 +2867,7 @@ function answerMegaQuestion(idx) {
         nextBtn.textContent = isLast ? "✨ 完成 MEGA 黑金覺醒！" : "進入下一關 ▶";
         nextBtn.style.display = "inline-block";
     } else {
+        if (isP2Turn) battle.eCombo = 0; else battle.pCombo = 0;
         ArenaSFX.miss();
         megaTrial.failed = true;
         fb.innerHTML = `<strong style="color:#ff6b9d;">❌ 試煉中斷！必須連續答對 3 題 5** 魔王題才可覺醒。</strong><br>⚡ <strong>DSE 秒殺技：</strong>${q.trick}<br><span style="color:#9eb0d6;">📘 詳解：${q.explain}</span>`;

@@ -162,29 +162,37 @@ function getHeroImgPath(id) {
 const ARENA_SYNERGIES = [
     {
         id: "calculus_rivals",
-        name: "⚡《微積分世紀之爭》",
+        icon: "⚡",
+        name: "《微積分世紀之爭》",
         req: ["newton", "leibniz"],
+        members: ["newton", "leibniz"],
         reqText: "牛頓 ＋ 萊布尼茨",
         desc: "全隊攻擊力 +18%"
     },
     {
         id: "greek_sages",
-        name: "🏛️《古希臘幾何三賢》",
+        icon: "🏛️",
+        name: "《古希臘幾何三賢》",
         req: ["euclid", "archimedes", "pythagoras"],
+        members: ["euclid", "archimedes", "pythagoras"],
         reqText: "歐幾里得 ＋ 阿基米德 ＋ 畢達哥拉斯",
         desc: "全隊開場獲得 +35 點護盾"
     },
     {
         id: "algebra_dynasty",
-        name: "👑《代數皇朝》",
+        icon: "👑",
+        name: "《代數皇朝》",
         req: ["euler", "gauss", "galois"],
+        members: ["euler", "gauss", "galois"],
         reqText: "歐拉 ＋ 高斯 ＋ 伽羅瓦",
         desc: "會心一擊倍率由 1.35× 提升至 1.55×"
     },
     {
         id: "modern_titans",
-        name: "🌌《近代科學巨擘》",
+        icon: "🌌",
+        name: "《近代科學巨擘》",
         req: ["einstein", "curie", "turing"],
+        members: ["einstein", "curie", "turing"],
         reqText: "愛因斯坦 ＋ 居禮夫人 ＋ 圖靈",
         desc: "超必殺技額外無視護盾破防且傷害 +15%"
     }
@@ -194,6 +202,39 @@ function getActiveSynergies(teamIds) {
     const set = new Set(teamIds || []);
     return ARENA_SYNERGIES.filter(syn => syn.req.every(id => set.has(id)));
 }
+
+// 🌦️ 考場天氣系統 (Field Weather · 每 3 回合輪換)
+const ARENA_WEATHERS = [
+    {
+        id: "alg_sun",
+        icon: "☀️",
+        name: "代數烈日",
+        short: "代數系傷害 +25% · 會心時限 +3s",
+        color: "#fbbf24"
+    },
+    {
+        id: "geo_rain",
+        icon: "🌧️",
+        name: "幾何暴雨",
+        short: "幾何系答對回盾 +12 · 三角/物理傷害 +15%",
+        color: "#38bdf8"
+    },
+    {
+        id: "calc_storm",
+        icon: "⚡",
+        name: "微積分雷暴",
+        short: "雙方出招額外 +1 氣 · 微積分/量子傷害 +20%",
+        color: "#c084fc"
+    },
+    {
+        id: "dse_gale",
+        icon: "🌪️",
+        name: "DSE 死線風暴",
+        short: "會心時限 -3s · 會心傷害飆升至 1.8×！",
+        color: "#fb7185"
+    }
+];
+const ARENA_WEATHER_MAP = Object.fromEntries(ARENA_WEATHERS.map(w => [w.id, w]));
 
 // 🎒 Pokémon 攜帶道具：6 大數學神器 (Held Items)
 const ARENA_ITEMS = [
