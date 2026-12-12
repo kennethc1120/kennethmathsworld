@@ -149,13 +149,79 @@ const ARENA_HEROES = [
         ultDesc: "貫穿護盾造成 2.3× 毀滅重擊，回復 30% 血量並令對手眩暈！",
         ultType: "god_mode",
         quote: "「DSE最後的任務就是...戰勝我!✌️」"
+    },
+
+    // ==================== ✨ 第 2 彈擴充卡池（8 位傳奇數學家／科學家） ====================
+    {
+        id: "hua", name: "華羅庚", en: "Hua Loo-Keng", rarity: "SSR", el: "alg", avatar: "🐉",
+        hp: 168, atk: 45, spd: 91,
+        ultName: "堆壘素數洪流",
+        ultDesc: "貫穿護盾造成 1.95× 傷害，並回復自身 20% 血量",
+        ultType: "pierce_heal",
+        quote: "「聰明在於學習，天才在於積累。」"
+    },
+    {
+        id: "fermat", name: "費馬", en: "Pierre de Fermat", rarity: "SR", el: "alg", avatar: "✒️",
+        hp: 147, atk: 41, spd: 89,
+        ultName: "費馬最後定理・空白封印",
+        ultDesc: "造成 1.65× 傷害並令對手下回合攻擊減半",
+        ultType: "weaken",
+        quote: "「我發現了一個絕妙的證明，只是這裡空白太小寫不下。」"
+    },
+    {
+        id: "davinci", name: "達文西", en: "Leonardo da Vinci", rarity: "SR", el: "geo", avatar: "🎨",
+        hp: 158, atk: 38, spd: 84,
+        ultName: "維特魯威黃金比例陣",
+        ultDesc: "造成 1.65× 傷害並展開 45 點絕對護盾",
+        ultType: "shield",
+        quote: "「不懂幾何的人，休想讀懂我的作品。」"
+    },
+    {
+        id: "heron", name: "希羅", en: "Heron of Alexandria", rarity: "R", el: "geo", avatar: "📐",
+        hp: 140, atk: 35, spd: 82,
+        ultName: "希羅面積審判",
+        ultDesc: "造成 1.55× 傷害並為自身補充 1 格氣",
+        ultType: "gain_ki",
+        quote: "「只要給我三角形三邊，面積便無所遁形！」"
+    },
+    {
+        id: "hawking", name: "霍金", en: "Stephen Hawking", rarity: "SSR", el: "trig", avatar: "🕳️",
+        hp: 166, atk: 46, spd: 88,
+        ultName: "黑洞事件視界・霍金輻射",
+        ultDesc: "毀滅級 2.0× 破防重擊，並令對手陷入眩暈！",
+        ultType: "stun",
+        quote: "「記得仰望星空，而非低頭看腳下。」"
+    },
+    {
+        id: "fibonacci", name: "費波那契", en: "Fibonacci", rarity: "R", el: "stat", avatar: "🐚",
+        hp: 138, atk: 36, spd: 90,
+        ultName: "黃金螺旋遞推斬",
+        ultDesc: "血量越低傷害越高（最高 2.0× 黃金逆轉爆發）",
+        ultType: "comeback",
+        quote: "「1, 1, 2, 3, 5, 8... 大自然就是最美的數列。」"
+    },
+    {
+        id: "yau", name: "丘成桐", en: "Shing-Tung Yau", rarity: "SSR", el: "calc", avatar: "💎",
+        hp: 174, atk: 44, spd: 89,
+        ultName: "卡拉比-丘六維流形",
+        ultDesc: "造成 1.8× 傷害並展開 45 點高維絕對護盾",
+        ultType: "shield",
+        quote: "「數學之美，在於揭示宇宙最深層的幾何結構。」"
+    },
+    {
+        id: "ramanujan", name: "拉馬努金", en: "Srinivasa Ramanujan", rarity: "SSR", el: "calc", avatar: "🪷",
+        hp: 160, atk: 48, spd: 94,
+        ultName: "無窮級數・夢境神諭",
+        ultDesc: "毀滅級 2.05× 超必殺重擊，貫穿一切護盾！",
+        ultType: "pierce_burst",
+        quote: "「除非代表神的意念，否則一條公式對我毫無意義。」"
     }
 ];
 
 const ARENA_HERO_MAP = Object.fromEntries(ARENA_HEROES.map(h => [h.id, h]));
 
 function getHeroImgPath(id) {
-    return "../assets/img/heroes/" + id + ".jpg?v=20261212";
+    return "../assets/img/heroes/" + id + ".jpg?v=20261213";
 }
 
 // 🔗 歷史人物「戰隊羈絆」(Team Synergy)
@@ -195,6 +261,24 @@ const ARENA_SYNERGIES = [
         members: ["einstein", "curie", "turing"],
         reqText: "愛因斯坦 ＋ 居禮夫人 ＋ 圖靈",
         desc: "超必殺技額外無視護盾破防且傷害 +15%"
+    },
+    {
+        id: "chinese_masters",
+        icon: "🐉",
+        name: "《華人數學之光》",
+        req: ["hua", "yau"],
+        members: ["hua", "yau"],
+        reqText: "華羅庚 ＋ 丘成桐",
+        desc: "全隊攻擊力 +16% 且開場獲得 +20 點護盾"
+    },
+    {
+        id: "golden_ratio",
+        icon: "🌀",
+        name: "《黃金比例美學》",
+        req: ["davinci", "fibonacci", "heron"],
+        members: ["davinci", "fibonacci", "heron"],
+        reqText: "達文西 ＋ 費波那契 ＋ 希羅",
+        desc: "全隊答對出招後自動回復 8% 最大 HP"
     }
 ];
 

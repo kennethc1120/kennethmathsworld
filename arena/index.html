@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>⚔️ 數學家大亂鬥 · Kenneth Mathsland Battle Arena</title>
     <script src="../shared/mathsland-auth.js"></script>
-    <script>MathslandAuth.requireAdmin("../index.html?locked=arena");</script>
+    <script>MathslandAuth.requireAuth("../login.html");</script>
     <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
     <style>
         :root {
@@ -765,7 +765,7 @@
         </div>
         <div class="panel">
             <div class="sec-head">
-                <h2>📖 數學家／科學家圖鑑（共 16 位，含 0.3% UR）</h2>
+                <h2>📖 數學家／科學家圖鑑（共 24 位，含 0.3% UR）</h2>
                 <span id="dex-count" style="font-size:13px;color:var(--mint);font-weight:800;"></span>
             </div>
             <div id="hero-grid" class="hero-grid"></div>
@@ -970,8 +970,8 @@
     </div>
 </div>
 
-<!-- 載入 16 位數學家 + 1,144 題中英文 DSE MC 題庫 -->
-<script src="../data/arena_heroes.js?v=20261212d"></script>
+<!-- 載入 24 位數學家 + 1,144 題中英文 DSE MC 題庫 -->
+<script src="../data/arena_heroes.js?v=20261213"></script>
 <script src="../data/dse_mc/bank.js"></script>
 <script src="../data/dse_mc/coord_ext.js"></script>
 <script src="../data/dse_mc/coord_ext2.js"></script>
@@ -2010,6 +2010,8 @@ function applyTeamSynergies(teamUnits) {
             teamUnits.forEach(u => { u.atk = Math.round(u.atk * 1.18); });
         } else if (syn.id === "greek_sages") {
             teamUnits.forEach(u => { u.shield += 35; });
+        } else if (syn.id === "chinese_masters") {
+            teamUnits.forEach(u => { u.atk = Math.round(u.atk * 1.16); u.shield += 20; });
         }
     });
     return active;
@@ -2867,6 +2869,11 @@ function closeQuizAndResolve() {
             const healA = Math.max(1, Math.round(p.maxHp * 0.10));
             p.hp = Math.min(p.maxHp, p.hp + healA);
             logs.push(`🍎 牛頓蘋果回復 ${healA} HP！`);
+        }
+        if (atkSyns.some(s => s.id === "golden_ratio") && p.hp > 0 && p.hp < p.maxHp) {
+            const healG = Math.max(1, Math.round(p.maxHp * 0.08));
+            p.hp = Math.min(p.maxHp, p.hp + healG);
+            logs.push(`🌀【黃金比例美學】回復 ${healG} HP！`);
         }
     } else {
         if (isP2Turn) battle.eCombo = 0; else battle.pCombo = 0;
