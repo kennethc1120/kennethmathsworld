@@ -345,6 +345,7 @@
         }
     </style>
     <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <script src="../shared/mathsland-auth.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -1139,6 +1140,15 @@ function finishMatch() {
     $("res-acc").textContent = `${accPct}% (${correctCount}/${totalAnswered})`;
     $("res-streak").textContent = maxCombo;
     $("res-time").textContent = `${totalSec}s`;
+
+    // 樂園任務聯動：完成排位賽且答對率 >= 70%（至少答 5 題）每日送數學家大亂鬥召喚券 +1
+    if (accPct >= 70 && totalAnswered >= 5 && window.MathslandAuth && MathslandAuth.grantArenaTicket) {
+        const today = new Date().toISOString().slice(0, 10);
+        const rw = MathslandAuth.grantArenaTicket("mc_daily_" + today);
+        if (rw.granted) {
+            $("res-rank-title").textContent = rank.title + ` ｜ 🎁 獲得大亂鬥召喚券 +1（目前 ${rw.tickets} 張）`;
+        }
+    }
 
     // 寫入單科本地排行榜 + 自動同步雲端 Google Sheet 單科分頁
     const lb = loadLB();

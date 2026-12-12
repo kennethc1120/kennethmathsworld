@@ -196,6 +196,31 @@
         return false;
     }
 
+    function grantArenaTicket(rewardId) {
+        const s = getSession();
+        const email = (s && s.email ? s.email : "guest@visitor").toLowerCase();
+        const key = "mathsland_arena_save_" + email;
+        try {
+            const raw = localStorage.getItem(key);
+            const save = raw ? JSON.parse(raw) : {
+                cards: { galois: { stars: 1, count: 1 }, descartes: { stars: 1, count: 1 }, nightingale: { stars: 1, count: 1 } },
+                team: ["galois", "descartes", "nightingale"],
+                tickets: 3, lastDailyDraw: "", wins: 0, losses: 0, pitySR: 0, pitySSR: 0, claimedRewards: {}
+            };
+            if (!save.claimedRewards) save.claimedRewards = {};
+            if (rewardId && save.claimedRewards[rewardId]) {
+                return { granted: false, tickets: save.tickets || 0 };
+            }
+            if (rewardId) save.claimedRewards[rewardId] = Date.now();
+            save.tickets = (Number(save.tickets) || 0) + 1;
+            save.updatedAt = Date.now();
+            localStorage.setItem(key, JSON.stringify(save));
+            return { granted: true, tickets: save.tickets };
+        } catch (e) {
+            return { granted: false, tickets: 0 };
+        }
+    }
+
     global.MATHSLAND_AUTH_CONFIG = MATHSLAND_AUTH_CONFIG;
     global.MathslandAuth = {
         config: MATHSLAND_AUTH_CONFIG,
@@ -204,6 +229,7 @@
         isAdmin: isAdmin,
         requireAdmin: requireAdmin,
         requireTeacherOrStudent: requireTeacherOrStudent,
+        grantArenaTicket: grantArenaTicket,
         loginWithGoogleCredential: loginWithGoogleCredential,
         loginAsVisitor: loginAsVisitor,
         logout: logout,

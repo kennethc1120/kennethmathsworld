@@ -131,6 +131,17 @@
         .h-card.owned:hover::after { opacity: 0.75; }
         .h-card.locked { opacity: 0.4; filter: grayscale(0.85); }
         .h-card.in-team { box-shadow: 0 0 0 2px #4ecca3, 0 0 24px rgba(78,204,163,0.45); }
+        .h-card.ur {
+            border: 3px solid #ffd166;
+            background: linear-gradient(135deg, #4a154b 0%, #1b1448 35%, #0f3a4a 70%, #4d3510 100%);
+            box-shadow: 0 0 24px rgba(255, 209, 102, 0.55), 0 0 40px rgba(255, 107, 157, 0.35);
+            animation: urGlow 3s ease-in-out infinite alternate;
+        }
+        @keyframes urGlow {
+            0%   { border-color: #ffd166; box-shadow: 0 0 22px rgba(255,209,102,0.55); }
+            50%  { border-color: #ff6b9d; box-shadow: 0 0 28px rgba(255,107,157,0.65); }
+            100% { border-color: #56ccf2; box-shadow: 0 0 26px rgba(86,204,242,0.65); }
+        }
         .h-card.ssr {
             border-color: #ffd166;
             background: linear-gradient(155deg, #3b2a14 0%, #1c1538 55%, #2d1f4d 100%);
@@ -168,6 +179,7 @@
             padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 900;
             backdrop-filter: blur(4px);
         }
+        .rarity-UR  { background: linear-gradient(90deg, #ffd166, #ff6b9d, #56ccf2); color: #0b1026; }
         .rarity-SSR { background: rgba(255,209,102,0.92); color: #1b122e; }
         .rarity-SR  { background: rgba(167,139,250,0.92); color: #130f26; }
         .rarity-R   { background: rgba(86,204,242,0.92);  color: #0b132b; }
@@ -440,14 +452,43 @@
         <div class="panel gacha-stage">
             <h2 style="margin:0 0 6px;color:var(--gold);">✨ 數學家召喚祭壇 ✨</h2>
             <p style="margin:0 0 16px;color:var(--muted);font-size:13.5px;">
-                機率：SSR 15%（歐拉、歐幾里得、牛頓、圖靈、愛因斯坦）｜ SR 35% ｜ R 50%<br>
+                機率：<strong style="color:#ffd166;">🌈 UR 超級魔王 Kenneth Chan 0.3%</strong> ｜ SSR 15% ｜ SR 35% ｜ R 49.7%<br>
                 重複抽到相同角色將自動<strong>升星突破（★1 → ★5）</strong>，大幅強化血量與攻擊力！
             </p>
             <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
                 <button type="button" id="btn-daily-draw" class="btn btn-gold" onclick="doGacha(true)">🎁 領取今日免費 1 抽</button>
                 <button type="button" id="btn-ticket-draw" class="btn btn-sky" onclick="doGacha(false)">🎫 使用召喚券抽卡 (1張)</button>
             </div>
+            <!-- 抽卡保底進度條 -->
+            <div style="max-width:460px;margin:16px auto 0;display:grid;gap:8px;text-align:left;background:rgba(9,13,30,0.72);padding:12px 14px;border-radius:12px;border:1px solid rgba(255,255,255,0.12);">
+                <div>
+                    <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:800;color:#d8b4fe;margin-bottom:4px;">
+                        <span>💜 每 5 抽必中 SR 或以上保底</span>
+                        <span id="pity-sr-text">0 / 5</span>
+                    </div>
+                    <div style="height:8px;border-radius:999px;background:rgba(255,255,255,0.1);overflow:hidden;">
+                        <div id="pity-sr-bar" style="height:100%;width:0%;background:linear-gradient(90deg,#a78bfa,#c084fc);transition:width 0.3s;"></div>
+                    </div>
+                </div>
+                <div>
+                    <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:800;color:#ffd166;margin-bottom:4px;">
+                        <span>🌟 每 10 抽必中 SSR 保底</span>
+                        <span id="pity-ssr-text">0 / 10</span>
+                    </div>
+                    <div style="height:8px;border-radius:999px;background:rgba(255,255,255,0.1);overflow:hidden;">
+                        <div id="pity-ssr-bar" style="height:100%;width:0%;background:linear-gradient(90deg,#ffd166,#ff9f43);transition:width 0.3s;"></div>
+                    </div>
+                </div>
+            </div>
             <div id="gacha-result" class="gacha-result"></div>
+        </div>
+
+        <div class="panel">
+            <div class="sec-head"><h2>🔗 樂園任務：邊溫書邊賺 🎫 召喚券</h2></div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;font-size:13px;color:#e2e8f0;">
+                <a href="../mc/index.html" class="btn btn-sky" style="text-decoration:none;">🎯 每日打 1 場 DSE MC（≥70% 正確率）→ +1 券</a>
+                <a href="../notes/viewer.html?book=red" class="btn btn-mint" style="text-decoration:none;">📖 溫完 1 本 S6 五色魔法筆記 → 每本 +1 券（共 5 券）</a>
+            </div>
         </div>
 
         <div class="panel">
@@ -514,6 +555,11 @@
             <div class="panel" style="margin:0;">
                 <div class="cmd-grid" id="cmd-grid"></div>
                 <div id="switch-row" style="display:none;margin-top:10px;gap:8px;flex-wrap:wrap;"></div>
+            </div>
+            <!-- 賽後錯題秒殺技復盤 -->
+            <div class="panel" id="battle-review-panel" style="display:none;margin:0;">
+                <div class="sec-head"><h2>📘 本場對戰錯題與 DSE 秒殺技復盤</h2></div>
+                <div id="battle-review-list"></div>
             </div>
         </div>
     </section>
@@ -708,8 +754,10 @@ const ArenaSFX = (function () {
             tone(140, 0.45, "sawtooth", 0.22, 0.32, 36);
         },
         gacha(rarity) {
-            const notes = rarity === "SSR" ? [523, 659, 784, 1046, 1318] : (rarity === "SR" ? [440, 554, 659, 880] : [392, 494, 587]);
-            notes.forEach((f, i) => tone(f, 0.22, "triangle", 0.14, i * 0.08));
+            const notes = rarity === "UR"
+                ? [523, 659, 784, 1046, 1318, 1568, 2093]
+                : (rarity === "SSR" ? [523, 659, 784, 1046, 1318] : (rarity === "SR" ? [440, 554, 659, 880] : [392, 494, 587]));
+            notes.forEach((f, i) => tone(f, 0.24, "triangle", rarity === "UR" ? 0.18 : 0.14, i * 0.075));
         },
         ko(isWin) {
             const notes = isWin ? [523, 659, 784, 1046] : [392, 349, 311, 261];
@@ -810,6 +858,15 @@ function updateTopBar() {
     dBtn.disabled = dailyDone;
     dBtn.textContent = dailyDone ? "✅ 今日免費 1 抽已領取" : "🎁 領取今日免費 1 抽";
     document.getElementById("btn-ticket-draw").disabled = save.tickets <= 0;
+
+    const pSR = Number(save.pitySR) || 0;
+    const pSSR = Number(save.pitySSR) || 0;
+    if (document.getElementById("pity-sr-text")) {
+        document.getElementById("pity-sr-text").textContent = `${pSR} / 5`;
+        document.getElementById("pity-sr-bar").style.width = `${Math.min(100, (pSR / 5) * 100)}%`;
+        document.getElementById("pity-ssr-text").textContent = `${pSSR} / 10`;
+        document.getElementById("pity-ssr-bar").style.width = `${Math.min(100, (pSSR / 10) * 100)}%`;
+    }
 }
 
 function switchPane(id, btn) {
@@ -849,8 +906,28 @@ function doGacha(isDaily) {
         save.tickets--;
     }
 
-    const r = Math.random();
-    const rarity = r < 0.15 ? "SSR" : (r < 0.50 ? "SR" : "R");
+    const curSR = Number(save.pitySR) || 0;
+    const curSSR = Number(save.pitySSR) || 0;
+    let rarity = "R";
+    let pityNote = "";
+    if (Math.random() < 0.003) {
+        rarity = "UR";
+        pityNote = "🌈 奇蹟降臨！0.3% 傳說級超級魔王降世！！";
+    } else if (curSSR >= 9) {
+        rarity = "SSR";
+        pityNote = "🌟 觸發 10 抽 SSR 保底！";
+    } else if (curSR >= 4) {
+        rarity = Math.random() < 0.25 ? "SSR" : "SR";
+        pityNote = "💜 觸發 5 抽 SR+ 保底！";
+    } else {
+        const r = Math.random();
+        rarity = r < 0.15 ? "SSR" : (r < 0.50 ? "SR" : "R");
+    }
+
+    if (rarity === "UR" || rarity === "SSR") { save.pitySSR = 0; save.pitySR = 0; }
+    else if (rarity === "SR") { save.pitySR = 0; save.pitySSR = curSSR + 1; }
+    else { save.pitySR = curSR + 1; save.pitySSR = curSSR + 1; }
+
     const pool = ARENA_HEROES.filter(h => h.rarity === rarity);
     const picked = pool[Math.floor(Math.random() * pool.length)];
     const res = grantHero(picked.id);
@@ -860,6 +937,7 @@ function doGacha(isDaily) {
     const box = document.getElementById("gacha-result");
     box.style.borderColor = rarity === "SSR" ? "#ffd166" : (rarity === "SR" ? "#a78bfa" : "#56ccf2");
     box.innerHTML = `
+        ${pityNote ? `<div style="margin-bottom:6px;font-size:12.5px;font-weight:900;color:#ffd166;">${pityNote}</div>` : ""}
         <div class="pk-head" style="margin-bottom:8px;">
             <span class="pk-title">${picked.name} <span style="font-size:12px;color:${el.color};">${el.icon}</span></span>
             <span class="pk-hp">HP ${scaledStats(picked.id, res.stars).maxHp}</span>
@@ -1029,6 +1107,8 @@ function makeUnit(heroId, stars) {
 }
 
 function elMultiplier(attEl, defEl) {
+    if (attEl === "omni" && defEl !== "omni") return 1.25;
+    if (defEl === "omni") return 1.0;
     if (ARENA_ELEMENTS[attEl].beats === defEl) return 1.5;
     if (ARENA_ELEMENTS[defEl].beats === attEl) return 0.75;
     return 1.0;
@@ -1053,8 +1133,10 @@ function startBattle(gym) {
         eTeam: gym.team.map(m => makeUnit(m.id, m.stars || 1)),
         pIdx: 0,
         eIdx: 0,
-        over: false
+        over: false,
+        wrongLog: []
     };
+    document.getElementById("battle-review-panel").style.display = "none";
     document.getElementById("tab-battle").style.display = "inline-block";
     switchPane("battle", document.getElementById("tab-battle"));
     setLog(`⚔️ 挑戰「${gym.name}」開始！答對 DSE 數學題即可發動攻擊！`);
@@ -1306,7 +1388,12 @@ function closeQuizAndResolve() {
 
         if (pendingMove === "ult") {
             p.ki = 0;
-            if (p.ultType === "pierce_heal") {
+            if (p.ultType === "god_mode") {
+                dmg *= 2.3; pierce = true; e.stunned = true;
+                const heal = Math.round(p.maxHp * 0.30);
+                p.hp = Math.min(p.maxHp, p.hp + heal);
+                logs.push(`🌈 <strong>${p.name}</strong> 展開終極魔王領域【${p.ultName}】貫穿護盾、回復 ${heal} HP 並令對手眩暈！`);
+            } else if (p.ultType === "pierce_heal") {
                 dmg *= 1.85; pierce = true;
                 const heal = Math.round(p.maxHp * 0.25);
                 p.hp = Math.min(p.maxHp, p.hp + heal);
@@ -1350,6 +1437,13 @@ function closeQuizAndResolve() {
         logs.push(`造成 <strong>${dealt}</strong> 點傷害${elMultiplier(p.el, e.el) > 1 ? "（🔥效果絕佳！）" : ""}！`);
     } else {
         ArenaSFX.miss();
+        const correctOpt = quizState.opts.find(o => o.isCorrect);
+        battle.wrongLog.push({
+            q: getQText(quizState.q),
+            correct: correctOpt ? correctOpt.text : "",
+            trick: quizState.q.trick,
+            explain: quizState.q.explain
+        });
         logs.push(`❌ 答題失誤，<strong>${p.name}</strong> 錯失攻擊機會！`);
     }
 
@@ -1369,6 +1463,7 @@ function closeQuizAndResolve() {
             updateTopBar();
             setLog(logs.join(" "));
             renderBattle();
+            renderBattleReview();
             openLootModal();
             return;
         }
@@ -1416,7 +1511,8 @@ function closeQuizAndResolve() {
             save.losses++;
             persistSave();
             updateTopBar();
-            logs.push(`😢 惜敗給「${battle.gym.name}」，快去抽卡升星再來復仇吧！`);
+            renderBattleReview();
+            logs.push(`😢 惜敗給「${battle.gym.name}」，快看看下方錯題復盤再來復仇吧！`);
         } else {
             battle.pIdx = nextP;
             logs.push(`自動派出 <strong>${battle.pTeam[nextP].name}</strong> 接棒！`);
@@ -1425,6 +1521,26 @@ function closeQuizAndResolve() {
 
     setLog(logs.join(" "));
     renderBattle();
+}
+
+function renderBattleReview() {
+    const panel = document.getElementById("battle-review-panel");
+    const list = document.getElementById("battle-review-list");
+    if (!panel || !list || !battle) return;
+    panel.style.display = "block";
+    if (!battle.wrongLog || battle.wrongLog.length === 0) {
+        list.innerHTML = '<div style="text-align:center;color:var(--mint);font-weight:800;padding:12px;">🎉 本場對戰零失誤全對！數學實力滿分！</div>';
+        return;
+    }
+    list.innerHTML = battle.wrongLog.map((w, i) => `
+        <div style="background:rgba(11,16,38,0.85);border:1px solid rgba(255,107,157,0.4);border-radius:12px;padding:12px;margin-bottom:10px;font-size:13.5px;line-height:1.55;">
+            <div style="font-weight:800;color:#fff;margin-bottom:4px;">錯題 ${i + 1}：${w.q}</div>
+            <div style="color:#4ecca3;font-weight:800;">正確答案：${w.correct}</div>
+            <div style="color:#ffd166;margin-top:4px;">⚡ DSE 秒殺技：${w.trick}</div>
+            <div style="color:#9eb0d6;margin-top:2px;">📘 詳解：${w.explain}</div>
+        </div>
+    `).join("");
+    if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([list]);
 }
 
 function openLootModal() {

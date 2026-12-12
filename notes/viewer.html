@@ -306,6 +306,12 @@ function toggleDone() {
     const done = loadDone();
     done[currentBookId] = !done[currentBookId];
     saveDone(done);
+    if (done[currentBookId] && window.MathslandAuth && MathslandAuth.grantArenaTicket) {
+        const rw = MathslandAuth.grantArenaTicket("note_" + currentBookId);
+        if (rw.granted) {
+            alert(`🎉 溫完魔法筆記！獲得【數學家大亂鬥】🎫 召喚券 +1（目前共有 ${rw.tickets} 張）！`);
+        }
+    }
     selectBook(currentBookId, false);
 }
 

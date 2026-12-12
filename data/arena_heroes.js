@@ -6,7 +6,8 @@ const ARENA_ELEMENTS = {
     geo:  { id: "geo",  name: "幾何系",       icon: "🟠", color: "#ff9f43", beats: "trig", mcTopics: ["geo", "mens", "coord"] },
     trig: { id: "trig", name: "三角／物理系", icon: "🟢", color: "#4ecca3", beats: "stat", mcTopics: ["trig"] },
     stat: { id: "stat", name: "統計／資訊系", icon: "🔵", color: "#56ccf2", beats: "calc", mcTopics: ["stats", "prob"] },
-    calc: { id: "calc", name: "微積分／量子", icon: "🟣", color: "#a78bfa", beats: "alg",  mcTopics: ["quad", "log", "seq", "coord"] }
+    calc: { id: "calc", name: "微積分／量子", icon: "🟣", color: "#a78bfa", beats: "alg",  mcTopics: ["quad", "log", "seq", "coord"] },
+    omni: { id: "omni", name: "全能至尊系",   icon: "🌈", color: "#ffd166", beats: "ALL",  mcTopics: ["alg","poly","quad","vary","log","ineq","seq","geo","mens","coord","trig","stats","prob"] }
 };
 
 const ARENA_HEROES = [
@@ -138,6 +139,16 @@ const ARENA_HEROES = [
         ultDesc: "造成 1.55× 傷害並補充 1 格氣",
         ultType: "gain_ki",
         quote: "「讓我們算一算吧！(Calculemus!)」"
+    },
+
+    // ==================== 🌈 0.3% 傳說級超級魔王 (UR) ====================
+    {
+        id: "kenneth_chan", name: "Kenneth Chan", en: "Grandmaster of Mathsland", rarity: "UR", el: "omni", avatar: "👑",
+        hp: 220, atk: 56, spd: 99,
+        ultName: "DSE 5** 終極秒殺領域",
+        ultDesc: "貫穿護盾造成 2.3× 毀滅重擊，回復 30% 血量並令對手眩暈！",
+        ultType: "god_mode",
+        quote: "「數海無涯，學好每招秒殺技，DSE 5** 手到拿來！✌️」"
     }
 ];
 
@@ -178,6 +189,16 @@ const ARENA_BOT_GYMS = [
             { id: "euler", stars: 3 },
             { id: "newton", stars: 3 },
             { id: "einstein", stars: 3 }
+        ]
+    },
+    {
+        id: "bot_kenneth",
+        name: "🌈 終極超級魔王殿：Kenneth Chan",
+        cls: "UR BOSS",
+        team: [
+            { id: "kenneth_chan", stars: 5 },
+            { id: "euler", stars: 4 },
+            { id: "einstein", stars: 4 }
         ]
     }
 ];
