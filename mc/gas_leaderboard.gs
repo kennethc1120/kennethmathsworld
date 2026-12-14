@@ -164,6 +164,7 @@ function doGet(e) {
         var ar = aVals[a];
         activities.push({
           time: ar[0],
+          type: String(ar[1] || ""),
           role: String(ar[1] || ""),
           name: String(ar[2] || ""),
           email: String(ar[3] || ""),
@@ -352,15 +353,15 @@ function doPost(e) {
       return jsonOut({ ok: true });
     }
 
-    // 分流 1B：學生頁面瀏覽與停留時間紀錄
-    if (data.action === "page_activity") {
+    // 分流 1B：學生頁面瀏覽與停留時間紀錄（同時相容 activity_log 與 page_activity）
+    if (data.action === "activity_log" || data.action === "page_activity") {
       var actSheet = ss.getSheetByName("ActivityLogs") || ss.insertSheet("ActivityLogs");
       if (actSheet.getLastRow() === 0) {
         actSheet.appendRow(["ServerTime", "Role", "Name", "Email", "Page", "DurationSec"]);
       }
       actSheet.appendRow([
         new Date(),
-        String(data.role || "visitor").slice(0, 16),
+        String(data.type || data.role || "visitor").slice(0, 16),
         String(data.name || "").slice(0, 40),
         String(data.email || "").slice(0, 80),
         String(data.page || "").slice(0, 80),

@@ -697,8 +697,8 @@
         <div class="panel gacha-stage">
             <h2 style="margin:0 0 6px;color:var(--gold);">✨ 數學家召喚祭壇 ✨</h2>
             <p style="margin:0 0 16px;color:var(--muted);font-size:13.5px;">
-                機率：<strong style="color:#ffd166;">🌈 UR 超級魔王 Kenneth Chan 0.3%</strong> ｜ SSR 15% ｜ SR 35% ｜ R 49.7%<br>
-                重複抽到相同角色將自動<strong>升星突破（★1 → ★5）</strong>，大幅強化血量與攻擊力！
+                卡池級別：<strong style="color:#56ccf2;">🔵 R</strong> → <strong style="color:#c084fc;">💜 SR</strong> → <strong style="color:#ffd166;">🌟 SSR</strong> → <strong style="color:#ffd166;">🌈 傳說級 UR 超級魔王 Kenneth Chan</strong><br>
+                重複抽到相同角色將自動<strong>升星突破（★1 → ★5）</strong>，滿星後更可開啟 MEGA 黑金覺醒！
             </p>
             <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
                 <button type="button" id="btn-daily-draw" class="btn btn-gold" onclick="doGacha(true)">🎁 領取今日免費 1 抽</button>
@@ -758,14 +758,14 @@
         </div>
         <div class="panel">
             <div class="sec-head">
-                <h2>🎒 數學神器收藏架（Pokémon 攜帶道具 · 抽卡 35% 掉落或打世界王獲得）</h2>
+                <h2>🎒 數學神器收藏架（Pokémon 攜帶道具 · 抽卡隨機掉落或打世界王獲得）</h2>
                 <span id="item-count" style="font-size:13px;color:var(--gold);font-weight:800;"></span>
             </div>
             <div id="item-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;"></div>
         </div>
         <div class="panel">
             <div class="sec-head">
-                <h2>📖 數學家／科學家圖鑑（共 24 位，含 0.3% UR）</h2>
+                <h2>📖 數學家／科學家圖鑑（共 24 位 · 由 R → SR → SSR → UR 排列）</h2>
                 <span id="dex-count" style="font-size:13px;color:var(--mint);font-weight:800;"></span>
             </div>
             <div id="hero-grid" class="hero-grid"></div>
@@ -1339,9 +1339,9 @@ function doGacha(isDaily) {
     const curSSR = Number(save.pitySSR) || 0;
     let rarity = "R";
     let pityNote = "";
-    if (Math.random() < 0.003) {
+    if (Math.random() < 0.005) {
         rarity = "UR";
-        pityNote = "🌈 奇蹟降臨！0.3% 傳說級超級魔王降世！！";
+        pityNote = "🌈 奇蹟降臨！傳說級超級魔王降世！！";
     } else if (curSSR >= 9) {
         rarity = "SSR";
         pityNote = "🌟 觸發 10 抽 SSR 保底！";
@@ -1433,7 +1433,7 @@ function playGachaCeremony(rarity, cardHtml) {
         R:   { main: "#56ccf2", glow: "#38bdf8", text: "✨ R 級學者召喚！", bg: "rgba(56,189,248,0.28)" },
         SR:  { main: "#c084fc", glow: "#a78bfa", text: "💜 SR 菁英數學家降臨！", bg: "rgba(167,139,250,0.32)" },
         SSR: { main: "#ffd166", glow: "#ff9f43", text: "🌟 SSR 傳說級巨匠降臨！！", bg: "rgba(255,209,102,0.35)" },
-        UR:  { main: "#ffd166", glow: "#ff6b9d", text: "🌈 0.3% 奇蹟翻虹！UR 超級魔王降世！！", bg: "linear-gradient(90deg,rgba(255,209,102,0.45),rgba(255,107,157,0.45),rgba(86,204,242,0.45))" }
+        UR:  { main: "#ffd166", glow: "#ff6b9d", text: "🌈 奇蹟翻虹！UR 超級魔王降世！！", bg: "linear-gradient(90deg,rgba(255,209,102,0.45),rgba(255,107,157,0.45),rgba(86,204,242,0.45))" }
     }[rarity] || { main: "#56ccf2", glow: "#38bdf8", text: "✨ 召喚完成！", bg: "rgba(56,189,248,0.25)" };
 
     const stars = Array.from({ length: 65 }, () => ({ x: Math.random() * W, y: Math.random() * H, r: 0.8 + Math.random() * 2, a: Math.random() }));
@@ -1647,7 +1647,9 @@ function renderDeck() {
 
     const grid = document.getElementById("hero-grid");
     grid.innerHTML = "";
-    ARENA_HEROES.forEach(h => {
+    const rarityOrder = { R: 1, SR: 2, SSR: 3, UR: 4 };
+    const sortedHeroes = ARENA_HEROES.slice().sort((a, b) => (rarityOrder[a.rarity] || 9) - (rarityOrder[b.rarity] || 9));
+    sortedHeroes.forEach(h => {
         const owned = save.cards[h.id];
         const isMega = Boolean(owned && owned.mega);
         const inTeam = save.team.includes(h.id);

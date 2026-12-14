@@ -563,28 +563,23 @@
             </ul>
         </article>
 
-        <!-- 通道 2：一般訪客 VIP 帳號 -->
+        <!-- 通道 2：受邀訪客 VIP 帳號 -->
         <article class="ticket-card vip">
-            <span class="lane-badge">🎟️ VIP PASS · 一般訪客通道</span>
+            <span class="lane-badge">🎟️ VIP PASS · 受邀訪客通道</span>
             <h2>訪客貴賓券登入</h2>
-            <p class="ticket-desc">校外訪客、家長或體驗試玩者，可使用官方訪客貴賓帳號驗票入園。</p>
+            <p class="ticket-desc">校外訪客、家長或獲邀請體驗者，請輸入由老師提供的訪客帳號及通行密碼驗票入園。</p>
 
             <div class="ticket-divider"></div>
-
-            <div class="vip-hint">
-                <span>🔑 訪客帳號：<strong>guest</strong> ｜ 密碼：<strong>VIP</strong></span>
-                <button type="button" class="vip-fill-btn" onclick="fillGuestDemo()">一鍵填入</button>
-            </div>
 
             <form id="vip-form" onsubmit="handleVipLogin(event)">
                 <div class="field">
                     <label for="vip-user">訪客帳號 (Login)</label>
-                    <input type="text" id="vip-user" placeholder="請輸入 guest" autocomplete="username" required>
+                    <input type="text" id="vip-user" placeholder="請輸入獲授權之訪客帳號" autocomplete="username" required>
                 </div>
                 <div class="field">
                     <label for="vip-pass">通行密碼 (Password)</label>
                     <div class="input-wrap">
-                        <input type="password" id="vip-pass" placeholder="請輸入 VIP" autocomplete="current-password" required>
+                        <input type="password" id="vip-pass" placeholder="請輸入通行密碼" autocomplete="current-password" required>
                         <button type="button" class="toggle-pw" onclick="togglePw()" title="顯示/隱藏密碼">👁️</button>
                     </div>
                 </div>
@@ -635,12 +630,6 @@ function showGateSuccess(session) {
     sub.textContent = roleLabel + " 已驗票，正在開啟樂園大門...";
     overlay.classList.add("show");
     setTimeout(enterPark, 850);
-}
-
-function fillGuestDemo() {
-    document.getElementById("vip-user").value = "guest";
-    document.getElementById("vip-pass").value = "VIP";
-    document.getElementById("vip-nick").focus();
 }
 
 function togglePw() {
