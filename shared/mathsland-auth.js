@@ -294,10 +294,10 @@
                 if (raw) w = Number(JSON.parse(raw).wins) || 0;
             } catch (e) {}
         }
-        if (w >= 20) return { tier: "diamond", icon: "💎", title: "鑽石大師", color: "#7dd3fc", nextWins: null, wins: w };
-        if (w >= 10) return { tier: "gold",    icon: "🌟", title: "黃金戰將", color: "#ffd166", nextWins: 20,   wins: w };
-        if (w >= 3)  return { tier: "silver",  icon: "🥈", title: "白銀騎士", color: "#e2e8f0", nextWins: 10,   wins: w };
-        return { tier: "bronze", icon: "🥉", title: "青銅勇士", color: "#f59e0b", nextWins: 3, wins: w };
+        if (w >= 20) return { tier: "lv5ss", icon: "👑", title: "Lv 5** 狀元傳說", color: "#ff9ebb", nextWins: null, wins: w };
+        if (w >= 10) return { tier: "lv5s",  icon: "🌟", title: "Lv 5* 數學菁英",  color: "#ffd166", nextWins: 20,   wins: w };
+        if (w >= 3)  return { tier: "lv4",   icon: "📗", title: "Lv 4 摘星好手",   color: "#4ecca3", nextWins: 10,   wins: w };
+        return { tier: "lv3", icon: "📘", title: "Lv 3 潛力新星", color: "#56ccf2", nextWins: 3, wins: w };
     }
 
     global.MATHSLAND_AUTH_CONFIG = MATHSLAND_AUTH_CONFIG;

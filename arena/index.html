@@ -700,7 +700,7 @@
             <p>每日抽卡收集 15 位數學家與科學家 · 五色屬性相剋 · 答 DSE 題發動街霸超必殺技 · 搶奪對手分身卡！</p>
         </div>
         <div class="res-pills">
-            <span class="pill" id="pill-rank" style="border-color:rgba(255,209,102,0.5);color:#ffd166;">🥉 青銅勇士</span>
+            <span class="pill" id="pill-rank" style="border-color:rgba(86,204,242,0.5);color:#56ccf2;">📘 Lv 3 潛力新星</span>
             <span class="pill pill-gold" id="pill-tickets">🎫 召喚券：0</span>
             <span class="pill pill-mint" id="pill-record">🏆 戰績：0勝 0敗</span>
             <button type="button" class="pill pill-sky" id="sfx-btn" onclick="toggleSfx()">🔊 音效：開</button>
@@ -1288,13 +1288,13 @@ function toggleLang() {
 }
 
 function updateTopBar() {
-    const rank = MathslandAuth.getRankInfo ? MathslandAuth.getRankInfo(save.wins) : { icon: "🥉", title: "青銅勇士", color: "#f59e0b", nextWins: 3 };
+    const rank = MathslandAuth.getRankInfo ? MathslandAuth.getRankInfo(save.wins) : { icon: "📘", title: "Lv 3 潛力新星", color: "#56ccf2", nextWins: 3 };
     const rp = document.getElementById("pill-rank");
     if (rp) {
         rp.textContent = `${rank.icon} ${rank.title}`;
         rp.style.color = rank.color;
         rp.style.borderColor = rank.color;
-        rp.title = rank.nextWins ? `再贏 ${rank.nextWins - (save.wins || 0)} 場即可升級段位！` : "已達最高段位：鑽石大師！";
+        rp.title = rank.nextWins ? `再贏 ${rank.nextWins - (save.wins || 0)} 場即可升級段位！` : "已達最高段位：👑 Lv 5** 狀元傳說！";
     }
     document.getElementById("pill-tickets").textContent = `🎫 召喚券：${save.tickets}`;
     document.getElementById("pill-record").textContent = `🏆 戰績：${save.wins}勝 ${save.losses}敗`;
@@ -1796,13 +1796,13 @@ function hashStr(str) {
 }
 
 function getWinTier(wins, isBoss) {
-    if (isBoss === "ur") return { label: "至尊彩光", rim: "#ffd166", glow: "#ff6b9d" };
-    if (isBoss === "boss") return { label: "黃金大師", rim: "#ffd166", glow: "#ff9f43" };
+    if (isBoss === "ur") return { label: "🌈 至尊魔王", rim: "#ffd166", glow: "#ff6b9d" };
+    if (isBoss === "boss") return { label: "👑 5** 殿堂", rim: "#ffd166", glow: "#ff9f43" };
     const w = Number(wins) || 0;
-    if (w >= 20) return { label: "💎 鑽石大師", rim: "#7dd3fc", glow: "#c084fc" };
-    if (w >= 10) return { label: "🌟 黃金段位", rim: "#ffd166", glow: "#ff9f43" };
-    if (w >= 3)  return { label: "🥈 白銀段位", rim: "#e2e8f0", glow: "#94a3b8" };
-    return { label: "🥉 青銅道館", rim: "#d97706", glow: "#b45309" };
+    if (w >= 20) return { label: "👑 Lv 5** 狀元傳說", rim: "#ff6b9d", glow: "#ffd166" };
+    if (w >= 10) return { label: "🌟 Lv 5* 數學菁英",  rim: "#ffd166", glow: "#ff9f43" };
+    if (w >= 3)  return { label: "📗 Lv 4 摘星好手",   rim: "#4ecca3", glow: "#2dd4bf" };
+    return { label: "📘 Lv 3 潛力新星", rim: "#56ccf2", glow: "#38bdf8" };
 }
 
 function renderGymBadgeSvg(gym, size) {
@@ -1865,7 +1865,7 @@ function renderBadgeCase() {
     if (!box) return;
     const conquered = save.conqueredGyms || {};
     const list = Object.values(conquered);
-    const tierLegend = `<div style="width:100%;font-size:11.5px;color:#cbd5e1;padding-top:4px;border-top:1px solid rgba(255,255,255,0.08);">⭐ 道館徽章邊框與個人稱號自動升級：🥉 青銅勇士 (0–2勝) → 🥈 白銀騎士 (3–9勝) → 🌟 黃金戰將 (10–19勝) → 💎 鑽石大師 (20勝+)</div>`;
+    const tierLegend = `<div style="width:100%;font-size:11.5px;color:#cbd5e1;padding-top:4px;border-top:1px solid rgba(255,255,255,0.08);">⭐ 道館徽章邊框與個人稱號自動升級：📘 Lv 3 潛力新星 (0–2勝) → 📗 Lv 4 摘星好手 (3–9勝) → 🌟 Lv 5* 數學菁英 (10–19勝) → 👑 Lv 5** 狀元傳說 (20勝+)</div>`;
     if (!list.length) {
         box.innerHTML = `<span style="font-size:13px;color:#ffe699;font-weight:800;">🏅 我的道館徽章盒（0 枚）</span><span style="font-size:12.5px;color:var(--muted);">擊敗任何一位同學或 NPC 道館，即可永久收藏對方的專屬道館徽章！</span>${tierLegend}`;
         return;
