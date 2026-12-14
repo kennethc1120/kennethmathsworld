@@ -284,10 +284,27 @@
         });
     })();
 
+    function getRankInfo(winsOverride) {
+        let w = typeof winsOverride === "number" ? winsOverride : 0;
+        if (typeof winsOverride !== "number") {
+            const s = getSession();
+            const email = (s && s.email ? s.email : "guest@visitor").toLowerCase();
+            try {
+                const raw = localStorage.getItem("mathsland_arena_save_" + email);
+                if (raw) w = Number(JSON.parse(raw).wins) || 0;
+            } catch (e) {}
+        }
+        if (w >= 20) return { tier: "diamond", icon: "💎", title: "鑽石大師", color: "#7dd3fc", nextWins: null, wins: w };
+        if (w >= 10) return { tier: "gold",    icon: "🌟", title: "黃金戰將", color: "#ffd166", nextWins: 20,   wins: w };
+        if (w >= 3)  return { tier: "silver",  icon: "🥈", title: "白銀騎士", color: "#e2e8f0", nextWins: 10,   wins: w };
+        return { tier: "bronze", icon: "🥉", title: "青銅勇士", color: "#f59e0b", nextWins: 3, wins: w };
+    }
+
     global.MATHSLAND_AUTH_CONFIG = MATHSLAND_AUTH_CONFIG;
     global.MathslandAuth = {
         config: MATHSLAND_AUTH_CONFIG,
         getSession: getSession,
+        getRankInfo: getRankInfo,
         canAccessNotes: canAccessNotes,
         isAdmin: isAdmin,
         requireAdmin: requireAdmin,

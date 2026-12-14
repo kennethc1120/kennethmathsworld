@@ -626,7 +626,9 @@ function showGateSuccess(session) {
     const title = document.getElementById("gate-welcome-title");
     const sub = document.getElementById("gate-welcome-sub");
     const roleLabel = session.type === "tcss" ? "🎓 師生通行證" : "🎟️ VIP 訪客通行證";
-    title.textContent = "歡迎光臨，" + session.name + "！";
+    const rank = MathslandAuth.getRankInfo ? MathslandAuth.getRankInfo() : null;
+    const rankPrefix = rank ? `${rank.icon} ${rank.title} · ` : "";
+    title.textContent = "歡迎光臨，" + rankPrefix + session.name + "！";
     sub.textContent = roleLabel + " 已驗票，正在開啟樂園大門...";
     overlay.classList.add("show");
     setTimeout(enterPark, 850);
@@ -733,7 +735,9 @@ function initSky() {
         const box = document.getElementById("already-box");
         const label = document.getElementById("already-user");
         const role = existing.type === "tcss" ? "🎓 " + existing.email : "🎟️ VIP 訪客";
-        label.textContent = existing.name + "（" + role + "）";
+        const rank = MathslandAuth.getRankInfo ? MathslandAuth.getRankInfo() : null;
+        const rankPrefix = rank ? `${rank.icon} ${rank.title} · ` : "";
+        label.textContent = rankPrefix + existing.name + "（" + role + "）";
         box.classList.add("show");
     }
     initGoogleLogin();

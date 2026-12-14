@@ -229,6 +229,29 @@
             background: rgba(11, 16, 38, 0.85); border: 1px solid rgba(86,204,242,0.3);
             display: flex; flex-direction: column; gap: 10px;
         }
+        .gym-card.conquered {
+            border-color: rgba(255, 209, 102, 0.65);
+            box-shadow: 0 0 18px rgba(255, 209, 102, 0.16);
+        }
+        .gym-head { display: flex; align-items: center; gap: 11px; }
+        .gym-badge-wrap {
+            width: 52px; height: 52px; flex-shrink: 0;
+            display: flex; align-items: center; justify-content: center;
+            filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.55));
+        }
+        .badge-case {
+            display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+            padding: 10px 14px; border-radius: 14px; margin-bottom: 12px;
+            background: linear-gradient(135deg, rgba(255, 209, 102, 0.10), rgba(86, 204, 242, 0.08));
+            border: 1px solid rgba(255, 209, 102, 0.35);
+        }
+        .badge-case-item {
+            display: inline-flex; flex-direction: column; align-items: center; gap: 2px;
+            padding: 4px 6px; border-radius: 10px; background: rgba(9, 13, 30, 0.65);
+            border: 1px solid rgba(255, 209, 102, 0.3);
+            font-size: 10px; color: #ffe699; font-weight: 800; max-width: 72px;
+        }
+        .badge-case-item span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 64px; }
         .gym-team { display: flex; gap: 6px; flex-wrap: wrap; }
         .mini-hero {
             padding: 4px 9px; border-radius: 999px; font-size: 12px; font-weight: 800;
@@ -677,6 +700,7 @@
             <p>每日抽卡收集 15 位數學家與科學家 · 五色屬性相剋 · 答 DSE 題發動街霸超必殺技 · 搶奪對手分身卡！</p>
         </div>
         <div class="res-pills">
+            <span class="pill" id="pill-rank" style="border-color:rgba(255,209,102,0.5);color:#ffd166;">🥉 青銅勇士</span>
             <span class="pill pill-gold" id="pill-tickets">🎫 召喚券：0</span>
             <span class="pill pill-mint" id="pill-record">🏆 戰績：0勝 0敗</span>
             <button type="button" class="pill pill-sky" id="sfx-btn" onclick="toggleSfx()">🔊 音效：開</button>
@@ -783,6 +807,7 @@
                     <button type="button" class="btn btn-sky" onclick="loadCloudGyms()">↻ 刷新全班道館</button>
                 </div>
             </div>
+            <div id="gym-badge-case" class="badge-case"></div>
             <div id="gym-status" style="font-size:13px;color:var(--muted);margin-bottom:10px;"></div>
             <div id="gym-grid" class="gym-grid"></div>
         </div>
@@ -1263,6 +1288,14 @@ function toggleLang() {
 }
 
 function updateTopBar() {
+    const rank = MathslandAuth.getRankInfo ? MathslandAuth.getRankInfo(save.wins) : { icon: "🥉", title: "青銅勇士", color: "#f59e0b", nextWins: 3 };
+    const rp = document.getElementById("pill-rank");
+    if (rp) {
+        rp.textContent = `${rank.icon} ${rank.title}`;
+        rp.style.color = rank.color;
+        rp.style.borderColor = rank.color;
+        rp.title = rank.nextWins ? `再贏 ${rank.nextWins - (save.wins || 0)} 場即可升級段位！` : "已達最高段位：鑽石大師！";
+    }
     document.getElementById("pill-tickets").textContent = `🎫 召喚券：${save.tickets}`;
     document.getElementById("pill-record").textContent = `🏆 戰績：${save.wins}勝 ${save.losses}敗`;
     document.getElementById("sfx-btn").textContent = sfxEnabled ? "🔊 音效：開" : "🔇 音效：關";
@@ -1751,15 +1784,113 @@ async function loadCloudGyms() {
     renderGyms();
 }
 
+// ==================== 🏅 每位同學與 NPC 專屬道館徽章生成器 (Procedural SVG) ====================
+function hashStr(str) {
+    let h = 2166136261;
+    const s = String(str || "mathsland");
+    for (let i = 0; i < s.length; i++) {
+        h ^= s.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+}
+
+function getWinTier(wins, isBoss) {
+    if (isBoss === "ur") return { label: "至尊彩光", rim: "#ffd166", glow: "#ff6b9d" };
+    if (isBoss === "boss") return { label: "黃金大師", rim: "#ffd166", glow: "#ff9f43" };
+    const w = Number(wins) || 0;
+    if (w >= 20) return { label: "💎 鑽石大師", rim: "#7dd3fc", glow: "#c084fc" };
+    if (w >= 10) return { label: "🌟 黃金段位", rim: "#ffd166", glow: "#ff9f43" };
+    if (w >= 3)  return { label: "🥈 白銀段位", rim: "#e2e8f0", glow: "#94a3b8" };
+    return { label: "🥉 青銅道館", rim: "#d97706", glow: "#b45309" };
+}
+
+function renderGymBadgeSvg(gym, size) {
+    const sz = size || 50;
+    const key = gym.id || gym.email || gym.name || "gym";
+    const h = hashStr(key);
+    const gid = "gb_" + h.toString(36) + "_" + sz;
+
+    // 內建 4 座 NPC / BOSS 專屬固定徽章
+    let shapeIdx = h % 6;
+    let palIdx = (h >>> 4) % 8;
+    let symIdx = (h >>> 8) % 12;
+    let bossMode = "";
+
+    const palettes = [
+        ["#38bdf8", "#1d4ed8"], ["#ff6b9d", "#9d174d"], ["#4ecca3", "#047857"], ["#c084fc", "#5b21b6"],
+        ["#fbbf24", "#b45309"], ["#fb7185", "#be123c"], ["#2dd4bf", "#0f766e"], ["#818cf8", "#3730a3"]
+    ];
+    const symbols = ["π", "∑", "∫", "∞", "Δ", "Ω", "φ", "√", "θ", "✦", "❖", "♛"];
+    let [c1, c2] = palettes[palIdx];
+    let sym = symbols[symIdx];
+
+    if (gym.id === "bot_kenneth" || String(gym.cls || "").includes("UR")) {
+        shapeIdx = 4; c1 = "#ffd166"; c2 = "#be185d"; sym = "5**"; bossMode = "ur";
+    } else if (gym.id === "bot_master" || gym.cls === "BOSS") {
+        shapeIdx = 2; c1 = "#ffd166"; c2 = "#92400e"; sym = "♛"; bossMode = "boss";
+    } else if (gym.id === "bot_elite") {
+        shapeIdx = 1; c1 = "#56ccf2"; c2 = "#3730a3"; sym = "⚡";
+    } else if (gym.id === "bot_rookie") {
+        shapeIdx = 0; c1 = "#4ecca3"; c2 = "#065f46"; sym = "★";
+    }
+
+    const tier = getWinTier(gym.wins, bossMode);
+    const shapes = [
+        `<path d="M32 4 L56 14 V32 C56 46 45 55 32 60 C19 55 8 46 8 32 V14 Z" fill="url(#${gid})" stroke="${tier.rim}" stroke-width="3.2"/>`,
+        `<polygon points="32,4 56,18 56,46 32,60 8,46 8,18" fill="url(#${gid})" stroke="${tier.rim}" stroke-width="3.2"/>`,
+        `<polygon points="32,3 41,15 56,15 51,30 60,42 45,48 40,61 32,53 24,61 19,48 4,42 13,30 8,15 23,15" fill="url(#${gid})" stroke="${tier.rim}" stroke-width="2.6"/>`,
+        `<polygon points="32,3 58,32 32,61 6,32" fill="url(#${gid})" stroke="${tier.rim}" stroke-width="3.2"/>`,
+        `<path d="M10 18 L20 26 L32 8 L44 26 L54 18 L51 44 C50 52 42 57 32 60 C22 57 14 52 13 44 Z" fill="url(#${gid})" stroke="${tier.rim}" stroke-width="3.2"/>`,
+        `<circle cx="32" cy="32" r="26" fill="url(#${gid})" stroke="${tier.rim}" stroke-width="3.5"/><circle cx="32" cy="32" r="20" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="1.4" stroke-dasharray="4 3"/>`
+    ];
+    const fontSize = sym.length >= 3 ? 16 : 22;
+
+    return `
+        <svg width="${sz}" height="${sz}" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <defs>
+                <linearGradient id="${gid}" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="${c1}"/>
+                    <stop offset="100%" stop-color="${c2}"/>
+                </linearGradient>
+            </defs>
+            ${shapes[shapeIdx]}
+            <text x="32" y="39" text-anchor="middle" fill="#ffffff" font-size="${fontSize}" font-weight="900" font-family="Segoe UI, sans-serif" style="text-shadow:0 2px 4px rgba(0,0,0,0.7);">${sym}</text>
+        </svg>
+    `;
+}
+
+function renderBadgeCase() {
+    const box = document.getElementById("gym-badge-case");
+    if (!box) return;
+    const conquered = save.conqueredGyms || {};
+    const list = Object.values(conquered);
+    const tierLegend = `<div style="width:100%;font-size:11.5px;color:#cbd5e1;padding-top:4px;border-top:1px solid rgba(255,255,255,0.08);">⭐ 道館徽章邊框與個人稱號自動升級：🥉 青銅勇士 (0–2勝) → 🥈 白銀騎士 (3–9勝) → 🌟 黃金戰將 (10–19勝) → 💎 鑽石大師 (20勝+)</div>`;
+    if (!list.length) {
+        box.innerHTML = `<span style="font-size:13px;color:#ffe699;font-weight:800;">🏅 我的道館徽章盒（0 枚）</span><span style="font-size:12.5px;color:var(--muted);">擊敗任何一位同學或 NPC 道館，即可永久收藏對方的專屬道館徽章！</span>${tierLegend}`;
+        return;
+    }
+    box.innerHTML = `<div style="width:100%;font-size:13px;color:#ffd166;font-weight:900;">🏅 我的道館徽章收藏盒（已征服 ${list.length} 座道館）</div>` +
+        list.map(g => `
+            <div class="badge-case-item" title="已征服：${g.name}">
+                ${renderGymBadgeSvg(g, 34)}
+                <span>${g.name}</span>
+            </div>
+        `).join("") + tierLegend;
+}
+
 function renderGyms() {
+    renderBadgeCase();
     const grid = document.getElementById("gym-grid");
     grid.innerHTML = "";
     const allGyms = [...ARENA_BOT_GYMS, ...cloudGyms];
     allGyms.forEach(g => {
         const gymKey = g.id || g.email || g.name;
         const lootedToday = save.dailyGymLoots && save.dailyGymLoots[gymKey] === todayStr();
+        const isConquered = Boolean(save.conqueredGyms && save.conqueredGyms[gymKey]);
+        const tier = getWinTier(g.wins, g.id === "bot_kenneth" ? "ur" : (g.id === "bot_master" ? "boss" : ""));
         const card = document.createElement("div");
-        card.className = "gym-card";
+        card.className = "gym-card" + (isConquered ? " conquered" : "");
         const teamHtml = (g.team || []).map(m => {
             const h = ARENA_HERO_MAP[m.id] || ARENA_HEROES[0];
             const el = ARENA_ELEMENTS[h.el];
@@ -1768,13 +1899,22 @@ function renderGyms() {
             return `<span class="mini-hero">${h.avatar} ${h.name} ${el.icon} ★${m.stars || 1}${mg}${it}</span>`;
         }).join("");
         card.innerHTML = `
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-                <strong style="font-size:15.5px;color:#fff;">${g.name}</strong>
-                <span class="pill" style="font-size:11px;">${g.cls || "同學"}</span>
+            <div class="gym-head">
+                <div class="gym-badge-wrap" title="${tier.label}">${renderGymBadgeSvg(g, 50)}</div>
+                <div style="flex:1;min-width:0;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                        <strong style="font-size:15px;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${g.name}</strong>
+                        <span class="pill" style="font-size:11px;flex-shrink:0;">${g.cls || "同學"}</span>
+                    </div>
+                    <div style="font-size:11.5px;color:var(--muted);margin-top:3px;display:flex;gap:8px;flex-wrap:wrap;">
+                        <span style="color:${tier.rim};font-weight:800;">${tier.label}${g.wins ? ` · ${g.wins}勝` : ""}</span>
+                        ${isConquered ? '<span style="color:#ffd166;font-weight:900;">🏅 已奪章</span>' : ""}
+                    </div>
+                </div>
             </div>
             <div class="gym-team">${teamHtml}</div>
             <button type="button" class="btn ${lootedToday ? "btn-sky" : "btn-pink"}" style="margin-top:auto;">
-                ${lootedToday ? "✅ 今日已搶卡（仍可切磋練功）" : "⚔️ 挑戰道館（贏可奪分身卡）"}
+                ${lootedToday ? "✅ 今日已搶卡（仍可切磋練功）" : "⚔️ 挑戰道館（贏可奪分身卡＋徽章）"}
             </button>
         `;
         card.querySelector("button").onclick = () => startBattle(g);
@@ -3026,6 +3166,8 @@ function closeQuizAndResolve() {
             ArenaSFX.ko(true);
             save.wins++;
             const gymKey = battle.gym.id || battle.gym.email || battle.gym.name;
+            if (!save.conqueredGyms) save.conqueredGyms = {};
+            save.conqueredGyms[gymKey] = { id: battle.gym.id || "", email: battle.gym.email || "", name: battle.gym.name, cls: battle.gym.cls || "", wins: battle.gym.wins || 0, at: Date.now() };
             if (!save.dailyGymLoots) save.dailyGymLoots = {};
             const alreadyLooted = save.dailyGymLoots[gymKey] === todayStr();
             if (!alreadyLooted) {
@@ -3118,6 +3260,8 @@ function finalizeGymTurn(logs) {
             ArenaSFX.ko(true);
             save.wins++;
             const gymKey = battle.gym.id || battle.gym.email || battle.gym.name;
+            if (!save.conqueredGyms) save.conqueredGyms = {};
+            save.conqueredGyms[gymKey] = { id: battle.gym.id || "", email: battle.gym.email || "", name: battle.gym.name, cls: battle.gym.cls || "", wins: battle.gym.wins || 0, at: Date.now() };
             if (!save.dailyGymLoots) save.dailyGymLoots = {};
             const alreadyLooted = save.dailyGymLoots[gymKey] === todayStr();
             if (!alreadyLooted) { save.dailyGymLoots[gymKey] = todayStr(); save.tickets++; }

@@ -95,7 +95,9 @@ function doGet(e) {
             email: String(gVals[g][0]),
             name: String(gVals[g][1] || "無名挑戰者"),
             cls: String(gVals[g][2] || ""),
-            team: JSON.parse(gVals[g][3] || "[]")
+            team: JSON.parse(gVals[g][3] || "[]"),
+            wins: Number(gVals[g][4]) || 0,
+            losses: Number(gVals[g][5]) || 0
           });
         } catch (err) {}
       }

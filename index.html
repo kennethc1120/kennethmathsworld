@@ -1140,7 +1140,9 @@ function loadVisitor() {
     }
     if (saved) {
         input.value = saved;
-        msg.textContent = `🎟️ 歡迎來到樂園，${saved}！`;
+        const rank = (window.MathslandAuth && MathslandAuth.getRankInfo) ? MathslandAuth.getRankInfo() : null;
+        const badge = rank ? `<span style="color:${rank.color};font-weight:900;">${rank.icon} ${rank.title}</span> · ` : "";
+        msg.innerHTML = `🎟️ 歡迎來到樂園，${badge}<strong>${saved}</strong>！`;
     }
 }
 
@@ -1154,8 +1156,10 @@ function saveVisitor() {
         return;
     }
     localStorage.setItem("kenneth_mathsland_player", name);
-    msg.textContent = `🎟️ 歡迎回到樂園，${name}！`;
-    showToast(`✨ 通行證已更新！歡迎 ${name} 來到 Kenneth Mathsland！`);
+    const rank = (window.MathslandAuth && MathslandAuth.getRankInfo) ? MathslandAuth.getRankInfo() : null;
+    const badge = rank ? `<span style="color:${rank.color};font-weight:900;">${rank.icon} ${rank.title}</span> · ` : "";
+    msg.innerHTML = `🎟️ 歡迎回到樂園，${badge}<strong>${name}</strong>！`;
+    showToast(`✨ 通行證已更新！歡迎 ${rank ? rank.icon + rank.title + " " : ""}${name} 來到 Kenneth Mathsland！`);
 }
 
 let toastTimer = null;
