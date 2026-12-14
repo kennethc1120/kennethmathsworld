@@ -315,6 +315,32 @@
             backdrop-filter: blur(6px);
         }
 
+        /* 📢 全校即時歡樂跑馬燈 (Live Hall of Fame Ticker) */
+        .hof-ticker {
+            display: flex; align-items: center; gap: 10px;
+            padding: 9px 14px; border-radius: 14px; margin-bottom: 18px;
+            background: linear-gradient(90deg, rgba(255,107,157,0.16), rgba(20,26,58,0.92) 24%, rgba(86,204,242,0.14));
+            border: 1px solid rgba(255, 209, 102, 0.42);
+            overflow: hidden;
+            box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
+        }
+        .hof-badge {
+            flex-shrink: 0; padding: 3px 10px; border-radius: 999px;
+            background: linear-gradient(90deg, #ff4d6d, #ff9f43);
+            color: #fff; font-size: 11.5px; font-weight: 900; letter-spacing: 0.5px;
+        }
+        .hof-track-wrap { flex: 1; overflow: hidden; white-space: nowrap; }
+        .hof-track {
+            display: inline-block; padding-left: 100%;
+            font-size: 13.5px; font-weight: 800; color: #fff6cc;
+            animation: hofScroll 28s linear infinite;
+        }
+        .hof-ticker:hover .hof-track { animation-play-state: paused; }
+        @keyframes hofScroll {
+            0%   { transform: translateX(0); }
+            100% { transform: translateX(-100%); }
+        }
+
         /* ===== 園區導覽與篩選列 ===== */
         .controls-panel {
             background: rgba(16, 23, 50, 0.78);
@@ -665,6 +691,15 @@
         <div class="hero-stats" id="hero-stats"></div>
     </section>
 
+    <!-- 📢 全校即時歡樂跑馬燈 -->
+    <div class="hof-ticker" aria-label="全校即時榮譽戰報">
+        <span class="hof-badge">📢 樂園快報</span>
+        <div class="hof-track-wrap">
+            <div class="hof-track" id="hof-track">🎡 歡迎來到 Kenneth Mathsland！正在載入全校最新榮譽戰報...</div>
+        </div>
+        <a href="./mistake_book.html" class="pass-btn" style="flex-shrink:0;text-decoration:none;background:linear-gradient(135deg,#56ccf2,#4ecca3);color:#0b1026;">🧠 能力雷達 &amp; 錯題本</a>
+    </div>
+
     <!-- 園區導覽與年級篩選 -->
     <section class="controls-panel" aria-label="園區導覽與篩選">
         <div class="tabs-row">
@@ -874,6 +909,17 @@ const ATTRACTIONS = [
     },
 
     // ==================== 🎯 DSE MC 分類試煉場（全 13 課題 1,144 題！） ====================
+    {
+        title: "🧠 13 課題能力雷達圖 & 專屬錯題本",
+        desc: "自動匯整你在「DSE MC 競技場」與「數學家大亂鬥」的所有錯題，畫出 13 課題強弱雷達圖，一鍵啟動消滅錯題特訓（每消滅 3 題送 🎫 召喚券 +1）！",
+        url: "./mistake_book.html",
+        category: "mc",
+        grades: ["S4", "S5", "DSE"],
+        tags: ["能力雷達圖", "專屬錯題本", "消滅送召喚券"],
+        badge: { text: "🆕 個人診斷", type: "new" },
+        icon: "🧠",
+        status: "open"
+    },
     {
         title: "🏆 DSE MC 數學競技場（全課題大亂鬥）",
         desc: "齊集 13 大 DSE Paper 2 課題共 1,144 題（每科 88 題，含 182 題 5** 超深魔王題）！支援中英文切換、自選混合課題、限時排位段位與 3 命生存戰。",
@@ -1391,6 +1437,51 @@ renderLands();
     }
     requestAnimationFrame(loop);
 })();
+// 📢 載入全校即時歡樂跑馬燈（從公開排行榜、道館與世界王 API 組合最新喜訊）
+(async function loadHallOfFameTicker() {
+    const track = document.getElementById("hof-track");
+    if (!track || !window.MATHSLAND_AUTH_CONFIG || !MATHSLAND_AUTH_CONFIG.logEndpoint) return;
+    const ep = MATHSLAND_AUTH_CONFIG.logEndpoint;
+    const items = [];
+    try {
+        const [mcRes, gymRes, raidRes] = await Promise.allSettled([
+            fetch(ep + "?topic=all").then(r => r.json()),
+            fetch(ep + "?action=arena_gyms").then(r => r.json()),
+            fetch(ep + "?action=arena_raid").then(r => r.json())
+        ]);
+        if (mcRes.status === "fulfilled" && Array.isArray(mcRes.value) && mcRes.value.length) {
+            const top = mcRes.value[0];
+            items.push(`🏆 DSE MC 全校榜首：${top.name}${top.cls ? " (" + top.cls + ")" : ""} 以 ${top.score} 分稱霸競技場！`);
+        }
+        if (gymRes.status === "fulfilled" && gymRes.value && gymRes.value.ok && Array.isArray(gymRes.value.gyms)) {
+            const gyms = gymRes.value.gyms;
+            if (gyms.length) items.push(`⚔️ 數學家大亂鬥全校已有 ${gyms.length} 座同學道館開放踢館奪章！`);
+            const urOwners = gyms.filter(g => Array.isArray(g.team) && g.team.some(m => m.id === "kenneth_chan"));
+            urOwners.forEach(u => items.push(`🌈 傳說降臨！恭喜 ${u.name} 擁有傳說級 UR Kenneth Chan！`));
+            const topWinner = gyms.slice().sort((a, b) => (b.wins || 0) - (a.wins || 0))[0];
+            if (topWinner && (topWinner.wins || 0) > 0) {
+                items.push(`👑 大亂鬥勝場領先：${topWinner.name} 已斬獲 ${topWinner.wins} 勝！`);
+            }
+        }
+        if (raidRes.status === "fulfilled" && raidRes.value && raidRes.value.ok && raidRes.value.boss) {
+            const b = raidRes.value.boss;
+            const pct = Math.max(0, Math.round((b.hp / Math.max(1, b.maxHp)) * 100));
+            const mvp = Array.isArray(raidRes.value.ranking) && raidRes.value.ranking[0];
+            items.push(b.hp <= 0
+                ? `🎉 全校已合力擊敗世界王【${b.name}】，快到大亂鬥領取 🎫 召喚券 ×3！`
+                : `👾 全校共鬥【${b.name}】剩餘血量 ${pct}%${mvp ? " · 目前輸出王：" + mvp.name + " (" + mvp.damage + "傷)" : ""}！`);
+        }
+    } catch {}
+
+    if (!items.length) {
+        items.push("🏰 歡迎來到 Kenneth Mathsland！1,144 題雙語 DSE MC 題庫與 24 位數學家大亂鬥全面開放！");
+        items.push("🧠 做錯題目會自動收進「13 課題能力雷達圖 & 專屬錯題本」，每消滅 3 題送 🎫 召喚券 +1！");
+    } else {
+        items.push("🧠 點右側「能力雷達 & 錯題本」可檢視 13 課題弱點並消滅錯題賺 🎫 召喚券！");
+    }
+    track.textContent = items.join("　　｜　　");
+})();
+
 const lockedParam = new URLSearchParams(window.location.search).get("locked");
 if (lockedParam === "notes") {
     showToast("🔒 魔法筆記館僅限 @tcss.edu.hk 師生登入瀏覽！");

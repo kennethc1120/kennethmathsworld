@@ -300,11 +300,65 @@
         return { tier: "lv3", icon: "📘", title: "Lv 3 潛力新星", color: "#56ccf2", nextWins: 3, wins: w };
     }
 
+    function getStudyKey() {
+        const s = getSession();
+        const email = (s && s.email ? s.email : "guest@visitor").toLowerCase();
+        return "mathsland_study_profile_" + email;
+    }
+
+    function getStudyProfile() {
+        try {
+            const raw = localStorage.getItem(getStudyKey());
+            if (raw) {
+                const p = JSON.parse(raw);
+                if (!p.topics) p.topics = {};
+                if (!p.mistakes) p.mistakes = {};
+                return p;
+            }
+        } catch (e) {}
+        return { topics: {}, mistakes: {}, clearedCount: 0, updatedAt: Date.now() };
+    }
+
+    function recordAnswer(q, isCorrect) {
+        if (!q || !q.id || !q.topic) return;
+        const p = getStudyProfile();
+        if (!p.topics[q.topic]) p.topics[q.topic] = { ok: 0, total: 0 };
+        p.topics[q.topic].total++;
+        if (isCorrect) {
+            p.topics[q.topic].ok++;
+        } else {
+            const prev = p.mistakes[q.id];
+            p.mistakes[q.id] = {
+                id: q.id,
+                topic: q.topic,
+                count: (prev ? prev.count : 0) + 1,
+                lastAt: Date.now()
+            };
+        }
+        p.updatedAt = Date.now();
+        try { localStorage.setItem(getStudyKey(), JSON.stringify(p)); } catch (e) {}
+    }
+
+    function clearMistake(qId) {
+        const p = getStudyProfile();
+        if (p.mistakes[qId]) {
+            delete p.mistakes[qId];
+            p.clearedCount = (Number(p.clearedCount) || 0) + 1;
+            p.updatedAt = Date.now();
+            try { localStorage.setItem(getStudyKey(), JSON.stringify(p)); } catch (e) {}
+            return p.clearedCount;
+        }
+        return p.clearedCount || 0;
+    }
+
     global.MATHSLAND_AUTH_CONFIG = MATHSLAND_AUTH_CONFIG;
     global.MathslandAuth = {
         config: MATHSLAND_AUTH_CONFIG,
         getSession: getSession,
         getRankInfo: getRankInfo,
+        getStudyProfile: getStudyProfile,
+        recordAnswer: recordAnswer,
+        clearMistake: clearMistake,
         canAccessNotes: canAccessNotes,
         isAdmin: isAdmin,
         requireAdmin: requireAdmin,

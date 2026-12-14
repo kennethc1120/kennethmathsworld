@@ -2853,6 +2853,7 @@ function answerMoveQuiz(idx) {
     const elapsed = (Date.now() - quizState.startMs) / 1000;
     const correctIdx = quizState.opts.findIndex(o => o.isCorrect);
     quizState.isCorrect = idx === correctIdx;
+    if (window.MathslandAuth && MathslandAuth.recordAnswer) MathslandAuth.recordAnswer(quizState.q, quizState.isCorrect);
     quizState.isCrit = quizState.isCorrect && elapsed <= (quizState.critLimit || 10);
 
     const btns = document.querySelectorAll("#quiz-opts .opt-btn");
@@ -3501,6 +3502,7 @@ function answerMegaQuestion(idx) {
     const q = megaTrial.questions[megaTrial.step];
     const correctIdx = megaTrial.curOpts.findIndex(o => o.isCorrect);
     const isCorrect = idx === correctIdx;
+    if (window.MathslandAuth && MathslandAuth.recordAnswer) MathslandAuth.recordAnswer(q, isCorrect);
 
     document.querySelectorAll("#mega-opts .opt-btn").forEach((b, i) => {
         b.disabled = true;

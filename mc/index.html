@@ -1057,6 +1057,7 @@ function submitAnswer(choiceIdx) {
 
     const isCorrect = choiceIdx === currentCorrectIdx;
     recordTopicAttempt(currentQ.topic, isCorrect);
+    if (window.MathslandAuth && MathslandAuth.recordAnswer) MathslandAuth.recordAnswer(currentQ, isCorrect);
 
     if (btns[currentCorrectIdx]) btns[currentCorrectIdx].classList.add("correct");
     if (choiceIdx >= 0 && !isCorrect && btns[choiceIdx]) btns[choiceIdx].classList.add("wrong");

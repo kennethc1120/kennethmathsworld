@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>🧠 13 課題能力雷達圖 &amp; 專屬錯題本 · Kenneth Mathsland</title>
+    <script src="./shared/mathsland-auth.js"></script>
+    <script>MathslandAuth.requireAuth("./login.html");</script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <style>
+        :root {
+            --bg-top: #090d22; --bg-bot: #19133a;
+            --card: rgba(20, 26, 58, 0.92); --border: rgba(255, 209, 102, 0.3);
+            --gold: #ffd166; --mint: #4ecca3; --pink: #ff6b9d; --sky: #56ccf2;
+            --text: #f4f7ff; --muted: #9eb0d6;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0; min-height: 100dvh;
+            font-family: "Segoe UI", "Microsoft JhengHei", "PingFang HK", sans-serif;
+            color: var(--text);
+            background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-bot) 100%);
+            background-attachment: fixed;
+            padding: 18px 14px 60px;
+        }
+        .wrap { max-width: 1080px; margin: 0 auto; }
+        .top-bar {
+            display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+            padding: 18px 20px; border-radius: 20px; margin-bottom: 16px;
+            background: linear-gradient(135deg, rgba(28, 36, 86, 0.94), rgba(16, 26, 62, 0.94));
+            border: 1.5px solid rgba(86, 204, 242, 0.5);
+        }
+        .top-bar h1 {
+            margin: 0; font-size: clamp(20px, 3.6vw, 28px);
+            background: linear-gradient(90deg, #fff6cc, #56ccf2, #4ecca3);
+            -webkit-background-clip: text; background-clip: text; color: transparent;
+        }
+        .top-bar p { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+        .btn {
+            padding: 9px 15px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.2);
+            background: rgba(255,255,255,0.08); color: #fff; font-weight: 800; font-size: 13px;
+            cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+        }
+        .btn:hover:not(:disabled) { filter: brightness(1.1); transform: translateY(-1px); }
+        .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+        .btn-gold { background: linear-gradient(135deg, #ffd166, #ff9f43); color: #161d42; border-color: var(--gold); }
+        .btn-mint { background: linear-gradient(135deg, #4ecca3, #2dd4bf); color: #0b1026; border-color: var(--mint); }
+        .btn-pink { background: linear-gradient(135deg, #ff6b9d, #ff4d6d); color: #fff; border-color: var(--pink); }
+        .btn-sky  { background: linear-gradient(135deg, #56ccf2, #38bdf8); color: #0b1026; border-color: var(--sky); }
+
+        .grid-2 { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 16px; margin-bottom: 16px; }
+        @media (max-width: 820px) { .grid-2 { grid-template-columns: 1fr; } }
+        .panel {
+            background: var(--card); border: 1px solid var(--border);
+            border-radius: 18px; padding: 18px; margin-bottom: 16px;
+        }
+        .panel h2 { margin: 0 0 12px; font-size: 17px; color: var(--gold); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+        #radar-canvas { width: 100%; max-width: 480px; aspect-ratio: 1 / 1; display: block; margin: 0 auto; }
+
+        .kpi-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+        .kpi {
+            padding: 12px; border-radius: 14px; text-align: center;
+            background: rgba(11, 16, 38, 0.85); border: 1px solid rgba(255,255,255,0.12);
+        }
+        .kpi .v { font-size: 24px; font-weight: 900; color: var(--gold); }
+        .kpi .l { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+
+        .topic-bar-item {
+            display: grid; gap: 4px; padding: 8px 10px; border-radius: 10px;
+            background: rgba(11, 16, 38, 0.72); border: 1px solid rgba(255,255,255,0.08);
+            margin-bottom: 8px; font-size: 12.5px;
+        }
+        .bar-track { height: 7px; border-radius: 999px; background: rgba(255,255,255,0.1); overflow: hidden; }
+        .bar-fill { height: 100%; border-radius: 999px; transition: width 0.4s; }
+
+        .filter-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+        .chip {
+            padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 800;
+            background: rgba(255,255,255,0.07); color: var(--muted);
+            border: 1px solid rgba(255,255,255,0.15); cursor: pointer;
+        }
+        .chip.active { background: var(--gold); color: #161d42; border-color: var(--gold); }
+
+        .m-card {
+            padding: 14px 16px; border-radius: 14px; margin-bottom: 10px;
+            background: rgba(11, 16, 38, 0.86); border: 1px solid rgba(255, 107, 157, 0.38);
+            font-size: 14px; line-height: 1.6;
+        }
+        .m-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; font-size: 12px; }
+        .pill { padding: 3px 9px; border-radius: 999px; font-weight: 800; background: rgba(255,255,255,0.09); }
+        details summary { cursor: pointer; color: var(--gold); font-weight: 800; font-size: 13px; margin-top: 8px; }
+
+        /* 消滅錯題特訓彈窗 */
+        .modal-bg {
+            position: fixed; inset: 0; z-index: 999; background: rgba(7,10,26,0.92);
+            backdrop-filter: blur(6px); display: none; align-items: center; justify-content: center; padding: 16px;
+        }
+        .modal-bg.show { display: flex; }
+        .modal-card {
+            width: 100%; max-width: 680px; background: #141c3d; border: 2px solid var(--mint);
+            border-radius: 20px; padding: 20px; max-height: 92dvh; overflow-y: auto;
+        }
+        .opt-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 12px; }
+        @media (max-width: 560px) { .opt-grid { grid-template-columns: 1fr; } }
+        .opt-btn {
+            text-align: left; padding: 12px 14px; border-radius: 12px;
+            border: 1.5px solid rgba(255,255,255,0.18); background: rgba(11,16,38,0.88);
+            color: #fff; font-size: 14px; cursor: pointer;
+        }
+        .opt-btn:hover:not(:disabled) { border-color: var(--gold); }
+        .opt-btn.correct { background: rgba(46,204,113,0.25); border-color: #2ecc71; }
+        .opt-btn.wrong   { background: rgba(255,77,109,0.25); border-color: #ff4d6d; }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <header class="top-bar">
+        <div>
+            <h1>🧠 13 課題能力雷達圖 &amp; 專屬錯題特訓本</h1>
+            <p>自動匯整你在「DSE MC 競技場」與「數學家大亂鬥」的所有答題紀錄，精準鎖定弱點！每消滅 3 條錯題即送 🎫 大亂鬥召喚券 +1！</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-sky" id="lang-btn" onclick="toggleLang()">🌐 語言：繁體中文</button>
+            <a href="./index.html" class="btn">🏰 返回樂園大廳</a>
+        </div>
+    </header>
+
+    <div class="grid-2">
+        <section class="panel" style="margin:0;">
+            <h2>📡 13 大 DSE 課題掌握度雷達圖</h2>
+            <canvas id="radar-canvas" width="480" height="480"></canvas>
+        </section>
+
+        <section class="panel" style="margin:0;">
+            <h2>📊 個人學習診斷與弱點警示</h2>
+            <div class="kpi-row">
+                <div class="kpi"><div class="v" id="k-total">0</div><div class="l">累積答題數</div></div>
+                <div class="kpi"><div class="v" id="k-mistakes" style="color:var(--pink);">0</div><div class="l">待消滅錯題</div></div>
+                <div class="kpi"><div class="v" id="k-cleared" style="color:var(--mint);">0</div><div class="l">已成功消滅</div></div>
+            </div>
+            <div style="font-size:13px;font-weight:900;color:#ff9ebb;margin-bottom:6px;">🚨 急需特訓弱點課題（Top 3）</div>
+            <div id="weak-list"></div>
+            <div style="font-size:13px;font-weight:900;color:#4ecca3;margin:12px 0 6px;">🌟 優勢強項課題（Top 3）</div>
+            <div id="strong-list"></div>
+        </section>
+    </div>
+
+    <section class="panel">
+        <h2>
+            <span>📘 專屬錯題本（<span id="m-count">0</span> 題）</span>
+            <button type="button" class="btn btn-pink" id="btn-start-drill" onclick="startDrill()">🔥 啟動消滅錯題特訓！（每消滅 3 題送 🎫 召喚券）</button>
+        </h2>
+        <div id="topic-filters" class="filter-row"></div>
+        <div id="mistake-list"></div>
+    </section>
+</div>
+
+<!-- 🔥 消滅錯題互動特訓彈窗 -->
+<div id="drill-modal" class="modal-bg">
+    <div class="modal-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+            <span class="pill" style="background:rgba(78,204,163,0.22);color:#4ecca3;" id="drill-progress">🔥 錯題特訓：第 1 / 5 題</span>
+            <span class="pill" style="background:rgba(255,209,102,0.2);color:#ffd166;" id="drill-reward-hint">每消滅 3 題送 🎫 +1</span>
+        </div>
+        <div id="drill-svg" style="text-align:center;margin-bottom:10px;"></div>
+        <div id="drill-q" style="font-size:15.5px;line-height:1.6;"></div>
+        <div id="drill-opts" class="opt-grid"></div>
+        <div id="drill-fb" style="display:none;margin-top:12px;padding:10px 12px;border-radius:10px;background:rgba(11,16,38,0.88);font-size:13.5px;line-height:1.5;"></div>
+        <div style="display:flex;justify-content:space-between;gap:10px;margin-top:14px;">
+            <button type="button" class="btn" onclick="closeDrill()">結束特訓</button>
+            <button type="button" id="drill-next-btn" class="btn btn-gold" style="display:none;" onclick="nextDrill()">下一題 ▶</button>
+        </div>
+    </div>
+</div>
+
+<!-- 載入全 1,144 題雙語 DSE MC 題庫 -->
+<script src="./data/dse_mc/bank.js"></script>
+<script src="./data/dse_mc/coord_ext.js"></script><script src="./data/dse_mc/coord_ext2.js"></script>
+<script src="./data/dse_mc/stats_ext.js"></script><script src="./data/dse_mc/stats_ext2.js"></script>
+<script src="./data/dse_mc/prob_ext.js"></script><script src="./data/dse_mc/prob_ext2.js"></script>
+<script src="./data/dse_mc/alg.js"></script><script src="./data/dse_mc/alg_ext.js"></script><script src="./data/dse_mc/alg_ext2.js"></script>
+<script src="./data/dse_mc/poly.js"></script><script src="./data/dse_mc/poly_ext.js"></script><script src="./data/dse_mc/poly_ext2.js"></script>
+<script src="./data/dse_mc/quad.js"></script><script src="./data/dse_mc/quad_ext.js"></script><script src="./data/dse_mc/quad_ext2.js"></script>
+<script src="./data/dse_mc/vary.js"></script><script src="./data/dse_mc/vary_ext.js"></script><script src="./data/dse_mc/vary_ext2.js"></script>
+<script src="./data/dse_mc/log.js"></script><script src="./data/dse_mc/log_ext.js"></script><script src="./data/dse_mc/log_ext2.js"></script>
+<script src="./data/dse_mc/ineq.js"></script><script src="./data/dse_mc/ineq_ext.js"></script><script src="./data/dse_mc/ineq_ext2.js"></script>
+<script src="./data/dse_mc/seq.js"></script><script src="./data/dse_mc/seq_ext.js"></script><script src="./data/dse_mc/seq_ext2.js"></script>
+<script src="./data/dse_mc/geo.js"></script><script src="./data/dse_mc/geo_ext.js"></script><script src="./data/dse_mc/geo_ext2.js"></script>
+<script src="./data/dse_mc/mens.js"></script><script src="./data/dse_mc/mens_ext.js"></script><script src="./data/dse_mc/mens_ext2.js"></script>
+<script src="./data/dse_mc/trig.js"></script><script src="./data/dse_mc/trig_ext.js"></script><script src="./data/dse_mc/trig_ext2.js"></script>
+<script>window.DSE_MC_ZH = window.DSE_MC_ZH || {};</script>
+<script src="./data/dse_mc/zh/coord_zh.js"></script><script src="./data/dse_mc/zh/coord_zh2.js"></script>
+<script src="./data/dse_mc/zh/stats_zh.js"></script><script src="./data/dse_mc/zh/stats_zh2.js"></script>
+<script src="./data/dse_mc/zh/prob_zh.js"></script><script src="./data/dse_mc/zh/prob_zh2.js"></script>
+<script src="./data/dse_mc/zh/alg_zh.js"></script><script src="./data/dse_mc/zh/alg_zh2.js"></script>
+<script src="./data/dse_mc/zh/poly_zh.js"></script><script src="./data/dse_mc/zh/poly_zh2.js"></script>
+<script src="./data/dse_mc/zh/quad_zh.js"></script><script src="./data/dse_mc/zh/quad_zh2.js"></script>
+<script src="./data/dse_mc/zh/vary_zh.js"></script><script src="./data/dse_mc/zh/vary_zh2.js"></script>
+<script src="./data/dse_mc/zh/log_zh.js"></script><script src="./data/dse_mc/zh/log_zh2.js"></script>
+<script src="./data/dse_mc/zh/ineq_zh.js"></script><script src="./data/dse_mc/zh/ineq_zh2.js"></script>
+<script src="./data/dse_mc/zh/seq_zh.js"></script><script src="./data/dse_mc/zh/seq_zh2.js"></script>
+<script src="./data/dse_mc/zh/geo_zh.js"></script><script src="./data/dse_mc/zh/geo_zh2.js"></script>
+<script src="./data/dse_mc/zh/mens_zh.js"></script><script src="./data/dse_mc/zh/mens_zh2.js"></script>
+<script src="./data/dse_mc/zh/trig_zh.js"></script><script src="./data/dse_mc/zh/trig_zh2.js"></script>
+
+<script>
+const TOPIC_SHORT = [
+    { id: "alg",   name: "指數因式" }, { id: "poly",  name: "多項式" },
+    { id: "quad",  name: "二次複數" }, { id: "vary",  name: "變分百分" },
+    { id: "log",   name: "指數對數" }, { id: "ineq",  name: "不等式LP" },
+    { id: "seq",   name: "數列ASGS" }, { id: "coord", name: "直線與圓" },
+    { id: "geo",   name: "平面幾何" }, { id: "mens",  name: "面積體積" },
+    { id: "trig",  name: "2D/3D三角" }, { id: "stats", name: "統計學" },
+    { id: "prob",  name: "排列概率" }
+];
+const Q_MAP = Object.fromEntries(DSE_MC_BANK.map(q => [q.id, q]));
+const LANG_KEY = "mathsland_dse_mc_lang_v1";
+let currentLang = localStorage.getItem(LANG_KEY) || "zh";
+let activeFilter = "all";
+
+function getQText(q) {
+    if (currentLang === "zh" && window.DSE_MC_ZH && DSE_MC_ZH[q.id] && DSE_MC_ZH[q.id].q) return DSE_MC_ZH[q.id].q;
+    return q.q;
+}
+function getQOpts(q) {
+    const roman = { "I only": "只有 I", "II only": "只有 II", "III only": "只有 III", "I and II only": "只有 I 及 II", "I and III only": "只有 I 及 III", "II and III only": "只有 II 及 III", "I, II and III": "I、II 及 III" };
+    if (currentLang === "zh" && window.DSE_MC_ZH && DSE_MC_ZH[q.id] && Array.isArray(DSE_MC_ZH[q.id].opts)) return DSE_MC_ZH[q.id].opts;
+    return currentLang === "zh" ? q.opts.map(o => roman[o] || o) : q.opts;
+}
+function toggleLang() {
+    currentLang = currentLang === "zh" ? "en" : "zh";
+    localStorage.setItem(LANG_KEY, currentLang);
+    renderAll();
+}
+
+function drawRadar(profile) {
+    const canvas = document.getElementById("radar-canvas");
+    const ctx = canvas.getContext("2d");
+    const W = canvas.width, H = canvas.height;
+    const cx = W / 2, cy = H / 2, R = W * 0.35;
+    const N = TOPIC_SHORT.length;
+    ctx.clearRect(0, 0, W, H);
+
+    // 同心網格（25%, 50%, 75%, 100%）
+    [0.25, 0.5, 0.75, 1].forEach(r => {
+        ctx.beginPath();
+        for (let i = 0; i < N; i++) {
+            const ang = -Math.PI / 2 + (i * Math.PI * 2) / N;
+            const x = cx + Math.cos(ang) * R * r, y = cy + Math.sin(ang) * R * r;
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+        ctx.strokeStyle = r === 1 ? "rgba(255,209,102,0.45)" : "rgba(255,255,255,0.14)";
+        ctx.lineWidth = r === 1 ? 1.8 : 1;
+        ctx.stroke();
+    });
+
+    // 輻射軸與文字標籤
+    const vals = TOPIC_SHORT.map(t => {
+        const st = profile.topics[t.id];
+        return st && st.total > 0 ? (st.ok / st.total) : 0;
+    });
+
+    TOPIC_SHORT.forEach((t, i) => {
+        const ang = -Math.PI / 2 + (i * Math.PI * 2) / N;
+        const x2 = cx + Math.cos(ang) * R, y2 = cy + Math.sin(ang) * R;
+        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(x2, y2);
+        ctx.strokeStyle = "rgba(255,255,255,0.12)"; ctx.stroke();
+
+        const lx = cx + Math.cos(ang) * (R + 30);
+        const ly = cy + Math.sin(ang) * (R + 24);
+        const st = profile.topics[t.id];
+        const pctTxt = st && st.total > 0 ? Math.round((st.ok / st.total) * 100) + "%" : "—";
+        ctx.fillStyle = st && st.total > 0 ? (vals[i] < 0.6 ? "#ff9ebb" : "#4ecca3") : "#9eb0d6";
+        ctx.font = "bold 12px Microsoft JhengHei, sans-serif";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(t.name, lx, ly - 6);
+        ctx.font = "bold 11px Segoe UI, sans-serif";
+        ctx.fillStyle = "#ffd166";
+        ctx.fillText(pctTxt, lx, ly + 8);
+    });
+
+    // 能力多邊形
+    ctx.beginPath();
+    vals.forEach((v, i) => {
+        const ang = -Math.PI / 2 + (i * Math.PI * 2) / N;
+        const rr = Math.max(0.08, v) * R;
+        const px = cx + Math.cos(ang) * rr, py = cy + Math.sin(ang) * rr;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    });
+    ctx.closePath();
+    ctx.fillStyle = "rgba(86, 204, 242, 0.28)";
+    ctx.fill();
+    ctx.strokeStyle = "#56ccf2";
+    ctx.lineWidth = 2.6;
+    ctx.shadowColor = "#56ccf2"; ctx.shadowBlur = 12;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // 節點光點
+    vals.forEach((v, i) => {
+        const ang = -Math.PI / 2 + (i * Math.PI * 2) / N;
+        const rr = Math.max(0.08, v) * R;
+        ctx.fillStyle = v >= 0.7 ? "#4ecca3" : (v > 0 ? "#ff6b9d" : "#64748b");
+        ctx.beginPath(); ctx.arc(cx + Math.cos(ang) * rr, cy + Math.sin(ang) * rr, 4.5, 0, Math.PI * 2); ctx.fill();
+    });
+}
+
+function renderAll() {
+    document.getElementById("lang-btn").textContent = currentLang === "zh" ? "🌐 語言：繁體中文" : "🌐 語言：English";
+    const profile = MathslandAuth.getStudyProfile();
+    drawRadar(profile);
+
+    let totalAnswered = 0;
+    const statsList = TOPIC_SHORT.map(t => {
+        const st = profile.topics[t.id] || { ok: 0, total: 0 };
+        totalAnswered += st.total;
+        return { ...t, ok: st.ok, total: st.total, pct: st.total > 0 ? Math.round((st.ok / st.total) * 100) : null };
+    });
+    const mistakesArr = Object.values(profile.mistakes || {}).filter(m => Q_MAP[m.id]).sort((a, b) => b.lastAt - a.lastAt);
+
+    document.getElementById("k-total").textContent = totalAnswered;
+    document.getElementById("k-mistakes").textContent = mistakesArr.length;
+    document.getElementById("k-cleared").textContent = profile.clearedCount || 0;
+    document.getElementById("m-count").textContent = mistakesArr.length;
+    document.getElementById("btn-start-drill").disabled = mistakesArr.length === 0;
+
+    const attempted = statsList.filter(s => s.total > 0);
+    const weak = attempted.slice().sort((a, b) => a.pct - b.pct).slice(0, 3);
+    const strong = attempted.slice().sort((a, b) => b.pct - a.pct).slice(0, 3);
+
+    const renderBar = (s, col) => `
+        <div class="topic-bar-item">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+                <span><strong>${s.name}</strong>（${s.ok}/${s.total} 題 · ${s.pct}%）</span>
+                <a href="./mc/index.html?topic=${s.id}" style="color:var(--sky);font-size:11.5px;font-weight:800;text-decoration:none;">去特訓 →</a>
+            </div>
+            <div class="bar-track"><div class="bar-fill" style="width:${s.pct}%;background:${col};"></div></div>
+        </div>
+    `;
+    document.getElementById("weak-list").innerHTML = weak.length ? weak.map(s => renderBar(s, "linear-gradient(90deg,#ff4d6d,#ff9f43)")).join("") : `<div style="color:var(--muted);font-size:13px;">暫未有答題紀錄，快去「DSE MC 競技場」或「數學家大亂鬥」熱身吧！</div>`;
+    document.getElementById("strong-list").innerHTML = strong.length ? strong.map(s => renderBar(s, "linear-gradient(90deg,#4ecca3,#56ccf2)")).join("") : `<div style="color:var(--muted);font-size:13px;">完成題目後會自動顯示你的最強優勢課題！</div>`;
+
+    // 篩選按鈕
+    const fRow = document.getElementById("topic-filters");
+    const countsByT = {};
+    mistakesArr.forEach(m => { countsByT[m.topic] = (countsByT[m.topic] || 0) + 1; });
+    fRow.innerHTML = `<button class="chip ${activeFilter === 'all' ? 'active' : ''}" onclick="setFilter('all')">全部錯題 (${mistakesArr.length})</button>` +
+        TOPIC_SHORT.filter(t => countsByT[t.id]).map(t => `<button class="chip ${activeFilter === t.id ? 'active' : ''}" onclick="setFilter('${t.id}')">${t.name} (${countsByT[t.id]})</button>`).join("");
+
+    const shown = activeFilter === "all" ? mistakesArr : mistakesArr.filter(m => m.topic === activeFilter);
+    const listEl = document.getElementById("mistake-list");
+    if (!shown.length) {
+        listEl.innerHTML = `<div style="text-align:center;padding:28px;color:var(--mint);font-weight:800;">🎉 太棒了！目前沒有待消滅的錯題！</div>`;
+        return;
+    }
+    listEl.innerHTML = shown.map(m => {
+        const q = Q_MAP[m.id];
+        const tObj = TOPIC_SHORT.find(t => t.id === q.topic) || { name: q.topic };
+        const opts = getQOpts(q);
+        return `
+            <div class="m-card">
+                <div class="m-head">
+                    <span class="pill" style="color:var(--sky);">${tObj.name} · Sec ${q.section}</span>
+                    <span class="pill" style="color:#ff9ebb;">答錯 ${m.count} 次</span>
+                </div>
+                ${q.svg ? `<div style="text-align:center;margin:6px 0;">${q.svg}</div>` : ""}
+                <div>${getQText(q)}</div>
+                <details>
+                    <summary>👀 展開正確答案與 DSE 秒殺技</summary>
+                    <div style="margin-top:6px;padding:10px;border-radius:10px;background:rgba(255,255,255,0.05);">
+                        <div style="color:#4ecca3;font-weight:800;">✅ 正確答案：${opts[q.ans]}</div>
+                        <div style="color:#ffd166;margin-top:4px;">⚡ DSE 秒殺技：${q.trick}</div>
+                        <div style="color:#cbd5e1;margin-top:3px;">📘 詳解：${q.explain}</div>
+                    </div>
+                </details>
+            </div>
+        `;
+    }).join("");
+    if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([listEl]);
+}
+
+function setFilter(f) { activeFilter = f; renderAll(); }
+
+// ==================== 🔥 消滅錯題特訓模式 ====================
+let drill = null;
+function startDrill() {
+    const profile = MathslandAuth.getStudyProfile();
+    let pool = Object.values(profile.mistakes || {}).filter(m => Q_MAP[m.id]);
+    if (activeFilter !== "all") pool = pool.filter(m => m.topic === activeFilter);
+    if (!pool.length) return;
+    pool.sort(() => Math.random() - 0.5);
+    drill = { queue: pool.slice(0, 6).map(m => Q_MAP[m.id]), idx: 0, clearedInRun: 0, answered: false };
+    document.getElementById("drill-modal").classList.add("show");
+    renderDrillQ();
+}
+
+function renderDrillQ() {
+    const q = drill.queue[drill.idx];
+    const opts = getQOpts(q).map((text, i) => ({ text, isCorrect: i === q.ans }));
+    if (!q.lockOrder) opts.sort(() => Math.random() - 0.5);
+    drill.curOpts = opts;
+    drill.answered = false;
+
+    document.getElementById("drill-progress").textContent = `🔥 消滅錯題特訓：第 ${drill.idx + 1} / ${drill.queue.length} 題`;
+    document.getElementById("drill-svg").innerHTML = q.svg || "";
+    document.getElementById("drill-q").innerHTML = getQText(q);
+    document.getElementById("drill-fb").style.display = "none";
+    document.getElementById("drill-next-btn").style.display = "none";
+
+    const grid = document.getElementById("drill-opts");
+    grid.innerHTML = "";
+    const letters = ["A", "B", "C", "D"];
+    opts.forEach((o, i) => {
+        const b = document.createElement("button");
+        b.className = "opt-btn";
+        b.innerHTML = `<strong>${letters[i]}.</strong> ${o.text}`;
+        b.onclick = () => answerDrill(i);
+        grid.appendChild(b);
+    });
+    if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([document.getElementById("drill-modal")]);
+}
+
+function answerDrill(i) {
+    if (drill.answered) return;
+    drill.answered = true;
+    const q = drill.queue[drill.idx];
+    const correctIdx = drill.curOpts.findIndex(o => o.isCorrect);
+    const ok = i === correctIdx;
+
+    document.querySelectorAll("#drill-opts .opt-btn").forEach((b, idx) => {
+        b.disabled = true;
+        if (idx === correctIdx) b.classList.add("correct");
+        else if (idx === i) b.classList.add("wrong");
+    });
+
+    let ticketMsg = "";
+    if (ok) {
+        const totalCleared = MathslandAuth.clearMistake(q.id);
+        drill.clearedInRun++;
+        if (totalCleared > 0 && totalCleared % 3 === 0) {
+            const g = MathslandAuth.grantArenaTicket("mistake_clear_" + totalCleared);
+            if (g.granted) ticketMsg = `<div style="margin-top:6px;color:#ffd166;font-weight:900;">🎉 累積消滅 ${totalCleared} 條錯題！自動贈送【🎫 大亂鬥召喚券 +1】！</div>`;
+        }
+    }
+    const fb = document.getElementById("drill-fb");
+    fb.style.display = "block";
+    fb.innerHTML = (ok
+        ? `<strong style="color:#4ecca3;">✅ 成功消滅此錯題！已從錯題本移除！</strong>`
+        : `<strong style="color:#ff6b9d;">❌ 仍未完全掌握，已保留於錯題本中！</strong>`)
+        + ticketMsg + `<br>⚡ <strong>DSE 秒殺技：</strong>${q.trick}<br><span style="color:#9eb0d6;">📘 詳解：${q.explain}</span>`;
+
+    const nextBtn = document.getElementById("drill-next-btn");
+    nextBtn.textContent = drill.idx + 1 >= drill.queue.length ? "🏁 完成特訓並更新雷達圖" : "下一題 ▶";
+    nextBtn.style.display = "inline-block";
+    if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([fb]);
+}
+
+function nextDrill() {
+    if (drill.idx + 1 < drill.queue.length) { drill.idx++; renderDrillQ(); }
+    else closeDrill();
+}
+
+function closeDrill() {
+    document.getElementById("drill-modal").classList.remove("show");
+    renderAll();
+}
+
+renderAll();
+</script>
+<script src="./shared/mathsland-nav.js" data-pos="top-right" data-home="./index.html"></script>
+</body>
+</html>
