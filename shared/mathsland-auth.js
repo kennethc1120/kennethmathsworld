@@ -135,7 +135,7 @@
         if (u !== expected.username.toLowerCase() || p !== expected.password) {
             return {
                 ok: false,
-                error: "訪客帳號或密碼不正確！提示：帳號為 guest，密碼為 VIP。"
+                error: "訪客帳號或密碼不正確！請向老師查詢授權帳號及密碼。"
             };
         }
 
