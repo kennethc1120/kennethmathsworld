@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>🏟️ 課堂即時 MC 大對決 · Kenneth Mathsland</title>
+    <script src="../shared/mathsland-auth.js"></script>
+    <script>MathslandAuth.requireAuth("../login.html");</script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <style>
+        :root {
+            --bg-top: #090d22; --bg-bot: #1a123d;
+            --card: rgba(20, 26, 58, 0.94); --border: rgba(255, 209, 102, 0.35);
+            --gold: #ffd166; --mint: #4ecca3; --pink: #ff6b9d; --sky: #56ccf2; --violet: #a78bfa;
+            --text: #f4f7ff; --muted: #9eb0d6;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0; min-height: 100dvh;
+            font-family: "Segoe UI", "Microsoft JhengHei", "PingFang HK", sans-serif;
+            color: var(--text);
+            background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-bot) 100%);
+            background-attachment: fixed;
+            padding: 16px 14px 60px;
+        }
+        .wrap { max-width: 1120px; margin: 0 auto; }
+        .top-bar {
+            display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+            padding: 16px 20px; border-radius: 20px; margin-bottom: 16px;
+            background: linear-gradient(135deg, rgba(44, 24, 96, 0.94), rgba(16, 30, 72, 0.94));
+            border: 1.5px solid rgba(255, 209, 102, 0.5);
+        }
+        .top-bar h1 {
+            margin: 0; font-size: clamp(20px, 3.6vw, 28px);
+            background: linear-gradient(90deg, #fff6cc, #ffd166, #ff6b9d);
+            -webkit-background-clip: text; background-clip: text; color: transparent;
+        }
+        .top-bar p { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+        .panel {
+            background: var(--card); border: 1px solid var(--border);
+            border-radius: 20px; padding: 20px; margin-bottom: 16px;
+        }
+        .panel h2 { margin: 0 0 12px; font-size: 18px; color: var(--gold); }
+        .btn {
+            padding: 10px 18px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.2);
+            background: rgba(255,255,255,0.08); color: #fff; font-weight: 800; font-size: 14px;
+            cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+        }
+        .btn:hover:not(:disabled) { filter: brightness(1.1); transform: translateY(-1px); }
+        .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+        .btn-gold { background: linear-gradient(135deg, #ffd166, #ff9f43); color: #161d42; border-color: var(--gold); }
+        .btn-mint { background: linear-gradient(135deg, #4ecca3, #2dd4bf); color: #0b1026; border-color: var(--mint); }
+        .btn-pink { background: linear-gradient(135deg, #ff6b9d, #ff4d6d); color: #fff; border-color: var(--pink); }
+        .btn-sky  { background: linear-gradient(135deg, #56ccf2, #38bdf8); color: #0b1026; border-color: var(--sky); }
+
+        .view { display: none; }
+        .view.active { display: block; }
+
+        .code-input {
+            width: min(280px, 100%); padding: 14px 16px; border-radius: 16px;
+            border: 2px solid var(--gold); background: #090d22; color: #ffd166;
+            font-size: 32px; font-weight: 900; letter-spacing: 8px; text-align: center;
+            outline: none;
+        }
+        .big-code {
+            font-size: clamp(54px, 10vw, 96px); font-weight: 900; letter-spacing: 12px;
+            color: #ffd166; text-shadow: 0 0 36px rgba(255,209,102,0.65);
+            margin: 6px 0;
+        }
+        .topic-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 8px; margin-bottom: 14px; }
+        .t-chip {
+            padding: 9px 12px; border-radius: 12px; border: 1.5px solid rgba(255,255,255,0.16);
+            background: rgba(11,16,38,0.82); color: var(--muted); font-size: 13px; font-weight: 800;
+            cursor: pointer; text-align: left;
+        }
+        .t-chip.on { background: rgba(78,204,163,0.2); border-color: var(--mint); color: #fff; }
+
+        .cfg-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 14px; }
+        .cfg-box { background: rgba(11,16,38,0.75); padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.12); }
+        .cfg-box label { display: block; font-size: 12px; color: var(--muted); font-weight: 800; margin-bottom: 5px; }
+        .cfg-box select { width: 100%; padding: 8px; border-radius: 8px; background: #090d22; color: #fff; border: 1px solid rgba(255,209,102,0.4); font-weight: 800; }
+
+        .player-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+        .p-chip {
+            padding: 7px 13px; border-radius: 999px; font-size: 13.5px; font-weight: 800;
+            background: rgba(86,204,242,0.16); border: 1px solid rgba(86,204,242,0.45); color: #fff;
+            animation: popIn 0.25s ease-out;
+        }
+        @keyframes popIn { from { opacity: 0; transform: scale(0.8); } to { opacity: 1; transform: scale(1); } }
+
+        /* 選項卡（Kahoot 經典四色風格） */
+        .opt-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 14px; }
+        @media (max-width: 600px) { .opt-grid { grid-template-columns: 1fr; } }
+        .k-opt {
+            padding: 16px 18px; border-radius: 14px; border: 2px solid rgba(255,255,255,0.22);
+            color: #fff; font-size: 16px; font-weight: 800; text-align: left; cursor: pointer;
+            transition: transform 0.14s, filter 0.18s;
+        }
+        .k-opt:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.1); }
+        .k-opt:disabled { cursor: not-allowed; opacity: 0.72; }
+        .k-opt.c0 { background: linear-gradient(135deg, #c81e45, #9f1239); }
+        .k-opt.c1 { background: linear-gradient(135deg, #1d4ed8, #1e3a8a); }
+        .k-opt.c2 { background: linear-gradient(135deg, #b45309, #92400e); }
+        .k-opt.c3 { background: linear-gradient(135deg, #047857, #065f46); }
+        .k-opt.picked { box-shadow: 0 0 0 3px #ffd166, 0 0 22px #ffd166; }
+        .k-opt.right  { box-shadow: 0 0 0 4px #4ade80, 0 0 28px #4ade80; opacity: 1 !important; }
+
+        /* 柱狀圖 & 賽道榜 */
+        .bar-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; align-items: end; height: 180px; padding: 14px 10px 6px; background: rgba(9,13,30,0.72); border-radius: 16px; margin-top: 14px; }
+        .bar-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 6px; }
+        .bar-fill { width: 72%; border-radius: 10px 10px 4px 4px; min-height: 8px; transition: height 0.5s ease; }
+
+        .race-row {
+            display: grid; grid-template-columns: 42px 180px 1fr 90px; gap: 10px; align-items: center;
+            padding: 8px 12px; border-radius: 12px; background: rgba(11,16,38,0.82); margin-bottom: 8px;
+            font-size: 14px; font-weight: 800;
+        }
+        @media (max-width: 620px) { .race-row { grid-template-columns: 36px 110px 1fr 68px; font-size: 12.5px; } }
+        .race-track { height: 14px; border-radius: 999px; background: rgba(255,255,255,0.1); overflow: hidden; }
+        .race-bar { height: 100%; background: linear-gradient(90deg, #4ecca3, #ffd166, #ff6b9d); transition: width 0.5s; }
+
+        .podium { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; align-items: end; max-width: 720px; margin: 18px auto; text-align: center; }
+        .pod-col { padding: 16px 10px; border-radius: 18px; background: rgba(11,16,38,0.9); border: 2px solid rgba(255,209,102,0.5); }
+        .pod-1 { border-color: #ffd166; box-shadow: 0 0 32px rgba(255,209,102,0.45); transform: translateY(-14px); }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <header class="top-bar">
+        <div>
+            <h1>🏟️ 課堂即時 MC 大對決 · Mathsland Live Classroom</h1>
+            <p>支援「🎯 Kahoot 同步逐題講解（含柱狀圖）」與「🏃‍♂️ 限時自由競速賽」 · 完整 1,144 題中英雙語 DSE 題庫！</p>
+        </div>
+        <a href="../index.html" class="btn">🏰 返回樂園大廳</a>
+    </header>
+
+    <!-- 1. 入口頁：學生輸入特別碼 / 老師開房按鈕 -->
+    <section id="view-entry" class="view active">
+        <div class="panel" style="text-align:center;padding:34px 20px;">
+            <h2 style="font-size:24px;margin-bottom:8px;">🎟️ 輸入 4 位課堂特別碼加入教室</h2>
+            <p style="color:var(--muted);margin:0 0 18px;font-size:14px;">由老師在課堂大螢幕開局產生特別碼，輸入後全班即時同場較量！</p>
+            <div style="display:flex;flex-direction:column;align-items:center;gap:14px;">
+                <input id="join-code-input" class="code-input" placeholder="0000" maxlength="6" inputmode="numeric">
+                <button type="button" id="btn-join-class" class="btn btn-gold" style="font-size:16px;padding:12px 30px;" onclick="studentJoinClass()">🚀 進入課堂競技場！</button>
+                <div id="entry-msg" style="color:#ff9ebb;font-weight:800;min-height:22px;"></div>
+            </div>
+            <div id="host-entry-wrap" style="display:none;margin-top:26px;padding-top:20px;border-top:1px dashed rgba(255,209,102,0.35);">
+                <button type="button" class="btn btn-pink" style="font-size:15px;padding:12px 24px;" onclick="showView('host-setup')">👑 老師開局控制台（大螢幕投影專用）</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- 2. 老師開房設定面板 -->
+    <section id="view-host-setup" class="view">
+        <div class="panel">
+            <h2>👑 老師開局設定：選擇課題與比賽模式</h2>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
+                <span style="font-size:13.5px;color:var(--muted);font-weight:800;">📚 勾選本場要考的 DSE 課題（可多選）：</span>
+                <div style="display:flex;gap:8px;">
+                    <button type="button" class="btn" style="padding:5px 12px;font-size:12px;" onclick="selectAllTopics(true)">全選 13 科</button>
+                    <button type="button" class="btn" style="padding:5px 12px;font-size:12px;" onclick="selectAllTopics(false)">清除</button>
+                </div>
+            </div>
+            <div id="host-topic-grid" class="topic-grid"></div>
+
+            <div class="cfg-row">
+                <div class="cfg-box">
+                    <label>🎮 課堂對決模式</label>
+                    <select id="cfg-mode" onchange="updateTimerOptions()">
+                        <option value="kahoot">🎯 模式 A：Kahoot 同步逐題講解</option>
+                        <option value="race">🏃‍♂️ 模式 B：限時自由競速賽</option>
+                    </select>
+                </div>
+                <div class="cfg-box">
+                    <label>📝 題目數量</label>
+                    <select id="cfg-count">
+                        <option value="5">5 題（快速熱身）</option>
+                        <option value="10" selected>10 題（標準課堂）</option>
+                        <option value="15">15 題（深度特訓）</option>
+                    </select>
+                </div>
+                <div class="cfg-box">
+                    <label>🔥 難度篩選</label>
+                    <select id="cfg-diff">
+                        <option value="ALL" selected>全部難度（Sec A + B）</option>
+                        <option value="A">只考 Section A 基礎</option>
+                        <option value="B">只考 Section B 進階</option>
+                        <option value="BOSS">只考 5** 超深魔王題</option>
+                    </select>
+                </div>
+                <div class="cfg-box">
+                    <label id="cfg-timer-label">⏱️ 每題限時</label>
+                    <select id="cfg-timer"></select>
+                </div>
+                <div class="cfg-box">
+                    <label>🌐 題目語言</label>
+                    <select id="cfg-lang">
+                        <option value="zh" selected>繁體中文</option>
+                        <option value="en">English</option>
+                    </select>
+                </div>
+            </div>
+
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-gold" style="font-size:16px;padding:12px 26px;" onclick="hostCreateRoom()">✨ 立即開局並產生特別碼！</button>
+                <button type="button" class="btn" onclick="showView('entry')">返回</button>
+            </div>
+            <div id="host-setup-msg" style="margin-top:10px;color:#ffd166;font-weight:800;"></div>
+        </div>
+    </section>
+
+    <!-- 3. 老師大螢幕投影控制頁（大廳 / 逐題 / 競速 / 頒獎台） -->
+    <section id="view-host-live" class="view">
+        <div class="panel" id="host-live-box"></div>
+    </section>
+
+    <!-- 4. 學生參賽畫面 -->
+    <section id="view-student-live" class="view">
+        <div class="panel" id="student-live-box"></div>
+    </section>
+</div>
+
+<!-- 載入全 1,144 題雙語 DSE MC 題庫 -->
+<script src="../data/dse_mc/bank.js"></script>
+<script src="../data/dse_mc/coord_ext.js"></script><script src="../data/dse_mc/coord_ext2.js"></script>
+<script src="../data/dse_mc/stats_ext.js"></script><script src="../data/dse_mc/stats_ext2.js"></script>
+<script src="../data/dse_mc/prob_ext.js"></script><script src="../data/dse_mc/prob_ext2.js"></script>
+<script src="../data/dse_mc/alg.js"></script><script src="../data/dse_mc/alg_ext.js"></script><script src="../data/dse_mc/alg_ext2.js"></script>
+<script src="../data/dse_mc/poly.js"></script><script src="../data/dse_mc/poly_ext.js"></script><script src="../data/dse_mc/poly_ext2.js"></script>
+<script src="../data/dse_mc/quad.js"></script><script src="../data/dse_mc/quad_ext.js"></script><script src="../data/dse_mc/quad_ext2.js"></script>
+<script src="../data/dse_mc/vary.js"></script><script src="../data/dse_mc/vary_ext.js"></script><script src="../data/dse_mc/vary_ext2.js"></script>
+<script src="../data/dse_mc/log.js"></script><script src="../data/dse_mc/log_ext.js"></script><script src="../data/dse_mc/log_ext2.js"></script>
+<script src="../data/dse_mc/ineq.js"></script><script src="../data/dse_mc/ineq_ext.js"></script><script src="../data/dse_mc/ineq_ext2.js"></script>
+<script src="../data/dse_mc/seq.js"></script><script src="../data/dse_mc/seq_ext.js"></script><script src="../data/dse_mc/seq_ext2.js"></script>
+<script src="../data/dse_mc/geo.js"></script><script src="../data/dse_mc/geo_ext.js"></script><script src="../data/dse_mc/geo_ext2.js"></script>
+<script src="../data/dse_mc/mens.js"></script><script src="../data/dse_mc/mens_ext.js"></script><script src="../data/dse_mc/mens_ext2.js"></script>
+<script src="../data/dse_mc/trig.js"></script><script src="../data/dse_mc/trig_ext.js"></script><script src="../data/dse_mc/trig_ext2.js"></script>
+<script>window.DSE_MC_ZH = window.DSE_MC_ZH || {};</script>
+<script src="../data/dse_mc/zh/coord_zh.js"></script><script src="../data/dse_mc/zh/coord_zh2.js"></script>
+<script src="../data/dse_mc/zh/stats_zh.js"></script><script src="../data/dse_mc/zh/stats_zh2.js"></script>
+<script src="../data/dse_mc/zh/prob_zh.js"></script><script src="../data/dse_mc/zh/prob_zh2.js"></script>
+<script src="../data/dse_mc/zh/alg_zh.js"></script><script src="../data/dse_mc/zh/alg_zh2.js"></script>
+<script src="../data/dse_mc/zh/poly_zh.js"></script><script src="../data/dse_mc/zh/poly_zh2.js"></script>
+<script src="../data/dse_mc/zh/quad_zh.js"></script><script src="../data/dse_mc/zh/quad_zh2.js"></script>
+<script src="../data/dse_mc/zh/vary_zh.js"></script><script src="../data/dse_mc/zh/vary_zh2.js"></script>
+<script src="../data/dse_mc/zh/log_zh.js"></script><script src="../data/dse_mc/zh/log_zh2.js"></script>
+<script src="../data/dse_mc/zh/ineq_zh.js"></script><script src="../data/dse_mc/zh/ineq_zh2.js"></script>
+<script src="../data/dse_mc/zh/seq_zh.js"></script><script src="../data/dse_mc/zh/seq_zh2.js"></script>
+<script src="../data/dse_mc/zh/geo_zh.js"></script><script src="../data/dse_mc/zh/geo_zh2.js"></script>
+<script src="../data/dse_mc/zh/mens_zh.js"></script><script src="../data/dse_mc/zh/mens_zh2.js"></script>
+<script src="../data/dse_mc/zh/trig_zh.js"></script><script src="../data/dse_mc/zh/trig_zh2.js"></script>
+
+<script>
+const session = MathslandAuth.getSession() || { email: "guest@visitor", name: "同學" };
+const Q_MAP = Object.fromEntries(DSE_MC_BANK.map(q => [q.id, q]));
+const TOPICS = [
+    { id: "coord", name: "📐 直線與圓方程" }, { id: "stats", name: "📊 統計學" },
+    { id: "prob",  name: "🎲 排列組合概率" }, { id: "alg",   name: "🧮 指數因式主項" },
+    { id: "poly",  name: "📏 多項式餘式" },   { id: "quad",  name: "🎢 二次函數複數" },
+    { id: "vary",  name: "⚖️ 變分與百分法" }, { id: "log",   name: "📈 指數與對數" },
+    { id: "ineq",  name: "🗺️ 不等式線性規劃" }, { id: "seq", name: "🔢 等差等比數列" },
+    { id: "geo",   name: "⭕ 平面幾何與圓" }, { id: "mens",  name: "🧊 面積與體積" },
+    { id: "trig",  name: "🧭 2D/3D 三角學" }
+];
+let selectedTopics = new Set(["coord", "geo", "trig"]);
+let pollTimer = null;
+let countdownTimer = null;
+let activeRoom = null;
+let myPid = null;
+let studentState = { answeredQIdx: -1, raceIdx: 0, localScore: 0, localStreak: 0, rewardClaimed: false };
+
+function showView(id) {
+    document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+    document.getElementById("view-" + id).classList.add("active");
+}
+function getQText(q, lang) {
+    if (lang === "zh" && window.DSE_MC_ZH && DSE_MC_ZH[q.id] && DSE_MC_ZH[q.id].q) return DSE_MC_ZH[q.id].q;
+    return q.q;
+}
+function getQOpts(q, lang) {
+    const roman = { "I only": "只有 I", "II only": "只有 II", "III only": "只有 III", "I and II only": "只有 I 及 II", "I and III only": "只有 I 及 III", "II and III only": "只有 II 及 III", "I, II and III": "I、II 及 III" };
+    if (lang === "zh" && window.DSE_MC_ZH && DSE_MC_ZH[q.id] && Array.isArray(DSE_MC_ZH[q.id].opts)) return DSE_MC_ZH[q.id].opts;
+    return lang === "zh" ? q.opts.map(o => roman[o] || o) : q.opts;
+}
+async function postGas(payload) {
+    const res = await fetch(MATHSLAND_AUTH_CONFIG.logEndpoint, {
+        method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(payload)
+    });
+    return await res.json();
+}
+function sortedPlayers(room) {
+    return Object.entries(room.players || {}).map(([pid, p]) => ({ pid, ...p })).sort((a, b) => (b.score || 0) - (a.score || 0));
+}
+
+// ==================== 老師開房設定 ====================
+function renderTopicSelector() {
+    document.getElementById("host-topic-grid").innerHTML = TOPICS.map(t => `
+        <button type="button" class="t-chip ${selectedTopics.has(t.id) ? "on" : ""}" onclick="toggleTopic('${t.id}')">${t.name}</button>
+    `).join("");
+}
+function toggleTopic(id) {
+    if (selectedTopics.has(id)) selectedTopics.delete(id); else selectedTopics.add(id);
+    renderTopicSelector();
+}
+function selectAllTopics(on) {
+    selectedTopics = on ? new Set(TOPICS.map(t => t.id)) : new Set();
+    renderTopicSelector();
+}
+function updateTimerOptions() {
+    const mode = document.getElementById("cfg-mode").value;
+    const sel = document.getElementById("cfg-timer");
+    const lbl = document.getElementById("cfg-timer-label");
+    if (mode === "kahoot") {
+        lbl.textContent = "⏱️ 每題限時";
+        sel.innerHTML = `<option value="30">30 秒</option><option value="45" selected>45 秒</option><option value="60">60 秒</option><option value="90">90 秒</option>`;
+    } else {
+        lbl.textContent = "⏱️ 競速總時限";
+        sel.innerHTML = `<option value="180">3 分鐘</option><option value="300" selected>5 分鐘</option><option value="480">8 分鐘</option>`;
+    }
+}
+
+async function hostCreateRoom() {
+    if (!selectedTopics.size) { document.getElementById("host-setup-msg").textContent = "⚠️ 請至少勾選 1 個課題！"; return; }
+    const mode = document.getElementById("cfg-mode").value;
+    const count = Number(document.getElementById("cfg-count").value) || 10;
+    const diff = document.getElementById("cfg-diff").value;
+    const timeLimit = Number(document.getElementById("cfg-timer").value) || 45;
+    const lang = document.getElementById("cfg-lang").value;
+
+    let pool = DSE_MC_BANK.filter(q => selectedTopics.has(q.topic));
+    if (diff === "A") pool = pool.filter(q => q.section === "A");
+    else if (diff === "B") pool = pool.filter(q => q.section === "B");
+    else if (diff === "BOSS") pool = pool.filter(q => q.diff === 4);
+    if (!pool.length) { document.getElementById("host-setup-msg").textContent = "⚠️ 篩選條件下沒有題目，請放寬難度！"; return; }
+    const qIds = pool.slice().sort(() => Math.random() - 0.5).slice(0, count).map(q => q.id);
+    const code = String(Math.floor(1000 + Math.random() * 9000));
+
+    document.getElementById("host-setup-msg").textContent = "📡 正在建立課堂教室...";
+    try {
+        const res = await postGas({ action: "class_create", code, mode, qIds, timeLimit, lang, title: mode === "kahoot" ? "🎯 Kahoot 同步逐題講解" : "🏃‍♂️ 限時自由競速賽" });
+        if (!res || !res.ok) throw new Error((res && res.error) || "請先更新 Apps Script");
+        activeRoom = res.room;
+        showView("host-live");
+        renderHostLive();
+        startHostPolling();
+    } catch (e) {
+        document.getElementById("host-setup-msg").textContent = "❌ 開局失敗：" + e.message;
+    }
+}
+
+function startHostPolling() {
+    if (pollTimer) clearInterval(pollTimer);
+    pollTimer = setInterval(async () => {
+        if (!activeRoom) return;
+        try {
+            const r = await fetch(MATHSLAND_AUTH_CONFIG.logEndpoint + "?action=class_poll&code=" + encodeURIComponent(activeRoom.code));
+            const d = await r.json();
+            if (d && d.ok && d.room) {
+                activeRoom = d.room;
+                renderHostLive();
+            }
+        } catch {}
+    }, 2200);
+}
+
+async function hostStep(status, qIdx, resetTimer) {
+    if (!activeRoom) return;
+    const res = await postGas({ action: "class_host_step", code: activeRoom.code, status, qIdx, resetTimer: Boolean(resetTimer) });
+    if (res && res.ok && res.room) {
+        activeRoom = res.room;
+        renderHostLive();
+    }
+}
+
+function renderHostLive() {
+    const r = activeRoom;
+    const box = document.getElementById("host-live-box");
+    const players = sortedPlayers(r);
+    const pCount = players.length;
+
+    if (r.status === "lobby") {
+        box.innerHTML = `
+            <div style="text-align:center;">
+                <div style="font-size:14px;color:var(--sky);font-weight:900;">${r.title} · 共 ${r.qIds.length} 題</div>
+                <div style="margin-top:6px;color:var(--muted);">請全班同學進入「課堂即時 MC 大對決」輸入特別碼：</div>
+                <div class="big-code">${r.code}</div>
+                <div style="font-size:18px;font-weight:900;color:var(--mint);margin-bottom:14px;">👥 已加入學生：${pCount} 人</div>
+                <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+                    <button type="button" class="btn btn-gold" style="font-size:17px;padding:13px 32px;" ${pCount === 0 ? "disabled" : ""} onclick="hostStep('${r.mode === "kahoot" ? "question" : "racing"}', 0, true)">
+                        🚀 全班就位，開始比賽！
+                    </button>
+                </div>
+                <div class="player-chips" style="justify-content:center;margin-top:18px;">
+                    ${players.map(p => `<span class="p-chip">${p.rank ? p.rank + " · " : ""}${p.name}</span>`).join("")}
+                </div>
+            </div>
+        `;
+        return;
+    }
+
+    if (r.status === "finished") {
+        const top3 = players.slice(0, 3);
+        const hardQs = r.qIds.map((qid, idx) => {
+            const a = (r.answers && r.answers[String(idx)]) || { ok: 0, total: 0 };
+            const rate = a.total > 0 ? Math.round((a.ok / a.total) * 100) : 100;
+            return { idx, q: Q_MAP[qid], rate, total: a.total };
+        }).filter(x => x.q && x.total > 0).sort((a, b) => a.rate - b.rate).slice(0, 3);
+
+        box.innerHTML = `
+            <div style="text-align:center;">
+                <h2 style="font-size:26px;">🏆 課堂大對決頒獎台（房號 #${r.code}）</h2>
+                <div class="podium">
+                    <div class="pod-col">${top3[1] ? `<div style="font-size:32px;">🥈</div><strong>${top3[1].name}</strong><div style="color:var(--gold);font-weight:900;margin-top:4px;">${top3[1].score} 分</div>` : "—"}</div>
+                    <div class="pod-col pod-1">${top3[0] ? `<div style="font-size:44px;">🥇</div><strong style="font-size:18px;">${top3[0].name}</strong><div style="color:var(--gold);font-size:20px;font-weight:900;margin-top:4px;">${top3[0].score} 分</div>` : "—"}</div>
+                    <div class="pod-col">${top3[2] ? `<div style="font-size:30px;">🥉</div><strong>${top3[2].name}</strong><div style="color:var(--gold);font-weight:900;margin-top:4px;">${top3[2].score} 分</div>` : "—"}</div>
+                </div>
+                <button type="button" class="btn btn-sky" onclick="clearInterval(pollTimer);showView('host-setup')">🔄 再開一場新課堂比賽</button>
+            </div>
+            ${hardQs.length ? `
+                <div style="margin-top:20px;padding-top:16px;border-top:1px solid rgba(255,255,255,0.12);">
+                    <h3 style="color:#ff9ebb;margin:0 0 10px;">🚨 全班最易錯 Top 3 題目（即場總結講解）</h3>
+                    ${hardQs.map(h => `
+                        <div style="padding:12px;border-radius:12px;background:rgba(11,16,38,0.85);margin-bottom:8px;font-size:14px;">
+                            <div style="color:#ff9ebb;font-weight:900;margin-bottom:4px;">第 ${h.idx + 1} 題 · 全班答對率僅 ${h.rate}%（${h.total} 人作答）</div>
+                            <div>${getQText(h.q, r.lang)}</div>
+                            <div style="color:#ffd166;margin-top:4px;">⚡ 秒殺技：${h.q.trick}</div>
+                        </div>
+                    `).join("")}
+                </div>
+            ` : ""}
+        `;
+        if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([box]);
+        return;
+    }
+
+    // 模式 B：自由競速賽大螢幕即時賽道
+    if (r.mode === "race") {
+        const elapsed = Math.floor((Date.now() - (r.qStartAt || Date.now())) / 1000);
+        const rem = Math.max(0, (r.timeLimit || 300) - elapsed);
+        const maxScore = Math.max(100, players[0] ? players[0].score : 100);
+        box.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+                <div><strong style="font-size:20px;color:var(--gold);">🏃‍♂️ 限時自由競速賽 · 房號 #${r.code}</strong></div>
+                <div style="display:flex;gap:10px;align-items:center;">
+                    <span style="font-size:22px;font-weight:900;color:${rem <= 30 ? "#ff6b9d" : "#4ecca3"};">⏱️ ${Math.floor(rem / 60)}:${String(rem % 60).padStart(2, "0")}</span>
+                    <button type="button" class="btn btn-pink" onclick="hostStep('finished', 0, false)">🏁 結束比賽並頒獎</button>
+                </div>
+            </div>
+            ${players.slice(0, 12).map((p, i) => `
+                <div class="race-row">
+                    <span>${i === 0 ? "🥇" : (i === 1 ? "🥈" : (i === 2 ? "🥉" : "#" + (i + 1)))}</span>
+                    <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${p.name} ${p.streak >= 3 ? "🔥" : ""}</span>
+                    <div class="race-track"><div class="race-bar" style="width:${Math.max(4, Math.round((p.score / maxScore) * 100))}%"></div></div>
+                    <span style="text-align:right;color:var(--gold);">${p.score} 分</span>
+                </div>
+            `).join("")}
+        `;
+        return;
+    }
+
+    // 模式 A：Kahoot 同步逐題大螢幕投影
+    const q = Q_MAP[r.qIds[r.qIdx]];
+    const opts = getQOpts(q, r.lang);
+    const ansStat = (r.answers && r.answers[String(r.qIdx)]) || { "0": 0, "1": 0, "2": 0, "3": 0, ok: 0, total: 0 };
+    const elapsed = Math.floor((Date.now() - (r.qStartAt || Date.now())) / 1000);
+    const rem = Math.max(0, (r.timeLimit || 45) - elapsed);
+    const letters = ["A", "B", "C", "D"];
+    const barCols = ["#ef4444", "#3b82f6", "#f59e0b", "#10b981"];
+
+    box.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+            <span style="font-size:18px;font-weight:900;color:var(--gold);">🎯 第 ${r.qIdx + 1} / ${r.qIds.length} 題 · 房號 #${r.code}</span>
+            <div style="display:flex;gap:12px;align-items:center;">
+                <span style="font-weight:900;color:var(--sky);">📥 已交：${ansStat.total} / ${pCount} 人</span>
+                <span style="font-size:22px;font-weight:900;color:${rem <= 10 ? "#ff6b9d" : "#4ecca3"};">⏱️ ${rem}s</span>
+                ${r.status === "question"
+                    ? `<button type="button" class="btn btn-gold" onclick="hostStep('reveal', ${r.qIdx}, false)">📊 揭曉答案與柱狀圖</button>`
+                    : (r.qIdx + 1 < r.qIds.length
+                        ? `<button type="button" class="btn btn-mint" onclick="hostStep('question', ${r.qIdx + 1}, true)">▶ 進入第 ${r.qIdx + 2} 題</button>`
+                        : `<button type="button" class="btn btn-pink" onclick="hostStep('finished', ${r.qIdx}, false)">🏆 揭曉三甲頒獎台！</button>`)}
+            </div>
+        </div>
+        ${q.svg ? `<div style="text-align:center;margin:8px 0;">${q.svg}</div>` : ""}
+        <div style="font-size:20px;line-height:1.6;padding:14px 16px;border-radius:14px;background:rgba(11,16,38,0.85);">${getQText(q, r.lang)}</div>
+        <div class="opt-grid">
+            ${opts.map((o, i) => `
+                <div class="k-opt c${i} ${r.status === "reveal" && i === q.ans ? "right" : ""}" style="cursor:default;">
+                    <strong>${letters[i]}.</strong> ${o} ${r.status === "reveal" && i === q.ans ? " ✅" : ""}
+                </div>
+            `).join("")}
+        </div>
+        ${r.status === "reveal" ? `
+            <div class="bar-grid">
+                ${[0, 1, 2, 3].map(i => {
+                    const cnt = ansStat[String(i)] || 0;
+                    const hPct = ansStat.total > 0 ? Math.max(8, Math.round((cnt / ansStat.total) * 100)) : 8;
+                    return `<div class="bar-col"><span style="font-weight:900;color:#fff;">${cnt}人</span><div class="bar-fill" style="height:${hPct}%;background:${barCols[i]};${i === q.ans ? 'box-shadow:0 0 18px #4ade80;border:2px solid #fff;' : ''}"></div><span style="font-weight:900;color:${i === q.ans ? '#4ade80' : '#cbd5e1'};">${letters[i]}${i === q.ans ? ' ✅' : ''}</span></div>`;
+                }).join("")}
+            </div>
+            <div style="margin-top:12px;padding:12px 14px;border-radius:12px;background:rgba(78,204,163,0.14);border:1px solid var(--mint);font-size:15px;">
+                <strong>📊 全班答對率：${ansStat.total > 0 ? Math.round((ansStat.ok / ansStat.total) * 100) : 0}%</strong><br>
+                ⚡ <strong>DSE 秒殺技：</strong>${q.trick}
+            </div>
+        ` : ""}
+    `;
+    if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([box]);
+}
+
+// ==================== 學生參賽流程 ====================
+async function studentJoinClass() {
+    const code = (document.getElementById("join-code-input").value || "").trim().replace(/[^0-9A-Z]/gi, "");
+    const msg = document.getElementById("entry-msg");
+    if (code.length < 4) { msg.textContent = "⚠️ 請輸入 4 位課堂特別碼！"; return; }
+    msg.textContent = "📡 正在進入教室...";
+    const rank = MathslandAuth.getRankInfo ? MathslandAuth.getRankInfo() : null;
+    const name = localStorage.getItem("kenneth_mathsland_player") || session.name || "同學";
+    try {
+        const res = await postGas({ action: "class_join", code, email: session.email, name, rank: rank ? (rank.icon + rank.title) : "" });
+        if (!res || !res.ok || !res.room) { msg.textContent = "❌ " + ((res && res.error) || "無法加入教室"); return; }
+        activeRoom = res.room;
+        myPid = res.pid;
+        studentState = { answeredQIdx: -1, raceIdx: 0, localScore: 0, localStreak: 0, rewardClaimed: false };
+        showView("student-live");
+        renderStudentLive();
+        startStudentPolling();
+    } catch (e) {
+        msg.textContent = "❌ 連線失敗：" + e.message;
+    }
+}
+
+function startStudentPolling() {
+    if (pollTimer) clearInterval(pollTimer);
+    pollTimer = setInterval(async () => {
+        if (!activeRoom) return;
+        try {
+            const r = await fetch(MATHSLAND_AUTH_CONFIG.logEndpoint + "?action=class_poll&code=" + encodeURIComponent(activeRoom.code));
+            const d = await r.json();
+            if (d && d.ok && d.room) {
+                const prevStatus = activeRoom.status, prevIdx = activeRoom.qIdx;
+                activeRoom = d.room;
+                if (activeRoom.mode === "kahoot" || activeRoom.status !== prevStatus || activeRoom.status === "finished" || activeRoom.status === "lobby") {
+                    if (prevStatus !== activeRoom.status || prevIdx !== activeRoom.qIdx || activeRoom.status === "lobby") {
+                        renderStudentLive();
+                    }
+                }
+            }
+        } catch {}
+    }, 2200);
+}
+
+async function studentSubmitAnswer(qIdx, choiceIdx) {
+    const r = activeRoom;
+    const q = Q_MAP[r.qIds[qIdx]];
+    const isCorrect = choiceIdx === q.ans;
+    if (MathslandAuth.recordAnswer) MathslandAuth.recordAnswer(q, isCorrect);
+
+    let pts = 0;
+    if (isCorrect) {
+        studentState.localStreak++;
+        const elapsed = Math.max(1, (Date.now() - (r.qStartAt || Date.now())) / 1000);
+        const speedBonus = r.mode === "kahoot" ? Math.max(0, Math.round((1 - elapsed / Math.max(10, r.timeLimit)) * 400)) : 200;
+        pts = 600 + speedBonus + Math.min(300, (studentState.localStreak - 1) * 75);
+        studentState.localScore += pts;
+    } else {
+        studentState.localStreak = 0;
+    }
+    studentState.answeredQIdx = qIdx;
+
+    if (r.mode === "kahoot") {
+        document.getElementById("student-live-box").innerHTML = `
+            <div style="text-align:center;padding:24px 10px;">
+                <div style="font-size:52px;">${isCorrect ? "✅" : "❌"}</div>
+                <h2 style="color:${isCorrect ? "#4ecca3" : "#ff6b9d"};">${isCorrect ? `答對了！+${pts} 分（連勝 ${studentState.localStreak}）` : "答錯了，加油！"}</h2>
+                <p style="color:var(--muted);">⏳ 請看大螢幕等待老師揭曉全班柱狀圖與下一題...</p>
+            </div>
+        `;
+    } else {
+        studentState.raceIdx++;
+        renderStudentLive();
+    }
+
+    try {
+        await postGas({
+            action: "class_answer", code: r.code, pid: myPid, email: session.email,
+            name: localStorage.getItem("kenneth_mathsland_player") || session.name,
+            qIdx, choice: choiceIdx, isCorrect, pts
+        });
+    } catch {}
+}
+
+function renderStudentLive() {
+    const r = activeRoom;
+    const box = document.getElementById("student-live-box");
+    const players = sortedPlayers(r);
+    const myRank = players.findIndex(p => p.pid === myPid) + 1;
+
+    if (r.status === "lobby") {
+        box.innerHTML = `
+            <div style="text-align:center;padding:30px 10px;">
+                <div style="font-size:48px;">🎉</div>
+                <h2>已成功加入課堂教室（房號 #${r.code}）！</h2>
+                <p style="color:var(--sky);font-weight:800;">${r.title} · 目前全班已加入 ${players.length} 人</p>
+                <p style="color:var(--muted);">⏳ 請看大螢幕，等待老師按下「開始比賽」...</p>
+            </div>
+        `;
+        return;
+    }
+
+    if (r.status === "finished") {
+        let rewardText = "";
+        if (!studentState.rewardClaimed && MathslandAuth.grantArenaTicket) {
+            studentState.rewardClaimed = true;
+            const me = players.find(p => p.pid === myPid);
+            if (myRank > 0 && myRank <= 3) {
+                MathslandAuth.grantArenaTicket("class_" + r.code + "_1");
+                MathslandAuth.grantArenaTicket("class_" + r.code + "_2");
+                rewardText = "🏆 恭喜奪得全班三甲！自動獲得【🎫 大亂鬥召喚券 ×2】！";
+            } else if (me && me.correct > 0) {
+                MathslandAuth.grantArenaTicket("class_" + r.code + "_1");
+                rewardText = "🎁 完賽獎勵：自動獲得【🎫 大亂鬥召喚券 +1】！";
+            }
+        }
+        box.innerHTML = `
+            <div style="text-align:center;padding:24px 10px;">
+                <div style="font-size:56px;">${myRank === 1 ? "🥇" : (myRank === 2 ? "🥈" : (myRank === 3 ? "🥉" : "🏁"))}</div>
+                <h2>比賽結束！你獲得全班第 ${myRank || "—"} 名！</h2>
+                <div style="font-size:24px;font-weight:900;color:var(--gold);margin:8px 0;">總分：${studentState.localScore} 分</div>
+                ${rewardText ? `<div style="margin:12px auto;max-width:420px;padding:10px 14px;border-radius:12px;background:rgba(255,209,102,0.18);border:1px solid var(--gold);color:#ffe699;font-weight:900;">${rewardText}</div>` : ""}
+                <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px;">
+                    <a href="../mistake_book.html" class="btn btn-sky">🧠 查看錯題本與雷達圖</a>
+                    <a href="../arena/index.html" class="btn btn-gold">⚔️ 去大亂鬥抽卡！</a>
+                </div>
+            </div>
+        `;
+        return;
+    }
+
+    const qIdx = r.mode === "kahoot" ? r.qIdx : studentState.raceIdx;
+    if (r.mode === "race" && qIdx >= r.qIds.length) {
+        box.innerHTML = `
+            <div style="text-align:center;padding:28px 10px;">
+                <div style="font-size:52px;">🚀</div>
+                <h2>太快了！你已完成全部 ${r.qIds.length} 題！</h2>
+                <div style="font-size:20px;color:var(--gold);font-weight:900;">目前得分：${studentState.localScore} 分（全班第 ${myRank || "—"} 名）</div>
+                <p style="color:var(--muted);">⏳ 請看大螢幕等待老師結束比賽並頒獎...</p>
+            </div>
+        `;
+        return;
+    }
+
+    if (r.mode === "kahoot" && r.status === "reveal") {
+        const q = Q_MAP[r.qIds[qIdx]];
+        const opts = getQOpts(q, r.lang);
+        box.innerHTML = `
+            <div style="text-align:center;padding:18px 10px;">
+                <h2>📊 第 ${qIdx + 1} 題答案揭曉！</h2>
+                <div style="font-size:18px;color:#4ecca3;font-weight:900;margin:8px 0;">✅ 正確答案：${["A","B","C","D"][q.ans]}. ${opts[q.ans]}</div>
+                <div style="padding:12px;border-radius:12px;background:rgba(11,16,38,0.85);font-size:14px;text-align:left;max-width:600px;margin:10px auto;">⚡ <strong>DSE 秒殺技：</strong>${q.trick}</div>
+                <p style="color:var(--muted);">目前全班排名：第 <strong>${myRank || "—"}</strong> 名（${studentState.localScore} 分）｜等待老師按下一題...</p>
+            </div>
+        `;
+        if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([box]);
+        return;
+    }
+
+    if (r.mode === "kahoot" && studentState.answeredQIdx === qIdx) return;
+
+    const q = Q_MAP[r.qIds[qIdx]];
+    const opts = getQOpts(q, r.lang);
+    const letters = ["A", "B", "C", "D"];
+    box.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <span style="font-weight:900;color:var(--gold);">📝 第 ${qIdx + 1} / ${r.qIds.length} 題</span>
+            <span style="font-weight:900;color:var(--mint);">🏆 ${studentState.localScore} 分</span>
+        </div>
+        ${q.svg ? `<div style="text-align:center;margin:8px 0;">${q.svg}</div>` : ""}
+        <div style="font-size:16.5px;line-height:1.6;padding:12px 14px;border-radius:14px;background:rgba(11,16,38,0.85);">${getQText(q, r.lang)}</div>
+        <div class="opt-grid">
+            ${opts.map((o, i) => `<button type="button" class="k-opt c${i}" onclick="studentSubmitAnswer(${qIdx}, ${i})"><strong>${letters[i]}.</strong> ${o}</button>`).join("")}
+        </div>
+    `;
+    if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([box]);
+}
+
+(function init() {
+    if (MathslandAuth.isAdmin && MathslandAuth.isAdmin()) {
+        document.getElementById("host-entry-wrap").style.display = "block";
+    }
+    renderTopicSelector();
+    updateTimerOptions();
+})();
+</script>
+<script src="../shared/mathsland-nav.js" data-pos="top-right" data-home="../index.html"></script>
+</body>
+</html>

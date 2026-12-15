@@ -64,6 +64,19 @@ function doGet(e) {
     }
   }
 
+  // 0B) 🏟️ 課堂即時 MC 大對決：超高速輪詢 (CacheService ~150ms)
+  if (action === "class_poll") {
+    var cCode = String((e && e.parameter && e.parameter.code) || "").replace(/[^0-9A-Z]/gi, "").slice(0, 8);
+    if (!cCode) return jsonOut({ ok: false, error: "missing code" });
+    var cRaw = CacheService.getScriptCache().get("CLASS_" + cCode);
+    if (!cRaw) return jsonOut({ ok: true, room: null });
+    try {
+      return jsonOut({ ok: true, room: JSON.parse(cRaw) });
+    } catch (err) {
+      return jsonOut({ ok: false, error: String(err) });
+    }
+  }
+
   // 1) 數學家大亂鬥：讀取個人跨裝置雲端卡庫
   if (action === "arena_load") {
     var targetEmail = String((e && e.parameter && e.parameter.email) || "").toLowerCase();
@@ -339,6 +352,119 @@ function doPost(e) {
       cur.updatedAt = Date.now();
       uCache.put("ROOM_" + uCode, JSON.stringify(cur), 21600);
       return jsonOut({ ok: true, room: cur });
+    }
+
+    // 🏟️ 分流 0D：課堂即時 MC 大對決 — 老師建立課堂房間
+    if (data.action === "class_create") {
+      var cc = String(data.code || Math.floor(1000 + Math.random() * 9000)).replace(/[^0-9A-Z]/gi, "").slice(0, 8);
+      var cRoom = {
+        code: cc,
+        mode: String(data.mode || "kahoot"),
+        status: "lobby",
+        qIds: Array.isArray(data.qIds) ? data.qIds : [],
+        qIdx: 0,
+        qStartAt: 0,
+        timeLimit: Number(data.timeLimit) || 45,
+        lang: String(data.lang || "zh"),
+        title: String(data.title || "課堂即時 MC 大對決").slice(0, 60),
+        players: {},
+        answers: {},
+        updatedAt: Date.now()
+      };
+      CacheService.getScriptCache().put("CLASS_" + cc, JSON.stringify(cRoom), 21600);
+      return jsonOut({ ok: true, room: cRoom });
+    }
+
+    // 🏟️ 分流 0E：課堂即時 MC 大對決 — 學生輸入特別碼加入教室
+    if (data.action === "class_join") {
+      var cLock = LockService.getScriptLock();
+      cLock.waitLock(5000);
+      try {
+        var jc = String(data.code || "").replace(/[^0-9A-Z]/gi, "").slice(0, 8);
+        var cCache = CacheService.getScriptCache();
+        var rawC = cCache.get("CLASS_" + jc);
+        if (!rawC) return jsonOut({ ok: false, error: "找不到此課堂特別碼，請向老師確認！" });
+        var cr = JSON.parse(rawC);
+        var pid = String(data.email || data.name || ("p_" + Date.now())).toLowerCase().slice(0, 60);
+        if (!cr.players[pid]) {
+          cr.players[pid] = {
+            name: String(data.name || "同學").slice(0, 24),
+            rank: String(data.rank || ""),
+            score: 0,
+            streak: 0,
+            correct: 0,
+            answered: 0,
+            lastQIdx: -1
+          };
+        }
+        cr.updatedAt = Date.now();
+        cCache.put("CLASS_" + jc, JSON.stringify(cr), 21600);
+        return jsonOut({ ok: true, room: cr, pid: pid });
+      } finally {
+        cLock.releaseLock();
+      }
+    }
+
+    // 🏟️ 分流 0F：課堂即時 MC 大對決 — 老師切換題目／揭曉／結束
+    if (data.action === "class_host_step") {
+      var hLock = LockService.getScriptLock();
+      hLock.waitLock(5000);
+      try {
+        var hc = String(data.code || "").replace(/[^0-9A-Z]/gi, "").slice(0, 8);
+        var hCache = CacheService.getScriptCache();
+        var rawH = hCache.get("CLASS_" + hc);
+        if (!rawH) return jsonOut({ ok: false, error: "課堂房間已過期" });
+        var hr = JSON.parse(rawH);
+        if (data.status) hr.status = String(data.status);
+        if (typeof data.qIdx === "number") hr.qIdx = data.qIdx;
+        if (data.resetTimer) hr.qStartAt = Date.now();
+        hr.updatedAt = Date.now();
+        hCache.put("CLASS_" + hc, JSON.stringify(hr), 21600);
+        return jsonOut({ ok: true, room: hr });
+      } finally {
+        hLock.releaseLock();
+      }
+    }
+
+    // 🏟️ 分流 0G：課堂即時 MC 大對決 — 學生提交答案（即時統計柱狀圖＋計分）
+    if (data.action === "class_answer") {
+      var aLock = LockService.getScriptLock();
+      aLock.waitLock(5000);
+      try {
+        var ac = String(data.code || "").replace(/[^0-9A-Z]/gi, "").slice(0, 8);
+        var aCache = CacheService.getScriptCache();
+        var rawA = aCache.get("CLASS_" + ac);
+        if (!rawA) return jsonOut({ ok: false, error: "課堂房間已過期" });
+        var ar = JSON.parse(rawA);
+        var apid = String(data.pid || data.email || data.name || "anon").toLowerCase().slice(0, 60);
+        if (!ar.players[apid]) {
+          ar.players[apid] = { name: String(data.name || "同學").slice(0, 24), rank: String(data.rank || ""), score: 0, streak: 0, correct: 0, answered: 0, lastQIdx: -1 };
+        }
+        var pl = ar.players[apid];
+        var qi = Number(data.qIdx) || 0;
+        var qKey = String(qi);
+        if (pl.lastQIdx < qi || ar.mode === "race") {
+          pl.lastQIdx = qi;
+          pl.answered = (pl.answered || 0) + 1;
+          if (data.isCorrect) {
+            pl.correct = (pl.correct || 0) + 1;
+            pl.streak = (pl.streak || 0) + 1;
+            pl.score = (pl.score || 0) + Math.max(0, Math.round(Number(data.pts) || 100));
+          } else {
+            pl.streak = 0;
+          }
+          if (!ar.answers[qKey]) ar.answers[qKey] = { "0": 0, "1": 0, "2": 0, "3": 0, ok: 0, total: 0 };
+          var ch = String(data.choice);
+          if (ar.answers[qKey][ch] !== undefined) ar.answers[qKey][ch]++;
+          ar.answers[qKey].total++;
+          if (data.isCorrect) ar.answers[qKey].ok++;
+        }
+        ar.updatedAt = Date.now();
+        aCache.put("CLASS_" + ac, JSON.stringify(ar), 21600);
+        return jsonOut({ ok: true, room: ar });
+      } finally {
+        aLock.releaseLock();
+      }
     }
 
     // 分流 1：樂園登入紀錄
