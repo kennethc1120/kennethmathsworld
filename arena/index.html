@@ -690,6 +690,38 @@
         #gacha-skip-btn {
             position: absolute; top: 18px; right: 18px; z-index: 10;
         }
+        /* 🔥 本週 UP 橫幅 + 📅 7日簽到 + 📜 每日任務 */
+        .up-banner {
+            display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 12px;
+            padding: 10px 14px; border-radius: 14px; margin: 0 auto 14px; max-width: 680px;
+            background: linear-gradient(135deg, rgba(255,107,157,0.22), rgba(255,209,102,0.18), rgba(167,139,250,0.22));
+            border: 1.5px solid rgba(255, 209, 102, 0.58);
+        }
+        .up-avatars { display: inline-flex; gap: 6px; align-items: center; }
+        .up-ava {
+            width: 40px; height: 40px; border-radius: 50%; object-fit: cover;
+            border: 2px solid #ffd166; box-shadow: 0 0 12px rgba(255,209,102,0.6);
+        }
+        .checkin-grid {
+            display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px;
+        }
+        @media (max-width: 720px) { .checkin-grid { grid-template-columns: repeat(4, 1fr); } }
+        .ci-day {
+            padding: 9px 6px; border-radius: 12px; text-align: center; font-size: 11.5px; font-weight: 800;
+            background: rgba(11,16,38,0.82); border: 1px solid rgba(255,255,255,0.12); color: var(--muted);
+        }
+        .ci-day.done { background: rgba(78,204,163,0.18); border-color: var(--mint); color: #d1fae5; }
+        .ci-day.today {
+            background: linear-gradient(145deg, rgba(255,209,102,0.28), rgba(255,107,157,0.22));
+            border: 2px solid #ffd166; color: #fff; box-shadow: 0 0 16px rgba(255,209,102,0.4);
+        }
+        .quest-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 10px; }
+        .quest-card {
+            padding: 12px 14px; border-radius: 14px;
+            background: rgba(11,16,38,0.85); border: 1px solid rgba(86,204,242,0.32);
+            display: flex; flex-direction: column; gap: 8px; font-size: 13px;
+        }
+        .quest-card.ready { border-color: #ffd166; box-shadow: 0 0 16px rgba(255,209,102,0.25); }
     </style>
 </head>
 <body>
@@ -719,7 +751,11 @@
     <!-- 1. 每日抽卡祭壇 -->
     <section id="pane-gacha" class="pane active">
         <div class="panel gacha-stage">
-            <h2 style="margin:0 0 6px;color:var(--gold);">✨ 數學家召喚祭壇 ✨</h2>
+            <h2 style="margin:0 0 8px;color:var(--gold);">✨ 數學家召喚祭壇 ✨</h2>
+            <div id="weekly-up-banner" class="up-banner"></div>
+            <div id="starter-ssr-banner" style="display:none;max-width:520px;margin:0 auto 12px;padding:8px 14px;border-radius:12px;background:rgba(78,204,163,0.2);border:1.5px solid #4ecca3;color:#d1fae5;font-size:13px;font-weight:900;">
+                🎁 新手歡迎禮：你的【首次抽卡】100% 必中傳說級 SSR 數學家！
+            </div>
             <p style="margin:0 0 16px;color:var(--muted);font-size:13.5px;">
                 卡池級別：<strong style="color:#56ccf2;">🔵 R</strong> → <strong style="color:#c084fc;">💜 SR</strong> → <strong style="color:#ffd166;">🌟 SSR</strong> → <strong style="color:#ffd166;">🌈 傳說級 UR 超級魔王 Kenneth Chan</strong><br>
                 重複抽到相同角色將自動<strong>升星突破（★1 → ★5）</strong>，滿星後更可開啟 MEGA 黑金覺醒！
@@ -750,6 +786,24 @@
                 </div>
             </div>
             <div id="gacha-result" class="gacha-result"></div>
+        </div>
+
+        <!-- 📅 7 日連續簽到獎勵 -->
+        <div class="panel">
+            <div class="sec-head">
+                <h2>📅 7 日登錄簽到狂歡（第 7 天必中 🌟 SSR！）</h2>
+                <button type="button" id="btn-checkin" class="btn btn-gold" onclick="claimDailyCheckIn()">🎁 今日簽到領獎</button>
+            </div>
+            <div id="checkin-grid" class="checkin-grid"></div>
+        </div>
+
+        <!-- 📜 每日 3 件輕量任務（不論勝負都領獎！） -->
+        <div class="panel">
+            <div class="sec-head">
+                <h2>📜 每日 3 分鐘輕鬆任務（不論勝負都送 🎫 召喚券！）</h2>
+                <span style="font-size:12.5px;color:var(--mint);font-weight:800;">每日 00:00 自動重置</span>
+            </div>
+            <div id="daily-quests-grid" class="quest-grid"></div>
         </div>
 
         <div class="panel">
@@ -1374,22 +1428,32 @@ function grantHero(heroId) {
     return { isNew, upgraded, stars: save.cards[heroId].stars };
 }
 
-function doGacha(isDaily) {
-    if (isDaily) {
-        if (save.lastDailyDraw === todayStr()) return;
-        save.lastDailyDraw = todayStr();
-    } else {
-        if (save.tickets <= 0) return;
-        save.tickets--;
+function doGacha(isDaily, forceSsr) {
+    if (!forceSsr) {
+        if (isDaily) {
+            if (save.lastDailyDraw === todayStr()) return;
+            save.lastDailyDraw = todayStr();
+        } else {
+            if (save.tickets <= 0) return;
+            save.tickets--;
+        }
     }
 
     const curSR = Number(save.pitySR) || 0;
     const curSSR = Number(save.pitySSR) || 0;
+    const isStarterBonus = !save.starterSsrClaimed;
     let rarity = "R";
     let pityNote = "";
     if (Math.random() < 0.005) {
         rarity = "UR";
         pityNote = "🌈 奇蹟降臨！傳說級超級魔王降世！！";
+    } else if (forceSsr) {
+        rarity = "SSR";
+        pityNote = "📅 7 日簽到大獎：必中 🌟 SSR 傳說數學家！";
+    } else if (isStarterBonus) {
+        rarity = "SSR";
+        save.starterSsrClaimed = true;
+        pityNote = "🎁 新手首抽歡迎禮：100% 必中 🌟 SSR 數學家！";
     } else if (curSSR >= 9) {
         rarity = "SSR";
         pityNote = "🌟 觸發 10 抽 SSR 保底！";
@@ -1405,10 +1469,20 @@ function doGacha(isDaily) {
     else if (rarity === "SR") { save.pitySR = 0; save.pitySSR = curSSR + 1; }
     else { save.pitySR = curSR + 1; save.pitySSR = curSSR + 1; }
 
-    const pool = ARENA_HEROES.filter(h => h.rarity === rarity);
+    // 🔥 每週主題 UP 卡池：抽中 SSR / SR 時有 60% 機率優先命中本週 UP 角色
+    const up = getCurrentWeeklyUp();
+    let pool = ARENA_HEROES.filter(h => h.rarity === rarity);
+    if ((rarity === "SSR" || rarity === "SR") && up && Math.random() < 0.60) {
+        const upPool = pool.filter(h => up.ids.includes(h.id));
+        if (upPool.length) {
+            pool = upPool;
+            if (!pityNote) pityNote = `🔥 命中本週主題 UP【${up.name}】！`;
+        }
+    }
     const picked = pool[Math.floor(Math.random() * pool.length)];
     const res = grantHero(picked.id);
     const relicDrop = grantRandomRelic(0.35);
+    trackDailyQuest("gacha", 1);
     const el = ARENA_ELEMENTS[picked.el];
 
     const cardHtml = `
@@ -2876,6 +2950,7 @@ function answerMoveQuiz(idx) {
     const elapsed = (Date.now() - quizState.startMs) / 1000;
     const correctIdx = quizState.opts.findIndex(o => o.isCorrect);
     quizState.isCorrect = idx === correctIdx;
+    if (quizState.isCorrect) trackDailyQuest("correct", 1);
     if (window.MathslandAuth && MathslandAuth.recordAnswer) MathslandAuth.recordAnswer(quizState.q, quizState.isCorrect);
     quizState.isCrit = quizState.isCorrect && elapsed <= (quizState.critLimit || 10);
 
@@ -3070,6 +3145,13 @@ function closeQuizAndResolve() {
                 ArenaSFX.announceVoice("K O! You win!");
                 ArenaSFX.ko(true);
                 save.wins++;
+            trackDailyQuest("battle", 1);
+            if (!save.firstWinRewardClaimed) {
+                save.firstWinRewardClaimed = true;
+                save.tickets += 2;
+                const fwRelic = grantRandomRelic(1.0);
+                logs.push(`🎉 <strong>新手首勝破冰大禮包！</strong>額外獲贈【🎫 召喚券 ×2${fwRelic ? ` ＋ 🎒 ${fwRelic.item.name}` : ""}】！`);
+            }
                 const oppKey = "online_" + (battle.opponentEmail || battle.p2Name);
                 if (!save.dailyGymLoots) save.dailyGymLoots = {};
                 const alreadyLooted = save.dailyGymLoots[oppKey] === todayStr();
@@ -3189,6 +3271,13 @@ function closeQuizAndResolve() {
             ArenaSFX.announceVoice("K O! You win!");
             ArenaSFX.ko(true);
             save.wins++;
+            trackDailyQuest("battle", 1);
+            if (!save.firstWinRewardClaimed) {
+                save.firstWinRewardClaimed = true;
+                save.tickets += 2;
+                const fwRelic = grantRandomRelic(1.0);
+                logs.push(`🎉 <strong>新手首勝破冰大禮包！</strong>額外獲贈【🎫 召喚券 ×2${fwRelic ? ` ＋ 🎒 ${fwRelic.item.name}` : ""}】！`);
+            }
             const gymKey = battle.gym.id || battle.gym.email || battle.gym.name;
             if (!save.conqueredGyms) save.conqueredGyms = {};
             save.conqueredGyms[gymKey] = { id: battle.gym.id || "", email: battle.gym.email || "", name: battle.gym.name, cls: battle.gym.cls || "", wins: battle.gym.wins || 0, at: Date.now() };
@@ -3288,6 +3377,13 @@ function finalizeGymTurn(logs) {
             ArenaSFX.announceVoice("K O! You win!");
             ArenaSFX.ko(true);
             save.wins++;
+            trackDailyQuest("battle", 1);
+            if (!save.firstWinRewardClaimed) {
+                save.firstWinRewardClaimed = true;
+                save.tickets += 2;
+                const fwRelic = grantRandomRelic(1.0);
+                logs.push(`🎉 <strong>新手首勝破冰大禮包！</strong>額外獲贈【🎫 召喚券 ×2${fwRelic ? ` ＋ 🎒 ${fwRelic.item.name}` : ""}】！`);
+            }
             const gymKey = battle.gym.id || battle.gym.email || battle.gym.name;
             if (!save.conqueredGyms) save.conqueredGyms = {};
             save.conqueredGyms[gymKey] = { id: battle.gym.id || "", email: battle.gym.email || "", name: battle.gym.name, cls: battle.gym.cls || "", wins: battle.gym.wins || 0, at: Date.now() };
@@ -3316,6 +3412,7 @@ function finalizeGymTurn(logs) {
             ArenaSFX.announceVoice("K O!");
             ArenaSFX.ko(false);
             save.losses++;
+            trackDailyQuest("battle", 1);
             persistSave();
             updateTopBar();
             renderBattleReview();
@@ -3830,6 +3927,7 @@ async function pollOnlineBattle() {
             ArenaSFX.announceVoice("K O!");
             ArenaSFX.ko(false);
             save.losses++;
+            trackDailyQuest("battle", 1);
             persistSave();
             updateTopBar();
             setLog(`😢 連線 1v1 惜敗給【<strong>${battle.p2Name}</strong>】，對手正在挑選你的 1 張數學家分身卡！快看看下方錯題復盤再來復仇！`);
@@ -3841,8 +3939,148 @@ async function pollOnlineBattle() {
     } catch {}
 }
 
+// ==================== 7. 🔥 每週主題 UP ＋ 📅 7日簽到 ＋ 📜 每日 3 任務 ====================
+const WEEKLY_UP_BANNERS = [
+    { name: "🐉 華人數學之光 UP", ids: ["hua", "yau", "fermat"], sub: "華羅庚、丘成桐、費馬 機率大幅提升！" },
+    { name: "🏛️ 古希臘幾何三賢 UP", ids: ["euclid", "archimedes", "pythagoras"], sub: "歐幾里得、阿基米德、畢達哥拉斯 機率大幅提升！" },
+    { name: "🌌 宇宙與量子巨擘 UP", ids: ["einstein", "hawking", "ramanujan"], sub: "愛因斯坦、霍金、拉馬努金 機率大幅提升！" },
+    { name: "👑 代數與微積分宗師 UP", ids: ["euler", "newton", "gauss"], sub: "歐拉、牛頓、高斯 機率大幅提升！" }
+];
+const CHECKIN_REWARDS = [
+    { day: 1, icon: "🎫", label: "召喚券 ×1", type: "ticket", amt: 1 },
+    { day: 2, icon: "🎫", label: "召喚券 ×1", type: "ticket", amt: 1 },
+    { day: 3, icon: "🎒", label: "隨機神器",  type: "relic",  amt: 1 },
+    { day: 4, icon: "🎫", label: "召喚券 ×1", type: "ticket", amt: 1 },
+    { day: 5, icon: "🎫", label: "召喚券 ×2", type: "ticket", amt: 2 },
+    { day: 6, icon: "🎒", label: "隨機神器",  type: "relic",  amt: 1 },
+    { day: 7, icon: "🌟", label: "必中 SSR！", type: "ssr",   amt: 1 }
+];
+
+function getCurrentWeeklyUp() {
+    const now = new Date();
+    const weekNum = Math.floor((now - new Date(now.getFullYear(), 0, 1)) / (7 * 86400000));
+    return WEEKLY_UP_BANNERS[weekNum % WEEKLY_UP_BANNERS.length];
+}
+
+function renderWeeklyUp() {
+    const up = getCurrentWeeklyUp();
+    const box = document.getElementById("weekly-up-banner");
+    if (box && up) {
+        box.innerHTML = `
+            <div class="up-avatars">${up.ids.map(id => `<img class="up-ava" src="${getHeroImgPath(id)}" alt="${id}">`).join("")}</div>
+            <div style="text-align:left;">
+                <div style="font-size:14px;font-weight:900;color:#ffd166;">🔥 本週限定卡池：${up.name}</div>
+                <div style="font-size:12px;color:#f4f7ff;">${up.sub}</div>
+            </div>
+        `;
+    }
+    const sb = document.getElementById("starter-ssr-banner");
+    if (sb) sb.style.display = save.starterSsrClaimed ? "none" : "block";
+}
+
+function renderCheckIn() {
+    if (!save.checkIn) save.checkIn = { lastDate: "", day: 0 };
+    const doneToday = save.checkIn.lastDate === todayStr();
+    const curDay = save.checkIn.day || 0;
+    const nextDay = (curDay % 7) + 1;
+    const btn = document.getElementById("btn-checkin");
+    if (btn) {
+        btn.disabled = doneToday;
+        btn.textContent = doneToday ? `✅ 今日已簽到（已累積 ${curDay} / 7 天）` : `🎁 立即領取第 ${nextDay} 天簽到獎！`;
+    }
+    const grid = document.getElementById("checkin-grid");
+    if (!grid) return;
+    grid.innerHTML = CHECKIN_REWARDS.map(r => {
+        const isDone = r.day <= curDay && !(curDay === 7 && !doneToday);
+        const isToday = !doneToday && r.day === nextDay;
+        return `
+            <div class="ci-day ${isDone ? "done" : ""} ${isToday ? "today" : ""}">
+                <div>第 ${r.day} 天</div>
+                <div style="font-size:20px;margin:3px 0;">${r.icon}</div>
+                <div>${r.label}</div>
+                <div style="font-size:10px;margin-top:2px;">${isDone ? "✅ 已領" : (isToday ? "👇 今日" : "")}</div>
+            </div>
+        `;
+    }).join("");
+}
+
+function claimDailyCheckIn() {
+    if (!save.checkIn) save.checkIn = { lastDate: "", day: 0 };
+    if (save.checkIn.lastDate === todayStr()) return;
+    const nextDay = ((save.checkIn.day || 0) % 7) + 1;
+    save.checkIn.day = nextDay;
+    save.checkIn.lastDate = todayStr();
+    const rew = CHECKIN_REWARDS[nextDay - 1];
+    if (rew.type === "ticket") {
+        save.tickets = (Number(save.tickets) || 0) + rew.amt;
+        persistSave(); updateTopBar(); renderCheckIn(); ArenaSFX.gacha("SR");
+        alert(`🎉 第 ${nextDay} 天簽到成功！獲得【🎫 召喚券 ×${rew.amt}】！`);
+    } else if (rew.type === "relic") {
+        const drop = grantRandomRelic(1.0);
+        persistSave(); updateTopBar(); renderCheckIn(); ArenaSFX.gacha("SSR");
+        alert(`🎉 第 ${nextDay} 天簽到成功！獲得數學神器【${drop.item.icon} ${drop.item.name}】！`);
+    } else if (rew.type === "ssr") {
+        persistSave(); updateTopBar(); renderCheckIn();
+        doGacha(false, true);
+    }
+}
+
+function ensureDailyQuests() {
+    const t = todayStr();
+    if (!save.dailyQuests || save.dailyQuests.date !== t) {
+        save.dailyQuests = { date: t, battle: 0, correct: 0, gacha: 0, claimed: {} };
+    }
+    return save.dailyQuests;
+}
+
+function trackDailyQuest(key, delta) {
+    const dq = ensureDailyQuests();
+    dq[key] = (Number(dq[key]) || 0) + (delta || 1);
+    persistSave();
+    renderDailyQuests();
+}
+
+function renderDailyQuests() {
+    const dq = ensureDailyQuests();
+    const defs = [
+        { id: "battle",  title: "⚔️ 參與 1 場道館／世界王對戰", sub: "不論勝負都算完成！", cur: dq.battle,  goal: 1 },
+        { id: "correct", title: "🎯 今日答對 5 題 DSE 數學題",  sub: "累積正確答題出招",   cur: dq.correct, goal: 5 },
+        { id: "gacha",   title: "🎰 今日完成 1 次數學家召喚",   sub: "免費抽或召喚券皆可", cur: dq.gacha,   goal: 1 }
+    ];
+    const grid = document.getElementById("daily-quests-grid");
+    if (!grid) return;
+    grid.innerHTML = defs.map(q => {
+        const done = q.cur >= q.goal;
+        const claimed = Boolean(dq.claimed && dq.claimed[q.id]);
+        return `
+            <div class="quest-card ${done && !claimed ? "ready" : ""}">
+                <div style="font-weight:900;color:#fff;">${q.title}</div>
+                <div style="font-size:12px;color:var(--muted);">${q.sub}（進度：${Math.min(q.cur, q.goal)} / ${q.goal}）</div>
+                <button type="button" class="btn ${claimed ? "" : (done ? "btn-gold" : "btn-sky")}" style="margin-top:auto;padding:7px 12px;font-size:12.5px;" ${!done || claimed ? "disabled" : ""} onclick="claimDailyQuest('${q.id}')">
+                    ${claimed ? "✅ 今日已領取" : (done ? "🎁 領取 🎫 召喚券 +1" : "⏳ 進行中...")}
+                </button>
+            </div>
+        `;
+    }).join("");
+}
+
+function claimDailyQuest(id) {
+    const dq = ensureDailyQuests();
+    if (dq.claimed && dq.claimed[id]) return;
+    if (!dq.claimed) dq.claimed = {};
+    dq.claimed[id] = true;
+    save.tickets = (Number(save.tickets) || 0) + 1;
+    persistSave();
+    updateTopBar();
+    renderDailyQuests();
+    ArenaSFX.gacha("SR");
+}
+
 (function init() {
     updateTopBar();
+    renderWeeklyUp();
+    renderCheckIn();
+    renderDailyQuests();
     renderDeck();
     loadCloudSave();
     loadCloudGyms();
