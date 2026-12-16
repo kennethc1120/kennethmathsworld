@@ -16,6 +16,10 @@ function jsonOut(obj) {
     .setMimeType(ContentService.MimeType.JSON);
 }
 
+function cleanText(val, maxLen) {
+  return String(val || "").replace(/<[^>]*>/g, "").replace(/[<>]/g, "").trim().slice(0, maxLen || 40);
+}
+
 function getOrCreateTopicSheet(topic) {
   var safeName = String(topic || "all").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 30) || "all";
   var ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -516,12 +520,12 @@ function doPost(e) {
         }
       }
       var rowData = [
-        String(data.email || "").slice(0, 80),
-        String(data.name || "無名勇士").slice(0, 30),
-        String(data.cls || "").slice(0, 12),
+        cleanText(data.email, 80),
+        cleanText(data.name || "無名勇士", 30) || "無名勇士",
+        cleanText(data.cls, 12),
         JSON.stringify(data.team || []),
-        Number(data.wins) || 0,
-        Number(data.losses) || 0,
+        Math.max(0, Math.round(Number(data.wins) || 0)),
+        Math.max(0, Math.round(Number(data.losses) || 0)),
         new Date(),
         String(data.saveJson || "")
       ];
@@ -538,10 +542,10 @@ function doPost(e) {
       }
       shBat.appendRow([
         new Date(),
-        String(data.winnerEmail || "").slice(0, 80),
-        String(data.winnerName || "").slice(0, 30),
-        String(data.loserName || "").slice(0, 40),
-        String(data.stolenHero || "").slice(0, 30)
+        cleanText(data.winnerEmail, 80),
+        cleanText(data.winnerName, 30),
+        cleanText(data.loserName, 40),
+        cleanText(data.stolenHero, 30)
       ]);
       return jsonOut({ ok: true });
     }
