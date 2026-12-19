@@ -1,13 +1,36 @@
 // ============================================================================
-// Kenneth Mathsland Royale 3D — 全校中一至中六（S.1–S.6）快節奏數學題庫引擎
-// 涵蓋：速算、質數倍數、分數百分法、簡易方程、指數律、畢氏定理、幾何角度、坐標與三角
+// 咸魚遊戲 — 全校中一至中六（S.1–S.6）快節奏數學題庫引擎（支援「共享種子」）
+// 涵蓋：速算、質數倍數、百分法、簡易方程、指數律、畢氏定理、幾何角度、坐標與三角
 // 同時輸出：1) 四選一 MC（真相玻璃橋） 2) 極速是非題（123木頭人） 3) 雙門選擇（障礙賽）
+// ⭐ 多人連線時，房主廣播同一個 seed，全房間的同學就會抽到「完全相同」的題目與答案。
 // ============================================================================
 
 (function (global) {
-    function randInt(a, b) { return Math.floor(Math.random() * (b - a + 1)) + a; }
-    function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
-    function shuffle(arr) { return arr.slice().sort(() => Math.random() - 0.5); }
+    // ---------- 可重現的亂數（mulberry32） ----------
+    function mulberry32(seed) {
+        let a = seed >>> 0;
+        return function () {
+            a = (a + 0x6D2B79F5) | 0;
+            let t = Math.imul(a ^ (a >>> 15), 1 | a);
+            t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+    }
+    let _rng = Math.random;
+    function setSeed(n) { _rng = (n === null || n === undefined) ? Math.random : mulberry32(n); }
+    function makeRng(n) { return mulberry32(n); }
+
+    function randInt(a, b) { return Math.floor(_rng() * (b - a + 1)) + a; }
+    function pick(arr) { return arr[Math.floor(_rng() * arr.length)]; }
+    // Fisher–Yates（不依賴各瀏覽器 sort 的實作差異，確保各裝置結果一致）
+    function shuffle(arr) {
+        const a = arr.slice();
+        for (let i = a.length - 1; i > 0; i--) {
+            const j = Math.floor(_rng() * (i + 1));
+            const t = a[i]; a[i] = a[j]; a[j] = t;
+        }
+        return a;
+    }
 
     // 1) 四選一快節奏 MC（給「🟦 真相玻璃橋」使用）
     function makeMcQuestion(lang) {
@@ -15,7 +38,6 @@
         const kind = randInt(0, 7);
 
         if (kind === 0) {
-            // 整數與負數四則運算 (S.1)
             const a = randInt(-9, 12), b = randInt(2, 9), c = randInt(-8, 10);
             const ansVal = a + b * c;
             const distractors = new Set([ansVal]);
@@ -29,7 +51,6 @@
             };
         }
         if (kind === 1) {
-            // 簡易一元一次方程 (S.1–S.2)
             const x = randInt(-6, 9);
             const m = randInt(2, 6);
             const k = randInt(-10, 12);
@@ -44,7 +65,6 @@
             };
         }
         if (kind === 2) {
-            // 百分數折扣／升跌幅 (S.1–S.3)
             const price = pick([80, 120, 150, 200, 250, 300, 400, 500]);
             const pct = pick([10, 20, 25, 30, 40]);
             const ansVal = Math.round(price * (100 - pct) / 100);
@@ -58,9 +78,9 @@
             };
         }
         if (kind === 3) {
-            // 畢氏定理直角三角形 (S.2–S.4)
             const triples = [[3,4,5],[5,12,13],[6,8,10],[8,15,17],[9,12,15],[7,24,25]];
-            const [a, b, c] = pick(triples);
+            const t = pick(triples);
+            const a = t[0], b = t[1], c = t[2];
             const distractors = new Set([c, a + b, Math.abs(b - a), c + 2]);
             while (distractors.size < 4) distractors.add(c + pick([-1, 1, 3, 4]));
             const opts = shuffle(Array.from(distractors).slice(0, 4)).map(String);
@@ -71,19 +91,17 @@
             };
         }
         if (kind === 4) {
-            // 質數辨識 (S.1–S.6)
             const primes = [17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73];
             const comps  = [21, 27, 33, 39, 49, 51, 57, 63, 69, 77, 81, 87, 91, 93];
             const p = pick(primes);
             const chosenC = shuffle(comps).slice(0, 3);
-            const opts = shuffle([p, ...chosenC]).map(String);
+            const opts = shuffle([p].concat(chosenC)).map(String);
             return {
                 q: isZh ? "以下哪一個數字是「質數」(Prime Number)？" : "Which of the following is a Prime Number?",
                 opts, ans: opts.indexOf(String(p))
             };
         }
         if (kind === 5) {
-            // 指數律基礎 (S.3–S.6)
             const a = randInt(2, 5), b = randInt(2, 4), c = randInt(1, 3);
             const exp = a + b - c;
             const distractors = new Set([exp, a * b - c, a + b + c, Math.max(1, a + b - c - 2)]);
@@ -95,7 +113,6 @@
             };
         }
         if (kind === 6) {
-            // 多邊形內角和 (S.1–S.4)
             const n = pick([3, 4, 5, 6, 8]);
             const ansVal = (n - 2) * 180;
             const opts = shuffle([ansVal, n * 180, (n - 1) * 180, (n - 2) * 90]).map(v => `${v}°`);
@@ -104,7 +121,6 @@
                 opts, ans: opts.indexOf(`${ansVal}°`)
             };
         }
-        // 直線斜率 (S.3–S.6)
         const x1 = randInt(-3, 3), y1 = randInt(-3, 3);
         const dx = pick([1, 2, 3]), m = pick([-3, -2, -1, 1, 2, 3]);
         const x2 = x1 + dx, y2 = y1 + m * dx;
@@ -118,10 +134,10 @@
         };
     }
 
-    // 2) 極速是非題（給「🚦 數學 123 木頭人」使用：True = 急停不動 / False = 立刻起跳！）
+    // 2) 極速是非題（給「🚦 數學 123 木頭人」使用：對 = 急停不動 / 錯 = 立刻起跳！）
     function makeTrueFalseQuestion(lang) {
         const isZh = lang !== "en";
-        const isTrue = Math.random() < 0.5;
+        const isTrue = _rng() < 0.5;
         const t = randInt(0, 4);
         if (t === 0) {
             const a = randInt(2, 9), b = randInt(2, 9);
@@ -132,7 +148,7 @@
             const base = pick([2, 3, 4, 5]), exp = pick([2, 3]);
             const real = Math.pow(base, exp);
             const shown = isTrue ? real : base * exp;
-            if (shown === real) return { text: `2^3 = 6`, isTrue: false };
+            if (!isTrue && shown === real) return { text: `2^3 = 6`, isTrue: false };
             return { text: `${base}^${exp} = ${shown}`, isTrue };
         }
         if (t === 2) {
@@ -164,7 +180,7 @@
         const mc = makeMcQuestion(lang);
         const correct = mc.opts[mc.ans];
         const wrong = mc.opts.find((_, i) => i !== mc.ans);
-        const leftIsCorrect = Math.random() < 0.5;
+        const leftIsCorrect = _rng() < 0.5;
         return {
             q: mc.q,
             leftText: leftIsCorrect ? correct : wrong,
@@ -173,5 +189,5 @@
         };
     }
 
-    global.ROYALE_Q = { makeMcQuestion, makeTrueFalseQuestion, makeGateQuestion };
+    global.ROYALE_Q = { makeMcQuestion, makeTrueFalseQuestion, makeGateQuestion, setSeed, makeRng };
 })(window);

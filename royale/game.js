@@ -1,0 +1,1359 @@
+// ============================================================================
+// 咸魚遊戲 · 30 人 3D 數學大逃走 — 主程式（房主統一結算版）
+// ----------------------------------------------------------------------------
+// 連線設計（Firebase Realtime Database）：
+//   royale_rooms/{code}/meta     房間狀態：status / hostId / gameOrder / matchId /
+//                                humanUids / roundIdx / roundSeed / roundStartAt / result
+//   royale_rooms/{code}/players  每位真人只寫自己：x,y,z,alive,qualified,qt
+// 重點：
+//   1) 全房間使用「房主廣播的 roundSeed」→ 題目、答案、電腦 Bot 決策完全一致
+//   2) 每回合「誰晉級」只由房主結算，寫入 meta.result，其他人照單採用
+//   3) 每場只用 matchId 啟動一次，比賽完不會自動重開
+//   4) 位置只在變動時才送（約每秒 6 次），用 child_* 事件接收，不再整個房間監聽
+// ============================================================================
+
+const $ = id => document.getElementById(id);
+const session = MathslandAuth.getSession() || { email: "admin@tcss.edu.hk", name: "Kenneth" };
+const PLAYER_NAME = (localStorage.getItem("kenneth_mathsland_player") || session.name || "挑戰者").slice(0, 14);
+const LANG_KEY = "mathsland_royale_lang_v1";
+const SFX_KEY  = "mathsland_royale_sfx_v1";
+let currentLang = localStorage.getItem(LANG_KEY) || "zh";
+let sfxEnabled = localStorage.getItem(SFX_KEY) !== "off";
+let myUid = "p_" + String(session.email || "guest").replace(/[^a-zA-Z0-9]/g, "").slice(0, 16) + "_" + Math.floor(Math.random() * 900 + 100);
+
+// ==================== 0. 工具與音效 ====================
+function escapeHtml(s) {
+    return String(s || "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function hashStr(s) {
+    let h = 2166136261;
+    s = String(s);
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return h >>> 0;
+}
+function randomSeed() { return Math.floor(Math.random() * 2147483000) + 1; }
+function r1(n) { return Math.round(n * 10) / 10; }
+// 在指定種子下產生題目，之後還原為一般亂數
+function seededQ(seed, fn) {
+    ROYALE_Q.setSeed(seed);
+    try { return fn(); } finally { ROYALE_Q.setSeed(null); }
+}
+
+const RoyaleSFX = (function () {
+    let ctx = null;
+    function ac() {
+        if (!sfxEnabled) return null;
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        if (!ctx) ctx = new AC();
+        if (ctx.state === "suspended") ctx.resume().catch(() => {});
+        return ctx;
+    }
+    function tone(freq, dur, type, vol, delay, endFreq) {
+        const c = ac(); if (!c) return;
+        const t0 = c.currentTime + (delay || 0);
+        const o = c.createOscillator(), g = c.createGain();
+        o.type = type || "triangle";
+        o.frequency.setValueAtTime(freq, t0);
+        if (endFreq) o.frequency.exponentialRampToValueAtTime(Math.max(25, endFreq), t0 + dur);
+        g.gain.setValueAtTime(vol || 0.14, t0);
+        g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+        o.connect(g); g.connect(c.destination);
+        o.start(t0); o.stop(t0 + dur + 0.02);
+    }
+    return {
+        unlock: ac,
+        jump: () => tone(240, 0.14, "sine", 0.14, 0, 520),
+        tick: () => tone(680, 0.06, "square", 0.06),
+        shatter: () => { tone(190, 0.28, "sawtooth", 0.18, 0, 55); tone(920, 0.18, "triangle", 0.1, 0.03, 210); },
+        zap: () => tone(420, 0.32, "sawtooth", 0.18, 0, 80),
+        smash: () => { tone(520, 0.16, "triangle", 0.15, 0, 880); tone(160, 0.18, "sawtooth", 0.1, 0.02, 70); },
+        qualify: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.22, "triangle", 0.15, i * 0.09)),
+        elim: () => [330, 294, 247, 196].forEach((f, i) => tone(f, 0.24, "sawtooth", 0.12, i * 0.1)),
+        crown: () => [523, 659, 784, 1046, 784, 1046, 1318].forEach((f, i) => tone(f, 0.26, "triangle", 0.17, i * 0.095))
+    };
+})();
+
+function toggleLang() {
+    currentLang = currentLang === "zh" ? "en" : "zh";
+    localStorage.setItem(LANG_KEY, currentLang);
+    $("btn-lang").textContent = currentLang === "zh" ? "🌐 繁體中文" : "🌐 English";
+}
+function toggleSfx() {
+    sfxEnabled = !sfxEnabled;
+    localStorage.setItem(SFX_KEY, sfxEnabled ? "on" : "off");
+    $("btn-sfx").textContent = sfxEnabled ? "🔊 音效：開" : "🔇 音效：關";
+    $("hud-sfx").textContent = sfxEnabled ? "🔊" : "🔇";
+}
+function showBanner(text, ms) {
+    const el = $("banner-flash");
+    el.innerHTML = text;
+    el.classList.add("show");
+    clearTimeout(el._t);
+    el._t = setTimeout(() => el.classList.remove("show"), ms || 1300);
+}
+
+// ==================== 1. Firebase 連線層（房主統一結算） ====================
+let fbDb = null;
+let serverOffset = 0;                 // 伺服器時間 - 本機時間
+let authReady = Promise.resolve();
+let authMode = "none";                // anon | open | none
+let roomCode = null, roomRef = null, metaRef = null, playersRef = null;
+let isHost = false, isOnlineRoom = false;
+let roomMeta = null;
+let remotePlayersMeta = {};
+let lastStartedMatchId = null;
+let hostAdvanceTimer = null;
+let lastSyncMs = 0, lastSyncSig = "", forceSync = false;
+
+function serverNow() { return Date.now() + serverOffset; }
+
+function initFirebaseIfReady() {
+    const pill = $("conn-pill");
+    if (window.isFirebaseConfigured && window.isFirebaseConfigured() && window.firebase) {
+        try {
+            if (!firebase.apps.length) firebase.initializeApp(window.MATHSLAND_FIREBASE_CONFIG);
+            fbDb = firebase.database();
+            fbDb.ref(".info/serverTimeOffset").on("value", s => { serverOffset = Number(s.val()) || 0; });
+            pill.className = "status-pill online";
+            pill.textContent = "🟢 Firebase 30 人即時連線已就緒！";
+            if (firebase.auth) {
+                authReady = firebase.auth().signInAnonymously()
+                    .then(cred => { myUid = cred.user.uid; authMode = "anon"; pill.textContent = "🟢 Firebase 30 人即時連線已就緒（匿名安全登入）"; })
+                    .catch(() => { authMode = "open"; pill.textContent = "🟢 Firebase 已連線（未啟用匿名登入，目前為測試規則；正式開放前請套用 royale/database.rules.json）"; });
+            }
+            return true;
+        } catch (e) {
+            fbDb = null;
+            pill.className = "status-pill";
+            pill.textContent = "⚠️ Firebase 設定錯誤，已自動切換單機 30 人 AI 模式";
+            return false;
+        }
+    }
+    pill.textContent = "🟡 單機 30 人 AI 試玩模式（填入 royale/firebase-config.js 即啟用多人連線）";
+    return false;
+}
+
+function resetLobbyUI() {
+    $("lobby-actions").style.display = "block";
+    $("room-wait-panel").style.display = "none";
+    $("lobby-hint").textContent = "";
+    $("btn-host-start").disabled = false;
+}
+function openRoomWaitUI() {
+    $("lobby-actions").style.display = "none";
+    $("room-wait-panel").style.display = "block";
+    $("room-code-display").textContent = roomCode;
+    $("btn-host-start").style.display = isHost ? "inline-flex" : "none";
+    $("lobby-hint").textContent = isHost ? "等同學加入後，按「立即開始」將自動以 AI Bot 補滿 30 人！" : "⏳ 等待房主按下開始...";
+    refreshLobbyList();
+}
+function refreshLobbyList() {
+    const ids = Object.keys(remotePlayersMeta);
+    const cnt = $("room-human-count");
+    if (!cnt) return;
+    cnt.textContent = `真人玩家：${ids.length} / 30 人 ｜ 開戰時將自動以 AI Bot 補滿至 30 人`;
+    $("room-player-list").innerHTML = ids.map(id =>
+        `<span class="p-tag ${id === myUid ? "me" : ""}">${id === myUid ? "⭐ " : ""}${escapeHtml(remotePlayersMeta[id].name || "玩家")}</span>`
+    ).join("");
+}
+
+function detachRoom() {
+    clearTimeout(hostAdvanceTimer);
+    const wasHost = isHost, r = roomRef, p = playersRef, mr = metaRef;
+    if (mr) mr.off();
+    if (p) p.off();
+    if (r) {
+        try { r.onDisconnect().cancel(); } catch (e) {}
+        if (p) { try { p.child(myUid).onDisconnect().cancel(); } catch (e) {} }
+        if (wasHost) r.remove().catch(() => {});
+        else if (p) p.child(myUid).remove().catch(() => {});
+    }
+    roomRef = metaRef = playersRef = null;
+    roomCode = null; isHost = false; isOnlineRoom = false;
+    remotePlayersMeta = {}; roomMeta = null; lastStartedMatchId = null;
+}
+
+async function writeMyPlayer(color) {
+    const ref = playersRef.child(myUid);
+    await ref.set({
+        name: PLAYER_NAME, color, x: 0, y: 0, z: 0,
+        alive: true, qualified: false, qt: 0,
+        updatedAt: firebase.database.ServerValue.TIMESTAMP
+    });
+    ref.onDisconnect().remove();
+}
+
+async function createPrivateRoom() {
+    RoyaleSFX.unlock();
+    const hint = $("lobby-hint");
+    if (!fbDb) {
+        hint.innerHTML = "💡 尚未設定 Firebase！請依 <code>royale/firebase-config.js</code> 註解步驟貼入 firebaseConfig，即可開啟 30 人真即時連線！現在請先按上方「⚡ 單機／快速開戰」試玩 3D 手感！";
+        return;
+    }
+    await authReady;
+    detachRoom();
+    let code = null;
+    for (let i = 0; i < 8; i++) {
+        const c = String(Math.floor(1000 + Math.random() * 9000));
+        const s = await fbDb.ref("royale_rooms/" + c + "/meta").once("value");
+        if (!s.exists()) { code = c; break; }
+    }
+    if (!code) { hint.textContent = "⚠️ 暫時找不到可用房號，請稍後再試！"; return; }
+    roomCode = code; isHost = true; isOnlineRoom = true;
+    roomRef = fbDb.ref("royale_rooms/" + code);
+    metaRef = roomRef.child("meta");
+    playersRef = roomRef.child("players");
+    const gameOrder = ["tile_fall", "red_light", "obstacle_race"].sort(() => Math.random() - 0.5);
+    await metaRef.set({
+        status: "lobby", hostId: myUid, gameOrder, matchId: 0, roundIdx: 0,
+        createdAt: firebase.database.ServerValue.TIMESTAMP
+    });
+    roomRef.onDisconnect().remove();      // 房主離線 → 房間自動刪除
+    await writeMyPlayer(0xffd166);
+    attachRoomListeners();
+    openRoomWaitUI();
+}
+
+async function joinPrivateRoom() {
+    RoyaleSFX.unlock();
+    const hint = $("lobby-hint");
+    if (!fbDb) {
+        hint.innerHTML = "💡 尚未設定 Firebase，暫時無法跨裝置加入房號；請先按「⚡ 單機／快速開戰」體驗 30 人 AI 場！";
+        return;
+    }
+    const code = ($("join-code-input").value || "").trim().replace(/[^0-9]/g, "");
+    if (code.length < 4) { hint.textContent = "⚠️ 請輸入 4 位數字房號！"; return; }
+    await authReady;
+    const metaSnap = await fbDb.ref("royale_rooms/" + code + "/meta").once("value");
+    if (!metaSnap.exists()) { hint.textContent = "❌ 找不到該房間，請確認房號！"; return; }
+    if (metaSnap.val().status !== "lobby") { hint.textContent = "⚠️ 該房間已開戰，請等下一場！"; return; }
+    const pSnap = await fbDb.ref("royale_rooms/" + code + "/players").once("value");
+    if (pSnap.numChildren() >= 30) { hint.textContent = "⚠️ 房間已滿 30 人！"; return; }
+    detachRoom();
+    roomCode = code; isHost = false; isOnlineRoom = true;
+    roomRef = fbDb.ref("royale_rooms/" + code);
+    metaRef = roomRef.child("meta");
+    playersRef = roomRef.child("players");
+    await writeMyPlayer(BOT_COLORS[Math.floor(Math.random() * BOT_COLORS.length)]);
+    attachRoomListeners();
+    openRoomWaitUI();
+}
+
+function leavePrivateRoom() { detachRoom(); resetLobbyUI(); }
+
+function attachRoomListeners() {
+    metaRef.on("value", snap => {
+        const m = snap.val();
+        if (!m) { onRoomClosed(); return; }
+        handleMeta(m);
+    });
+    playersRef.on("child_added",   s => { remotePlayersMeta[s.key] = s.val(); refreshLobbyList(); });
+    playersRef.on("child_changed", s => { remotePlayersMeta[s.key] = s.val(); });
+    playersRef.on("child_removed", s => { delete remotePlayersMeta[s.key]; refreshLobbyList(); onRemoteLeft(s.key); });
+}
+
+function onRoomClosed() {
+    const wasPlaying = matchState.running;
+    detachRoom();
+    if (wasPlaying) showLobbyScreen(); else resetLobbyUI();
+    $("lobby-hint").textContent = "⚠️ 房主已離開，房間已關閉。";
+}
+
+function onRemoteLeft(uid) {
+    const a = matchState.actors.find(x => x.uid === uid);
+    if (a && a.isRemoteHuman && matchState.running) {
+        a.alive = false; a.eliminatedThisMatch = true; a.mesh.visible = false;
+        updateAliveHud();
+    }
+}
+
+// 房間 meta 變動：開局（每場只啟動一次）／下一回合／房主結算
+function handleMeta(m) {
+    roomMeta = m;
+    if (m.status !== "playing") return;
+    if (m.matchId && m.matchId !== lastStartedMatchId) {
+        lastStartedMatchId = m.matchId;
+        startOnlineMatch(m);
+        return;
+    }
+    if (!matchState.running || m.matchId !== lastStartedMatchId) return;
+    if (typeof m.roundIdx === "number" && m.roundIdx > matchState.roundIdx && m.roundSeed) {
+        startRound(m.roundIdx, m.roundSeed, m.roundStartAt);
+    }
+    if (m.result && m.result.roundIdx === matchState.roundIdx &&
+        (matchState.phase === "playing" || matchState.phase === "waiting")) {
+        settleRound(m.result.qualified);
+    }
+}
+
+async function hostStartRoomMatch() {
+    if (!metaRef || !isHost) return;
+    $("btn-host-start").disabled = true;
+    const others = Object.keys(remotePlayersMeta).filter(u => u !== myUid).sort();
+    const humanUids = [myUid].concat(others).slice(0, 30);
+    await metaRef.update({
+        status: "playing", matchId: Date.now(), humanUids,
+        roundIdx: 0, roundSeed: randomSeed(), roundStartAt: serverNow() + 4500, result: null
+    });
+}
+
+function startOnlineMatch(m) {
+    const humans = (m.humanUids || []).filter(uid => uid === myUid || remotePlayersMeta[uid]);
+    if (!humans.includes(myUid)) { $("lobby-hint").textContent = "⚠️ 本場已開戰，請等下一場！"; return; }
+    startMatchWithOrder(m.gameOrder || ["tile_fall", "red_light", "obstacle_race"], humans, m.roundSeed, m.roundStartAt);
+}
+
+// ==================== 2. Three.js 場景與糖豆人 ====================
+const renderer = new THREE.WebGLRenderer({ canvas: $("gl"), antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+if (THREE.sRGBEncoding) renderer.outputEncoding = THREE.sRGBEncoding;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x13193b);
+scene.fog = new THREE.Fog(0x13193b, 32, 130);
+
+const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.2, 220);
+camera.position.set(0, 12, 20);
+
+scene.add(new THREE.HemisphereLight(0xdbeafe, 0x2e1f4f, 1.05));
+const dirLight = new THREE.DirectionalLight(0xfff3d6, 1.05);
+dirLight.position.set(18, 36, 22);
+dirLight.castShadow = true;
+dirLight.shadow.mapSize.width = 1024;
+dirLight.shadow.mapSize.height = 1024;
+dirLight.shadow.camera.near = 5; dirLight.shadow.camera.far = 110;
+const SC = 45;
+dirLight.shadow.camera.left = -SC; dirLight.shadow.camera.right = SC;
+dirLight.shadow.camera.top = SC; dirLight.shadow.camera.bottom = -SC;
+scene.add(dirLight);
+
+const arenaGroup = new THREE.Group();
+scene.add(arenaGroup);
+const actorsGroup = new THREE.Group();
+scene.add(actorsGroup);
+
+(function addSkyStars() {
+    const geo = new THREE.BufferGeometry();
+    const verts = [];
+    for (let i = 0; i < 420; i++) {
+        verts.push((Math.random() - 0.5) * 180, 12 + Math.random() * 65, (Math.random() - 0.5) * 180 - 20);
+    }
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(verts, 3));
+    scene.add(new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffe699, size: 0.7 })));
+})();
+
+window.addEventListener("resize", () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+const BOT_COLORS = [
+    0xff6b9d, 0x56ccf2, 0x4ecca3, 0xa78bfa, 0xff9f43,
+    0x38bdf8, 0xf472b6, 0x34d399, 0xfb923c, 0x818cf8,
+    0xf87171, 0x2dd4bf, 0xe879f9, 0xfacc15, 0x60a5fa
+];
+const BOT_NAMES = [
+    "歐拉AI", "高斯AI", "牛頓AI", "愛因斯坦", "圖靈AI", "居禮夫人", "丘成桐", "華羅庚",
+    "拉馬努金", "霍金AI", "達文西", "費馬AI", "希羅AI", "費波那契", "笛卡兒", "畢達哥拉斯",
+    "阿基米德", "歐幾里得", "伽羅瓦", "法拉第", "南丁格爾", "貝葉斯", "萊布尼茨", "5A挑戰者",
+    "5B快算王", "5C幾何俠", "5D狀元", "4A新星", "3A學霸", "M2戰神"
+];
+
+function makeCanvasTexture(w, h, drawFn) {
+    const cv = document.createElement("canvas");
+    cv.width = w; cv.height = h;
+    const ctx = cv.getContext("2d");
+    drawFn(ctx, w, h);
+    const tex = new THREE.CanvasTexture(cv);
+    if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
+    return tex;
+}
+
+function makeNameSprite(name, isMe) {
+    const tex = makeCanvasTexture(256, 64, (ctx, w, h) => {
+        ctx.clearRect(0, 0, w, h);
+        ctx.fillStyle = isMe ? "rgba(255,209,102,0.92)" : "rgba(9,13,30,0.72)";
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(14, 10, w - 28, h - 20, 20); else ctx.rect(14, 10, w - 28, h - 20);
+        ctx.fill();
+        ctx.fillStyle = isMe ? "#161d42" : "#ffffff";
+        ctx.font = "900 26px Microsoft JhengHei, sans-serif";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText((isMe ? "⭐ " : "") + name.slice(0, 8), w / 2, h / 2 + 1);
+    });
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
+    sp.scale.set(3.2, 0.8, 1);
+    return sp;
+}
+
+function createBeanMesh(colorHex, name, isMe) {
+    const g = new THREE.Group();
+    const mat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.35, metalness: 0.08 });
+    const bodyGeo = (typeof THREE.CapsuleGeometry === "function")
+        ? new THREE.CapsuleGeometry(0.46, 0.62, 6, 12)
+        : new THREE.CylinderGeometry(0.46, 0.46, 1.35, 12);
+    const body = new THREE.Mesh(bodyGeo, mat);
+    body.position.y = 0.82;
+    body.castShadow = true;
+    g.add(body);
+
+    const face = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 10), new THREE.MeshStandardMaterial({ color: 0xfff5e4, roughness: 0.5 }));
+    face.scale.set(1.05, 0.78, 0.55);
+    face.position.set(0, 1.05, -0.34);
+    g.add(face);
+
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x111827 });
+    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), eyeMat);
+    eyeL.position.set(-0.11, 1.08, -0.5);
+    const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), eyeMat);
+    eyeR.position.set(0.11, 1.08, -0.5);
+    g.add(eyeL, eyeR);
+
+    if (isMe) {
+        const ring = new THREE.Mesh(new THREE.RingGeometry(0.58, 0.82, 24), new THREE.MeshBasicMaterial({ color: 0xffd166, side: THREE.DoubleSide }));
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = 0.06;
+        g.add(ring);
+    }
+    const label = makeNameSprite(name, isMe);
+    label.position.set(0, 2.15, 0);
+    g.add(label);
+    return g;
+}
+
+// 釋放 3D 資源，避免連玩多局後越來越慢
+function disposeObject(obj) {
+    obj.traverse(o => {
+        if (o.geometry && o.geometry.dispose) o.geometry.dispose();
+        if (o.material) {
+            const mats = Array.isArray(o.material) ? o.material : [o.material];
+            mats.forEach(m => { if (m.map && m.map.dispose) m.map.dispose(); if (m.dispose) m.dispose(); });
+        }
+    });
+}
+function clearGroup(grp) {
+    while (grp.children.length > 0) {
+        const ch = grp.children[0];
+        grp.remove(ch);
+        disposeObject(ch);
+    }
+}
+
+// ==================== 3. 輸入控制（鍵盤＋手機虛擬搖桿） ====================
+const keys = {};
+let joyVec = { x: 0, z: 0 };
+let jumpQueued = false;
+
+window.addEventListener("keydown", e => {
+    keys[e.code] = true;
+    if (e.code === "Space") { jumpQueued = true; e.preventDefault(); }
+});
+window.addEventListener("keyup", e => { keys[e.code] = false; });
+
+(function setupTouch() {
+    const isTouch = ("ontouchstart" in window) || navigator.maxTouchPoints > 0;
+    const zone = $("joy-zone");
+    const knob = $("joy-knob");
+    const jbtn = $("jump-btn");
+    if (isTouch) $("touch-controls").classList.add("show");
+
+    let activeId = null, origin = { x: 0, y: 0 };
+    zone.addEventListener("pointerdown", e => {
+        activeId = e.pointerId;
+        const r = zone.getBoundingClientRect();
+        origin = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+        zone.setPointerCapture(e.pointerId);
+    });
+    zone.addEventListener("pointermove", e => {
+        if (e.pointerId !== activeId) return;
+        let dx = e.clientX - origin.x, dy = e.clientY - origin.y;
+        const max = 42, len = Math.hypot(dx, dy) || 1;
+        if (len > max) { dx = dx / len * max; dy = dy / len * max; }
+        knob.style.transform = `translate(${dx}px, ${dy}px)`;
+        joyVec.x = dx / max; joyVec.z = dy / max;
+    });
+    const endJoy = e => {
+        if (e.pointerId !== activeId) return;
+        activeId = null; joyVec.x = 0; joyVec.z = 0;
+        knob.style.transform = "translate(0px, 0px)";
+    };
+    zone.addEventListener("pointerup", endJoy);
+    zone.addEventListener("pointercancel", endJoy);
+    jbtn.addEventListener("pointerdown", e => { e.preventDefault(); jumpQueued = true; RoyaleSFX.unlock(); });
+})();
+
+// ==================== 4. 比賽狀態與三回合關卡引擎 ====================
+const GAME_META = {
+    tile_fall:     { icon: "🟦", name: "真相玻璃橋",     en: "Truth Glass Bridge" },
+    red_light:     { icon: "🚦", name: "數學 123 木頭人", en: "Math Red Light" },
+    obstacle_race: { icon: "🏃‍♂️", name: "公式障礙衝刺賽", en: "Formula Obstacle Race" }
+};
+const ROUND_TARGETS = [15, 7, 1]; // 30 -> 15 -> 7 -> 1 冠軍
+
+const matchState = {
+    running: false,
+    roundIdx: 0,
+    roundSeed: 1,
+    gameOrder: ["tile_fall", "red_light", "obstacle_race"],
+    currentGame: null,
+    targetQualify: 15,
+    phase: "idle",          // idle | playing | waiting（等房主結算）| between
+    startAtLocal: 0,
+    cdN: null,
+    goShown: false,
+    settledRound: -1,
+    fallbackTimer: null,
+    roundClock: 0,
+    actors: [],
+    myActor: null,
+    spectateActor: null,
+    tiles: [],
+    tileSubRound: 0,
+    tileQuestion: null,
+    tileTimer: 0,
+    tileState: "choose",
+    rlPhase: "green",
+    rlTimer: 0,
+    rlCount: 0,
+    rlQuestion: null,
+    rlDollHead: null,
+    rlEyeMat: null,
+    raceHammers: [],
+    raceGates: [],
+    raceCrown: null,
+    gateHudKey: "",
+    lastTickSec: -1
+};
+
+function randomBotColorAndName(i) {
+    return { name: BOT_NAMES[i % BOT_NAMES.length], color: BOT_COLORS[i % BOT_COLORS.length] };
+}
+
+function createActor(uid, name, color, isMe, isRemoteHuman) {
+    const mesh = createBeanMesh(color, name, isMe);
+    actorsGroup.add(mesh);
+    return {
+        uid, name, color, isMe, isRemoteHuman,
+        isBot: !isMe && !isRemoteHuman,
+        mesh,
+        x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0,
+        alive: true, qualified: false, qt: 0, eliminatedThisMatch: false,
+        boostTimer: 0, stunTimer: 0,
+        jumpedDuringRed: false,
+        rng: null, aiSkill: 0.7,
+        aiTargetX: 0, aiTargetZ: 0, aiDecisionTile: 0,
+        aiRedFail: false, gateOk: [], hammerMiss: []
+    };
+}
+
+function startSoloMatch() {
+    RoyaleSFX.unlock();
+    detachRoom();
+    const order = ["tile_fall", "red_light", "obstacle_race"].sort(() => Math.random() - 0.5);
+    startMatchWithOrder(order, [myUid], randomSeed(), null);
+}
+
+// humanUids 的順序由房主決定，所有裝置用同一順序建立角色 → 起跑位置與 Bot 完全一致
+function startMatchWithOrder(order, humanUids, seed, startAtServer) {
+    $("lobby-overlay").classList.add("hidden");
+    $("round-overlay").classList.add("hidden");
+    $("hud").classList.add("show");
+    $("spectate-bar").classList.remove("show");
+
+    clearGroup(actorsGroup);
+    matchState.actors = [];
+    matchState.myActor = null;
+    matchState.spectateActor = null;
+    matchState.running = true;
+    matchState.gameOrder = order;
+    matchState.roundIdx = 0;
+
+    humanUids.forEach(uid => {
+        if (uid === myUid) {
+            const me = createActor(uid, PLAYER_NAME, 0xffd166, true, false);
+            matchState.actors.push(me);
+            matchState.myActor = me;
+        } else {
+            const rp = remotePlayersMeta[uid] || {};
+            matchState.actors.push(createActor(uid, rp.name || "同學", rp.color || 0x56ccf2, false, true));
+        }
+    });
+    let bIdx = 0;
+    while (matchState.actors.length < 30) {
+        const b = randomBotColorAndName(bIdx);
+        matchState.actors.push(createActor("bot_" + bIdx, b.name, b.color, false, false));
+        bIdx++;
+    }
+    startRound(0, seed, startAtServer);
+}
+
+function startRound(idx, seed, startAtServer) {
+    clearTimeout(matchState.fallbackTimer);
+    clearTimeout(hostAdvanceTimer);
+    matchState.roundIdx = idx;
+    matchState.currentGame = matchState.gameOrder[idx];
+    matchState.targetQualify = ROUND_TARGETS[idx] || 1;
+    matchState.roundSeed = seed || randomSeed();
+    matchState.startAtLocal = startAtServer ? (startAtServer - serverOffset) : (Date.now() + 3200);
+    matchState.cdN = null;
+    matchState.goShown = false;
+    matchState.settledRound = -1;
+    matchState.phase = "playing";
+    matchState.roundClock = 0;
+    matchState.lastTickSec = -1;
+    matchState.rlCount = 0;
+    matchState.gateHudKey = "";
+    clearGroup(arenaGroup);
+    matchState.tiles = [];
+    matchState.raceHammers = [];
+    matchState.raceGates = [];
+    matchState.raceCrown = null;
+    matchState.rlDollHead = null;
+
+    const active = matchState.actors.filter(a => !a.eliminatedThisMatch);
+    active.forEach((a, i) => {
+        a.alive = true; a.qualified = false; a.qt = 0;
+        a.vx = 0; a.vy = 0; a.vz = 0;
+        a.boostTimer = 0; a.stunTimer = 0;
+        a.mesh.visible = true;
+        if (a.isBot) {
+            a.rng = ROYALE_Q.makeRng((hashStr(a.uid) ^ matchState.roundSeed ^ (idx * 40503)) >>> 0);
+            a.aiSkill = 0.55 + a.rng() * 0.38;
+        }
+        const row = Math.floor(i / 6), col = i % 6;
+        a.x = (col - 2.5) * 2.1;
+        a.y = 0.2;
+        a.z = row * 2.1;
+        a.mesh.position.set(a.x, a.y, a.z);
+    });
+    matchState.actors.filter(a => a.eliminatedThisMatch).forEach(a => { a.mesh.visible = false; });
+
+    $("round-overlay").classList.add("hidden");
+    const gm = GAME_META[matchState.currentGame];
+    $("hud-round").textContent = `Round ${idx + 1}/3 · ${gm.icon} ${currentLang === "zh" ? gm.name : gm.en}`;
+
+    if (matchState.currentGame === "tile_fall") buildTileFall();
+    else if (matchState.currentGame === "red_light") buildRedLight();
+    else buildObstacleRace();
+
+    // 回合開始時重設自己的線上狀態
+    const me = matchState.myActor;
+    if (isOnlineRoom && playersRef && me) {
+        playersRef.child(myUid).update({ alive: !me.eliminatedThisMatch, qualified: false, qt: 0, x: r1(me.x), y: r1(me.y), z: r1(me.z) }).catch(() => {});
+    }
+    updateAliveHud();
+
+    // 已被淘汰的同學：自動切換觀戰視角
+    if (me && me.eliminatedThisMatch) {
+        matchState.spectateActor = null;
+        switchSpectateTarget();
+        $("spectate-bar").classList.add("show");
+    } else {
+        $("spectate-bar").classList.remove("show");
+    }
+}
+
+// -------------------- 關卡 1：🟦 真相玻璃橋 (tile_fall) --------------------
+function buildTileFall() {
+    scene.background = new THREE.Color(0x16143a);
+    scene.fog = new THREE.Fog(0x16143a, 28, 110);
+
+    const defs = [
+        { x: -7.2, z: -7.2, label: "A", col: 0xef4444 },
+        { x:  7.2, z: -7.2, label: "B", col: 0x3b82f6 },
+        { x: -7.2, z:  7.2, label: "C", col: 0xf59e0b },
+        { x:  7.2, z:  7.2, label: "D", col: 0x10b981 }
+    ];
+    defs.forEach((d, idx) => {
+        const tex = makeCanvasTexture(256, 256, (ctx, w, h) => {
+            ctx.fillStyle = "#" + d.col.toString(16).padStart(6, "0");
+            ctx.fillRect(0, 0, w, h);
+            ctx.strokeStyle = "rgba(255,255,255,0.65)"; ctx.lineWidth = 14;
+            ctx.strokeRect(10, 10, w - 20, h - 20);
+            ctx.fillStyle = "rgba(255,255,255,0.92)";
+            ctx.font = "900 130px Segoe UI, sans-serif";
+            ctx.textAlign = "center"; ctx.textBaseline = "middle";
+            ctx.fillText(d.label, w / 2, h / 2);
+        });
+        const mesh = new THREE.Mesh(
+            new THREE.BoxGeometry(11.5, 1.2, 11.5),
+            new THREE.MeshStandardMaterial({ map: tex, roughness: 0.25, metalness: 0.15 })
+        );
+        mesh.position.set(d.x, -0.6, d.z);
+        mesh.receiveShadow = true;
+        arenaGroup.add(mesh);
+        matchState.tiles.push({ idx, x: d.x, z: d.z, half: 5.75, mesh, dropped: false, baseY: -0.6 });
+    });
+
+    const posRng = ROYALE_Q.makeRng((matchState.roundSeed + 7) >>> 0);
+    matchState.actors.filter(a => a.alive).forEach((a, i) => {
+        const t = matchState.tiles[i % 4];
+        a.x = t.x + (posRng() - 0.5) * 7;
+        a.z = t.z + (posRng() - 0.5) * 7;
+        a.y = 0.2;
+        a.mesh.position.set(a.x, a.y, a.z);
+    });
+
+    matchState.tileSubRound = 0;
+    nextTileQuestion();
+}
+
+function nextTileQuestion() {
+    matchState.tileSubRound++;
+    const sub = matchState.tileSubRound;
+    matchState.tileQuestion = seededQ(matchState.roundSeed + sub * 101 + matchState.roundIdx * 13,
+        () => ROYALE_Q.makeMcQuestion(currentLang));
+    matchState.tileTimer = 10.5;
+    matchState.tileState = "choose";
+    matchState.lastTickSec = -1;
+    matchState.tiles.forEach(t => {
+        t.dropped = false;
+        t.mesh.position.y = t.baseY;
+        t.mesh.visible = true;
+    });
+    const respawnRng = ROYALE_Q.makeRng((matchState.roundSeed + sub * 977) >>> 0);
+    matchState.actors.filter(a => a.alive).forEach(a => {
+        if (a.y < -1) {
+            const t = matchState.tiles[Math.floor(respawnRng() * 4)];
+            a.x = t.x; a.z = t.z; a.y = 0.3; a.vy = 0;
+        }
+    });
+    // AI 決定目標浮板（愈後回合愈聰明；全部使用各自的種子亂數 → 各裝置結果一致）
+    const smartBonus = matchState.roundIdx * 0.08;
+    matchState.actors.filter(a => a.isBot && a.alive).forEach(a => {
+        if (a.rng() < Math.min(0.92, a.aiSkill + smartBonus)) {
+            a.aiDecisionTile = matchState.tileQuestion.ans;
+        } else {
+            const wrongs = [0, 1, 2, 3].filter(i => i !== matchState.tileQuestion.ans);
+            a.aiDecisionTile = wrongs[Math.floor(a.rng() * wrongs.length)];
+        }
+        const t = matchState.tiles[a.aiDecisionTile];
+        a.aiTargetX = t.x + (a.rng() - 0.5) * 7.2;
+        a.aiTargetZ = t.z + (a.rng() - 0.5) * 7.2;
+    });
+
+    const letters = ["A", "B", "C", "D"];
+    $("hud-q-title").textContent = matchState.tileQuestion.q;
+    $("hud-opts").innerHTML = matchState.tileQuestion.opts.map((o, i) =>
+        `<div class="hud-opt c${i}" id="topt-${i}">${letters[i]}. ${escapeHtml(o)}</div>`
+    ).join("");
+}
+
+// -------------------- 關卡 2：🚦 數學 123 木頭人 (red_light) --------------------
+function buildRedLight() {
+    scene.background = new THREE.Color(0x1f1938);
+    scene.fog = new THREE.Fog(0x1f1938, 30, 125);
+
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(22, 1.4, 82), new THREE.MeshStandardMaterial({ color: 0x3b355c, roughness: 0.7 }));
+    floor.position.set(0, -0.7, -28);
+    floor.receiveShadow = true;
+    arenaGroup.add(floor);
+
+    const line = new THREE.Mesh(new THREE.BoxGeometry(22, 0.12, 1.4), new THREE.MeshBasicMaterial({ color: 0xffd166 }));
+    line.position.set(0, 0.02, -58);
+    arenaGroup.add(line);
+
+    const doll = new THREE.Group();
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 3.1, 7.5, 16), new THREE.MeshStandardMaterial({ color: 0xff6b9d, roughness: 0.4 }));
+    torso.position.y = 3.75; doll.add(torso);
+    const headGrp = new THREE.Group();
+    headGrp.position.y = 9.2;
+    headGrp.add(new THREE.Mesh(new THREE.SphereGeometry(2.3, 18, 14), new THREE.MeshStandardMaterial({ color: 0xffe0bd, roughness: 0.4 })));
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x4ecca3 });
+    const eL = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 10), eyeMat);
+    eL.position.set(-0.8, 0.25, 2.0);
+    const eR = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 10), eyeMat);
+    eR.position.set(0.8, 0.25, 2.0);
+    headGrp.add(eL, eR);
+    doll.add(headGrp);
+    doll.position.set(0, 0, -64);
+    arenaGroup.add(doll);
+    matchState.rlDollHead = headGrp;
+    matchState.rlEyeMat = eyeMat;
+
+    matchState.actors.filter(a => a.alive).forEach((a, i) => {
+        const col = i % 6, row = Math.floor(i / 6);
+        a.x = (col - 2.5) * 2.5;
+        a.z = row * 1.9 + 2;
+        a.y = 0.2;
+        a.mesh.position.set(a.x, a.y, a.z);
+    });
+
+    setRedLightPhase("green");
+}
+
+function setRedLightPhase(phase) {
+    matchState.rlPhase = phase;
+    if (phase === "green") {
+        matchState.rlTimer = 4.6;
+        if (matchState.rlDollHead) matchState.rlDollHead.rotation.y = Math.PI;
+        if (matchState.rlEyeMat) matchState.rlEyeMat.color.setHex(0x4ecca3);
+        $("hud-q-title").textContent = currentLang === "zh" ? "🟢 綠燈！全速衝向終點線！" : "🟢 GREEN LIGHT! SPRINT TO THE FINISH!";
+        $("hud-opts").innerHTML = "";
+    } else {
+        matchState.rlTimer = 3.2;
+        matchState.rlCount++;
+        matchState.rlQuestion = seededQ(matchState.roundSeed + matchState.rlCount * 37 + 5,
+            () => ROYALE_Q.makeTrueFalseQuestion(currentLang));
+        if (matchState.rlDollHead) matchState.rlDollHead.rotation.y = 0;
+        if (matchState.rlEyeMat) matchState.rlEyeMat.color.setHex(0xff4d6d);
+        RoyaleSFX.tick();
+        matchState.actors.forEach(a => {
+            a.jumpedDuringRed = false;
+            if (a.isBot && a.rng) a.aiRedFail = a.rng() > a.aiSkill;
+        });
+        const t = matchState.rlQuestion.text;
+        $("hud-q-title").innerHTML = `🔴 ${escapeHtml(t)} — ${currentLang === "zh" ? "【對＝急停不動】｜【錯＝立刻起跳！】" : "[TRUE = STOP!] | [FALSE = JUMP!]"}`;
+        $("hud-opts").innerHTML = "";
+    }
+}
+
+// -------------------- 關卡 3：🏃‍♂️ 公式障礙衝刺賽 (obstacle_race) --------------------
+function buildObstacleRace() {
+    scene.background = new THREE.Color(0x0f2042);
+    scene.fog = new THREE.Fog(0x0f2042, 30, 128);
+
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(20, 1.4, 96), new THREE.MeshStandardMaterial({ color: 0x263869, roughness: 0.6 }));
+    floor.position.set(0, -0.7, -38);
+    floor.receiveShadow = true;
+    arenaGroup.add(floor);
+
+    [-10.2, 10.2].forEach(bx => {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.8, 96), new THREE.MeshBasicMaterial({ color: 0x56ccf2 }));
+        rail.position.set(bx, 0.4, -38);
+        arenaGroup.add(rail);
+    });
+
+    [-31, -52].forEach((hz, idx) => {
+        const pivot = new THREE.Group();
+        pivot.position.set(0, 1.0, hz);
+        pivot.add(new THREE.Mesh(new THREE.CylinderGeometry(0.8, 1.0, 2.4, 12), new THREE.MeshStandardMaterial({ color: 0xffd166 })));
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(14.5, 0.85, 0.9), new THREE.MeshStandardMaterial({ color: 0xff4d6d, roughness: 0.3 }));
+        bar.position.y = -0.15;
+        pivot.add(bar);
+        arenaGroup.add(pivot);
+        matchState.raceHammers.push({ pivot, z: hz, speed: (idx % 2 === 0 ? 1.85 : -2.1) });
+    });
+
+    [-20, -42, -62].forEach((gz, idx) => {
+        const qObj = seededQ(matchState.roundSeed + 1000 + idx * 31, () => ROYALE_Q.makeGateQuestion(currentLang));
+        const mkPanel = (txt, sideX, col) => {
+            const tex = makeCanvasTexture(256, 180, (ctx, w, h) => {
+                ctx.fillStyle = col; ctx.fillRect(0, 0, w, h);
+                ctx.strokeStyle = "#fff"; ctx.lineWidth = 10; ctx.strokeRect(8, 8, w - 16, h - 16);
+                ctx.fillStyle = "#fff"; ctx.font = "900 56px Microsoft JhengHei, sans-serif";
+                ctx.textAlign = "center"; ctx.textBaseline = "middle";
+                ctx.fillText(txt, w / 2, h / 2);
+            });
+            const m = new THREE.Mesh(new THREE.BoxGeometry(7.8, 4.6, 0.9), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.3 }));
+            m.position.set(sideX, 2.3, gz);
+            arenaGroup.add(m);
+            return m;
+        };
+        matchState.raceGates.push({
+            idx, z: gz, qObj,
+            leftMesh: mkPanel(qObj.leftText, -4.6, "#3b82f6"),
+            rightMesh: mkPanel(qObj.rightText, 4.6, "#ec4899")
+        });
+    });
+
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(20, 0.14, 2.0), new THREE.MeshBasicMaterial({ color: 0xffd166 }));
+    fin.position.set(0, 0.04, -76);
+    arenaGroup.add(fin);
+
+    if (matchState.roundIdx === 2) {
+        const crown = new THREE.Mesh(
+            new THREE.TorusKnotGeometry(1.3, 0.38, 48, 8),
+            new THREE.MeshStandardMaterial({ color: 0xffd166, emissive: 0xb45309, metalness: 0.7, roughness: 0.2 })
+        );
+        crown.position.set(0, 2.2, -77);
+        arenaGroup.add(crown);
+        matchState.raceCrown = crown;
+    }
+
+    matchState.actors.filter(a => a.alive).forEach((a, i) => {
+        const col = i % 6, row = Math.floor(i / 6);
+        a.x = (col - 2.5) * 2.4;
+        a.z = row * 1.8 + 2;
+        a.y = 0.2;
+        a.mesh.position.set(a.x, a.y, a.z);
+        // 電腦 Bot 的決策在回合開始時一次抽好（不再每幀亂數），全房間一致
+        if (a.isBot && a.rng) {
+            a.gateOk = matchState.raceGates.map(() => a.rng() < a.aiSkill * 0.85);
+            a.hammerMiss = matchState.raceHammers.map(() => a.rng() > Math.min(0.97, a.aiSkill + 0.12));
+        }
+    });
+    updateRaceGateHud(true);
+}
+
+function updateRaceGateHud(force) {
+    const me = matchState.myActor;
+    const refZ = me && me.alive ? me.z : -10;
+    const nextGate = matchState.raceGates.find(g => g.z < refZ + 2);
+    const key = nextGate ? ("g" + nextGate.idx) : "end";
+    if (!force && key === matchState.gateHudKey) return;
+    matchState.gateHudKey = key;
+    if (nextGate) {
+        $("hud-q-title").textContent = `🚪 ${nextGate.qObj.q}`;
+        $("hud-opts").innerHTML = `
+            <div class="hud-opt c1" style="grid-column:span 2;">⬅️ 左門：${escapeHtml(nextGate.qObj.leftText)}</div>
+            <div class="hud-opt c0" style="grid-column:span 2;">右門：${escapeHtml(nextGate.qObj.rightText)} ➡️</div>
+        `;
+    } else {
+        $("hud-q-title").textContent = matchState.roundIdx === 2 ? "👑 衝刺奪取黃金皇冠！！" : "🏁 衝過終點線晉級！！";
+        $("hud-opts").innerHTML = "";
+    }
+}
+
+// ==================== 5. 回合結算（房主統一結算） ====================
+function updateAliveHud() {
+    const aliveCount = matchState.actors.filter(a => a.alive).length;
+    const qualCount = matchState.actors.filter(a => a.qualified).length;
+    if (matchState.currentGame === "tile_fall") {
+        $("hud-alive").textContent = `👥 存活：${aliveCount}（目標留 ${matchState.targetQualify}）`;
+    } else {
+        $("hud-alive").textContent = `🏁 晉級：${qualCount} / ${matchState.targetQualify}`;
+    }
+}
+
+// 由本機（單機）或房主模擬結果算出晉級名單
+function computeQualifiers() {
+    const pool = matchState.actors.filter(a => !a.eliminatedThisMatch);
+    const target = matchState.targetQualify;
+    const tie = a => hashStr(a.uid + ":" + matchState.roundSeed);
+    let quals = pool.filter(a => a.qualified).sort((a, b) => (a.qt || 0) - (b.qt || 0) || tie(a) - tie(b));
+    if (quals.length < target) {
+        const rest = pool.filter(a => !a.qualified && a.alive).sort((a, b) => {
+            if (matchState.currentGame === "tile_fall") return tie(a) - tie(b);   // 玻璃橋：公平隨機補位
+            return (a.z - b.z) || (tie(a) - tie(b));                              // 其他：距離終點近者優先
+        });
+        while (quals.length < target && rest.length > 0) quals.push(rest.shift());
+    }
+    return quals.slice(0, target);
+}
+
+// 本機偵測到「本回合可以結束」
+function onRoundEndCondition() {
+    if (matchState.phase !== "playing") return;
+    if (isOnlineRoom && !isHost) {
+        // 其他同學不自己決定誰晉級，等房主結算（9 秒沒回應才用本機結果）
+        matchState.phase = "waiting";
+        showBanner("⏳ 等待房主結算本回合...", 4000);
+        matchState.fallbackTimer = setTimeout(() => {
+            if (matchState.phase === "waiting") settleRound(computeQualifiers().map(a => a.uid));
+        }, 9000);
+        return;
+    }
+    const quals = computeQualifiers().map(a => a.uid);
+    if (isOnlineRoom && isHost && metaRef) {
+        metaRef.update({ result: { roundIdx: matchState.roundIdx, qualified: quals, at: Date.now() } }).catch(() => {});
+    }
+    settleRound(quals);
+}
+
+function settleRound(qualUids) {
+    if (matchState.settledRound === matchState.roundIdx) return;
+    matchState.settledRound = matchState.roundIdx;
+    clearTimeout(matchState.fallbackTimer);
+    matchState.phase = "between";
+
+    const qualSet = new Set(qualUids);
+    matchState.actors.filter(a => !a.eliminatedThisMatch).forEach(a => {
+        if (qualSet.has(a.uid)) a.qualified = true;
+        else { a.eliminatedThisMatch = true; a.alive = false; }
+    });
+    const qualifiers = qualUids.map(uid => matchState.actors.find(a => a.uid === uid)).filter(Boolean);
+
+    const me = matchState.myActor;
+    const iSurvived = qualSet.has(me.uid);
+    const isFinalRound = matchState.roundIdx >= 2;
+    const ro = $("round-overlay");
+    const roReward = $("ro-reward");
+    roReward.style.display = "none";
+
+    if (isFinalRound) {
+        const champ = qualifiers[0] || matchState.actors[0];
+        const iWon = champ && champ.uid === me.uid;
+        RoyaleSFX[iWon ? "crown" : "elim"]();
+        $("ro-icon").textContent = iWon ? "👑" : "🥈";
+        $("ro-title").textContent = iWon ? "你是 30 人數學大逃走總冠軍！！" : `冠軍誕生：${champ.name}！`;
+        $("ro-sub").textContent = iWon ? "太神了！連續闖過三回合成為全場唯一王者！" : "非常接近皇冠！再挑戰一場搶下總冠軍吧！";
+        $("ro-stats").innerHTML = `<span class="status-pill online">完成全部 3 回合</span>`;
+
+        if (iWon && MathslandAuth.grantArenaTicket) {
+            const dayKey = new Date().toISOString().slice(0, 10) + "_" + Math.floor(Date.now() / 60000);
+            MathslandAuth.grantArenaTicket("royale_win_" + dayKey + "_1");
+            MathslandAuth.grantArenaTicket("royale_win_" + dayKey + "_2");
+            MathslandAuth.grantArenaTicket("royale_win_" + dayKey + "_3");
+            roReward.style.display = "block";
+            roReward.textContent = "🎁 奪冠大禮：自動獲贈【🎫 大亂鬥召喚券 ×3】！";
+        } else if (!me.eliminatedThisMatch && MathslandAuth.grantArenaTicket) {
+            MathslandAuth.grantArenaTicket("royale_fin_" + new Date().toISOString().slice(0, 10));
+            roReward.style.display = "block";
+            roReward.textContent = "🎁 闖入決賽圈獎勵：獲贈【🎫 大亂鬥召喚券 +1】！";
+        }
+        $("ro-btns").innerHTML = isOnlineRoom
+            ? `<button type="button" class="btn btn-sky" onclick="backToLobby()">🏠 返回大廳</button>`
+            : `<button type="button" class="btn btn-gold" onclick="startSoloMatch()">🔄 再玩一場咸魚遊戲</button>
+               <button type="button" class="btn btn-sky" onclick="backToLobby()">🏠 返回大廳</button>`;
+        ro.classList.remove("hidden");
+        matchState.running = false;
+        if (isOnlineRoom && isHost && metaRef) metaRef.update({ status: "finished" }).catch(() => {});
+        return;
+    }
+
+    RoyaleSFX[iSurvived ? "qualify" : "elim"]();
+    $("ro-icon").textContent = iSurvived ? "🎉" : "💔";
+    $("ro-title").textContent = iSurvived ? `恭喜晉級 Round ${matchState.roundIdx + 2}！` : "可惜，本回合遭到淘汰！";
+    const nextGm = GAME_META[matchState.gameOrder[matchState.roundIdx + 1]];
+    $("ro-sub").textContent = `晉級名單已鎖定：剩餘 ${qualifiers.length} 人！下一關：${nextGm.icon} ${currentLang === "zh" ? nextGm.name : nextGm.en}` +
+        (isOnlineRoom ? "（約 6 秒後自動開始）" : "");
+    $("ro-stats").innerHTML = `<span class="status-pill">${escapeHtml(qualifiers.slice(0, 6).map(q => q.name).join(" · "))}${qualifiers.length > 6 ? " ..." : ""}</span>`;
+
+    if (isOnlineRoom) {
+        $("ro-btns").innerHTML = `<button type="button" class="btn" onclick="backToLobby()">🚪 離開比賽</button>`;
+        if (isHost && metaRef) {
+            const nextIdx = matchState.roundIdx + 1;
+            hostAdvanceTimer = setTimeout(() => {
+                metaRef.update({ roundIdx: nextIdx, roundSeed: randomSeed(), roundStartAt: serverNow() + 4500, result: null }).catch(() => {});
+            }, 6500);
+        }
+    } else {
+        $("ro-btns").innerHTML = iSurvived
+            ? `<button type="button" class="btn btn-gold" onclick="advanceSolo(${matchState.roundIdx + 1})">🚀 立刻進入 Round ${matchState.roundIdx + 2}！</button>`
+            : `<button type="button" class="btn btn-sky" onclick="advanceSolo(${matchState.roundIdx + 1})">👀 觀戰剩餘比賽</button>
+               <button type="button" class="btn btn-gold" onclick="startSoloMatch()">🔄 重新開局</button>`;
+    }
+    ro.classList.remove("hidden");
+}
+
+function advanceSolo(nextIdx) { startRound(nextIdx, randomSeed(), null); }
+
+function switchSpectateTarget() {
+    const alive = matchState.actors.filter(a => a.alive);
+    if (!alive.length) return;
+    const cur = alive.indexOf(matchState.spectateActor);
+    matchState.spectateActor = alive[(cur + 1) % alive.length];
+    $("spectate-name").textContent = matchState.spectateActor.name;
+}
+
+function showLobbyScreen() {
+    matchState.running = false;
+    matchState.phase = "idle";
+    clearTimeout(matchState.fallbackTimer);
+    $("hud").classList.remove("show");
+    $("round-overlay").classList.add("hidden");
+    $("spectate-bar").classList.remove("show");
+    $("lobby-overlay").classList.remove("hidden");
+    resetLobbyUI();
+}
+function backToLobby() {
+    detachRoom();
+    showLobbyScreen();
+}
+
+// ==================== 6. 主遊戲循環（物理、AI、淘汰與同步） ====================
+function stepPhysics(dt) {
+    if (!matchState.running) return;
+    if (matchState.phase !== "playing") { jumpQueued = false; return; }
+
+    // ---- 開賽倒數（全房間對齊房主指定的開賽時間） ----
+    const nowMs = Date.now();
+    const hudQ = $("hud-q-box");
+    if (nowMs < matchState.startAtLocal) {
+        const n = Math.ceil((matchState.startAtLocal - nowMs) / 1000);
+        if (n !== matchState.cdN) {
+            matchState.cdN = n;
+            if (n <= 3) { showBanner(String(n), 900); RoyaleSFX.tick(); }
+            else {
+                const gm = GAME_META[matchState.currentGame];
+                showBanner(`${gm.icon} ROUND ${matchState.roundIdx + 1}：${currentLang === "zh" ? gm.name : gm.en}`, 1100);
+            }
+        }
+        hudQ.style.display = "none";
+        jumpQueued = false;
+        return;
+    }
+    if (!matchState.goShown) {
+        matchState.goShown = true;
+        hudQ.style.display = "block";
+        showBanner("GO!", 800);
+        RoyaleSFX.jump();
+    }
+    matchState.roundClock += dt;
+
+    const me = matchState.myActor;
+    let inX = joyVec.x, inZ = joyVec.z;
+    if (keys["KeyA"] || keys["ArrowLeft"])  inX -= 1;
+    if (keys["KeyD"] || keys["ArrowRight"]) inX += 1;
+    if (keys["KeyW"] || keys["ArrowUp"])    inZ -= 1;
+    if (keys["KeyS"] || keys["ArrowDown"])  inZ += 1;
+    const inLen = Math.hypot(inX, inZ);
+    if (inLen > 1) { inX /= inLen; inZ /= inLen; }
+
+    // ---- 關卡專屬計時與邏輯 ----
+    if (matchState.currentGame === "tile_fall") {
+        matchState.tileTimer -= dt;
+        const pct = matchState.tileState === "choose" ? Math.max(0, matchState.tileTimer / 10.5) : 0;
+        $("hud-timer-bar").style.width = (pct * 100) + "%";
+
+        if (matchState.tileState === "choose") {
+            const secLeft = Math.ceil(matchState.tileTimer);
+            if (secLeft <= 3 && secLeft > 0 && secLeft !== matchState.lastTickSec) {
+                matchState.lastTickSec = secLeft; RoyaleSFX.tick();
+            }
+            if (matchState.tileTimer <= 0) {
+                matchState.tileState = "drop";
+                matchState.tileTimer = 2.6;
+                RoyaleSFX.shatter();
+                const ans = matchState.tileQuestion.ans;
+                const optEl = $("topt-" + ans);
+                if (optEl) optEl.classList.add("win");
+                matchState.tiles.forEach(t => { if (t.idx !== ans) t.dropped = true; });
+                showBanner(`✅ 正確答案：${["A","B","C","D"][ans]}！錯板塌陷！`, 1500);
+            }
+        } else {
+            matchState.tiles.forEach(t => { if (t.dropped) t.mesh.position.y -= 18 * dt; });
+            if (matchState.tileTimer <= 0) {
+                const aliveCount = matchState.actors.filter(a => a.alive).length;
+                if (aliveCount <= matchState.targetQualify || matchState.tileSubRound >= 4) {
+                    onRoundEndCondition(); return;
+                }
+                nextTileQuestion();
+            }
+        }
+    } else if (matchState.currentGame === "red_light") {
+        matchState.rlTimer -= dt;
+        const denom = matchState.rlPhase === "green" ? 4.6 : 3.2;
+        $("hud-timer-bar").style.width = Math.max(0, (matchState.rlTimer / denom) * 100) + "%";
+        if (matchState.rlTimer <= 0) {
+            if (matchState.rlPhase === "red") {
+                const q = matchState.rlQuestion;
+                matchState.actors.forEach(a => {
+                    if (!a.alive || a.qualified || a.isRemoteHuman) return;
+                    const spd = Math.hypot(a.vx, a.vz);
+                    let fail = false;
+                    if (a.isBot) fail = a.aiRedFail;
+                    else if (a.isMe) fail = q.isTrue ? (spd > 1.2 || a.y > 0.5) : !a.jumpedDuringRed;
+                    if (fail) {
+                        a.z = Math.min(8, a.z + 12);
+                        a.y = 0.6; a.stunTimer = 0.5;
+                        if (a.isMe) { RoyaleSFX.zap(); showBanner(q.isTrue ? "⚡ 答案是【對】要急停！" : "⚡ 答案是【錯】要起跳！", 1200); }
+                    }
+                });
+                setRedLightPhase("green");
+            } else {
+                setRedLightPhase("red");
+            }
+        }
+    } else if (matchState.currentGame === "obstacle_race") {
+        $("hud-timer-bar").style.width = "100%";
+        matchState.raceHammers.forEach(h => { h.pivot.rotation.y += h.speed * dt; });
+        if (matchState.raceCrown) {
+            matchState.raceCrown.rotation.y += 1.8 * dt;
+            matchState.raceCrown.position.y = 2.2 + Math.sin(matchState.roundClock * 3) * 0.3;
+        }
+    }
+
+    // ---- 每位角色的物理與 AI ----
+    matchState.actors.forEach(a => {
+        if (!a.alive) return;
+        if (a.boostTimer > 0) a.boostTimer -= dt;
+        if (a.stunTimer > 0) a.stunTimer -= dt;
+
+        // 其他真人：只讀取他自己回報的位置與狀態（不在本機模擬他）
+        if (a.isRemoteHuman) {
+            const rp = remotePlayersMeta[a.uid];
+            if (!rp) { a.alive = false; a.eliminatedThisMatch = true; a.mesh.visible = false; return; }
+            if (typeof rp.x === "number") {
+                const nx = a.x + (rp.x - a.x) * Math.min(1, dt * 10);
+                const nz = a.z + (rp.z - a.z) * Math.min(1, dt * 10);
+                if (Math.hypot(nx - a.x, nz - a.z) > 0.01) a.mesh.rotation.y = Math.atan2(-(nx - a.x), -(nz - a.z));
+                a.x = nx; a.z = nz;
+                a.y += (rp.y - a.y) * Math.min(1, dt * 10);
+            }
+            a.qualified = !!rp.qualified;
+            a.qt = rp.qt || 0;
+            if (rp.alive === false) { a.alive = false; a.mesh.visible = false; updateAliveHud(); return; }
+            a.mesh.position.set(a.x, a.y, a.z);
+            return;
+        }
+
+        let mvX = 0, mvZ = 0, wantsJump = false;
+        const speedBase = (a.boostTimer > 0 ? 14.5 : 9.4) * (a.isBot ? (0.78 + a.aiSkill * 0.25) : 1.0);
+
+        if (a.isMe) {
+            mvX = inX; mvZ = inZ;
+            if (jumpQueued) { wantsJump = true; jumpQueued = false; }
+        } else if (a.isBot) {
+            if (matchState.currentGame === "tile_fall") {
+                const dx = a.aiTargetX - a.x, dz = a.aiTargetZ - a.z;
+                const d = Math.hypot(dx, dz);
+                if (d > 0.6) { mvX = dx / d; mvZ = dz / d; }
+            } else if (matchState.currentGame === "red_light") {
+                if (matchState.rlPhase === "green" && !a.qualified) {
+                    mvZ = -1;
+                } else if (matchState.rlPhase === "red" && matchState.rlQuestion && !matchState.rlQuestion.isTrue &&
+                           !a.aiRedFail && !a.jumpedDuringRed && matchState.rlTimer < 2.6 && a.y <= 0.25) {
+                    wantsJump = true;
+                }
+            } else if (matchState.currentGame === "obstacle_race" && !a.qualified) {
+                mvZ = -1;
+                const ng = matchState.raceGates.find(g => g.z < a.z + 1);
+                if (ng) {
+                    const ok = a.gateOk[ng.idx] !== false;
+                    const side = ok ? ng.qObj.correctSide : (ng.qObj.correctSide === "left" ? "right" : "left");
+                    const tx = side === "left" ? -4.6 : 4.6;
+                    if (Math.abs(tx - a.x) > 0.8) mvX = tx > a.x ? 0.65 : -0.65;
+                }
+                matchState.raceHammers.forEach((h, hi) => {
+                    const gap = a.z - h.z;
+                    if (!a.hammerMiss[hi] && gap > 0 && gap < 2.4 && a.y <= 0.25) wantsJump = true;
+                });
+            }
+        }
+
+        if (a.stunTimer <= 0) {
+            a.vx = mvX * speedBase;
+            a.vz = mvZ * speedBase;
+        } else {
+            a.vx *= 0.9; a.vz *= 0.9;
+        }
+
+        if (wantsJump && a.y <= 0.25) {
+            a.vy = 9.4;
+            if (a.isMe) RoyaleSFX.jump();
+            if (matchState.currentGame === "red_light" && matchState.rlPhase === "red") a.jumpedDuringRed = true;
+        }
+
+        a.vy -= 22 * dt;
+        a.x += a.vx * dt;
+        a.y += a.vy * dt;
+        a.z += a.vz * dt;
+
+        if (matchState.currentGame === "tile_fall") {
+            let onTile = false;
+            for (const t of matchState.tiles) {
+                if (!t.dropped && Math.abs(a.x - t.x) <= t.half && Math.abs(a.z - t.z) <= t.half) { onTile = true; break; }
+            }
+            if (onTile && a.y <= 0 && a.vy <= 0) { a.y = 0; a.vy = 0; }
+            if (a.y < -12) {
+                a.alive = false; a.mesh.visible = false;
+                if (a.isMe) {
+                    forceSync = true;
+                    RoyaleSFX.elim();
+                    showBanner("💥 掉落淘汰！切換觀戰模式", 1800);
+                    switchSpectateTarget();
+                    $("spectate-bar").classList.add("show");
+                }
+                updateAliveHud();
+            }
+        } else {
+            a.x = Math.max(-9.4, Math.min(9.4, a.x));
+            if (a.y <= 0 && a.vy <= 0) { a.y = 0; a.vy = 0; }
+            if (matchState.currentGame === "red_light" && a.z <= -58 && !a.qualified) {
+                a.qualified = true; a.qt = matchState.roundClock;
+                if (a.isMe) { forceSync = true; RoyaleSFX.qualify(); showBanner("🏁 率先衝線晉級！", 1600); }
+                updateAliveHud();
+            }
+            if (matchState.currentGame === "obstacle_race") {
+                matchState.raceHammers.forEach(h => {
+                    if (Math.abs(a.z - h.z) < 1.1 && a.y < 1.15) {
+                        a.z += 2.2; a.vx = (a.x > 0 ? 1 : -1) * 10; a.stunTimer = 0.25;
+                    }
+                });
+                matchState.raceGates.forEach(g => {
+                    if (Math.abs(a.z - g.z) < 1.2 && a.y < 4.5) {
+                        const side = a.x < 0 ? "left" : "right";
+                        if (side === g.qObj.correctSide) {
+                            const mesh = side === "left" ? g.leftMesh : g.rightMesh;
+                            if (mesh.visible) {
+                                mesh.visible = false;
+                                if (a.isMe) { RoyaleSFX.smash(); showBanner("💥 答對破門！加速衝刺！", 1000); }
+                            }
+                            a.boostTimer = 1.4;
+                        } else {
+                            a.z = g.z + 2.4; a.stunTimer = 0.35;
+                            if (a.isMe) { RoyaleSFX.zap(); showBanner("❌ 錯門彈飛！快換另一邊！", 900); }
+                        }
+                    }
+                });
+                if (a.z <= -76 && !a.qualified) {
+                    a.qualified = true; a.qt = matchState.roundClock;
+                    if (a.isMe) { forceSync = true; RoyaleSFX.qualify(); showBanner(matchState.roundIdx === 2 ? "👑 奪得總冠軍皇冠！！" : "🏁 率先衝線晉級！", 1600); }
+                    updateAliveHud();
+                }
+            }
+        }
+
+        a.mesh.position.set(a.x, a.y, a.z);
+        if (Math.hypot(a.vx, a.vz) > 0.4) a.mesh.rotation.y = Math.atan2(-a.vx, -a.vz);
+    });
+
+    if (matchState.currentGame === "obstacle_race") updateRaceGateHud(false);
+
+    // ---- 是否達成晉級人數／逾時（房主或單機才會真正結算） ----
+    if (matchState.currentGame !== "tile_fall") {
+        const qualCount = matchState.actors.filter(a => a.qualified).length;
+        if (qualCount >= matchState.targetQualify || matchState.roundClock > 75) {
+            onRoundEndCondition();
+            return;
+        }
+    }
+
+    // ---- 同步自己的位置（只在有變動時送，約每秒 6 次；最久 2.5 秒一次心跳） ----
+    if (isOnlineRoom && playersRef && me && me.alive) {
+        const ts = Date.now();
+        if (forceSync || ts - lastSyncMs > 160) {
+            const payload = { x: r1(me.x), y: r1(me.y), z: r1(me.z), alive: me.alive, qualified: me.qualified, qt: r1(me.qt || 0) };
+            const sig = payload.x + "|" + payload.y + "|" + payload.z + "|" + payload.alive + "|" + payload.qualified;
+            if (forceSync || sig !== lastSyncSig || ts - lastSyncMs > 2500) {
+                lastSyncSig = sig; lastSyncMs = ts; forceSync = false;
+                playersRef.child(myUid).update(payload).catch(() => {});
+            }
+        }
+    } else if (forceSync && isOnlineRoom && playersRef && me) {
+        // 剛被淘汰：把「alive=false」立即告訴所有人
+        forceSync = false;
+        playersRef.child(myUid).update({ alive: false, qualified: me.qualified, qt: r1(me.qt || 0) }).catch(() => {});
+    }
+}
+
+function updateCamera(dt) {
+    const focus = (matchState.myActor && matchState.myActor.alive)
+        ? matchState.myActor
+        : (matchState.spectateActor || matchState.actors[0]);
+    if (!focus || !matchState.running) {
+        const t = performance.now() * 0.00025;
+        camera.position.set(Math.sin(t) * 26, 14, Math.cos(t) * 26);
+        camera.lookAt(0, 1, 0);
+        return;
+    }
+    const desiredX = focus.x * 0.65;
+    const desiredY = (matchState.currentGame === "tile_fall" ? 13.5 : 8.8) + Math.max(0, focus.y * 0.4);
+    const desiredZ = focus.z + (matchState.currentGame === "tile_fall" ? 18 : 13.5);
+    camera.position.x += (desiredX - camera.position.x) * Math.min(1, dt * 6);
+    camera.position.y += (desiredY - camera.position.y) * Math.min(1, dt * 6);
+    camera.position.z += (desiredZ - camera.position.z) * Math.min(1, dt * 6);
+    camera.lookAt(focus.x * 0.5, 1.4, focus.z - 5);
+}
+
+let lastFrame = performance.now();
+function animate(now) {
+    requestAnimationFrame(animate);
+    const dt = Math.min(0.05, (now - lastFrame) / 1000);
+    lastFrame = now;
+    stepPhysics(dt);
+    updateCamera(dt);
+    renderer.render(scene, camera);
+}
+
+initFirebaseIfReady();
+$("btn-lang").textContent = currentLang === "zh" ? "🌐 繁體中文" : "🌐 English";
+$("btn-sfx").textContent = sfxEnabled ? "🔊 音效：開" : "🔇 音效：關";
+requestAnimationFrame(animate);
