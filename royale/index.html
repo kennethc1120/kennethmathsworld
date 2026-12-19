@@ -1,0 +1,1472 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>🐟 咸魚遊戲 · 30 人 3D 數學大逃走</title>
+    <script src="../shared/mathsland-auth.js"></script>
+    <script>MathslandAuth.requireAdmin("../index.html?locked=royale");</script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+    <script src="./firebase-config.js"></script>
+    <script src="./questions.js"></script>
+    <style>
+        :root {
+            --gold: #ffd166;
+            --mint: #4ecca3;
+            --pink: #ff6b9d;
+            --sky: #56ccf2;
+            --violet: #a78bfa;
+            --bg: #0b1026;
+        }
+        * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+        html, body {
+            margin: 0; padding: 0; width: 100vw; height: 100dvh;
+            overflow: hidden; background: var(--bg); color: #fff;
+            font-family: "Segoe UI", "Microsoft JhengHei", "PingFang HK", sans-serif;
+            touch-action: none;
+        }
+        #gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+        /* ===== 大廳 / 彈窗覆蓋層 ===== */
+        .overlay {
+            position: fixed; inset: 0; z-index: 50;
+            display: flex; align-items: center; justify-content: center;
+            padding: 16px;
+            background: radial-gradient(circle at 50% 25%, rgba(64, 30, 128, 0.88), rgba(7, 10, 26, 0.94));
+            backdrop-filter: blur(8px);
+            overflow-y: auto;
+        }
+        .overlay.hidden { display: none; }
+        .card {
+            width: 100%; max-width: 680px;
+            background: rgba(18, 24, 56, 0.95);
+            border: 2px solid rgba(255, 209, 102, 0.55);
+            border-radius: 24px; padding: 24px 22px;
+            box-shadow: 0 24px 60px rgba(0,0,0,0.65);
+            text-align: center;
+        }
+        .card h1 {
+            margin: 4px 0 6px; font-size: clamp(24px, 4.5vw, 36px); font-weight: 900;
+            background: linear-gradient(90deg, #fff6cc, #ffd166, #ff6b9d);
+            -webkit-background-clip: text; background-clip: text; color: transparent;
+        }
+        .sub { margin: 0 0 14px; font-size: 13.5px; color: #b8c6e6; line-height: 1.55; }
+        .status-pill {
+            display: inline-block; padding: 5px 14px; border-radius: 999px;
+            font-size: 12.5px; font-weight: 800; margin-bottom: 14px;
+            background: rgba(255,209,102,0.16); color: var(--gold);
+            border: 1px solid rgba(255,209,102,0.45);
+        }
+        .status-pill.online { background: rgba(78,204,163,0.18); color: var(--mint); border-color: var(--mint); }
+        .btn-row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin: 12px 0; }
+        .btn {
+            padding: 11px 18px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.2);
+            background: rgba(255,255,255,0.09); color: #fff; font-weight: 900; font-size: 14px;
+            cursor: pointer; transition: transform 0.12s, filter 0.15s; text-decoration: none;
+            display: inline-flex; align-items: center; gap: 6px; justify-content: center;
+        }
+        .btn:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.1); }
+        .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+        .btn-gold { background: linear-gradient(135deg, #ffd166, #ff9f43); color: #161d42; border-color: var(--gold); }
+        .btn-mint { background: linear-gradient(135deg, #4ecca3, #2dd4bf); color: #0b1026; border-color: var(--mint); }
+        .btn-pink { background: linear-gradient(135deg, #ff6b9d, #ff4d6d); color: #fff; border-color: var(--pink); }
+        .btn-sky  { background: linear-gradient(135deg, #56ccf2, #38bdf8); color: #0b1026; border-color: var(--sky); }
+
+        .join-box {
+            display: flex; gap: 8px; justify-content: center; align-items: center; flex-wrap: wrap;
+            margin-top: 10px; padding-top: 12px; border-top: 1px dashed rgba(255,255,255,0.16);
+        }
+        .code-input {
+            width: 140px; padding: 10px 12px; border-radius: 12px;
+            border: 2px solid var(--sky); background: #090d22; color: var(--gold);
+            font-size: 20px; font-weight: 900; letter-spacing: 5px; text-align: center;
+            outline: none; user-select: text; -webkit-user-select: text;
+        }
+        .lobby-list {
+            display: flex; flex-wrap: wrap; gap: 6px; justify-content: center;
+            max-height: 150px; overflow-y: auto; margin: 12px 0; padding: 10px;
+            background: rgba(9,13,30,0.68); border-radius: 14px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .p-tag {
+            padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 800;
+            background: rgba(86,204,242,0.16); border: 1px solid rgba(86,204,242,0.45);
+        }
+        .p-tag.me { background: rgba(255,209,102,0.22); border-color: var(--gold); color: var(--gold); }
+        .rules-strip {
+            display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0;
+            font-size: 12px; color: #dbe7ff;
+        }
+        @media (max-width: 560px) { .rules-strip { grid-template-columns: 1fr; } }
+        .rule-box {
+            background: rgba(9,13,30,0.65); padding: 10px; border-radius: 12px;
+            border: 1px solid rgba(255,255,255,0.12); line-height: 1.45;
+        }
+        .big-code {
+            font-size: 46px; font-weight: 900; letter-spacing: 10px; color: var(--gold);
+            text-shadow: 0 0 24px rgba(255,209,102,0.65); margin: 4px 0;
+        }
+        .hint-msg { font-size: 12.5px; color: #ffd166; margin-top: 8px; min-height: 18px; line-height: 1.5; }
+
+        /* ===== 遊戲中 HUD ===== */
+        #hud {
+            position: fixed; inset: 0; z-index: 20; pointer-events: none;
+            display: none;
+        }
+        #hud.show { display: block; }
+        .hud-top {
+            position: absolute; top: 10px; left: 12px; right: 12px;
+            display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+        }
+        .hud-pill {
+            padding: 7px 14px; border-radius: 14px;
+            background: rgba(11, 16, 38, 0.84);
+            border: 1.5px solid rgba(255, 209, 102, 0.45);
+            backdrop-filter: blur(6px);
+            font-size: 13px; font-weight: 900;
+            box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+        }
+        .hud-pill.clickable { pointer-events: auto; cursor: pointer; }
+        .hud-q-box {
+            position: absolute; top: 56px; left: 50%; transform: translateX(-50%);
+            width: min(640px, 94vw);
+            padding: 10px 16px; border-radius: 16px;
+            background: rgba(11, 16, 38, 0.88);
+            border: 2px solid var(--gold);
+            text-align: center;
+            box-shadow: 0 10px 28px rgba(0,0,0,0.6);
+        }
+        .hud-q-title { font-size: clamp(14px, 2.5vw, 18px); font-weight: 900; color: #fff6cc; line-height: 1.4; }
+        .hud-opts {
+            display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px;
+        }
+        @media (max-width: 600px) { .hud-opts { grid-template-columns: repeat(2, 1fr); } }
+        .hud-opt {
+            padding: 6px 8px; border-radius: 10px; font-size: 13px; font-weight: 900;
+            color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,0.6);
+        }
+        .hud-opt.c0 { background: rgba(239, 68, 68, 0.85); }
+        .hud-opt.c1 { background: rgba(59, 130, 246, 0.85); }
+        .hud-opt.c2 { background: rgba(245, 158, 11, 0.9); color: #111827; text-shadow: none; }
+        .hud-opt.c3 { background: rgba(16, 185, 129, 0.85); }
+        .hud-opt.win { box-shadow: 0 0 0 3px #fff, 0 0 16px #4ade80; }
+        .timer-bar-wrap {
+            width: 100%; height: 8px; border-radius: 999px; margin-top: 8px;
+            background: rgba(255,255,255,0.14); overflow: hidden;
+        }
+        .timer-bar-fill {
+            height: 100%; width: 100%;
+            background: linear-gradient(90deg, #4ecca3, #ffd166, #ff4d6d);
+            transition: width 0.08s linear;
+        }
+        #banner-flash {
+            position: fixed; top: 44%; left: 50%; transform: translate(-50%, -50%) scale(0.8);
+            z-index: 35; pointer-events: none; opacity: 0;
+            padding: 14px 28px; border-radius: 20px;
+            background: rgba(11, 16, 38, 0.92); border: 3px solid var(--gold);
+            font-size: clamp(22px, 4.5vw, 38px); font-weight: 900; text-align: center;
+            color: #fff6cc; text-shadow: 0 4px 16px rgba(0,0,0,0.85);
+            transition: opacity 0.2s, transform 0.25s cubic-bezier(0.22,1,0.36,1);
+        }
+        #banner-flash.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+
+        #spectate-bar {
+            position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+            z-index: 25; display: none; gap: 10px; align-items: center;
+            padding: 10px 16px; border-radius: 999px;
+            background: rgba(11,16,38,0.88); border: 1.5px solid var(--pink);
+            font-size: 13px; font-weight: 900; pointer-events: auto;
+        }
+        #spectate-bar.show { display: flex; }
+
+        /* ===== 手機虛擬搖桿與跳躍鍵 ===== */
+        #touch-controls {
+            position: fixed; inset: 0; z-index: 22; pointer-events: none; display: none;
+        }
+        #touch-controls.show { display: block; }
+        #joy-zone {
+            position: absolute; bottom: 24px; left: 22px;
+            width: 124px; height: 124px; border-radius: 50%;
+            background: rgba(255,255,255,0.12);
+            border: 2px solid rgba(255,255,255,0.35);
+            pointer-events: auto; touch-action: none;
+        }
+        #joy-knob {
+            position: absolute; top: 50%; left: 50%;
+            width: 50px; height: 50px; margin: -25px 0 0 -25px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 35% 35%, #fff6cc, #ffd166);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.45);
+        }
+        #jump-btn {
+            position: absolute; bottom: 32px; right: 26px;
+            width: 96px; height: 96px; border-radius: 50%;
+            background: radial-gradient(circle at 35% 35%, #ff9ebb, #ff4d6d);
+            border: 3px solid #fff;
+            color: #fff; font-size: 16px; font-weight: 900;
+            box-shadow: 0 8px 24px rgba(255,77,109,0.55);
+            pointer-events: auto; touch-action: none;
+        }
+        #jump-btn:active { transform: scale(0.92); }
+        .controls-hint {
+            position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
+            z-index: 21; font-size: 12px; font-weight: 700; color: rgba(255,255,255,0.72);
+            background: rgba(9,13,30,0.58); padding: 4px 12px; border-radius: 999px;
+            pointer-events: none;
+        }
+        @media (pointer: coarse) { .controls-hint { display: none; } }
+    </style>
+</head>
+<body>
+
+<canvas id="gl"></canvas>
+
+<!-- 1. 大廳與配對畫面 -->
+<div id="lobby-overlay" class="overlay">
+    <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+            <a href="../index.html" class="btn" style="padding:6px 12px;font-size:12px;">🏰 返回樂園</a>
+            <div style="display:flex;gap:6px;">
+                <button type="button" class="btn" id="btn-lang" style="padding:6px 12px;font-size:12px;" onclick="toggleLang()">🌐 繁體中文</button>
+                <button type="button" class="btn" id="btn-sfx" style="padding:6px 12px;font-size:12px;" onclick="toggleSfx()">🔊 音效：開</button>
+            </div>
+        </div>
+        <h1>🐟 咸魚遊戲</h1>
+        <p class="sub">30 人 3D 數學大逃走（鹹魚翻身 × Stumble Guys）· 涵蓋全校 S.1–S.6 快節奏數學！<br>三回合淘汰賽：<strong>30 → 15 → 7 → 1 總冠軍皇冠</strong>（奪冠送 🎫 大亂鬥召喚券 ×3）</p>
+        <div id="conn-pill" class="status-pill">🟡 偵測連線設定中...</div>
+
+        <div class="rules-strip">
+            <div class="rule-box"><strong>🟦 真相玻璃橋</strong><br>10 秒內跑上正確 A/B/C/D 浮板，錯板瞬間碎裂掉落！</div>
+            <div class="rule-box"><strong>🚦 數學 123 木頭人</strong><br>綠燈衝刺！轉頭出是非題：<strong>對＝急停、錯＝跳起！</strong></div>
+            <div class="rule-box"><strong>🏃‍♂️ 公式障礙衝刺賽</strong><br>閃避旋轉巨錘，撞破正確數學門加速搶先衝線！</div>
+        </div>
+
+        <div id="lobby-actions">
+            <div class="btn-row">
+                <button type="button" class="btn btn-gold" style="font-size:16px;padding:13px 24px;" onclick="startSoloMatch()">⚡ 單機／快速開戰（30 人含 AI 補位）</button>
+                <button type="button" class="btn btn-pink" onclick="createPrivateRoom()">👑 建立私人房間（4 位房號）</button>
+            </div>
+            <div class="join-box">
+                <input id="join-code-input" class="code-input" placeholder="0000" maxlength="4" inputmode="numeric">
+                <button type="button" class="btn btn-sky" onclick="joinPrivateRoom()">🔑 輸入房號加入</button>
+            </div>
+        </div>
+
+        <div id="room-wait-panel" style="display:none;margin-top:12px;">
+            <div style="font-size:13px;color:var(--sky);font-weight:900;">私人房間已建立！請同學輸入房號加入：</div>
+            <div id="room-code-display" class="big-code">----</div>
+            <div id="room-human-count" style="font-size:13px;color:var(--mint);font-weight:800;">真人玩家：1 人 ｜ 開戰時將自動以 AI Bot 補滿至 30 人</div>
+            <div id="room-player-list" class="lobby-list"></div>
+            <div class="btn-row">
+                <button type="button" id="btn-host-start" class="btn btn-gold" style="font-size:16px;padding:12px 26px;" onclick="hostStartRoomMatch()">🚀 立即開始三回合咸魚遊戲！</button>
+                <button type="button" class="btn" onclick="leavePrivateRoom()">離開房間</button>
+            </div>
+        </div>
+
+        <div id="lobby-hint" class="hint-msg"></div>
+    </div>
+</div>
+
+<!-- 2. 回合過渡 / 淘汰 / 總冠軍結算畫面 -->
+<div id="round-overlay" class="overlay hidden">
+    <div class="card">
+        <div id="ro-icon" style="font-size:56px;margin-bottom:4px;">🏆</div>
+        <h1 id="ro-title">回合結束！</h1>
+        <p id="ro-sub" class="sub"></p>
+        <div id="ro-stats" style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:12px 0;"></div>
+        <div id="ro-reward" style="display:none;margin:10px auto;max-width:440px;padding:10px 14px;border-radius:12px;background:rgba(255,209,102,0.18);border:1.5px solid var(--gold);color:#ffe699;font-size:13.5px;font-weight:900;"></div>
+        <div id="ro-btns" class="btn-row"></div>
+    </div>
+</div>
+
+<!-- 3. 遊戲中 HUD -->
+<div id="hud">
+    <div class="hud-top">
+        <div class="hud-pill" id="hud-round">Round 1/3 · 🟦 真相玻璃橋</div>
+        <div class="hud-pill" id="hud-alive" style="color:var(--mint);">👥 存活：30 / 30（晉級目標 15）</div>
+        <div class="hud-pill clickable" onclick="toggleSfx()" id="hud-sfx">🔊</div>
+    </div>
+    <div class="hud-q-box" id="hud-q-box">
+        <div class="hud-q-title" id="hud-q-title">準備開始！</div>
+        <div class="hud-opts" id="hud-opts"></div>
+        <div class="timer-bar-wrap"><div class="timer-bar-fill" id="hud-timer-bar"></div></div>
+    </div>
+</div>
+
+<div id="banner-flash"></div>
+
+<div id="spectate-bar">
+    <span>👀 觀戰中：<strong id="spectate-name" style="color:var(--gold);">-</strong></span>
+    <button type="button" class="btn btn-sky" style="padding:5px 12px;font-size:12px;" onclick="switchSpectateTarget()">切換視角</button>
+    <button type="button" class="btn btn-pink" style="padding:5px 12px;font-size:12px;" onclick="backToLobby()">離開</button>
+</div>
+
+<!-- 手機／iPad 虛擬搖桿＋跳躍掣 -->
+<div id="touch-controls">
+    <div id="joy-zone"><div id="joy-knob"></div></div>
+    <button type="button" id="jump-btn">⬆️ 跳</button>
+</div>
+<div class="controls-hint">鍵盤：WASD / 方向鍵移動 · 空白鍵 Space 跳躍</div>
+
+<script>
+// ==================== 0. 基礎設定與音效 ====================
+const session = MathslandAuth.getSession() || { email: "admin@tcss.edu.hk", name: "Kenneth" };
+const PLAYER_NAME = (localStorage.getItem("kenneth_mathsland_player") || session.name || "挑戰者").slice(0, 14);
+const LANG_KEY = "mathsland_royale_lang_v1";
+const SFX_KEY  = "mathsland_royale_sfx_v1";
+let currentLang = localStorage.getItem(LANG_KEY) || "zh";
+let sfxEnabled = localStorage.getItem(SFX_KEY) !== "off";
+
+const RoyaleSFX = (function () {
+    let ctx = null;
+    function ac() {
+        if (!sfxEnabled) return null;
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        if (!ctx) ctx = new AC();
+        if (ctx.state === "suspended") ctx.resume().catch(() => {});
+        return ctx;
+    }
+    function tone(freq, dur, type, vol, delay, endFreq) {
+        const c = ac(); if (!c) return;
+        const t0 = c.currentTime + (delay || 0);
+        const o = c.createOscillator(), g = c.createGain();
+        o.type = type || "triangle";
+        o.frequency.setValueAtTime(freq, t0);
+        if (endFreq) o.frequency.exponentialRampToValueAtTime(Math.max(25, endFreq), t0 + dur);
+        g.gain.setValueAtTime(vol || 0.14, t0);
+        g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+        o.connect(g); g.connect(c.destination);
+        o.start(t0); o.stop(t0 + dur + 0.02);
+    }
+    return {
+        unlock: ac,
+        jump: () => tone(240, 0.14, "sine", 0.14, 0, 520),
+        tick: () => tone(680, 0.06, "square", 0.06),
+        shatter: () => { tone(190, 0.28, "sawtooth", 0.18, 0, 55); tone(920, 0.18, "triangle", 0.1, 0.03, 210); },
+        zap: () => tone(420, 0.32, "sawtooth", 0.18, 0, 80),
+        smash: () => { tone(520, 0.16, "triangle", 0.15, 0, 880); tone(160, 0.18, "sawtooth", 0.1, 0.02, 70); },
+        qualify: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.22, "triangle", 0.15, i * 0.09)),
+        elim: () => [330, 294, 247, 196].forEach((f, i) => tone(f, 0.24, "sawtooth", 0.12, i * 0.1)),
+        crown: () => [523, 659, 784, 1046, 784, 1046, 1318].forEach((f, i) => tone(f, 0.26, "triangle", 0.17, i * 0.095))
+    };
+})();
+
+function toggleLang() {
+    currentLang = currentLang === "zh" ? "en" : "zh";
+    localStorage.setItem(LANG_KEY, currentLang);
+    document.getElementById("btn-lang").textContent = currentLang === "zh" ? "🌐 繁體中文" : "🌐 English";
+}
+function toggleSfx() {
+    sfxEnabled = !sfxEnabled;
+    localStorage.setItem(SFX_KEY, sfxEnabled ? "on" : "off");
+    const txt = sfxEnabled ? "🔊 音效：開" : "🔇 音效：關";
+    document.getElementById("btn-sfx").textContent = txt;
+    document.getElementById("hud-sfx").textContent = sfxEnabled ? "🔊" : "🔇";
+}
+
+function showBanner(text, ms) {
+    const el = document.getElementById("banner-flash");
+    el.innerHTML = text;
+    el.classList.add("show");
+    clearTimeout(el._t);
+    el._t = setTimeout(() => el.classList.remove("show"), ms || 1300);
+}
+
+// ==================== 1. Firebase Realtime Database 連線層 ====================
+let fbDb = null;
+let roomCode = null;
+let roomRef = null;
+let isHost = false;
+let isOnlineRoom = false;
+const myUid = "p_" + String(session.email || "guest").replace(/[^a-zA-Z0-9]/g, "").slice(0, 16) + "_" + Math.floor(Math.random() * 900 + 100);
+let remotePlayersMeta = {};
+let lastSyncMs = 0;
+
+function initFirebaseIfReady() {
+    const pill = document.getElementById("conn-pill");
+    if (window.isFirebaseConfigured && window.isFirebaseConfigured() && window.firebase) {
+        try {
+            if (!firebase.apps.length) firebase.initializeApp(window.MATHSLAND_FIREBASE_CONFIG);
+            fbDb = firebase.database();
+            pill.className = "status-pill online";
+            pill.textContent = "🟢 Firebase 30 人即時 3D 多人連線已就緒！";
+            return true;
+        } catch (e) {
+            pill.textContent = "⚠️ Firebase 設定錯誤，已自動切換單機 30 人 AI 模式";
+            return false;
+        }
+    }
+    pill.textContent = "🟡 單機 30 人 AI 試玩模式（填入 royale/firebase-config.js 即啟用多人連線）";
+    return false;
+}
+
+async function createPrivateRoom() {
+    RoyaleSFX.unlock();
+    const hint = document.getElementById("lobby-hint");
+    if (!fbDb) {
+        hint.innerHTML = "💡 尚未設定 Firebase！請依 <code>royale/firebase-config.js</code> 註解 5 步（免費 5 分鐘）貼入 firebaseConfig，即可開啟 30 人真即時連線！現在請先按上方「⚡ 單機／快速開戰」試玩 3D 手感！";
+        return;
+    }
+    roomCode = String(Math.floor(1000 + Math.random() * 9000));
+    isHost = true;
+    isOnlineRoom = true;
+    roomRef = fbDb.ref("royale_rooms/" + roomCode);
+    const gameOrder = ["tile_fall", "red_light", "obstacle_race"].sort(() => Math.random() - 0.5);
+    await roomRef.set({
+        status: "lobby",
+        hostId: myUid,
+        roundIdx: 0,
+        gameOrder,
+        createdAt: Date.now()
+    });
+    const myRef = roomRef.child("players/" + myUid);
+    await myRef.set({ name: PLAYER_NAME, color: 0xffd166, x: 0, y: 0, z: 0, alive: true, qualified: false, updatedAt: Date.now() });
+    myRef.onDisconnect().remove();
+    openRoomWaitUI();
+    attachRoomListeners();
+}
+
+async function joinPrivateRoom() {
+    RoyaleSFX.unlock();
+    const code = (document.getElementById("join-code-input").value || "").trim().replace(/[^0-9]/g, "");
+    const hint = document.getElementById("lobby-hint");
+    if (!fbDb) {
+        hint.innerHTML = "💡 尚未設定 Firebase，暫時無法跨裝置加入房號；請先按「⚡ 單機／快速開戰」體驗 30 人 AI 場！";
+        return;
+    }
+    if (code.length < 4) { hint.textContent = "⚠️ 請輸入 4 位數字房號！"; return; }
+    const snap = await fbDb.ref("royale_rooms/" + code).once("value");
+    if (!snap.exists()) { hint.textContent = "❌ 找不到該房間，請確認房號！"; return; }
+    const data = snap.val();
+    if (data.status !== "lobby") { hint.textContent = "⚠️ 該房間已開戰！"; return; }
+    roomCode = code;
+    isHost = false;
+    isOnlineRoom = true;
+    roomRef = fbDb.ref("royale_rooms/" + roomCode);
+    const col = BOT_COLORS[Math.floor(Math.random() * BOT_COLORS.length)];
+    const myRef = roomRef.child("players/" + myUid);
+    await myRef.set({ name: PLAYER_NAME, color: col, x: 0, y: 0, z: 0, alive: true, qualified: false, updatedAt: Date.now() });
+    myRef.onDisconnect().remove();
+    openRoomWaitUI();
+    attachRoomListeners();
+}
+
+function openRoomWaitUI() {
+    document.getElementById("lobby-actions").style.display = "none";
+    document.getElementById("room-wait-panel").style.display = "block";
+    document.getElementById("room-code-display").textContent = roomCode;
+    document.getElementById("btn-host-start").style.display = isHost ? "inline-flex" : "none";
+    document.getElementById("lobby-hint").textContent = isHost ? "等同學加入後，按「立即開始」將自動以 AI Bot 補滿 30 人！" : "⏳ 等待房主按下開始...";
+}
+
+function leavePrivateRoom() {
+    if (roomRef) {
+        roomRef.child("players/" + myUid).remove().catch(() => {});
+        roomRef.off();
+    }
+    roomRef = null; roomCode = null; isHost = false; isOnlineRoom = false; remotePlayersMeta = {};
+    document.getElementById("lobby-actions").style.display = "block";
+    document.getElementById("room-wait-panel").style.display = "none";
+    document.getElementById("lobby-hint").textContent = "";
+}
+
+function attachRoomListeners() {
+    roomRef.on("value", snap => {
+        const val = snap.val();
+        if (!val) return;
+        const plist = val.players || {};
+        remotePlayersMeta = plist;
+        const ids = Object.keys(plist);
+        document.getElementById("room-human-count").textContent = `真人玩家：${ids.length} 人 ｜ 開戰時將自動以 AI Bot 補滿至 30 人`;
+        document.getElementById("room-player-list").innerHTML = ids.map(id =>
+            `<span class="p-tag ${id === myUid ? "me" : ""}">${id === myUid ? "⭐ " : ""}${escapeHtml(plist[id].name || "玩家")}</span>`
+        ).join("");
+        if (val.status === "playing" && !matchState.running) {
+            startMatchWithOrder(val.gameOrder || ["tile_fall", "red_light", "obstacle_race"], plist);
+        }
+    });
+}
+
+async function hostStartRoomMatch() {
+    if (!roomRef || !isHost) return;
+    await roomRef.update({ status: "playing", startedAt: Date.now() });
+}
+
+function escapeHtml(s) {
+    return String(s || "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+// ==================== 2. Three.js 3D 場景與 Sugar-Bean 角色 ====================
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById("gl"), antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+if (THREE.sRGBEncoding) renderer.outputEncoding = THREE.sRGBEncoding;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x13193b);
+scene.fog = new THREE.Fog(0x13193b, 32, 130);
+
+const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.2, 220);
+camera.position.set(0, 12, 20);
+
+const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x2e1f4f, 1.05);
+scene.add(hemiLight);
+const dirLight = new THREE.DirectionalLight(0xfff3d6, 1.05);
+dirLight.position.set(18, 36, 22);
+dirLight.castShadow = true;
+dirLight.shadow.mapSize.width = 1024;
+dirLight.shadow.mapSize.height = 1024;
+dirLight.shadow.camera.near = 5; dirLight.shadow.camera.far = 110;
+const sc = 45;
+dirLight.shadow.camera.left = -sc; dirLight.shadow.camera.right = sc;
+dirLight.shadow.camera.top = sc; dirLight.shadow.camera.bottom = -sc;
+scene.add(dirLight);
+
+const arenaGroup = new THREE.Group();
+scene.add(arenaGroup);
+const actorsGroup = new THREE.Group();
+scene.add(actorsGroup);
+
+// 星空裝飾點
+(function addSkyStars() {
+    const geo = new THREE.BufferGeometry();
+    const verts = [];
+    for (let i = 0; i < 420; i++) {
+        verts.push((Math.random() - 0.5) * 180, 12 + Math.random() * 65, (Math.random() - 0.5) * 180 - 20);
+    }
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(verts, 3));
+    scene.add(new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffe699, size: 0.7 })));
+})();
+
+window.addEventListener("resize", () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+const BOT_COLORS = [
+    0xff6b9d, 0x56ccf2, 0x4ecca3, 0xa78bfa, 0xff9f43,
+    0x38bdf8, 0xf472b6, 0x34d399, 0xfb923c, 0x818cf8,
+    0xf87171, 0x2dd4bf, 0xe879f9, 0xfacc15, 0x60a5fa
+];
+const BOT_NAMES = [
+    "歐拉AI", "高斯AI", "牛頓AI", "愛因斯坦", "圖靈AI", "居禮夫人", "丘成桐", "華羅庚",
+    "拉馬努金", "霍金AI", "達文西", "費馬AI", "希羅AI", "費波那契", "笛卡兒", "畢達哥拉斯",
+    "阿基米德", "歐幾里得", "伽羅瓦", "法拉第", "南丁格爾", "貝葉斯", "萊布尼茨", "5A挑戰者",
+    "5B快算王", "5C幾何俠", "5D狀元", "4A新星", "3A學霸", "M2戰神"
+];
+
+function makeCanvasTexture(w, h, drawFn) {
+    const cv = document.createElement("canvas");
+    cv.width = w; cv.height = h;
+    const ctx = cv.getContext("2d");
+    drawFn(ctx, w, h);
+    const tex = new THREE.CanvasTexture(cv);
+    if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
+    return tex;
+}
+
+function makeNameSprite(name, isMe) {
+    const tex = makeCanvasTexture(256, 64, (ctx, w, h) => {
+        ctx.clearRect(0, 0, w, h);
+        ctx.fillStyle = isMe ? "rgba(255,209,102,0.92)" : "rgba(9,13,30,0.72)";
+        ctx.beginPath();
+        ctx.roundRect ? ctx.roundRect(14, 10, w - 28, h - 20, 20) : ctx.rect(14, 10, w - 28, h - 20);
+        ctx.fill();
+        ctx.fillStyle = isMe ? "#161d42" : "#ffffff";
+        ctx.font = "900 26px Microsoft JhengHei, sans-serif";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText((isMe ? "⭐ " : "") + name.slice(0, 8), w / 2, h / 2 + 1);
+    });
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
+    sp.scale.set(3.2, 0.8, 1);
+    return sp;
+}
+
+function createBeanMesh(colorHex, name, isMe) {
+    const g = new THREE.Group();
+    const mat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.35, metalness: 0.08 });
+    let bodyGeo;
+    if (typeof THREE.CapsuleGeometry === "function") {
+        bodyGeo = new THREE.CapsuleGeometry(0.46, 0.62, 6, 12);
+    } else {
+        bodyGeo = new THREE.CylinderGeometry(0.46, 0.46, 1.35, 12);
+    }
+    const body = new THREE.Mesh(bodyGeo, mat);
+    body.position.y = 0.82;
+    body.castShadow = true;
+    g.add(body);
+
+    // 可愛白色臉罩與雙眼
+    const faceMat = new THREE.MeshStandardMaterial({ color: 0xfff5e4, roughness: 0.5 });
+    const face = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 10), faceMat);
+    face.scale.set(1.05, 0.78, 0.55);
+    face.position.set(0, 1.05, -0.34);
+    g.add(face);
+
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x111827 });
+    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), eyeMat);
+    eyeL.position.set(-0.11, 1.08, -0.5);
+    const eyeR = eyeL.clone();
+    eyeR.position.x = 0.11;
+    g.add(eyeL, eyeR);
+
+    if (isMe) {
+        const ring = new THREE.Mesh(
+            new THREE.RingGeometry(0.58, 0.82, 24),
+            new THREE.MeshBasicMaterial({ color: 0xffd166, side: THREE.DoubleSide })
+        );
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = 0.06;
+        g.add(ring);
+    }
+
+    const label = makeNameSprite(name, isMe);
+    label.position.set(0, 2.15, 0);
+    g.add(label);
+    return g;
+}
+
+// ==================== 3. 輸入控制（鍵盤＋手機虛擬搖桿） ====================
+const keys = {};
+let joyVec = { x: 0, z: 0 };
+let jumpQueued = false;
+
+window.addEventListener("keydown", e => {
+    keys[e.code] = true;
+    if (e.code === "Space") { jumpQueued = true; e.preventDefault(); }
+});
+window.addEventListener("keyup", e => { keys[e.code] = false; });
+
+(function setupTouch() {
+    const isTouch = ("ontouchstart" in window) || navigator.maxTouchPoints > 0;
+    const zone = document.getElementById("joy-zone");
+    const knob = document.getElementById("joy-knob");
+    const jbtn = document.getElementById("jump-btn");
+    if (isTouch) document.getElementById("touch-controls").classList.add("show");
+
+    let activeId = null, origin = { x: 0, y: 0 };
+    zone.addEventListener("pointerdown", e => {
+        activeId = e.pointerId;
+        const r = zone.getBoundingClientRect();
+        origin = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+        zone.setPointerCapture(e.pointerId);
+    });
+    zone.addEventListener("pointermove", e => {
+        if (e.pointerId !== activeId) return;
+        let dx = e.clientX - origin.x, dy = e.clientY - origin.y;
+        const max = 42, len = Math.hypot(dx, dy) || 1;
+        if (len > max) { dx = dx / len * max; dy = dy / len * max; }
+        knob.style.transform = `translate(${dx}px, ${dy}px)`;
+        joyVec.x = dx / max; joyVec.z = dy / max;
+    });
+    const endJoy = e => {
+        if (e.pointerId !== activeId) return;
+        activeId = null; joyVec.x = 0; joyVec.z = 0;
+        knob.style.transform = "translate(0px, 0px)";
+    };
+    zone.addEventListener("pointerup", endJoy);
+    zone.addEventListener("pointercancel", endJoy);
+    jbtn.addEventListener("pointerdown", e => { e.preventDefault(); jumpQueued = true; RoyaleSFX.unlock(); });
+})();
+
+// ==================== 4. 比賽狀態與三回合關卡引擎 ====================
+const GAME_META = {
+    tile_fall:     { icon: "🟦", name: "真相玻璃橋",     en: "Truth Glass Bridge" },
+    red_light:     { icon: "🚦", name: "數學 123 木頭人", en: "Math Red Light" },
+    obstacle_race: { icon: "🏃‍♂️", name: "公式障礙衝刺賽", en: "Formula Obstacle Race" }
+};
+const ROUND_TARGETS = [15, 7, 1]; // 30 -> 15 -> 7 -> 1 冠軍
+
+let matchState = {
+    running: false,
+    roundIdx: 0,
+    gameOrder: ["tile_fall", "red_light", "obstacle_race"],
+    currentGame: null,
+    targetQualify: 15,
+    phase: "idle", // playing | between | ended
+    roundClock: 0,
+    actors: [],
+    myActor: null,
+    spectateActor: null,
+    // 關卡專屬物件
+    tiles: [],
+    tileSubRound: 0,
+    tileQuestion: null,
+    tileTimer: 0,
+    tileState: "choose", // choose | drop
+    rlPhase: "green", // green | red
+    rlTimer: 0,
+    rlQuestion: null,
+    rlDollHead: null,
+    rlEyeMat: null,
+    raceHammers: [],
+    raceGates: [],
+    raceCrown: null,
+    lastTickSec: -1
+};
+
+function clearGroup(grp) {
+    while (grp.children.length > 0) {
+        const ch = grp.children[0];
+        grp.remove(ch);
+    }
+}
+
+function startSoloMatch() {
+    RoyaleSFX.unlock();
+    isOnlineRoom = false;
+    const order = ["tile_fall", "red_light", "obstacle_race"].sort(() => Math.random() - 0.5);
+    // 盡量讓障礙衝刺賽放在決賽或前兩關更有張力
+    startMatchWithOrder(order, null);
+}
+
+function startMatchWithOrder(order, onlinePlayersMap) {
+    document.getElementById("lobby-overlay").classList.add("hidden");
+    document.getElementById("round-overlay").classList.add("hidden");
+    document.getElementById("hud").classList.add("show");
+    document.getElementById("spectate-bar").classList.remove("show");
+
+    matchState.running = true;
+    matchState.gameOrder = order;
+    matchState.roundIdx = 0;
+
+    // 建立 30 位參賽者（我 + 真人對手 + AI Bot 補滿 30）
+    clearGroup(actorsGroup);
+    matchState.actors = [];
+
+    const me = createActor(myUid, PLAYER_NAME, 0xffd166, true, false);
+    matchState.actors.push(me);
+    matchState.myActor = me;
+
+    if (onlinePlayersMap) {
+        Object.entries(onlinePlayersMap).forEach(([uid, p]) => {
+            if (uid === myUid || matchState.actors.length >= 30) return;
+            matchState.actors.push(createActor(uid, p.name || "同學", p.color || 0x56ccf2, false, true));
+        });
+    }
+
+    let bIdx = 0;
+    while (matchState.actors.length < 30) {
+        const bName = BOT_NAMES[bIdx % BOT_NAMES.length];
+        const bCol = BOT_COLORS[bIdx % BOT_COLORS.length];
+        matchState.actors.push(createActor("bot_" + bIdx, bName, bCol, false, false));
+        bIdx++;
+    }
+
+    startRound(0);
+}
+
+function createActor(uid, name, color, isMe, isRemoteHuman) {
+    const mesh = createBeanMesh(color, name, isMe);
+    actorsGroup.add(mesh);
+    return {
+        uid, name, color, isMe, isRemoteHuman,
+        isBot: !isMe && !isRemoteHuman,
+        mesh,
+        x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0,
+        alive: true, qualified: false, eliminatedThisMatch: false,
+        boostTimer: 0, stunTimer: 0,
+        jumpedDuringRed: false,
+        aiSkill: 0.58 + Math.random() * 0.34,
+        aiTargetX: 0, aiTargetZ: 0, aiDecisionTile: 0, aiWillBeRight: true, aiRedFail: false
+    };
+}
+
+function startRound(idx) {
+    matchState.roundIdx = idx;
+    matchState.currentGame = matchState.gameOrder[idx];
+    matchState.targetQualify = ROUND_TARGETS[idx] || 1;
+    matchState.phase = "playing";
+    matchState.roundClock = 0;
+    matchState.lastTickSec = -1;
+    clearGroup(arenaGroup);
+    matchState.tiles = [];
+    matchState.raceHammers = [];
+    matchState.raceGates = [];
+    matchState.raceCrown = null;
+    matchState.rlDollHead = null;
+
+    // 只有未淘汰的人上場；如果我是從前一關被淘汰進觀戰，保持 eliminated
+    const active = matchState.actors.filter(a => !a.eliminatedThisMatch);
+    active.forEach((a, i) => {
+        a.alive = true; a.qualified = false;
+        a.vx = 0; a.vy = 0; a.vz = 0;
+        a.boostTimer = 0; a.stunTimer = 0;
+        a.mesh.visible = true;
+        const row = Math.floor(i / 6), col = i % 6;
+        a.x = (col - 2.5) * 2.1;
+        a.y = 0.2;
+        a.z = row * 2.1;
+        a.mesh.position.set(a.x, a.y, a.z);
+    });
+    matchState.actors.filter(a => a.eliminatedThisMatch).forEach(a => { a.mesh.visible = false; });
+
+    document.getElementById("round-overlay").classList.add("hidden");
+    const gm = GAME_META[matchState.currentGame];
+    document.getElementById("hud-round").textContent = `Round ${idx + 1}/3 · ${gm.icon} ${currentLang === "zh" ? gm.name : gm.en}`;
+    showBanner(`${gm.icon} ROUND ${idx + 1}：${currentLang === "zh" ? gm.name : gm.en}`, 1900);
+
+    if (matchState.currentGame === "tile_fall") buildTileFall();
+    else if (matchState.currentGame === "red_light") buildRedLight();
+    else buildObstacleRace();
+
+    updateAliveHud();
+}
+
+// -------------------- 關卡 1：🟦 真相玻璃橋 (tile_fall) --------------------
+function buildTileFall() {
+    scene.background = new THREE.Color(0x16143a);
+    scene.fog = new THREE.Fog(0x16143a, 28, 110);
+
+    // 2×2 巨型 A/B/C/D 浮板 + 中央安全窄橋
+    const defs = [
+        { x: -7.2, z: -7.2, label: "A", col: 0xef4444 },
+        { x:  7.2, z: -7.2, label: "B", col: 0x3b82f6 },
+        { x: -7.2, z:  7.2, label: "C", col: 0xf59e0b },
+        { x:  7.2, z:  7.2, label: "D", col: 0x10b981 }
+    ];
+    defs.forEach((d, idx) => {
+        const tex = makeCanvasTexture(256, 256, (ctx, w, h) => {
+            ctx.fillStyle = "#" + d.col.toString(16).padStart(6, "0");
+            ctx.fillRect(0, 0, w, h);
+            ctx.strokeStyle = "rgba(255,255,255,0.65)"; ctx.lineWidth = 14;
+            ctx.strokeRect(10, 10, w - 20, h - 20);
+            ctx.fillStyle = "rgba(255,255,255,0.92)";
+            ctx.font = "900 130px Segoe UI, sans-serif";
+            ctx.textAlign = "center"; ctx.textBaseline = "middle";
+            ctx.fillText(d.label, w / 2, h / 2);
+        });
+        const mesh = new THREE.Mesh(
+            new THREE.BoxGeometry(11.5, 1.2, 11.5),
+            new THREE.MeshStandardMaterial({ map: tex, roughness: 0.25, metalness: 0.15 })
+        );
+        mesh.position.set(d.x, -0.6, d.z);
+        mesh.receiveShadow = true;
+        arenaGroup.add(mesh);
+        matchState.tiles.push({ idx, x: d.x, z: d.z, half: 5.75, mesh, dropped: false, baseY: -0.6 });
+    });
+
+    // 起步前讓大家散開在四塊板上
+    matchState.actors.filter(a => a.alive).forEach((a, i) => {
+        const t = matchState.tiles[i % 4];
+        a.x = t.x + (Math.random() - 0.5) * 7;
+        a.z = t.z + (Math.random() - 0.5) * 7;
+        a.y = 0.2;
+        a.mesh.position.set(a.x, a.y, a.z);
+    });
+
+    matchState.tileSubRound = 0;
+    nextTileQuestion();
+}
+
+function nextTileQuestion() {
+    matchState.tileSubRound++;
+    matchState.tileQuestion = ROYALE_Q.makeMcQuestion(currentLang);
+    matchState.tileTimer = 10.5;
+    matchState.tileState = "choose";
+    matchState.tiles.forEach(t => {
+        t.dropped = false;
+        t.mesh.position.y = t.baseY;
+        t.mesh.visible = true;
+    });
+    // 讓所有活著玩家重置到安全高度
+    matchState.actors.filter(a => a.alive).forEach(a => {
+        if (a.y < -1) {
+            const t = matchState.tiles[Math.floor(Math.random() * 4)];
+            a.x = t.x; a.z = t.z; a.y = 0.3; a.vy = 0;
+        }
+    });
+    // AI 決定目標浮板（愈後回合愈聰明）
+    const smartBonus = matchState.roundIdx * 0.08;
+    matchState.actors.filter(a => a.isBot && a.alive).forEach(a => {
+        if (Math.random() < Math.min(0.92, a.aiSkill + smartBonus)) {
+            a.aiDecisionTile = matchState.tileQuestion.ans;
+        } else {
+            const wrongs = [0, 1, 2, 3].filter(i => i !== matchState.tileQuestion.ans);
+            a.aiDecisionTile = wrongs[Math.floor(Math.random() * wrongs.length)];
+        }
+        const t = matchState.tiles[a.aiDecisionTile];
+        a.aiTargetX = t.x + (Math.random() - 0.5) * 7.2;
+        a.aiTargetZ = t.z + (Math.random() - 0.5) * 7.2;
+    });
+
+    const letters = ["A", "B", "C", "D"];
+    document.getElementById("hud-q-title").textContent = matchState.tileQuestion.q;
+    document.getElementById("hud-opts").innerHTML = matchState.tileQuestion.opts.map((o, i) =>
+        `<div class="hud-opt c${i}" id="topt-${i}">${letters[i]}. ${escapeHtml(o)}</div>`
+    ).join("");
+}
+
+// -------------------- 關卡 2：🚦 數學 123 木頭人 (red_light) --------------------
+function buildRedLight() {
+    scene.background = new THREE.Color(0x1f1938);
+    scene.fog = new THREE.Fog(0x1f1938, 30, 125);
+
+    const floor = new THREE.Mesh(
+        new THREE.BoxGeometry(22, 1.4, 82),
+        new THREE.MeshStandardMaterial({ color: 0x3b355c, roughness: 0.7 })
+    );
+    floor.position.set(0, -0.7, -28);
+    floor.receiveShadow = true;
+    arenaGroup.add(floor);
+
+    // 終點線
+    const line = new THREE.Mesh(
+        new THREE.BoxGeometry(22, 0.12, 1.4),
+        new THREE.MeshBasicMaterial({ color: 0xffd166 })
+    );
+    line.position.set(0, 0.02, -58);
+    arenaGroup.add(line);
+
+    // 巨型 3D「Kenneth 守門娃娃」雕像
+    const doll = new THREE.Group();
+    const torso = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.2, 3.1, 7.5, 16),
+        new THREE.MeshStandardMaterial({ color: 0xff6b9d, roughness: 0.4 })
+    );
+    torso.position.y = 3.75; doll.add(torso);
+    const headGrp = new THREE.Group();
+    headGrp.position.y = 9.2;
+    const head = new THREE.Mesh(
+        new THREE.SphereGeometry(2.3, 18, 14),
+        new THREE.MeshStandardMaterial({ color: 0xffe0bd, roughness: 0.4 })
+    );
+    headGrp.add(head);
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x4ecca3 });
+    const eL = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 10), eyeMat);
+    eL.position.set(-0.8, 0.25, 2.0);
+    const eR = eL.clone(); eR.position.x = 0.8;
+    headGrp.add(eL, eR);
+    doll.add(headGrp);
+    doll.position.set(0, 0, -64);
+    arenaGroup.add(doll);
+    matchState.rlDollHead = headGrp;
+    matchState.rlEyeMat = eyeMat;
+
+    matchState.actors.filter(a => a.alive).forEach((a, i) => {
+        const col = i % 6, row = Math.floor(i / 6);
+        a.x = (col - 2.5) * 2.5;
+        a.z = row * 1.9 + 2;
+        a.y = 0.2;
+        a.mesh.position.set(a.x, a.y, a.z);
+    });
+
+    setRedLightPhase("green");
+}
+
+function setRedLightPhase(phase) {
+    matchState.rlPhase = phase;
+    if (phase === "green") {
+        matchState.rlTimer = 4.6;
+        if (matchState.rlDollHead) matchState.rlDollHead.rotation.y = Math.PI; // 背向玩家
+        if (matchState.rlEyeMat) matchState.rlEyeMat.color.setHex(0x4ecca3);
+        document.getElementById("hud-q-title").textContent = currentLang === "zh" ? "🟢 綠燈！全速衝向終點線！" : "🟢 GREEN LIGHT! SPRINT TO THE FINISH!";
+        document.getElementById("hud-opts").innerHTML = "";
+    } else {
+        matchState.rlTimer = 3.2;
+        matchState.rlQuestion = ROYALE_Q.makeTrueFalseQuestion(currentLang);
+        if (matchState.rlDollHead) matchState.rlDollHead.rotation.y = 0; // 轉身盯住全場！
+        if (matchState.rlEyeMat) matchState.rlEyeMat.color.setHex(0xff4d6d);
+        RoyaleSFX.tick();
+        matchState.actors.forEach(a => {
+            a.jumpedDuringRed = false;
+            a.aiRedFail = Math.random() > a.aiSkill;
+        });
+        const t = matchState.rlQuestion.text;
+        document.getElementById("hud-q-title").innerHTML = `🔴 ${t} — ${currentLang === "zh" ? "【對＝急停不動】｜【錯＝立刻起跳！】" : "[TRUE = STOP!] | [FALSE = JUMP!]"}`;
+        document.getElementById("hud-opts").innerHTML = "";
+    }
+}
+
+// -------------------- 關卡 3：🏃‍♂️ 公式障礙衝刺賽 (obstacle_race) --------------------
+function buildObstacleRace() {
+    scene.background = new THREE.Color(0x0f2042);
+    scene.fog = new THREE.Fog(0x0f2042, 30, 128);
+
+    const floor = new THREE.Mesh(
+        new THREE.BoxGeometry(20, 1.4, 96),
+        new THREE.MeshStandardMaterial({ color: 0x263869, roughness: 0.6 })
+    );
+    floor.position.set(0, -0.7, -38);
+    floor.receiveShadow = true;
+    arenaGroup.add(floor);
+
+    // 兩條霓虹護欄邊線
+    [-10.2, 10.2].forEach(bx => {
+        const rail = new THREE.Mesh(
+            new THREE.BoxGeometry(0.6, 0.8, 96),
+            new THREE.MeshBasicMaterial({ color: 0x56ccf2 })
+        );
+        rail.position.set(bx, 0.4, -38);
+        arenaGroup.add(rail);
+    });
+
+    // 2 座旋轉巨錘障礙物
+    [-31, -52].forEach((hz, idx) => {
+        const pivot = new THREE.Group();
+        pivot.position.set(0, 1.0, hz);
+        const post = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.8, 1.0, 2.4, 12),
+            new THREE.MeshStandardMaterial({ color: 0xffd166 })
+        );
+        pivot.add(post);
+        const bar = new THREE.Mesh(
+            new THREE.BoxGeometry(14.5, 0.85, 0.9),
+            new THREE.MeshStandardMaterial({ color: 0xff4d6d, roughness: 0.3 })
+        );
+        bar.position.y = -0.15;
+        pivot.add(bar);
+        arenaGroup.add(pivot);
+        matchState.raceHammers.push({ pivot, z: hz, speed: (idx % 2 === 0 ? 1.85 : -2.1) });
+    });
+
+    // 3 道「數學撞擊雙門」
+    [-20, -42, -62].forEach((gz, idx) => {
+        const qObj = ROYALE_Q.makeGateQuestion(currentLang);
+        const mkPanel = (txt, sideX, col) => {
+            const tex = makeCanvasTexture(256, 180, (ctx, w, h) => {
+                ctx.fillStyle = col; ctx.fillRect(0, 0, w, h);
+                ctx.strokeStyle = "#fff"; ctx.lineWidth = 10; ctx.strokeRect(8, 8, w - 16, h - 16);
+                ctx.fillStyle = "#fff"; ctx.font = "900 56px Microsoft JhengHei, sans-serif";
+                ctx.textAlign = "center"; ctx.textBaseline = "middle";
+                ctx.fillText(txt, w / 2, h / 2);
+            });
+            const m = new THREE.Mesh(
+                new THREE.BoxGeometry(7.8, 4.6, 0.9),
+                new THREE.MeshStandardMaterial({ map: tex, roughness: 0.3 })
+            );
+            m.position.set(sideX, 2.3, gz);
+            arenaGroup.add(m);
+            return m;
+        };
+        const leftMesh = mkPanel(qObj.leftText, -4.6, "#3b82f6");
+        const rightMesh = mkPanel(qObj.rightText, 4.6, "#ec4899");
+        matchState.raceGates.push({
+            idx, z: gz, qObj, leftMesh, rightMesh, leftBroken: false, rightBroken: false
+        });
+    });
+
+    // 終點線 + 決賽旋轉黃金皇冠！
+    const fin = new THREE.Mesh(
+        new THREE.BoxGeometry(20, 0.14, 2.0),
+        new THREE.MeshBasicMaterial({ color: 0xffd166 })
+    );
+    fin.position.set(0, 0.04, -76);
+    arenaGroup.add(fin);
+
+    if (matchState.roundIdx === 2) {
+        const crown = new THREE.Mesh(
+            new THREE.TorusKnotGeometry(1.3, 0.38, 48, 8),
+            new THREE.MeshStandardMaterial({ color: 0xffd166, emissive: 0xb45309, metalness: 0.7, roughness: 0.2 })
+        );
+        crown.position.set(0, 2.2, -77);
+        arenaGroup.add(crown);
+        matchState.raceCrown = crown;
+    }
+
+    matchState.actors.filter(a => a.alive).forEach((a, i) => {
+        const col = i % 6, row = Math.floor(i / 6);
+        a.x = (col - 2.5) * 2.4;
+        a.z = row * 1.8 + 2;
+        a.y = 0.2;
+        a.mesh.position.set(a.x, a.y, a.z);
+    });
+    updateRaceGateHud();
+}
+
+function updateRaceGateHud() {
+    const me = matchState.myActor;
+    const refZ = me && me.alive ? me.z : -10;
+    const nextGate = matchState.raceGates.find(g => g.z < refZ + 2);
+    if (nextGate) {
+        document.getElementById("hud-q-title").textContent = `🚪 ${nextGate.qObj.q}`;
+        document.getElementById("hud-opts").innerHTML = `
+            <div class="hud-opt c1" style="grid-column:span 2;">⬅️ 左門：${escapeHtml(nextGate.qObj.leftText)}</div>
+            <div class="hud-opt c0" style="grid-column:span 2;">右門：${escapeHtml(nextGate.qObj.rightText)} ➡️</div>
+        `;
+    } else {
+        document.getElementById("hud-q-title").textContent = matchState.roundIdx === 2 ? "👑 衝刺奪取黃金皇冠！！" : "🏁 衝過終點線晉級！！";
+        document.getElementById("hud-opts").innerHTML = "";
+    }
+}
+
+// ==================== 5. 主遊戲循環（物理、AI、淘汰與同步） ====================
+function updateAliveHud() {
+    const aliveCount = matchState.actors.filter(a => a.alive).length;
+    const qualCount = matchState.actors.filter(a => a.qualified).length;
+    if (matchState.currentGame === "tile_fall") {
+        document.getElementById("hud-alive").textContent = `👥 存活：${aliveCount}（目標留 ${matchState.targetQualify}）`;
+    } else {
+        document.getElementById("hud-alive").textContent = `🏁 晉級：${qualCount} / ${matchState.targetQualify}`;
+    }
+}
+
+function finishCurrentRound() {
+    matchState.phase = "between";
+    const aliveOrQual = matchState.actors.filter(a => !a.eliminatedThisMatch);
+
+    // 決定本回合最終晉級者
+    let qualifiers = aliveOrQual.filter(a => a.qualified);
+    if (qualifiers.length < matchState.targetQualify) {
+        const rest = aliveOrQual.filter(a => !a.qualified && a.alive)
+            .sort((a, b) => a.z - b.z); // 距離終點最近者優先補位
+        while (qualifiers.length < matchState.targetQualify && rest.length > 0) {
+            const p = rest.shift();
+            p.qualified = true;
+            qualifiers.push(p);
+        }
+    }
+    if (qualifiers.length > matchState.targetQualify) {
+        qualifiers = qualifiers.slice(0, matchState.targetQualify);
+    }
+    const qualSet = new Set(qualifiers.map(a => a.uid));
+    aliveOrQual.forEach(a => {
+        if (!qualSet.has(a.uid)) { a.eliminatedThisMatch = true; a.alive = false; }
+    });
+
+    const me = matchState.myActor;
+    const iSurvived = qualSet.has(me.uid);
+    const isFinalRound = matchState.roundIdx >= 2;
+    const ro = document.getElementById("round-overlay");
+    const roReward = document.getElementById("ro-reward");
+    roReward.style.display = "none";
+
+    if (isFinalRound) {
+        const champ = qualifiers[0] || matchState.actors[0];
+        const iWon = champ && champ.uid === me.uid;
+        RoyaleSFX[iWon ? "crown" : "elim"]();
+        document.getElementById("ro-icon").textContent = iWon ? "👑" : "🥈";
+        document.getElementById("ro-title").textContent = iWon ? "你是 30 人咸魚遊戲總冠軍！！" : `冠軍誕生：${champ.name}！`;
+        document.getElementById("ro-sub").textContent = iWon ? "太神了！連續闖過三回合成為全場唯一王者！" : "非常接近皇冠！再挑戰一場搶下總冠軍吧！";
+        document.getElementById("ro-stats").innerHTML = `<span class="status-pill online">完成全部 3 回合</span>`;
+
+        if (iWon && MathslandAuth.grantArenaTicket) {
+            const dayKey = new Date().toISOString().slice(0, 10) + "_" + Math.floor(Date.now() / 60000);
+            MathslandAuth.grantArenaTicket("royale_win_" + dayKey + "_1");
+            MathslandAuth.grantArenaTicket("royale_win_" + dayKey + "_2");
+            MathslandAuth.grantArenaTicket("royale_win_" + dayKey + "_3");
+            roReward.style.display = "block";
+            roReward.textContent = "🎁 奪冠大禮：自動獲贈【🎫 大亂鬥召喚券 ×3】！";
+        } else if (!me.eliminatedThisMatch && MathslandAuth.grantArenaTicket) {
+            MathslandAuth.grantArenaTicket("royale_fin_" + new Date().toISOString().slice(0, 10));
+            roReward.style.display = "block";
+            roReward.textContent = "🎁 闖入決賽圈獎勵：獲贈【🎫 大亂鬥召喚券 +1】！";
+        }
+        document.getElementById("ro-btns").innerHTML = `
+            <button type="button" class="btn btn-gold" onclick="startSoloMatch()">🔄 再玩一場咸魚遊戲</button>
+            <button type="button" class="btn btn-sky" onclick="backToLobby()">🏠 返回大廳</button>
+        `;
+        ro.classList.remove("hidden");
+        matchState.running = false;
+        return;
+    }
+
+    // 第 1 / 2 回合過渡畫面
+    RoyaleSFX[iSurvived ? "qualify" : "elim"]();
+    document.getElementById("ro-icon").textContent = iSurvived ? "🎉" : "💔";
+    document.getElementById("ro-title").textContent = iSurvived ? `恭喜晉級 Round ${matchState.roundIdx + 2}！` : "可惜，本回合遭到淘汰！";
+    const nextGm = GAME_META[matchState.gameOrder[matchState.roundIdx + 1]];
+    document.getElementById("ro-sub").textContent = `晉級名單已鎖定：剩餘 ${qualifiers.length} 人！下一關：${nextGm.icon} ${currentLang === "zh" ? nextGm.name : nextGm.en}`;
+    document.getElementById("ro-stats").innerHTML = `<span class="status-pill">${qualifiers.slice(0, 6).map(q => q.name).join(" · ")}${qualifiers.length > 6 ? " ..." : ""}</span>`;
+    document.getElementById("ro-btns").innerHTML = iSurvived
+        ? `<button type="button" class="btn btn-gold" onclick="startRound(${matchState.roundIdx + 1})">🚀 立刻進入 Round ${matchState.roundIdx + 2}！</button>`
+        : `<button type="button" class="btn btn-sky" onclick="enterSpectateNext(${matchState.roundIdx + 1})">👀 觀戰剩餘比賽</button>
+           <button type="button" class="btn btn-gold" onclick="startSoloMatch()">🔄 重新開局</button>`;
+    ro.classList.remove("hidden");
+}
+
+function enterSpectateNext(nextIdx) {
+    startRound(nextIdx);
+    switchSpectateTarget();
+    document.getElementById("spectate-bar").classList.add("show");
+}
+function switchSpectateTarget() {
+    const alive = matchState.actors.filter(a => a.alive);
+    if (!alive.length) return;
+    const cur = alive.indexOf(matchState.spectateActor);
+    matchState.spectateActor = alive[(cur + 1) % alive.length];
+    document.getElementById("spectate-name").textContent = matchState.spectateActor.name;
+}
+function backToLobby() {
+    matchState.running = false;
+    matchState.phase = "idle";
+    document.getElementById("hud").classList.remove("show");
+    document.getElementById("round-overlay").classList.add("hidden");
+    document.getElementById("spectate-bar").classList.remove("show");
+    document.getElementById("lobby-overlay").classList.remove("hidden");
+    leavePrivateRoom();
+}
+
+function stepPhysics(dt) {
+    if (!matchState.running || matchState.phase !== "playing") return;
+    matchState.roundClock += dt;
+
+    const me = matchState.myActor;
+    let inX = joyVec.x, inZ = joyVec.z;
+    if (keys["KeyA"] || keys["ArrowLeft"])  inX -= 1;
+    if (keys["KeyD"] || keys["ArrowRight"]) inX += 1;
+    if (keys["KeyW"] || keys["ArrowUp"])    inZ -= 1;
+    if (keys["KeyS"] || keys["ArrowDown"])  inZ += 1;
+    const inLen = Math.hypot(inX, inZ);
+    if (inLen > 1) { inX /= inLen; inZ /= inLen; }
+
+    // 關卡專屬計時與邏輯
+    if (matchState.currentGame === "tile_fall") {
+        matchState.tileTimer -= dt;
+        const pct = matchState.tileState === "choose" ? Math.max(0, matchState.tileTimer / 10.5) : 0;
+        document.getElementById("hud-timer-bar").style.width = (pct * 100) + "%";
+
+        if (matchState.tileState === "choose") {
+            const secLeft = Math.ceil(matchState.tileTimer);
+            if (secLeft <= 3 && secLeft > 0 && secLeft !== matchState.lastTickSec) {
+                matchState.lastTickSec = secLeft; RoyaleSFX.tick();
+            }
+            if (matchState.tileTimer <= 0) {
+                matchState.tileState = "drop";
+                matchState.tileTimer = 2.6;
+                RoyaleSFX.shatter();
+                const ans = matchState.tileQuestion.ans;
+                const optEl = document.getElementById("topt-" + ans);
+                if (optEl) optEl.classList.add("win");
+                matchState.tiles.forEach(t => { if (t.idx !== ans) t.dropped = true; });
+                showBanner(`✅ 正確答案：${["A","B","C","D"][ans]}！錯板塌陷！`, 1500);
+            }
+        } else {
+            matchState.tiles.forEach(t => {
+                if (t.dropped) t.mesh.position.y -= 18 * dt;
+            });
+            if (matchState.tileTimer <= 0) {
+                const aliveCount = matchState.actors.filter(a => a.alive).length;
+                if (aliveCount <= matchState.targetQualify || matchState.tileSubRound >= 4) {
+                    finishCurrentRound(); return;
+                }
+                nextTileQuestion();
+            }
+        }
+    } else if (matchState.currentGame === "red_light") {
+        matchState.rlTimer -= dt;
+        const denom = matchState.rlPhase === "green" ? 4.6 : 3.2;
+        document.getElementById("hud-timer-bar").style.width = Math.max(0, (matchState.rlTimer / denom) * 100) + "%";
+        if (matchState.rlTimer <= 0) {
+            if (matchState.rlPhase === "red") {
+                // 結算是非題
+                const q = matchState.rlQuestion;
+                matchState.actors.forEach(a => {
+                    if (!a.alive || a.qualified) return;
+                    const spd = Math.hypot(a.vx, a.vz);
+                    let fail = false;
+                    if (a.isBot) fail = a.aiRedFail;
+                    else if (a.isMe) fail = q.isTrue ? (spd > 1.2 || a.y > 0.5) : !a.jumpedDuringRed;
+                    if (fail) {
+                        a.z = Math.min(8, a.z + 12);
+                        a.y = 0.6; a.stunTimer = 0.5;
+                        if (a.isMe) { RoyaleSFX.zap(); showBanner(q.isTrue ? "⚡ 答案是【對】要急停！" : "⚡ 答案是【錯】要起跳！", 1200); }
+                    }
+                });
+                setRedLightPhase("green");
+            } else {
+                setRedLightPhase("red");
+            }
+        }
+    } else if (matchState.currentGame === "obstacle_race") {
+        document.getElementById("hud-timer-bar").style.width = "100%";
+        matchState.raceHammers.forEach(h => { h.pivot.rotation.y += h.speed * dt; });
+        if (matchState.raceCrown) {
+            matchState.raceCrown.rotation.y += 1.8 * dt;
+            matchState.raceCrown.position.y = 2.2 + Math.sin(matchState.roundClock * 3) * 0.3;
+        }
+    }
+
+    // 更新每位角色物理與 AI
+    matchState.actors.forEach(a => {
+        if (!a.alive) return;
+        if (a.boostTimer > 0) a.boostTimer -= dt;
+        if (a.stunTimer > 0) a.stunTimer -= dt;
+
+        if (a.isRemoteHuman && remotePlayersMeta[a.uid]) {
+            const rp = remotePlayersMeta[a.uid];
+            a.x += (rp.x - a.x) * Math.min(1, dt * 10);
+            a.y += (rp.y - a.y) * Math.min(1, dt * 10);
+            a.z += (rp.z - a.z) * Math.min(1, dt * 10);
+            a.mesh.position.set(a.x, a.y, a.z);
+            return;
+        }
+
+        let mvX = 0, mvZ = 0, wantsJump = false;
+        const speedBase = (a.boostTimer > 0 ? 14.5 : 9.4) * (a.isBot ? (0.78 + a.aiSkill * 0.25) : 1.0);
+
+        if (a.isMe) {
+            mvX = inX; mvZ = inZ;
+            if (jumpQueued) { wantsJump = true; jumpQueued = false; }
+        } else if (a.isBot) {
+            if (matchState.currentGame === "tile_fall") {
+                const dx = a.aiTargetX - a.x, dz = a.aiTargetZ - a.z;
+                const d = Math.hypot(dx, dz);
+                if (d > 0.6) { mvX = dx / d; mvZ = dz / d; }
+            } else if (matchState.currentGame === "red_light") {
+                if (matchState.rlPhase === "green" && !a.qualified) { mvZ = -1; }
+                else if (matchState.rlPhase === "red" && !matchState.rlQuestion.isTrue && !a.aiRedFail && !a.jumpedDuringRed) {
+                    if (Math.random() < 0.08) wantsJump = true;
+                }
+            } else if (matchState.currentGame === "obstacle_race" && !a.qualified) {
+                mvZ = -1;
+                const ng = matchState.raceGates.find(g => g.z < a.z + 1);
+                if (ng) {
+                    const pickCorrect = Math.random() < (a.aiSkill * 0.85);
+                    const side = pickCorrect ? ng.qObj.correctSide : (ng.qObj.correctSide === "left" ? "right" : "left");
+                    const tx = side === "left" ? -4.6 : 4.6;
+                    if (Math.abs(tx - a.x) > 0.8) mvX = tx > a.x ? 0.65 : -0.65;
+                }
+                if (Math.random() < 0.015 && a.y <= 0.15) wantsJump = true;
+            }
+        }
+
+        if (a.stunTimer <= 0) {
+            a.vx = mvX * speedBase;
+            a.vz = mvZ * speedBase;
+        } else {
+            a.vx *= 0.9; a.vz *= 0.9;
+        }
+
+        if (wantsJump && a.y <= 0.25) {
+            a.vy = 9.4;
+            if (a.isMe) RoyaleSFX.jump();
+            if (matchState.currentGame === "red_light" && matchState.rlPhase === "red") a.jumpedDuringRed = true;
+        }
+
+        a.vy -= 22 * dt;
+        a.x += a.vx * dt;
+        a.y += a.vy * dt;
+        a.z += a.vz * dt;
+
+        // 地面碰撞
+        if (matchState.currentGame === "tile_fall") {
+            let onTile = false;
+            for (const t of matchState.tiles) {
+                if (!t.dropped && Math.abs(a.x - t.x) <= t.half && Math.abs(a.z - t.z) <= t.half) {
+                    onTile = true; break;
+                }
+            }
+            if (onTile && a.y <= 0 && a.vy <= 0) { a.y = 0; a.vy = 0; }
+            if (a.y < -12) {
+                a.alive = false; a.mesh.visible = false;
+                if (a.isMe) {
+                    RoyaleSFX.elim();
+                    showBanner("💥 掉落淘汰！切換觀戰模式", 1800);
+                    switchSpectateTarget();
+                    document.getElementById("spectate-bar").classList.add("show");
+                }
+                updateAliveHud();
+            }
+        } else {
+            a.x = Math.max(-9.4, Math.min(9.4, a.x));
+            if (a.y <= 0 && a.vy <= 0) { a.y = 0; a.vy = 0; }
+            if (matchState.currentGame === "red_light" && a.z <= -58 && !a.qualified) {
+                a.qualified = true;
+                if (a.isMe) { RoyaleSFX.qualify(); showBanner("🏁 率先衝線晉級！", 1600); }
+                updateAliveHud();
+            }
+            if (matchState.currentGame === "obstacle_race") {
+                // 巨錘碰撞
+                matchState.raceHammers.forEach(h => {
+                    if (Math.abs(a.z - h.z) < 1.1 && a.y < 1.15) {
+                        a.z += 2.2; a.vx = (a.x > 0 ? 1 : -1) * 10; a.stunTimer = 0.25;
+                    }
+                });
+                // 數學撞擊雙門碰撞
+                matchState.raceGates.forEach(g => {
+                    if (Math.abs(a.z - g.z) < 1.2 && a.y < 4.5) {
+                        const side = a.x < 0 ? "left" : "right";
+                        const isRight = side === g.qObj.correctSide;
+                        if (isRight) {
+                            const mesh = side === "left" ? g.leftMesh : g.rightMesh;
+                            if (mesh.visible) {
+                                mesh.visible = false;
+                                if (a.isMe) { RoyaleSFX.smash(); showBanner("💥 答對破門！加速衝刺！", 1000); }
+                            }
+                            a.boostTimer = 1.4;
+                        } else {
+                            a.z = g.z + 2.4; a.stunTimer = 0.35;
+                            if (a.isMe) { RoyaleSFX.zap(); showBanner("❌ 錯門彈飛！快換另一邊！", 900); }
+                        }
+                    }
+                });
+                if (a.z <= -76 && !a.qualified) {
+                    a.qualified = true;
+                    if (a.isMe) { RoyaleSFX.qualify(); showBanner(matchState.roundIdx === 2 ? "👑 奪得總冠軍皇冠！！" : "🏁 率先衝線晉級！", 1600); }
+                    updateAliveHud();
+                }
+            }
+        }
+
+        a.mesh.position.set(a.x, a.y, a.z);
+        if (Math.hypot(a.vx, a.vz) > 0.4) a.mesh.rotation.y = Math.atan2(-a.vx, -a.vz);
+    });
+
+    if (matchState.currentGame === "obstacle_race") updateRaceGateHud();
+
+    // 檢查是否達成晉級人數或比賽結束
+    if (matchState.currentGame !== "tile_fall") {
+        const qualCount = matchState.actors.filter(a => a.qualified).length;
+        if (qualCount >= matchState.targetQualify || matchState.roundClock > 75) {
+            finishCurrentRound();
+            return;
+        }
+    }
+
+    // 同步自己位置到 Firebase (~10Hz)
+    if (isOnlineRoom && roomRef && Date.now() - lastSyncMs > 100) {
+        lastSyncMs = Date.now();
+        roomRef.child("players/" + myUid).update({
+            x: Math.round(me.x * 100) / 100,
+            y: Math.round(me.y * 100) / 100,
+            z: Math.round(me.z * 100) / 100,
+            alive: me.alive,
+            qualified: me.qualified,
+            updatedAt: lastSyncMs
+        }).catch(() => {});
+    }
+}
+
+function updateCamera(dt) {
+    const focus = (matchState.myActor && matchState.myActor.alive)
+        ? matchState.myActor
+        : (matchState.spectateActor || matchState.actors[0]);
+    if (!focus || !matchState.running) {
+        const t = performance.now() * 0.00025;
+        camera.position.set(Math.sin(t) * 26, 14, Math.cos(t) * 26);
+        camera.lookAt(0, 1, 0);
+        return;
+    }
+    const desiredX = focus.x * 0.65;
+    const desiredY = (matchState.currentGame === "tile_fall" ? 13.5 : 8.8) + Math.max(0, focus.y * 0.4);
+    const desiredZ = focus.z + (matchState.currentGame === "tile_fall" ? 18 : 13.5);
+    camera.position.x += (desiredX - camera.position.x) * Math.min(1, dt * 6);
+    camera.position.y += (desiredY - camera.position.y) * Math.min(1, dt * 6);
+    camera.position.z += (desiredZ - camera.position.z) * Math.min(1, dt * 6);
+    camera.lookAt(focus.x * 0.5, 1.4, focus.z - 5);
+}
+
+let lastFrame = performance.now();
+function animate(now) {
+    requestAnimationFrame(animate);
+    const dt = Math.min(0.05, (now - lastFrame) / 1000);
+    lastFrame = now;
+    stepPhysics(dt);
+    updateCamera(dt);
+    renderer.render(scene, camera);
+}
+
+initFirebaseIfReady();
+document.getElementById("btn-lang").textContent = currentLang === "zh" ? "🌐 繁體中文" : "🌐 English";
+document.getElementById("btn-sfx").textContent = sfxEnabled ? "🔊 音效：開" : "🔇 音效：關";
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
