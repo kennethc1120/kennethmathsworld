@@ -32,9 +32,16 @@
         return a;
     }
 
-    // 1) 四選一快節奏 MC（給「🟦 真相玻璃橋」使用）
+    // 1) 四選一快節奏 MC（給「🟦 真相玻璃橋」與「🏃‍♂️ 公式障礙衝刺賽」使用）
     function makeMcQuestion(lang) {
         const isZh = lang !== "en";
+        const bank = global.ROYALE_Q_BANK && global.ROYALE_Q_BANK.mc;
+        if (bank && bank.length && _rng() < 0.58) {
+            const item = pick(bank);
+            const correctText = item.opts[item.ans];
+            const opts = shuffle(item.opts);
+            return { q: isZh ? item.zh : item.en, opts, ans: opts.indexOf(correctText) };
+        }
         const kind = randInt(0, 7);
 
         if (kind === 0) {
@@ -134,9 +141,14 @@
         };
     }
 
-    // 2) 極速是非題（給「🚦 數學 123 木頭人」使用：對 = 急停不動 / 錯 = 立刻起跳！）
+    // 2) 極速是非題（給「🚦 數學 123 木頭人」使用：對 = 急停不動 / 錯 = 原地起跳！）
     function makeTrueFalseQuestion(lang) {
         const isZh = lang !== "en";
+        const bank = global.ROYALE_Q_BANK && global.ROYALE_Q_BANK.tf;
+        if (bank && bank.length && _rng() < 0.62) {
+            const item = pick(bank);
+            return { text: isZh ? item.zh : item.en, isTrue: !!item.isTrue };
+        }
         const isTrue = _rng() < 0.5;
         const t = randInt(0, 4);
         if (t === 0) {
@@ -192,6 +204,11 @@
     // 4) 整數填答救命題（給「👻 數學捉迷藏」被捉時輸入數字使用，答案必為整數）
     function makeNumericQuestion(lang) {
         const isZh = lang !== "en";
+        const bank = global.ROYALE_Q_BANK && global.ROYALE_Q_BANK.num;
+        if (bank && bank.length && _rng() < 0.58) {
+            const item = pick(bank);
+            return { q: isZh ? item.zh : item.en, ans: item.ans };
+        }
         const kind = randInt(0, 6);
         if (kind === 0) {
             const a = randInt(3, 18), b = randInt(2, 9), c = randInt(2, 9);
@@ -253,6 +270,14 @@
     function makeSevenQuestion(lang, wave) {
         const w = wave || 1;
         const wantSeven = _rng() < 0.52;
+        const bank = global.ROYALE_Q_BANK && global.ROYALE_Q_BANK.seven;
+        if (bank && bank.length && w >= 3 && _rng() < 0.5) {
+            const pool = bank.filter(([, v]) => isClapSeven(v) === wantSeven);
+            if (pool.length) {
+                const [text, val] = pick(pool);
+                return { text, val, isSeven: isClapSeven(val) };
+            }
+        }
 
         // 第 7 圈起：高機率出現 sin / cos / tan 特別角公式
         if (w >= 7 && _rng() < 0.6) {
