@@ -451,7 +451,11 @@ let jumpQueued = false;
 
 window.addEventListener("keydown", e => {
     keys[e.code] = true;
-    if (e.code === "Space") { jumpQueued = true; e.preventDefault(); }
+    if (e.code === "Space") {
+        e.preventDefault();
+        // 問題13：只有比賽進行中才記錄跳躍，大廳／結算畫面按空白鍵不會累積
+        if (matchState && matchState.running && matchState.phase === "playing" && !e.repeat) jumpQueued = true;
+    }
 });
 window.addEventListener("keyup", e => { keys[e.code] = false; });
 
@@ -484,7 +488,10 @@ window.addEventListener("keyup", e => { keys[e.code] = false; });
     };
     zone.addEventListener("pointerup", endJoy);
     zone.addEventListener("pointercancel", endJoy);
-    jbtn.addEventListener("pointerdown", e => { e.preventDefault(); jumpQueued = true; RoyaleSFX.unlock(); });
+    jbtn.addEventListener("pointerdown", e => {
+        e.preventDefault(); RoyaleSFX.unlock();
+        if (matchState && matchState.running && matchState.phase === "playing") jumpQueued = true;
+    });
 })();
 
 // ==================== 4. 比賽狀態與三回合關卡引擎 ====================
@@ -547,7 +554,8 @@ function createActor(uid, name, color, isMe, isRemoteHuman) {
         jumpedDuringRed: false,
         rng: null, aiSkill: 0.7,
         aiTargetX: 0, aiTargetZ: 0, aiDecisionTile: 0,
-        aiRedFail: false, gateOk: [], hammerMiss: []
+        aiRedFail: false, gateOk: [], hammerMiss: [],
+        redPenalized: false, aiDelay: 0, tCorrect: 0, tTime: 0, tileEnterT: null
     };
 }
 
@@ -610,6 +618,8 @@ function startRound(idx, seed, startAtServer) {
     matchState.gateHudKey = "";
     clearGroup(arenaGroup);
     matchState.tiles = [];
+    matchState.bridgeMeshes = [];
+    matchState.bgFloaters = [];
     matchState.raceHammers = [];
     matchState.raceGates = [];
     matchState.raceCrown = null;
@@ -623,7 +633,7 @@ function startRound(idx, seed, startAtServer) {
         a.mesh.visible = true;
         if (a.isBot) {
             a.rng = ROYALE_Q.makeRng((hashStr(a.uid) ^ matchState.roundSeed ^ (idx * 40503)) >>> 0);
-            a.aiSkill = 0.55 + a.rng() * 0.38;
+            a.aiSkill = 0.42 + a.rng() * 0.36;   // 問題6：電腦答對率降低（約 42%–78%）
         }
         const row = Math.floor(i / 6), col = i % 6;
         a.x = (col - 2.5) * 2.1;
@@ -660,8 +670,118 @@ function startRound(idx, seed, startAtServer) {
 
 // -------------------- 關卡 1：🟦 真相玻璃橋 (tile_fall) --------------------
 function buildTileFall() {
-    scene.background = new THREE.Color(0x16143a);
-    scene.fog = new THREE.Fog(0x16143a, 28, 110);
+    scene.background = new THREE.Color(0x2b2563);
+    scene.fog = new THREE.Fog(0x3a2f75, 45, 165);
+
+    // 天空派對漸層穹頂＋星光背景
+    const skyTex = makeCanvasTexture(256, 256, (ctx, w, h) => {
+        const grad = ctx.createLinearGradient(0, 0, 0, h);
+        grad.addColorStop(0.0, "#191647");
+        grad.addColorStop(0.38, "#38439e");
+        grad.addColorStop(0.68, "#59a8e6");
+        grad.addColorStop(0.86, "#ffb69e");
+        grad.addColorStop(1.0, "#ffd6a5");
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+        const sRng = ROYALE_Q.makeRng((matchState.roundSeed + 313) >>> 0);
+        for (let i = 0; i < 65; i++) {
+            const sx = sRng() * w, sy = sRng() * h * 0.5;
+            const sr = 0.8 + sRng() * 1.8;
+            ctx.fillStyle = `rgba(255,255,255,${0.35 + sRng() * 0.6})`;
+            ctx.beginPath(); ctx.arc(sx, sy, sr, 0, Math.PI * 2); ctx.fill();
+        }
+    });
+    const skyDome = new THREE.Mesh(
+        new THREE.SphereGeometry(145, 20, 14),
+        new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false })
+    );
+    arenaGroup.add(skyDome);
+
+    // 雲海與發光空中賽場外環（增加高空臨場感）
+    const cloudSea = new THREE.Mesh(
+        new THREE.CircleGeometry(135, 32),
+        new THREE.MeshBasicMaterial({ color: 0xffe4e6, transparent: true, opacity: 0.22 })
+    );
+    cloudSea.rotation.x = -Math.PI / 2;
+    cloudSea.position.y = -24;
+    arenaGroup.add(cloudSea);
+
+    [21.5, 25.5].forEach((rad, i) => {
+        const ring = new THREE.Mesh(
+            new THREE.TorusGeometry(rad, i === 0 ? 0.28 : 0.16, 10, 48),
+            new THREE.MeshBasicMaterial({ color: i === 0 ? 0x56ccf2 : 0xffd166, transparent: true, opacity: i === 0 ? 0.55 : 0.4 })
+        );
+        ring.rotation.x = Math.PI / 2;
+        ring.position.y = -2.6 - i * 1.8;
+        arenaGroup.add(ring);
+    });
+
+    // 浮空蓬鬆雲朵群
+    const bgRng = ROYALE_Q.makeRng((matchState.roundSeed + 521) >>> 0);
+    const cloudMat = new THREE.MeshStandardMaterial({ color: 0xfff5f7, roughness: 0.9, metalness: 0.0 });
+    for (let i = 0; i < 12; i++) {
+        const ang = (i / 12) * Math.PI * 2 + bgRng() * 0.3;
+        const dist = 32 + bgRng() * 34;
+        const cg = new THREE.Group();
+        const puffs = [
+            [0, 0, 0, 3.2], [-2.5, -0.4, 0.5, 2.3], [2.6, -0.3, -0.4, 2.4], [0.6, 0.9, -0.6, 2.1]
+        ];
+        puffs.forEach(([px, py, pz, pr]) => {
+            const p = new THREE.Mesh(new THREE.SphereGeometry(pr, 10, 8), cloudMat);
+            p.position.set(px, py, pz);
+            cg.add(p);
+        });
+        const baseY = -12 + bgRng() * 22;
+        cg.position.set(Math.cos(ang) * dist, baseY, Math.sin(ang) * dist);
+        cg.scale.setScalar(0.85 + bgRng() * 0.7);
+        arenaGroup.add(cg);
+        matchState.bgFloaters.push({ mesh: cg, baseY, amp: 0.9 + bgRng() * 0.8, speed: 0.6 + bgRng() * 0.5, phase: bgRng() * 6.28, spin: 0 });
+    }
+
+    // 浮空糖果島嶼＋旋轉數學幾何體＋彩色氣球
+    const islandCols = [0xff6b9d, 0x56ccf2, 0xffd166, 0x4ecca3, 0xa78bfa, 0xff9f43];
+    for (let i = 0; i < 6; i++) {
+        const ang = (i / 6) * Math.PI * 2 + 0.42;
+        const dist = 36 + (i % 2) * 8;
+        const ig = new THREE.Group();
+        const top = new THREE.Mesh(
+            new THREE.CylinderGeometry(4.2, 3.2, 1.8, 8),
+            new THREE.MeshStandardMaterial({ color: islandCols[i], roughness: 0.45 })
+        );
+        const cone = new THREE.Mesh(
+            new THREE.ConeGeometry(3.2, 5.2, 8),
+            new THREE.MeshStandardMaterial({ color: 0x3b336b, roughness: 0.7 })
+        );
+        cone.rotation.x = Math.PI;
+        cone.position.y = -3.4;
+        ig.add(top, cone);
+
+        // 島上旋轉發光幾何體（八面體／環／方塊）
+        const gemGeo = i % 3 === 0 ? new THREE.OctahedronGeometry(1.7)
+                     : i % 3 === 1 ? new THREE.TorusGeometry(1.4, 0.42, 10, 20)
+                     : new THREE.BoxGeometry(2.1, 2.1, 2.1);
+        const gem = new THREE.Mesh(gemGeo, new THREE.MeshStandardMaterial({
+            color: 0xffffff, emissive: islandCols[(i + 2) % 6], emissiveIntensity: 0.55, roughness: 0.25
+        }));
+        gem.position.y = 3.4;
+        ig.add(gem);
+
+        // 兩顆飄浮氣球
+        for (let b = 0; b < 2; b++) {
+            const bal = new THREE.Mesh(
+                new THREE.SphereGeometry(0.95, 10, 10),
+                new THREE.MeshStandardMaterial({ color: islandCols[(i + b * 2 + 1) % 6], roughness: 0.3 })
+            );
+            bal.position.set(b === 0 ? -2.2 : 2.3, 4.2 + b * 1.1, b === 0 ? 1.2 : -1.1);
+            ig.add(bal);
+        }
+
+        const baseY = -3.5 + (i % 3) * 3.8;
+        ig.position.set(Math.cos(ang) * dist, baseY, Math.sin(ang) * dist);
+        arenaGroup.add(ig);
+        matchState.bgFloaters.push({ mesh: ig, baseY, amp: 1.1, speed: 0.75 + (i % 3) * 0.15, phase: i * 1.1, spin: 0 });
+        matchState.bgFloaters.push({ mesh: gem, baseY: 3.4, amp: 0.4, speed: 1.8, phase: i, spin: 1.1 });
+    }
 
     const defs = [
         { x: -7.2, z: -7.2, label: "A", col: 0xef4444 },
@@ -690,6 +810,15 @@ function buildTileFall() {
         matchState.tiles.push({ idx, x: d.x, z: d.z, half: 5.75, mesh, dropped: false, baseY: -0.6 });
     });
 
+    // 問題14：中央十字窄橋（寬 2.9，永不塌陷，可站立；為玻璃橋的「安全逃生線」）
+    const bridgeMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.35, metalness: 0.3 });
+    const bV = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.5, 25.9), bridgeMat);
+    const bH = new THREE.Mesh(new THREE.BoxGeometry(25.9, 0.5, 2.9), bridgeMat);
+    bV.position.set(0, -0.25, 0); bH.position.set(0, -0.25, 0);
+    bV.receiveShadow = true; bH.receiveShadow = true;
+    arenaGroup.add(bV, bH);
+    matchState.bridgeMeshes = [bV, bH];
+
     const posRng = ROYALE_Q.makeRng((matchState.roundSeed + 7) >>> 0);
     matchState.actors.filter(a => a.alive).forEach((a, i) => {
         const t = matchState.tiles[i % 4];
@@ -710,6 +839,8 @@ function nextTileQuestion() {
         () => ROYALE_Q.makeMcQuestion(currentLang));
     matchState.tileTimer = 10.5;
     matchState.tileState = "choose";
+    (matchState.bridgeMeshes || []).forEach(m => { m.position.y = -0.25; });
+    matchState.actors.forEach(a => { a.tileEnterT = null; });
     matchState.lastTickSec = -1;
     matchState.tiles.forEach(t => {
         t.dropped = false;
@@ -724,9 +855,9 @@ function nextTileQuestion() {
         }
     });
     // AI 決定目標浮板（愈後回合愈聰明；全部使用各自的種子亂數 → 各裝置結果一致）
-    const smartBonus = matchState.roundIdx * 0.08;
+    const smartBonus = matchState.roundIdx * 0.05;
     matchState.actors.filter(a => a.isBot && a.alive).forEach(a => {
-        if (a.rng() < Math.min(0.92, a.aiSkill + smartBonus)) {
+        if (a.rng() < Math.min(0.85, a.aiSkill + smartBonus)) {
             a.aiDecisionTile = matchState.tileQuestion.ans;
         } else {
             const wrongs = [0, 1, 2, 3].filter(i => i !== matchState.tileQuestion.ans);
@@ -735,6 +866,7 @@ function nextTileQuestion() {
         const t = matchState.tiles[a.aiDecisionTile];
         a.aiTargetX = t.x + (a.rng() - 0.5) * 7.2;
         a.aiTargetZ = t.z + (a.rng() - 0.5) * 7.2;
+        a.aiDelay = 3 + a.rng() * 5;   // 問題6：電腦要等 3–8 秒才「作決定」，真人不能跟著跑
     });
 
     const letters = ["A", "B", "C", "D"];
@@ -745,17 +877,33 @@ function nextTileQuestion() {
 }
 
 // -------------------- 關卡 2：🚦 數學 123 木頭人 (red_light) --------------------
+const RED_LIGHT_FINISH_Z = -128;   // 加長賽道（約需 3–4 輪綠燈，答錯 1 題仍可翻盤）
+const RED_LIGHT_GREEN_SEC = 3.8;
+const RED_LIGHT_RED_SEC = 3.4;
+
 function buildRedLight() {
     scene.background = new THREE.Color(0x1f1938);
-    scene.fog = new THREE.Fog(0x1f1938, 30, 125);
+    scene.fog = new THREE.Fog(0x1f1938, 45, 195);
 
-    const floor = new THREE.Mesh(new THREE.BoxGeometry(22, 1.4, 82), new THREE.MeshStandardMaterial({ color: 0x3b355c, roughness: 0.7 }));
-    floor.position.set(0, -0.7, -28);
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(22, 1.4, 156), new THREE.MeshStandardMaterial({ color: 0x3b355c, roughness: 0.7 }));
+    floor.position.set(0, -0.7, -62);
     floor.receiveShadow = true;
     arenaGroup.add(floor);
 
-    const line = new THREE.Mesh(new THREE.BoxGeometry(22, 0.12, 1.4), new THREE.MeshBasicMaterial({ color: 0xffd166 }));
-    line.position.set(0, 0.02, -58);
+    // 兩側霓虹護欄與分段距離線（讓長賽道更有速度與進度感）
+    [-11.2, 11.2].forEach(rx => {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.9, 156), new THREE.MeshBasicMaterial({ color: 0x56ccf2 }));
+        rail.position.set(rx, 0.45, -62);
+        arenaGroup.add(rail);
+    });
+    [-25, -50, -75, -100].forEach(mz => {
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(21.6, 0.06, 0.5), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.28 }));
+        stripe.position.set(0, 0.01, mz);
+        arenaGroup.add(stripe);
+    });
+
+    const line = new THREE.Mesh(new THREE.BoxGeometry(22, 0.12, 1.8), new THREE.MeshBasicMaterial({ color: 0xffd166 }));
+    line.position.set(0, 0.02, RED_LIGHT_FINISH_Z);
     arenaGroup.add(line);
 
     const doll = new THREE.Group();
@@ -771,7 +919,8 @@ function buildRedLight() {
     eR.position.set(0.8, 0.25, 2.0);
     headGrp.add(eL, eR);
     doll.add(headGrp);
-    doll.position.set(0, 0, -64);
+    doll.scale.setScalar(1.25);
+    doll.position.set(0, 0, RED_LIGHT_FINISH_Z - 8);
     arenaGroup.add(doll);
     matchState.rlDollHead = headGrp;
     matchState.rlEyeMat = eyeMat;
@@ -790,13 +939,13 @@ function buildRedLight() {
 function setRedLightPhase(phase) {
     matchState.rlPhase = phase;
     if (phase === "green") {
-        matchState.rlTimer = 4.6;
+        matchState.rlTimer = RED_LIGHT_GREEN_SEC;
         if (matchState.rlDollHead) matchState.rlDollHead.rotation.y = Math.PI;
         if (matchState.rlEyeMat) matchState.rlEyeMat.color.setHex(0x4ecca3);
         $("hud-q-title").textContent = currentLang === "zh" ? "🟢 綠燈！全速衝向終點線！" : "🟢 GREEN LIGHT! SPRINT TO THE FINISH!";
         $("hud-opts").innerHTML = "";
     } else {
-        matchState.rlTimer = 3.2;
+        matchState.rlTimer = RED_LIGHT_RED_SEC;
         matchState.rlCount++;
         matchState.rlQuestion = seededQ(matchState.roundSeed + matchState.rlCount * 37 + 5,
             () => ROYALE_Q.makeTrueFalseQuestion(currentLang));
@@ -805,6 +954,7 @@ function setRedLightPhase(phase) {
         RoyaleSFX.tick();
         matchState.actors.forEach(a => {
             a.jumpedDuringRed = false;
+            a.redPenalized = false;
             if (a.isBot && a.rng) a.aiRedFail = a.rng() > a.aiSkill;
         });
         const t = matchState.rlQuestion.text;
@@ -929,7 +1079,10 @@ function computeQualifiers() {
     let quals = pool.filter(a => a.qualified).sort((a, b) => (a.qt || 0) - (b.qt || 0) || tie(a) - tie(b));
     if (quals.length < target) {
         const rest = pool.filter(a => !a.qualified && a.alive).sort((a, b) => {
-            if (matchState.currentGame === "tile_fall") return tie(a) - tie(b);   // 玻璃橋：公平隨機補位
+            if (matchState.currentGame === "tile_fall") {
+                // 問題10：答對題數多者優先 → 站上正確板的反應時間短者優先 → 最後才用種子隨機
+                return (b.tCorrect - a.tCorrect) || (a.tTime - b.tTime) || (tie(a) - tie(b));
+            }   // 玻璃橋：公平隨機補位
             return (a.z - b.z) || (tie(a) - tie(b));                              // 其他：距離終點近者優先
         });
         while (quals.length < target && rest.length > 0) quals.push(rest.shift());
@@ -956,12 +1109,40 @@ function onRoundEndCondition() {
     settleRound(quals);
 }
 
+// ==================== 防刷召喚券（問題9） ====================
+const TICKET_MIN_HUMANS = 3;     // 房內最少真人數，否則不發券（單機打電腦不發）
+const TICKET_DAILY_CAP = 3;      // 每人每日最多由咸魚遊戲獲得 3 張
+function grantRoyaleTickets(want) {
+    if (!want || !window.MathslandAuth || !MathslandAuth.grantArenaTicket) return { given: 0 };
+    const humans = matchState.actors.filter(a => !a.isBot).length;
+    if (!isOnlineRoom || humans < TICKET_MIN_HUMANS) {
+        return { given: 0, reason: "ℹ️ 房內需至少 " + TICKET_MIN_HUMANS + " 位真人同學才會派召喚券（單機打電腦不派券）" };
+    }
+    const email = String((MathslandAuth.getSession() || {}).email || "guest").toLowerCase();
+    const d = new Date();
+    const day = d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate();
+    const key = "royale_tix_" + email + "_" + day;
+    let used = 0;
+    try { used = Number(localStorage.getItem(key)) || 0; } catch (e) {}
+    const give = Math.max(0, Math.min(want, TICKET_DAILY_CAP - used));
+    if (give <= 0) return { given: 0, reason: "ℹ️ 今日咸魚遊戲召喚券已達上限（" + TICKET_DAILY_CAP + " 張），明日再來！" };
+    const mid = String(lastStartedMatchId || "m");
+    let got = 0;
+    for (let i = 1; i <= give; i++) {
+        const r = MathslandAuth.grantArenaTicket("royale_" + mid + "_" + i);
+        if (r && r.granted) got++;
+    }
+    try { localStorage.setItem(key, String(used + got)); } catch (e) {}
+    return { given: got };
+}
+
 function settleRound(qualUids) {
     if (matchState.settledRound === matchState.roundIdx) return;
     matchState.settledRound = matchState.roundIdx;
     clearTimeout(matchState.fallbackTimer);
     matchState.phase = "between";
 
+    const wasInRound = !matchState.myActor.eliminatedThisMatch;   // 問題8：先記低「本回合開始時仍在場」，再標記淘汰
     const qualSet = new Set(qualUids);
     matchState.actors.filter(a => !a.eliminatedThisMatch).forEach(a => {
         if (qualSet.has(a.uid)) a.qualified = true;
@@ -985,17 +1166,19 @@ function settleRound(qualUids) {
         $("ro-sub").textContent = iWon ? "太神了！連續闖過三回合成為全場唯一王者！" : "非常接近皇冠！再挑戰一場搶下總冠軍吧！";
         $("ro-stats").innerHTML = `<span class="status-pill online">完成全部 3 回合</span>`;
 
-        if (iWon && MathslandAuth.grantArenaTicket) {
-            const dayKey = new Date().toISOString().slice(0, 10) + "_" + Math.floor(Date.now() / 60000);
-            MathslandAuth.grantArenaTicket("royale_win_" + dayKey + "_1");
-            MathslandAuth.grantArenaTicket("royale_win_" + dayKey + "_2");
-            MathslandAuth.grantArenaTicket("royale_win_" + dayKey + "_3");
-            roReward.style.display = "block";
-            roReward.textContent = "🎁 奪冠大禮：自動獲贈【🎫 大亂鬥召喚券 ×3】！";
-        } else if (!me.eliminatedThisMatch && MathslandAuth.grantArenaTicket) {
-            MathslandAuth.grantArenaTicket("royale_fin_" + new Date().toISOString().slice(0, 10));
-            roReward.style.display = "block";
-            roReward.textContent = "🎁 闖入決賽圈獎勵：獲贈【🎫 大亂鬥召喚券 +1】！";
+        {
+            // 問題8：決賽圈（本回合開始時仍在場）的落敗者也可領 +1；問題9：防刷券
+            const want = iWon ? 3 : (wasInRound ? 1 : 0);
+            const r = grantRoyaleTickets(want);
+            if (r.given > 0) {
+                roReward.style.display = "block";
+                roReward.textContent = iWon
+                    ? "🎁 奪冠大禮：獲贈【🎫 大亂鬥召喚券 ×" + r.given + "】！"
+                    : "🎁 闖入決賽圈獎勵：獲贈【🎫 大亂鬥召喚券 +" + r.given + "】！";
+            } else if (want > 0 && r.reason) {
+                roReward.style.display = "block";
+                roReward.textContent = r.reason;
+            }
         }
         $("ro-btns").innerHTML = isOnlineRoom
             ? `<button type="button" class="btn btn-sky" onclick="backToLobby()">🏠 返回大廳</button>`
@@ -1098,11 +1281,23 @@ function stepPhysics(dt) {
 
     // ---- 關卡專屬計時與邏輯 ----
     if (matchState.currentGame === "tile_fall") {
+        (matchState.bgFloaters || []).forEach(f => {
+            f.mesh.position.y = f.baseY + Math.sin(matchState.roundClock * f.speed + f.phase) * f.amp;
+            if (f.spin) f.mesh.rotation.y += f.spin * dt;
+        });
         matchState.tileTimer -= dt;
         const pct = matchState.tileState === "choose" ? Math.max(0, matchState.tileTimer / 10.5) : 0;
         $("hud-timer-bar").style.width = (pct * 100) + "%";
 
         if (matchState.tileState === "choose") {
+            {   // 問題10：記錄每位玩家站上「正確板」的時間
+                const el = 10.5 - matchState.tileTimer, ct = matchState.tiles[matchState.tileQuestion.ans];
+                matchState.actors.forEach(a => {
+                    if (!a.alive) return;
+                    const on = Math.abs(a.x - ct.x) <= ct.half && Math.abs(a.z - ct.z) <= ct.half;
+                    if (on) { if (a.tileEnterT == null) a.tileEnterT = el; } else a.tileEnterT = null;
+                });
+            }
             const secLeft = Math.ceil(matchState.tileTimer);
             if (secLeft <= 3 && secLeft > 0 && secLeft !== matchState.lastTickSec) {
                 matchState.lastTickSec = secLeft; RoyaleSFX.tick();
@@ -1112,6 +1307,14 @@ function stepPhysics(dt) {
                 matchState.tileTimer = 2.6;
                 RoyaleSFX.shatter();
                 const ans = matchState.tileQuestion.ans;
+                {   const ct = matchState.tiles[ans];
+                    matchState.actors.forEach(a => {
+                        if (!a.alive) return;
+                        if (Math.abs(a.x - ct.x) <= ct.half && Math.abs(a.z - ct.z) <= ct.half) {
+                            a.tCorrect++; a.tTime += (a.tileEnterT == null ? 10.5 : a.tileEnterT);
+                        }
+                    });
+                }
                 const optEl = $("topt-" + ans);
                 if (optEl) optEl.classList.add("win");
                 matchState.tiles.forEach(t => { if (t.idx !== ans) t.dropped = true; });
@@ -1119,6 +1322,7 @@ function stepPhysics(dt) {
             }
         } else {
             matchState.tiles.forEach(t => { if (t.dropped) t.mesh.position.y -= 18 * dt; });
+            (matchState.bridgeMeshes || []).forEach(m => { m.position.y -= 18 * dt; });
             if (matchState.tileTimer <= 0) {
                 const aliveCount = matchState.actors.filter(a => a.alive).length;
                 if (aliveCount <= matchState.targetQualify || matchState.tileSubRound >= 4) {
@@ -1129,7 +1333,7 @@ function stepPhysics(dt) {
         }
     } else if (matchState.currentGame === "red_light") {
         matchState.rlTimer -= dt;
-        const denom = matchState.rlPhase === "green" ? 4.6 : 3.2;
+        const denom = matchState.rlPhase === "green" ? RED_LIGHT_GREEN_SEC : RED_LIGHT_RED_SEC;
         $("hud-timer-bar").style.width = Math.max(0, (matchState.rlTimer / denom) * 100) + "%";
         if (matchState.rlTimer <= 0) {
             if (matchState.rlPhase === "red") {
@@ -1139,11 +1343,11 @@ function stepPhysics(dt) {
                     const spd = Math.hypot(a.vx, a.vz);
                     let fail = false;
                     if (a.isBot) fail = a.aiRedFail;
-                    else if (a.isMe) fail = q.isTrue ? (spd > 1.2 || a.y > 0.5) : !a.jumpedDuringRed;
+                    else if (a.isMe) fail = a.redPenalized ? false : (q.isTrue ? false : !a.jumpedDuringRed);   // 問題5：「對」題改為整段紅燈持續檢查，見下方
                     if (fail) {
-                        a.z = Math.min(8, a.z + 12);
-                        a.y = 0.6; a.stunTimer = 0.5;
-                        if (a.isMe) { RoyaleSFX.zap(); showBanner(q.isTrue ? "⚡ 答案是【對】要急停！" : "⚡ 答案是【錯】要起跳！", 1200); }
+                        a.z = Math.min(8, a.z + 6);
+                        a.y = 0.5; a.stunTimer = 0.45;
+                        if (a.isMe) { RoyaleSFX.zap(); showBanner(q.isTrue ? "⚡ 答案是【對】要急停！（退後 6m）" : "⚡ 答案是【錯】要起跳！（退後 6m）", 1200); }
                     }
                 });
                 setRedLightPhase("green");
@@ -1192,7 +1396,8 @@ function stepPhysics(dt) {
             if (jumpQueued) { wantsJump = true; jumpQueued = false; }
         } else if (a.isBot) {
             if (matchState.currentGame === "tile_fall") {
-                const dx = a.aiTargetX - a.x, dz = a.aiTargetZ - a.z;
+                const canGo = matchState.tileState === "choose" && (10.5 - matchState.tileTimer) >= a.aiDelay;
+                const dx = canGo ? a.aiTargetX - a.x : 0, dz = canGo ? a.aiTargetZ - a.z : 0;
                 const d = Math.hypot(dx, dz);
                 if (d > 0.6) { mvX = dx / d; mvZ = dz / d; }
             } else if (matchState.currentGame === "red_light") {
@@ -1231,6 +1436,14 @@ function stepPhysics(dt) {
             if (matchState.currentGame === "red_light" && matchState.rlPhase === "red") a.jumpedDuringRed = true;
         }
 
+        // 問題5：紅燈「對」＝急停。整段紅燈期間持續檢查，一動（寬限 0.45 秒）立即退後 6m（可翻盤）
+        if (a.isMe && matchState.currentGame === "red_light" && matchState.rlPhase === "red" && matchState.rlQuestion &&
+            matchState.rlQuestion.isTrue && !a.qualified && !a.redPenalized &&
+            (RED_LIGHT_RED_SEC - matchState.rlTimer) > 0.45 && (Math.hypot(a.vx, a.vz) > 1.2 || a.y > 0.5)) {
+            a.redPenalized = true;
+            a.z = Math.min(8, a.z + 6); a.y = 0.5; a.stunTimer = 0.45;
+            RoyaleSFX.zap(); showBanner("⚡ 答案是【對】要急停！你動了（退後 6m）！", 1200);
+        }
         a.vy -= 22 * dt;
         a.x += a.vx * dt;
         a.y += a.vy * dt;
@@ -1241,6 +1454,7 @@ function stepPhysics(dt) {
             for (const t of matchState.tiles) {
                 if (!t.dropped && Math.abs(a.x - t.x) <= t.half && Math.abs(a.z - t.z) <= t.half) { onTile = true; break; }
             }
+            if (!onTile && matchState.tileState === "choose" && ((Math.abs(a.x) <= 1.45 && Math.abs(a.z) <= 12.95) || (Math.abs(a.z) <= 1.45 && Math.abs(a.x) <= 12.95))) onTile = true;   // 中央窄橋：答題期間可站，揭曉時和錯板一起塌陷（不是安全區）
             if (onTile && a.y <= 0 && a.vy <= 0) { a.y = 0; a.vy = 0; }
             if (a.y < -12) {
                 a.alive = false; a.mesh.visible = false;
@@ -1256,15 +1470,22 @@ function stepPhysics(dt) {
         } else {
             a.x = Math.max(-9.4, Math.min(9.4, a.x));
             if (a.y <= 0 && a.vy <= 0) { a.y = 0; a.vy = 0; }
-            if (matchState.currentGame === "red_light" && a.z <= -58 && !a.qualified) {
+            if (matchState.currentGame === "red_light" && a.z <= RED_LIGHT_FINISH_Z && !a.qualified) {
                 a.qualified = true; a.qt = matchState.roundClock;
                 if (a.isMe) { forceSync = true; RoyaleSFX.qualify(); showBanner("🏁 率先衝線晉級！", 1600); }
                 updateAliveHud();
             }
             if (matchState.currentGame === "obstacle_race") {
                 matchState.raceHammers.forEach(h => {
-                    if (Math.abs(a.z - h.z) < 1.1 && a.y < 1.15) {
-                        a.z += 2.2; a.vx = (a.x > 0 ? 1 : -1) * 10; a.stunTimer = 0.25;
+                    // 問題7：按錘子實際旋轉角度計算碰撞（長 14.5、厚 0.9 的旋轉長條）
+                    const _th = h.pivot.rotation.y, _ddz = a.z - h.z;
+                    const _al = a.x * Math.cos(_th) - _ddz * Math.sin(_th);
+                    a._hp = a.x * Math.sin(_th) + _ddz * Math.cos(_th); a._ht = _th;
+                    if (a.stunTimer <= 0 && Math.abs(_al) <= 7.25 && Math.abs(a._hp) < 0.95 && a.y < 1.15) {
+                        const _n = a._hp >= 0 ? 1 : -1;   // 沿錘子法線方向彈開，必定離開錘身
+                        a.x += Math.sin(a._ht) * _n * 1.8; a.z += Math.cos(a._ht) * _n * 1.8;
+                        a.vx = Math.sin(a._ht) * _n * 10; a.stunTimer = 0.25;
+                        if (a.isMe) { RoyaleSFX.zap(); showBanner("🔨 被巨錘打中！", 700); }
                     }
                 });
                 matchState.raceGates.forEach(g => {
@@ -1300,7 +1521,8 @@ function stepPhysics(dt) {
     // ---- 是否達成晉級人數／逾時（房主或單機才會真正結算） ----
     if (matchState.currentGame !== "tile_fall") {
         const qualCount = matchState.actors.filter(a => a.qualified).length;
-        if (qualCount >= matchState.targetQualify || matchState.roundClock > 75) {
+        const maxSec = matchState.currentGame === "red_light" ? 95 : 75;
+        if (qualCount >= matchState.targetQualify || matchState.roundClock > maxSec) {
             onRoundEndCondition();
             return;
         }
