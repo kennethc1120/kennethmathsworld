@@ -329,16 +329,21 @@
             background: linear-gradient(90deg, #ff4d6d, #ff9f43);
             color: #fff; font-size: 11.5px; font-weight: 900; letter-spacing: 0.5px;
         }
-        .hof-track-wrap { flex: 1; overflow: hidden; white-space: nowrap; }
+        .hof-track-wrap { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; }
         .hof-track {
             display: inline-block; padding-left: 100%;
             font-size: 13.5px; font-weight: 800; color: #fff6cc;
             animation: hofScroll 28s linear infinite;
+            will-change: transform;
         }
         .hof-ticker:hover .hof-track { animation-play-state: paused; }
         @keyframes hofScroll {
             0%   { transform: translateX(0); }
             100% { transform: translateX(-100%); }
+        }
+        @media (max-width: 640px) {
+            .hof-ticker { flex-wrap: wrap; justify-content: space-between; }
+            .hof-track-wrap { order: 3; flex: 1 1 100%; margin-top: 2px; }
         }
 
         /* ===== 園區導覽與篩選列 ===== */
@@ -608,6 +613,100 @@
             .hero { padding: 28px 16px 24px; }
             .search-input { width: 100%; }
             .top-bar { justify-content: center; text-align: center; }
+        }
+
+        /* ===== 🐺 狼人降臨 Pop-up 宣傳彈窗 ===== */
+        .wolf-promo-bg {
+            position: fixed; inset: 0; z-index: 1200;
+            background: rgba(5, 7, 18, 0.82);
+            backdrop-filter: blur(6px);
+            display: none; align-items: center; justify-content: center;
+            padding: 16px;
+            opacity: 0; transition: opacity 0.28s ease;
+        }
+        .wolf-promo-bg.show { display: flex; opacity: 1; }
+        .wolf-promo-card {
+            position: relative; width: 100%; max-width: 560px; max-height: 92dvh; overflow-y: auto;
+            border-radius: 22px;
+            background: linear-gradient(180deg, #1a0b17 0%, #10142c 60%, #0b0f24 100%);
+            border: 2px solid rgba(248, 113, 113, 0.72);
+            box-shadow: 0 24px 64px rgba(0,0,0,0.72), 0 0 42px rgba(239, 68, 68, 0.38);
+            color: #f8fafc;
+            animation: wolfPopIn 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        @keyframes wolfPopIn {
+            from { opacity: 0; transform: scale(0.92) translateY(16px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        .wolf-promo-hero {
+            position: relative; aspect-ratio: 16 / 9; overflow: hidden;
+            border-radius: 20px 20px 0 0; background: #090b18;
+        }
+        .wolf-promo-hero img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .wolf-promo-hero::after {
+            content: ""; position: absolute; inset: auto 0 0 0; height: 48%;
+            background: linear-gradient(180deg, transparent, rgba(26,11,23,0.96));
+        }
+        .wolf-promo-badge {
+            position: absolute; top: 12px; left: 12px; z-index: 2;
+            padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 900;
+            background: linear-gradient(135deg, #ef4444, #f59e0b);
+            color: #fff; box-shadow: 0 4px 14px rgba(239,68,68,0.55);
+            letter-spacing: 0.4px;
+        }
+        .wolf-promo-close {
+            position: absolute; top: 10px; right: 10px; z-index: 3;
+            width: 34px; height: 34px; border-radius: 50%;
+            border: 1px solid rgba(255,255,255,0.35);
+            background: rgba(11, 16, 38, 0.78); color: #fff;
+            font-size: 18px; font-weight: 900; cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .wolf-promo-close:hover { background: #dc2626; border-color: #fca5a5; }
+        .wolf-promo-body { padding: 14px 20px 20px; }
+        .wolf-promo-title {
+            margin: 0 0 6px; font-size: 22px; font-weight: 900; line-height: 1.3;
+            background: linear-gradient(90deg, #fecaca, #ffd166, #fca5a5);
+            -webkit-background-clip: text; background-clip: text; color: transparent;
+        }
+        .wolf-promo-sub { margin: 0 0 12px; font-size: 13px; color: #cbd5e1; line-height: 1.5; }
+        .wolf-promo-list { display: grid; gap: 8px; margin-bottom: 16px; }
+        .wolf-promo-item {
+            display: flex; align-items: flex-start; gap: 10px;
+            padding: 9px 12px; border-radius: 12px;
+            background: rgba(127, 29, 29, 0.28);
+            border: 1px solid rgba(248, 113, 113, 0.32);
+            font-size: 13px; line-height: 1.45;
+        }
+        .wolf-promo-item strong { color: #fde68a; }
+        .wolf-promo-foot {
+            display: flex; align-items: center; justify-content: space-between;
+            flex-wrap: wrap; gap: 10px;
+        }
+        .wolf-promo-check {
+            display: inline-flex; align-items: center; gap: 6px;
+            font-size: 12.5px; color: #cbd5e1; cursor: pointer; user-select: none;
+        }
+        .wolf-promo-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+        .wolf-promo-btn {
+            padding: 9px 16px; border-radius: 12px; border: none;
+            font-size: 13.5px; font-weight: 900; cursor: pointer;
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+        .wolf-promo-btn:hover { transform: translateY(-1px); }
+        .wolf-promo-btn-go {
+            background: linear-gradient(135deg, #ef4444, #f59e0b);
+            color: #fff; box-shadow: 0 6px 20px rgba(239,68,68,0.45);
+        }
+        .wolf-promo-btn-later {
+            background: rgba(255,255,255,0.1); color: #e2e8f0;
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+        @media (max-width: 520px) {
+            .wolf-promo-title { font-size: 19px; }
+            .wolf-promo-body { padding: 12px 14px 16px; }
+            .wolf-promo-actions { width: 100%; }
+            .wolf-promo-btn { flex: 1; text-align: center; }
         }
     </style>
 </head>
@@ -1481,8 +1580,15 @@ renderLands();
         if (gymRes.status === "fulfilled" && gymRes.value && gymRes.value.ok && Array.isArray(gymRes.value.gyms)) {
             const gyms = gymRes.value.gyms;
             if (gyms.length) items.push(`⚔️ 數學家大亂鬥全校已有 ${gyms.length} 座同學道館開放踢館奪章！`);
-            const urOwners = gyms.filter(g => Array.isArray(g.team) && g.team.some(m => m.id === "kenneth_chan"));
-            urOwners.forEach(u => items.push(`🌈 傳說降臨！恭喜 ${u.name} 擁有傳說級 UR Kenneth Chan！`));
+            const urIds = new Set(["kenneth_chan", "santa_claus", "newyear_baby"]);
+            const urOwners = gyms
+                .filter(g => Array.isArray(g.team) && g.team.some(m => urIds.has(m.id)))
+                .map(u => u.name);
+            if (urOwners.length) {
+                const shown = urOwners.slice(0, 4).join("、");
+                const tail = urOwners.length > 4 ? ` 等 ${urOwners.length} 位` : "";
+                items.push(`🌈 傳說降臨！恭喜 ${shown}${tail} 擁有 3 大限定 UR（Kenneth / 🎅 / 🧧）！`);
+            }
             const topWinner = gyms.slice().sort((a, b) => (b.wins || 0) - (a.wins || 0))[0];
             if (topWinner && (topWinner.wins || 0) > 0) {
                 items.push(`👑 大亂鬥勝場領先：${topWinner.name} 已斬獲 ${topWinner.wins} 勝！`);
@@ -1499,13 +1605,51 @@ renderLands();
     } catch {}
 
     if (!items.length) {
+        items.push("🐺 狼人降臨！每日 07:00 神秘暗狼潛伏全校，踢館可真搶 1 張非 UR 卡！");
         items.push("🏰 歡迎來到 Kenneth Mathsland！1,560 題雙語 DSE MC 題庫與 32 位數學家大亂鬥全面開放！");
         items.push("🧠 做錯題目會自動收進「13 課題能力雷達圖 & 專屬錯題本」，每消滅 3 題送 🎫 召喚券 +1！");
     } else {
+        items.unshift("🐺 全新玩法「狼人降臨」登場！每日 07:00 神秘暗狼潛伏全校，踢館可真搶 1 張非 UR 卡！");
         items.push("🧠 點右側「能力雷達 & 錯題本」可檢視 13 課題弱點並消滅錯題賺 🎫 召喚券！");
     }
     track.textContent = items.join("　　｜　　");
+    // 依實際文字寬度動態定速並從頭滑入，避免字數變長時飆速或中途閃跳
+    track.style.animation = "none";
+    void track.offsetWidth;
+    const px = track.scrollWidth + (track.parentElement ? track.parentElement.clientWidth : 600);
+    const sec = Math.max(18, Math.min(90, Math.round(px / 85)));
+    track.style.animation = `hofScroll ${sec}s linear infinite`;
 })();
+
+// 🐺 「狼人降臨」Pop-up 宣傳控制（共用 localStorage 鍵 ml_wolf_promo_seen_v1）
+const WOLF_PROMO_KEY = "ml_wolf_promo_seen_v1";
+function getWolfPromoToday() {
+    return new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
+}
+function shouldShowWolfPromo() {
+    try {
+        const val = localStorage.getItem(WOLF_PROMO_KEY);
+        if (val === "forever" || val === getWolfPromoToday()) return false;
+    } catch {}
+    return true;
+}
+function closeWolfPromo(markRead, goArena) {
+    const modal = document.getElementById("wolf-promo-modal");
+    const chk = document.getElementById("wolf-promo-never");
+    if (markRead) {
+        try {
+            localStorage.setItem(WOLF_PROMO_KEY, (chk && chk.checked) ? "forever" : getWolfPromoToday());
+        } catch {}
+    }
+    if (modal) modal.classList.remove("show");
+    if (goArena) window.location.href = "./arena/index.html";
+}
+if (shouldShowWolfPromo()) {
+    setTimeout(() => {
+        const modal = document.getElementById("wolf-promo-modal");
+        if (modal) modal.classList.add("show");
+    }, 650);
+}
 
 const lockedParam = new URLSearchParams(window.location.search).get("locked");
 if (lockedParam === "notes") {
@@ -1518,5 +1662,32 @@ if (lockedParam === "notes") {
     showToast("🚧「🐟 咸魚遊戲」將於下月盛大開幕，敬請期待！");
 }
 </script>
+
+<!-- 🐺 狼人降臨 Pop-up 宣傳彈窗 -->
+<div id="wolf-promo-modal" class="wolf-promo-bg" role="dialog" aria-modal="true" aria-labelledby="wolf-promo-heading" onclick="if(event.target===this) closeWolfPromo(true, false)">
+    <div class="wolf-promo-card">
+        <div class="wolf-promo-hero">
+            <span class="wolf-promo-badge">🔥 全新玩法登場</span>
+            <button type="button" class="wolf-promo-close" aria-label="關閉公告" onclick="closeWolfPromo(true, false)">×</button>
+            <img src="./assets/img/werewolf_promo.jpg?v=20261220" alt="狼人降臨！每日 07:00 數學暗狼模式">
+        </div>
+        <div class="wolf-promo-body">
+            <h2 id="wolf-promo-heading" class="wolf-promo-title">🐺 狼人降臨！每日 07:00 數學暗狼模式</h2>
+            <p class="wolf-promo-sub">黑夜降臨《數學家大亂鬥》！全班之中有一位神秘狼人正暗中窺視大家的道館——你，會是今晚的獵人還是獵物？</p>
+            <div class="wolf-promo-list">
+                <div class="wolf-promo-item"><span>⏰</span><div><strong>每日 07:00 隨機抽出</strong>：系統從全校秘密選出 1 位「數學狼人」，身分全程保密！</div></div>
+                <div class="wolf-promo-item"><span>🎴</span><div><strong>刺激版真搶卡</strong>：狼人踢館勝利可直接從對方卡庫奪走 1 張非 UR 卡（★1 直接消失、★2+ 降 1 星，UR 與新手保底卡受保護）。</div></div>
+                <div class="wolf-promo-item"><span>🕵️</span><div><strong>翌日 07:00 揭曉兇手</strong>：被襲擊的同學會收到神秘戰報，明早全校公布昨日狼人是誰！</div></div>
+            </div>
+            <div class="wolf-promo-foot">
+                <label class="wolf-promo-check"><input type="checkbox" id="wolf-promo-never"> 不再顯示此公告</label>
+                <div class="wolf-promo-actions">
+                    <button type="button" class="wolf-promo-btn wolf-promo-btn-later" onclick="closeWolfPromo(true, false)">稍後再看</button>
+                    <button type="button" class="wolf-promo-btn wolf-promo-btn-go" onclick="closeWolfPromo(true, true)">⚔️ 立即進入數學家大亂鬥</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
 </body>
 </html>
