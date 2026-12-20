@@ -377,5 +377,70 @@
         };
     }
 
-    global.ROYALE_Q = { makeMcQuestion, makeTrueFalseQuestion, makeGateQuestion, makeNumericQuestion, makeSevenQuestion, makeLaserWave, setSeed, makeRng };
+    // 7) 數學大風吹題目產生器（答案 targetN ∈ [2, min(6, maxN)]）
+    function makeMingleQuestion(lang, maxN) {
+        const cap = Math.max(2, Math.min(6, Number(maxN) || 6));
+        const isZh = lang !== "en";
+        const bank = [
+            { targetN: 2, zh: "x² = 4 的正根", en: "Positive root of x² = 4" },
+            { targetN: 2, zh: "log₁₀ 100", en: "log₁₀ 100" },
+            { targetN: 2, zh: "最小的質數", en: "Smallest prime number" },
+            { targetN: 2, zh: "4 sin 30°", en: "4 sin 30°" },
+            { targetN: 2, zh: "5x − 3 = 7，x = ?", en: "5x − 3 = 7, x = ?" },
+            { targetN: 3, zh: "√9", en: "√9" },
+            { targetN: 3, zh: "三角形的邊數", en: "Sides of a triangle" },
+            { targetN: 3, zh: "2x + 1 = 7，x = ?", en: "2x + 1 = 7, x = ?" },
+            { targetN: 3, zh: "3 tan 45°", en: "3 tan 45°" },
+            { targetN: 3, zh: "log₂ 8", en: "log₂ 8" },
+            { targetN: 4, zh: "√16", en: "√16" },
+            { targetN: 4, zh: "2²", en: "2²" },
+            { targetN: 4, zh: "3x − 7 = 5，x = ?", en: "3x − 7 = 5, x = ?" },
+            { targetN: 4, zh: "8 cos 60°", en: "8 cos 60°" },
+            { targetN: 4, zh: "正方形的邊數", en: "Sides of a square" },
+            { targetN: 5, zh: "√25", en: "√25" },
+            { targetN: 5, zh: "2x − 1 = 9，x = ?", en: "2x − 1 = 9, x = ?" },
+            { targetN: 5, zh: "正五邊形的對角線數", en: "Diagonals of a pentagon" },
+            { targetN: 5, zh: "10 sin 30°", en: "10 sin 30°" },
+            { targetN: 5, zh: "直角三角形股 3, 4 的斜邊", en: "Hypotenuse of 3-4 right Δ" },
+            { targetN: 6, zh: "√36", en: "√36" },
+            { targetN: 6, zh: "3!", en: "3!" },
+            { targetN: 6, zh: "2x − 4 = 8，x = ?", en: "2x − 4 = 8, x = ?" },
+            { targetN: 6, zh: "正六邊形的邊數", en: "Sides of a hexagon" },
+            { targetN: 6, zh: "12 cos 60°", en: "12 cos 60°" }
+        ];
+        const pool = bank.filter(it => it.targetN <= cap);
+        const chosen = pick(pool.length ? pool : bank.slice(0, 5));
+        return { text: isZh ? chosen.zh : chosen.en, targetN: chosen.targetN };
+    }
+
+    // 8) 蜂巢大崩塌能量規則產生器（針對 1..36 整數，安全格比例約 17%–50%）
+    function makeHexRule(lang, wave) {
+        const isZh = lang !== "en";
+        const isPrime = n => {
+            if (n < 2) return false;
+            for (let i = 2; i * i <= n; i++) if (n % i === 0) return false;
+            return true;
+        };
+        const isSquare = n => {
+            const r = Math.round(Math.sqrt(n));
+            return r * r === n;
+        };
+        const rules = [
+            { zh: "雙數格（Even）無敵！", en: "Even tiles are SAFE!", hintZh: "2, 4, 6, 8... 踩著不會碎！", hintEn: "2, 4, 6, 8... stay solid!", match: n => n % 2 === 0 },
+            { zh: "單數格（Odd）無敵！", en: "Odd tiles are SAFE!", hintZh: "1, 3, 5, 7... 踩著不會碎！", hintEn: "1, 3, 5, 7... stay solid!", match: n => n % 2 === 1 },
+            { zh: "3 的倍數格無敵！", en: "Multiples of 3 are SAFE!", hintZh: "3, 6, 9, 12... 踩著加速！", hintEn: "3, 6, 9, 12... boost!", match: n => n % 3 === 0 },
+            { zh: "4 的倍數格無敵！", en: "Multiples of 4 are SAFE!", hintZh: "4, 8, 12, 16... 穩如泰山！", hintEn: "4, 8, 12, 16... rock solid!", match: n => n % 4 === 0 },
+            { zh: "5 的倍數格無敵！", en: "Multiples of 5 are SAFE!", hintZh: "5, 10, 15, 20... 快搶！", hintEn: "5, 10, 15, 20... grab fast!", match: n => n % 5 === 0 },
+            { zh: "質數格（Prime）無敵！", en: "Prime tiles are SAFE!", hintZh: "2, 3, 5, 7, 11, 13, 17...", hintEn: "2, 3, 5, 7, 11, 13, 17...", match: isPrime },
+            { zh: "完全平方數格無敵！", en: "Perfect squares are SAFE!", hintZh: "1, 4, 9, 16, 25, 36！", hintEn: "1, 4, 9, 16, 25, 36!", match: isSquare },
+            { zh: "大於 20 的格（n > 20）無敵！", en: "Tiles > 20 are SAFE!", hintZh: "21 到 36 不會碎裂！", hintEn: "21 to 36 never break!", match: n => n > 20 },
+            { zh: "小於 15 的格（n < 15）無敵！", en: "Tiles < 15 are SAFE!", hintZh: "1 到 14 不會碎裂！", hintEn: "1 to 14 never break!", match: n => n < 15 }
+        ];
+        // 前期優先出現直觀規則，第 2 波起開放全部
+        const pool = (wave || 1) <= 1 ? rules.slice(0, 5) : rules;
+        const r = pick(pool);
+        return { title: isZh ? r.zh : r.en, hint: isZh ? r.hintZh : r.hintEn, match: r.match };
+    }
+
+    global.ROYALE_Q = { makeMcQuestion, makeTrueFalseQuestion, makeGateQuestion, makeNumericQuestion, makeSevenQuestion, makeLaserWave, makeMingleQuestion, makeHexRule, setSeed, makeRng };
 })(window);

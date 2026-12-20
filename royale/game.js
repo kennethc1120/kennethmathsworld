@@ -536,9 +536,11 @@ const GAME_META = {
     jump_seven:    { icon: "🪢", name: "拍 7 跳大繩",    en: "Clap-7 Jump Rope" },
     laser_grid:    { icon: "🔦", name: "函數雷射陣",     en: "Function Laser Grid" },
     tug_of_war:    { icon: "⚖️", name: "高空天平拔河賽", en: "Sky Tug of War" },
-    bullet_duel:   { icon: "🤠", name: "123 數學入子彈", en: "123 Math Bullet Duel" }
+    bullet_duel:   { icon: "🤠", name: "123 數學入子彈", en: "123 Math Bullet Duel" },
+    mingle_spin:   { icon: "🎪", name: "數學大風吹・旋轉轉盤", en: "Math Mingle Carousel" },
+    hex_collapse:  { icon: "🐝", name: "蜂巢大崩塌",     en: "Hex Math Collapse" }
 };
-const ALL_GAMES = ["tile_fall", "red_light", "obstacle_race", "hide_seek", "jump_seven", "laser_grid", "tug_of_war", "bullet_duel"];
+const ALL_GAMES = ["tile_fall", "red_light", "obstacle_race", "hide_seek", "jump_seven", "laser_grid", "tug_of_war", "bullet_duel", "mingle_spin", "hex_collapse"];
 function pickThreeGames() {
     const sel = (typeof document !== "undefined" && document.getElementById("first-game-select"))
         ? document.getElementById("first-game-select").value
@@ -549,20 +551,22 @@ function pickThreeGames() {
     }
     const rest = ALL_GAMES.filter(g => !order.includes(g)).sort(() => Math.random() - 0.5);
     while (order.length < 3 && rest.length > 0) order.push(rest.shift());
-    // 團體拔河賽絕不放在 Round 3（決賽只決出 1 位總冠軍）
-    if (order[2] === "tug_of_war") {
-        const tmp = order[1];
-        order[1] = order[2];
+    // 團體拔河賽與數學大風吹（需多人組房）絕不放在 Round 3（決賽只決出 1 位總冠軍）
+    const NO_FINAL_GAMES = ["tug_of_war", "mingle_spin"];
+    if (NO_FINAL_GAMES.includes(order[2])) {
+        const swapIdx = !NO_FINAL_GAMES.includes(order[1]) ? 1 : 0;
+        const tmp = order[swapIdx];
+        order[swapIdx] = order[2];
         order[2] = tmp;
     }
     // 🤠 123 數學入子彈偏向較後環節（除非老師明確指定為首關，否則移到 Round 2 或 Round 3）
     if (sel !== "bullet_duel") {
         if (order[0] === "bullet_duel") {
-            const swapIdx = order[2] !== "tug_of_war" ? 2 : 1;
+            const swapIdx = !NO_FINAL_GAMES.includes(order[2]) ? 2 : 1;
             const tmp = order[swapIdx];
             order[swapIdx] = order[0];
             order[0] = tmp;
-        } else if (order[1] === "bullet_duel" && order[2] !== "tug_of_war" && Math.random() < 0.55) {
+        } else if (order[1] === "bullet_duel" && !NO_FINAL_GAMES.includes(order[2]) && Math.random() < 0.55) {
             const tmp = order[2];
             order[2] = order[1];
             order[1] = tmp;
@@ -661,6 +665,23 @@ const matchState = {
     bdShots: [],
     bdFlyers: [],
     bdHudKey: "",
+    mgWave: 0,
+    mgPhase: "spin",
+    mgTimer: 0,
+    mgDur: 3.2,
+    mgQuestion: null,
+    mgCarousel: null,
+    mgRooms: [],
+    mgHudKey: "",
+    mgFlyers: [],
+    hxTimer: 55,
+    hxRuleTimer: 7.5,
+    hxWave: 0,
+    hxRule: null,
+    hxTiles: [],
+    hxTexCache: {},
+    hxSharedGeo: null,
+    hxHudKey: "",
     lastTickSec: -1
 };
 
@@ -813,6 +834,28 @@ function startRound(idx, seed, startAtServer) {
         } catch (e) {}
         matchState.bdShotAssets = null;
     }
+    if (matchState.hxSharedGeo) {
+        try { matchState.hxSharedGeo.dispose(); } catch (e) {}
+        matchState.hxSharedGeo = null;
+    }
+    if (matchState.hxTexCache) {
+        Object.values(matchState.hxTexCache).forEach(tx => { try { tx.dispose(); } catch (e) {} });
+        matchState.hxTexCache = {};
+    }
+    matchState.mgWave = 0;
+    matchState.mgPhase = "spin";
+    matchState.mgTimer = 0;
+    matchState.mgQuestion = null;
+    matchState.mgCarousel = null;
+    matchState.mgRooms = [];
+    matchState.mgHudKey = "";
+    matchState.mgFlyers = [];
+    matchState.hxTimer = 55;
+    matchState.hxRuleTimer = 7.5;
+    matchState.hxWave = 0;
+    matchState.hxRule = null;
+    matchState.hxTiles = [];
+    matchState.hxHudKey = "";
     closeHideSeekQuiz();
 
     const active = matchState.actors.filter(a => !a.eliminatedThisMatch);
@@ -846,6 +889,8 @@ function startRound(idx, seed, startAtServer) {
     else if (matchState.currentGame === "laser_grid") buildLaserGrid();
     else if (matchState.currentGame === "tug_of_war") buildTugOfWar();
     else if (matchState.currentGame === "bullet_duel") buildBulletDuel();
+    else if (matchState.currentGame === "mingle_spin") buildMingleSpin();
+    else if (matchState.currentGame === "hex_collapse") buildHexCollapse();
     else buildObstacleRace();
 
     // 回合開始時重設自己的線上狀態
@@ -2711,6 +2756,307 @@ function resolveBulletWave() {
     updateBulletHud(true);
 }
 
+// ==================== 4H. 🎪 數學大風吹・旋轉轉盤 (mingle_spin) ====================
+const MG_ROOM_COUNT = 8;
+const MG_ROOM_RING_R = 14.5;
+const MG_ROOM_R = 2.65;
+const MG_CAROUSEL_R = 8.2;
+
+function buildMingleSpin() {
+    scene.background = new THREE.Color(0x23144a);
+    scene.fog = new THREE.Fog(0x23144a, 42, 145);
+
+    // 外圍嘉年華圓形廣場地板
+    const outerFloor = new THREE.Mesh(
+        new THREE.CylinderGeometry(19.5, 20.5, 1.4, 48),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 })
+    );
+    outerFloor.position.y = -0.78;
+    outerFloor.receiveShadow = true;
+    arenaGroup.add(outerFloor);
+
+    // 中央巨型糖果條紋旋轉轉盤
+    const cTex = makeCanvasTexture(512, 512, (ctx, w, h) => {
+        const cx = w / 2, cy = h / 2;
+        const cols = ["#ec4899", "#fbbf24", "#38bdf8", "#a855f7"];
+        for (let i = 0; i < 12; i++) {
+            const a0 = (i / 12) * Math.PI * 2;
+            const a1 = ((i + 1) / 12) * Math.PI * 2;
+            ctx.beginPath(); ctx.moveTo(cx, cy);
+            ctx.arc(cx, cy, 256, a0, a1); ctx.closePath();
+            ctx.fillStyle = cols[i % 4]; ctx.fill();
+        }
+        ctx.beginPath(); ctx.arc(cx, cy, 240, 0, Math.PI * 2);
+        ctx.strokeStyle = "#fff"; ctx.lineWidth = 10; ctx.stroke();
+    });
+    const carousel = new THREE.Group();
+    const disc = new THREE.Mesh(
+        new THREE.CylinderGeometry(MG_CAROUSEL_R, MG_CAROUSEL_R + 0.3, 0.5, 36),
+        new THREE.MeshStandardMaterial({ map: cTex, roughness: 0.4 })
+    );
+    disc.position.y = -0.15; disc.receiveShadow = true;
+    carousel.add(disc);
+    const spire = new THREE.Mesh(
+        new THREE.ConeGeometry(1.4, 5.2, 8),
+        new THREE.MeshStandardMaterial({ color: 0xffd166, emissive: 0xb45309, emissiveIntensity: 0.4, roughness: 0.25 })
+    );
+    spire.position.y = 2.6;
+    carousel.add(spire);
+    arenaGroup.add(carousel);
+    matchState.mgCarousel = carousel;
+
+    // 四周 8 間發光圓形組隊房間（地環依人數變色：藍=空、黃=未滿、綠=剛好安全、紅=爆滿！）
+    matchState.mgRooms = [];
+    for (let i = 0; i < MG_ROOM_COUNT; i++) {
+        const ang = (i / MG_ROOM_COUNT) * Math.PI * 2;
+        const rx = Math.cos(ang) * MG_ROOM_RING_R;
+        const rz = Math.sin(ang) * MG_ROOM_RING_R;
+        const padMat = new THREE.MeshStandardMaterial({ color: 0x3b82f6, emissive: 0x1d4ed8, emissiveIntensity: 0.35, roughness: 0.3 });
+        const pad = new THREE.Mesh(new THREE.CylinderGeometry(MG_ROOM_R, MG_ROOM_R, 0.26, 24), padMat);
+        pad.position.set(rx, 0.08, rz);
+        arenaGroup.add(pad);
+
+        const ringMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85, side: THREE.DoubleSide });
+        const ring = new THREE.Mesh(new THREE.RingGeometry(MG_ROOM_R - 0.25, MG_ROOM_R + 0.12, 28), ringMat);
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.set(rx, 0.23, rz);
+        arenaGroup.add(ring);
+
+        const signTex = makeCanvasTexture(128, 128, (ctx, w, h) => {
+            ctx.fillStyle = "rgba(11,16,38,0.88)"; ctx.fillRect(0, 0, w, h);
+            ctx.strokeStyle = "#ffd166"; ctx.lineWidth = 8; ctx.strokeRect(4, 4, w - 8, h - 8);
+            ctx.fillStyle = "#ffe699"; ctx.font = "900 56px Segoe UI, sans-serif";
+            ctx.textAlign = "center"; ctx.textBaseline = "middle";
+            ctx.fillText(String(i + 1), w / 2, h / 2);
+        });
+        const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.7), new THREE.MeshBasicMaterial({ map: signTex, side: THREE.DoubleSide }));
+        sign.position.set(rx, 2.8, rz);
+        sign.lookAt(0, 2.8, 0);
+        arenaGroup.add(sign);
+
+        matchState.mgRooms.push({ idx: i, x: rx, z: rz, r: MG_ROOM_R, padMat, ringMat, sign, count: 0 });
+    }
+
+    const active = matchState.actors.filter(a => a.alive);
+    const spRng = ROYALE_Q.makeRng((matchState.roundSeed + 901) >>> 0);
+    active.forEach((a, i) => {
+        const ang = (i / Math.max(1, active.length)) * Math.PI * 2;
+        const rad = 2.6 + (i % 3) * 1.65 + spRng() * 0.4;
+        a.x = Math.cos(ang) * rad;
+        a.z = Math.sin(ang) * rad;
+        a.y = 0.2;
+        a.mgLives = 2;
+        a.mgSurvivedWaves = 0;
+        a.mgTargetRoom = -1;
+        a.mgWrongOffset = 0;
+        a.mesh.position.set(a.x, a.y, a.z);
+    });
+
+    matchState.mgWave = 0;
+    matchState.mgFlyers = [];
+    matchState.mgHudKey = "";
+    nextMingleWave();
+}
+
+function nextMingleWave() {
+    matchState.mgWave++;
+    const alive = matchState.actors.filter(a => a.alive);
+    const maxN = Math.min(6, Math.max(2, Math.floor(alive.length / 2)));
+    matchState.mgPhase = "spin";
+    matchState.mgDur = 3.2;
+    matchState.mgTimer = 3.2;
+    matchState.lastTickSec = -1;
+    matchState.mgQuestion = seededQ(
+        matchState.roundSeed + 9000 + matchState.mgWave * 71,
+        () => ROYALE_Q.makeMingleQuestion(currentLang, maxN)
+    );
+    matchState.actors.filter(a => a.alive && a.isBot).forEach(a => {
+        const br = a.rng || Math.random;
+        a.mgKnowsAns = br() < Math.min(0.88, a.aiSkill + 0.14);
+        a.mgTargetRoom = Math.floor(br() * MG_ROOM_COUNT);
+    });
+    updateMingleHud(true);
+}
+
+function getMingleRoomIndex(a) {
+    for (const r of matchState.mgRooms) {
+        if (Math.hypot(a.x - r.x, a.z - r.z) <= r.r) return r.idx;
+    }
+    return -1;
+}
+
+function updateMingleRoomCounts() {
+    const alive = matchState.actors.filter(a => a.alive);
+    const targetN = matchState.mgQuestion ? matchState.mgQuestion.targetN : 3;
+    matchState.mgRooms.forEach(r => { r.count = 0; });
+    alive.forEach(a => {
+        const ri = getMingleRoomIndex(a);
+        a.mgRoomIdx = ri;
+        if (ri >= 0 && matchState.mgRooms[ri]) matchState.mgRooms[ri].count++;
+    });
+    matchState.mgRooms.forEach(r => {
+        let col = 0x38bdf8;
+        if (r.count === 0) col = 0x38bdf8;
+        else if (r.count < targetN) col = 0xfacc15;
+        else if (r.count === targetN) col = 0x22c55e;
+        else col = 0xef4444;
+        r.padMat.color.setHex(col);
+        r.padMat.emissive.setHex(col);
+        r.ringMat.color.setHex(col);
+    });
+}
+
+function updateMingleHud(force) {
+    const me = matchState.myActor;
+    const q = matchState.mgQuestion;
+    if (!q) return;
+    const lives = me && me.alive ? (me.mgLives || 0) : 0;
+    const heart = lives > 0 ? "❤️".repeat(lives) : "💀";
+    const myRi = me && me.alive ? (typeof me.mgRoomIdx === "number" ? me.mgRoomIdx : -1) : -1;
+    const myRoom = myRi >= 0 ? matchState.mgRooms[myRi] : null;
+    const cnt = myRoom ? myRoom.count : 0;
+    const key = `${matchState.mgWave}|${matchState.mgPhase}|${myRi}|${cnt}|${lives}`;
+    if (!force && key === matchState.mgHudKey) return;
+    matchState.mgHudKey = key;
+
+    if (matchState.mgPhase === "spin") {
+        $("hud-q-title").innerHTML = `🎪 第 ${matchState.mgWave} 輪｜轉盤旋轉中…準備聽題搶房門！`;
+        $("hud-opts").innerHTML = `<div class="hud-opt c2" style="grid-column:span 4;">${heart} 音樂停下會出現算式，快跑進房間湊滿<strong>剛好 N 人</strong>！</div>`;
+        return;
+    }
+    if (matchState.mgPhase === "judge") {
+        $("hud-q-title").innerHTML = `🎪 結算揭曉！本輪答案是 <strong style="color:#4ade80;">N = ${q.targetN} 人</strong>！`;
+        $("hud-opts").innerHTML = `<div class="hud-opt c1" style="grid-column:span 4;">🟢 綠燈剛好滿 ${q.targetN} 人＝安全！｜黃／紅燈／房外＝扣 1 命！</div>`;
+        return;
+    }
+    let roomText = "🏃 還沒進房間（快跑向發光圓房！）";
+    if (myRoom) {
+        const diff = q.targetN - cnt;
+        roomText = diff === 0
+            ? `✅ ${myRi + 1} 號房：${cnt} / ${q.targetN} 人（剛好安全！）`
+            : (diff > 0 ? `🟡 ${myRi + 1} 號房：${cnt} / ${q.targetN} 人（差 ${diff} 人）` : `🔴 ${myRi + 1} 號房：${cnt} / ${q.targetN} 人（爆滿 ${-diff} 人！）`);
+    }
+    $("hud-q-title").innerHTML = `🎪 第 ${matchState.mgWave} 輪｜每房必須剛好 <strong>【 ${escapeHtml(q.text)} 】</strong> 人！`;
+    $("hud-opts").innerHTML = `
+        <div class="hud-opt c${myRoom ? (cnt === q.targetN ? 3 : (cnt < q.targetN ? 2 : 0)) : 1}" style="grid-column:span 3;">${roomText}</div>
+        <div class="hud-opt c0">${heart} ${lives}命</div>
+    `;
+}
+
+// ==================== 4I. 🐝 蜂巢大崩塌 (hex_collapse) ====================
+const HX_LAYERS = [0, -6.5, -13.0];
+const HX_RADIUS_HEX = 3;   // 半徑 3 六角網格 = 每層 37 格，3 層共 111 格
+const HX_SIZE = 1.56;
+
+function buildHexCollapse() {
+    scene.background = new THREE.Color(0x1b1236);
+    scene.fog = new THREE.Fog(0x1b1236, 36, 130);
+
+    // 底部發光深淵熔岩平面
+    const lava = new THREE.Mesh(
+        new THREE.CircleGeometry(42, 32),
+        new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.32 })
+    );
+    lava.rotation.x = -Math.PI / 2;
+    lava.position.y = -21;
+    arenaGroup.add(lava);
+
+    // 共享 1 組六角柱 Geometry ＋ 快取 36 張數字貼圖（手機 60fps 零卡頓）
+    const sharedGeo = new THREE.CylinderGeometry(1.48, 1.48, 0.45, 6);
+    matchState.hxSharedGeo = sharedGeo;
+    matchState.hxTexCache = {};
+    const getHexTex = num => {
+        if (matchState.hxTexCache[num]) return matchState.hxTexCache[num];
+        const tx = makeCanvasTexture(128, 128, (ctx, w, h) => {
+            ctx.fillStyle = "#1e293b"; ctx.fillRect(0, 0, w, h);
+            ctx.strokeStyle = "rgba(255,255,255,0.45)"; ctx.lineWidth = 6; ctx.strokeRect(4, 4, w - 8, h - 8);
+            ctx.fillStyle = "#ffffff"; ctx.font = "900 58px Segoe UI, sans-serif";
+            ctx.textAlign = "center"; ctx.textBaseline = "middle";
+            ctx.fillText(String(num), w / 2, h / 2);
+        });
+        matchState.hxTexCache[num] = tx;
+        return tx;
+    };
+
+    const layerCols = [0xf59e0b, 0x38bdf8, 0xa855f7];
+    const numRng = ROYALE_Q.makeRng((matchState.roundSeed + 1234) >>> 0);
+    matchState.hxTiles = [];
+
+    HX_LAYERS.forEach((ly, li) => {
+        for (let q = -HX_RADIUS_HEX; q <= HX_RADIUS_HEX; q++) {
+            for (let r = -HX_RADIUS_HEX; r <= HX_RADIUS_HEX; r++) {
+                if (Math.abs(q + r) > HX_RADIUS_HEX) continue;
+                const x = HX_SIZE * Math.sqrt(3) * (q + r / 2);
+                const z = HX_SIZE * 1.5 * r;
+                const num = 1 + Math.floor(numRng() * 36);
+                const mat = new THREE.MeshStandardMaterial({
+                    map: getHexTex(num),
+                    color: layerCols[li],
+                    roughness: 0.35
+                });
+                const mesh = new THREE.Mesh(sharedGeo, mat);
+                mesh.position.set(x, ly - 0.225, z);
+                arenaGroup.add(mesh);
+                matchState.hxTiles.push({
+                    layer: li, x, y: ly, z, num, mesh, mat, baseCol: layerCols[li],
+                    broken: false, breaking: false, breakTimer: 0
+                });
+            }
+        }
+    });
+
+    const active = matchState.actors.filter(a => a.alive);
+    const spRng = ROYALE_Q.makeRng((matchState.roundSeed + 5678) >>> 0);
+    active.forEach((a, i) => {
+        const ang = (i / Math.max(1, active.length)) * Math.PI * 2;
+        const rad = 2.0 + spRng() * 5.8;
+        a.x = Math.cos(ang) * rad;
+        a.z = Math.sin(ang) * rad;
+        a.y = 0.25;
+        a.hxSurvivedSec = 0;
+        a.hxTargetTile = null;
+        a.mesh.position.set(a.x, a.y, a.z);
+    });
+
+    matchState.hxTimer = 55;
+    matchState.hxWave = 0;
+    matchState.hxHudKey = "";
+    nextHexRule();
+}
+
+function nextHexRule() {
+    matchState.hxWave++;
+    matchState.hxRuleTimer = 7.5;
+    matchState.hxRule = seededQ(
+        matchState.roundSeed + 10000 + matchState.hxWave * 89,
+        () => ROYALE_Q.makeHexRule(currentLang, matchState.hxWave)
+    );
+    matchState.hxTiles.forEach(t => {
+        if (t.broken) return;
+        const safe = matchState.hxRule.match(t.num);
+        if (!t.breaking) {
+            t.mat.color.setHex(safe ? 0x4ade80 : t.baseCol);
+        }
+    });
+    updateHexHud(true);
+}
+
+function updateHexHud(force) {
+    const r = matchState.hxRule;
+    if (!r) return;
+    const sec = Math.max(0, Math.ceil(matchState.hxTimer));
+    const me = matchState.myActor;
+    const layerNum = me && me.alive ? (me.y > -3 ? 1 : (me.y > -9.5 ? 2 : 3)) : 0;
+    const key = `${matchState.hxWave}|${sec}|${layerNum}`;
+    if (!force && key === matchState.hxHudKey) return;
+    matchState.hxHudKey = key;
+    $("hud-q-title").innerHTML = `🐝 第 ${matchState.hxWave} 波｜規則：<strong style="color:#4ade80;">${escapeHtml(r.title)}</strong>（剩 ${sec}s）`;
+    $("hud-opts").innerHTML = `
+        <div class="hud-opt c3" style="grid-column:span 3;">💡 ${escapeHtml(r.hint)}（踩中無敵格還可加速！）</div>
+        <div class="hud-opt c1">${layerNum ? `第 ${layerNum} / 3 層` : "💀 已墜落"}</div>
+    `;
+}
+
 function nextSevenWave() {
     matchState.jsWave++;
     const w = matchState.jsWave;
@@ -2761,7 +3107,7 @@ function nextSevenWave() {
 function updateAliveHud() {
     const aliveCount = matchState.actors.filter(a => a.alive).length;
     const qualCount = matchState.actors.filter(a => a.qualified).length;
-    if (matchState.currentGame === "tile_fall" || matchState.currentGame === "hide_seek" || matchState.currentGame === "jump_seven" || matchState.currentGame === "laser_grid" || matchState.currentGame === "bullet_duel") {
+    if (matchState.currentGame === "tile_fall" || matchState.currentGame === "hide_seek" || matchState.currentGame === "jump_seven" || matchState.currentGame === "laser_grid" || matchState.currentGame === "bullet_duel" || matchState.currentGame === "mingle_spin" || matchState.currentGame === "hex_collapse") {
         $("hud-alive").textContent = `👥 存活：${aliveCount}（目標留 ${matchState.targetQualify}）`;
     } else if (matchState.currentGame === "tug_of_war") {
         const redCnt = matchState.actors.filter(a => a.alive && a.tugTeam === "red").length;
@@ -2780,6 +3126,8 @@ function getActorSurvivalScore(a) {
     if (matchState.currentGame === "jump_seven") return (a.jsSurvivedWaves || 0) * 10;
     if (matchState.currentGame === "laser_grid") return (a.lgLives || 0) * 100 + (a.lgSurvivedWaves || 0) * 10;
     if (matchState.currentGame === "bullet_duel") return (a.bdLives || 0) * 1000 + (a.bdKills || 0) * 50 + (a.bdAmmo || 0) * 10 + (a.bdSurvivedWaves || 0);
+    if (matchState.currentGame === "mingle_spin") return (a.mgLives || 0) * 100 + (a.mgSurvivedWaves || 0) * 10;
+    if (matchState.currentGame === "hex_collapse") return Math.max(0, Math.round((a.y + 20) * 10)) + Math.round(a.hxSurvivedSec || 0);
     return 0;
 }
 
@@ -2793,7 +3141,8 @@ function computeQualifiers() {
         const rest = pool.filter(a => !a.qualified && a.alive).sort((a, b) => {
             if (matchState.currentGame === "tile_fall" || matchState.currentGame === "hide_seek" ||
                 matchState.currentGame === "jump_seven" || matchState.currentGame === "laser_grid" ||
-                matchState.currentGame === "bullet_duel") {
+                matchState.currentGame === "bullet_duel" || matchState.currentGame === "mingle_spin" ||
+                matchState.currentGame === "hex_collapse") {
                 return (getActorSurvivalScore(b) - getActorSurvivalScore(a)) || (tie(a) - tie(b));
             }
             if (matchState.currentGame === "tug_of_war") {
@@ -3544,6 +3893,118 @@ function stepPhysics(dt) {
             }
             nextBulletWave();
         }
+    } else if (matchState.currentGame === "mingle_spin") {
+        matchState.mgTimer -= dt;
+        const pct = Math.max(0, matchState.mgTimer / Math.max(0.1, matchState.mgDur));
+        $("hud-timer-bar").style.width = (pct * 100) + "%";
+
+        matchState.mgFlyers = (matchState.mgFlyers || []).filter(f => {
+            f.t -= dt; f.vy -= 22 * dt;
+            f.mesh.position.x += f.vx * dt; f.mesh.position.y += f.vy * dt; f.mesh.position.z += f.vz * dt;
+            f.mesh.rotation.x += 6 * dt; f.mesh.rotation.z += 5 * dt;
+            if (f.t <= 0) { f.mesh.visible = false; return false; }
+            return true;
+        });
+
+        updateMingleRoomCounts();
+        if (matchState.mgPhase === "spin") {
+            const spinSpd = 1.65;
+            if (matchState.mgCarousel) matchState.mgCarousel.rotation.y += spinSpd * dt;
+            // 站在轉盤上的玩家跟著轉盤一起旋轉
+            matchState.actors.forEach(a => {
+                if (!a.alive || a.isRemoteHuman) return;
+                if (Math.hypot(a.x, a.z) <= MG_CAROUSEL_R) {
+                    const ang = Math.atan2(a.z, a.x) - spinSpd * dt;
+                    const rad = Math.hypot(a.x, a.z);
+                    a.x = Math.cos(ang) * rad;
+                    a.z = Math.sin(ang) * rad;
+                }
+            });
+            if (matchState.mgTimer <= 0) {
+                matchState.mgPhase = "rush";
+                matchState.mgDur = matchState.mgWave <= 2 ? 9.2 : 8.2;
+                matchState.mgTimer = matchState.mgDur;
+                RoyaleSFX.tick();
+                showBanner(`🎪 快進房間！每房剛好 ${matchState.mgQuestion.targetN} 人！`, 1300);
+                updateMingleHud(true);
+            }
+        } else if (matchState.mgPhase === "rush") {
+            const secL = Math.ceil(matchState.mgTimer);
+            if (secL <= 3 && secL >= 1 && matchState.lastTickSec !== secL) {
+                matchState.lastTickSec = secL; RoyaleSFX.tick();
+            }
+            if (matchState.mgTimer <= 0) {
+                matchState.mgPhase = "judge";
+                matchState.mgDur = 1.9;
+                matchState.mgTimer = 1.9;
+                const targetN = matchState.mgQuestion.targetN;
+                matchState.actors.forEach(a => {
+                    if (!a.alive || a.isRemoteHuman) return;
+                    const ri = getMingleRoomIndex(a);
+                    const ok = ri >= 0 && matchState.mgRooms[ri].count === targetN;
+                    if (ok) {
+                        a.mgSurvivedWaves = (a.mgSurvivedWaves || 0) + 1;
+                        if (a.isMe) { RoyaleSFX.qualify(); showBanner(`✅ 過關！${ri + 1} 號房剛好 ${targetN} 人！`, 1400); }
+                    } else {
+                        a.mgLives = Math.max(0, (a.mgLives || 1) - 1);
+                        if (a.mgLives <= 0) {
+                            a.alive = false;
+                            a.elimClock = matchState.roundClock;
+                            matchState.mgFlyers.push({ mesh: a.mesh, vx: a.x * 0.6, vy: 12, vz: a.z * 0.6, t: 1.0 });
+                            if (a.isMe) {
+                                forceSync = true; RoyaleSFX.shatter();
+                                showBanner(`💥 出局！本輪需剛好 ${targetN} 人！`, 1800);
+                                switchSpectateTarget(); $("spectate-bar").classList.add("show");
+                            }
+                        } else {
+                            // 彈回中央轉盤
+                            const ang = Math.atan2(a.z, a.x);
+                            a.x = Math.cos(ang) * 4.5; a.z = Math.sin(ang) * 4.5; a.vy = 7.0;
+                            if (a.isMe) {
+                                RoyaleSFX.zap();
+                                showBanner(`⚠️ 人數不對！扣 1 命（剩 ${a.mgLives} 命）！`, 1300);
+                            }
+                        }
+                    }
+                });
+                updateAliveHud();
+                updateMingleHud(true);
+            }
+        } else if (matchState.mgTimer <= 0) {
+            const aliveCount = matchState.actors.filter(a => a.alive).length;
+            if (aliveCount <= matchState.targetQualify || matchState.mgWave >= 5) {
+                onRoundEndCondition();
+                return;
+            }
+            nextMingleWave();
+        }
+        updateMingleHud(false);
+    } else if (matchState.currentGame === "hex_collapse") {
+        matchState.hxTimer -= dt;
+        matchState.hxRuleTimer -= dt;
+        $("hud-timer-bar").style.width = (Math.max(0, matchState.hxTimer / 55) * 100) + "%";
+        if (matchState.hxRuleTimer <= 0) {
+            nextHexRule();
+            RoyaleSFX.tick();
+            showBanner(`🐝 新規則：${matchState.hxRule.title}`, 1100);
+        }
+        // 更新碎裂中的蜂巢格
+        for (const t of matchState.hxTiles) {
+            if (t.broken || !t.breaking) continue;
+            t.breakTimer -= dt;
+            t.mesh.position.x = t.x + Math.sin(matchState.roundClock * 40 + t.num) * 0.08;
+            if (t.breakTimer <= 0) {
+                t.broken = true;
+                t.mesh.visible = false;
+            }
+        }
+        matchState.actors.forEach(a => { if (a.alive) a.hxSurvivedSec = (a.hxSurvivedSec || 0) + dt; });
+        updateHexHud(false);
+        const aliveCount = matchState.actors.filter(a => a.alive).length;
+        if (matchState.hxTimer <= 0 || aliveCount <= matchState.targetQualify) {
+            onRoundEndCondition();
+            return;
+        }
     }
 
     // ---- 每位角色的物理與 AI ----
@@ -3578,6 +4039,17 @@ function stepPhysics(dt) {
                 a.jsJumpedThisWave = true;
             }
             if (rp.alive === false) { a.alive = false; a.elimClock = matchState.roundClock; a.mesh.visible = false; updateAliveHud(); return; }
+            if (matchState.currentGame === "hex_collapse") {
+                for (const t of matchState.hxTiles) {
+                    if (t.broken || t.breaking) continue;
+                    if (Math.hypot(a.x - t.x, a.z - t.z) <= 1.62 && Math.abs(a.y - t.y) < 0.7) {
+                        if (!(matchState.hxRule && matchState.hxRule.match(t.num))) {
+                            t.breaking = true; t.breakTimer = 0.75; t.mat.color.setHex(0xef4444);
+                        }
+                        break;
+                    }
+                }
+            }
             a.mesh.position.set(a.x, a.y, a.z);
             return;
         }
@@ -3662,6 +4134,47 @@ function stepPhysics(dt) {
                     const dx = gear.x - a.x, dz = gear.z - a.z;
                     const d = Math.hypot(dx, dz);
                     if (d > 0.6) { mvX = dx / d; mvZ = dz / d; }
+                }
+            } else if (matchState.currentGame === "bullet_duel") {
+                // 定點決鬥
+            } else if (matchState.currentGame === "mingle_spin") {
+                if (matchState.mgPhase === "rush" && matchState.mgQuestion) {
+                    const targetN = matchState.mgQuestion.targetN;
+                    const myRi = getMingleRoomIndex(a);
+                    const myRoom = myRi >= 0 ? matchState.mgRooms[myRi] : null;
+                    // 已在剛好滿人房間就原地守門；否則尋找未滿房間
+                    if (!(myRoom && myRoom.count === targetN && a.mgKnowsAns)) {
+                        let pickR = matchState.mgRooms[a.mgTargetRoom] || matchState.mgRooms[0];
+                        if (a.mgKnowsAns && pickR.count >= targetN && !(myRoom && myRoom.idx === pickR.idx && myRoom.count === targetN)) {
+                            const under = matchState.mgRooms.filter(r => r.count < targetN)
+                                .sort((r1, r2) => r2.count - r1.count);
+                            if (under.length) { pickR = under[0]; a.mgTargetRoom = pickR.idx; }
+                        }
+                        if (pickR) {
+                            const dx = pickR.x - a.x, dz = pickR.z - a.z;
+                            const d = Math.hypot(dx, dz);
+                            if (d > 1.2) { mvX = dx / d; mvZ = dz / d; }
+                        }
+                    }
+                }
+            } else if (matchState.currentGame === "hex_collapse") {
+                // 優先跑向同層滿足規則的無敵格，其次跑向完整未碎格
+                const myLayer = a.y > -3 ? 0 : (a.y > -9.5 ? 1 : 2);
+                const candidates = matchState.hxTiles.filter(t => !t.broken && !t.breaking && t.layer === myLayer);
+                if (candidates.length) {
+                    let best = null, bestSc = Infinity;
+                    for (const t of candidates) {
+                        const d = Math.hypot(t.x - a.x, t.z - a.z);
+                        const isSafe = matchState.hxRule && matchState.hxRule.match(t.num);
+                        const sc = d * (isSafe ? 0.45 : 1.0);
+                        if (sc < bestSc) { bestSc = sc; best = t; }
+                    }
+                    if (best) {
+                        const dx = best.x - a.x, dz = best.z - a.z;
+                        const d = Math.hypot(dx, dz);
+                        if (d > 0.5) { mvX = dx / d; mvZ = dz / d; }
+                        if (d > 2.6 && a.y > best.y - 0.5 && a.vy <= 0 && Math.abs(a.y - best.y) < 0.5) wantsJump = true;
+                    }
                 }
             } else if (matchState.currentGame === "obstacle_race" && !a.qualified) {
                 mvZ = -1;
@@ -3757,6 +4270,37 @@ function stepPhysics(dt) {
             a.x -= a.vx * dt;
             a.z -= a.vz * dt;
             if (a.y <= 0 && a.vy <= 0) { a.y = 0; a.vy = 0; }
+        } else if (matchState.currentGame === "mingle_spin") {
+            const rad = Math.hypot(a.x, a.z);
+            if (rad > 18.6) { a.x = (a.x / rad) * 18.6; a.z = (a.z / rad) * 18.6; }
+            if (a.y <= 0 && a.vy <= 0) { a.y = 0; a.vy = 0; }
+        } else if (matchState.currentGame === "hex_collapse") {
+            let landed = null;
+            for (const t of matchState.hxTiles) {
+                if (t.broken) continue;
+                if (Math.hypot(a.x - t.x, a.z - t.z) <= 1.62 && a.y >= t.y - 0.7 && a.y <= t.y + 0.55 && a.vy <= 0) {
+                    landed = t; break;
+                }
+            }
+            if (landed) {
+                a.y = landed.y; a.vy = 0;
+                if (matchState.hxRule && matchState.hxRule.match(landed.num)) {
+                    a.boostTimer = Math.max(a.boostTimer || 0, 0.35);
+                } else if (!landed.breaking) {
+                    landed.breaking = true;
+                    landed.breakTimer = 0.75;
+                    landed.mat.color.setHex(0xef4444);
+                }
+            }
+            if (a.y < -20) {
+                a.alive = false; a.elimClock = matchState.roundClock; a.mesh.visible = false;
+                if (a.isMe) {
+                    forceSync = true; RoyaleSFX.elim();
+                    showBanner("💥 墜落蜂巢深淵淘汰！切換觀戰", 1800);
+                    switchSpectateTarget(); $("spectate-bar").classList.add("show");
+                }
+                updateAliveHud();
+            }
         } else {
             a.x = Math.max(-9.4, Math.min(9.4, a.x));
             if (a.y <= 0 && a.vy <= 0) { a.y = 0; a.vy = 0; }
@@ -3825,7 +4369,7 @@ function stepPhysics(dt) {
     if (matchState.currentGame === "obstacle_race") updateRaceGateHud(false);
 
     // ---- 是否達成晉級人數／逾時（房主或單機才會真正結算） ----
-    if (matchState.currentGame !== "tile_fall" && matchState.currentGame !== "hide_seek" && matchState.currentGame !== "jump_seven" && matchState.currentGame !== "laser_grid" && matchState.currentGame !== "tug_of_war" && matchState.currentGame !== "bullet_duel") {
+    if (matchState.currentGame !== "tile_fall" && matchState.currentGame !== "hide_seek" && matchState.currentGame !== "jump_seven" && matchState.currentGame !== "laser_grid" && matchState.currentGame !== "tug_of_war" && matchState.currentGame !== "bullet_duel" && matchState.currentGame !== "mingle_spin" && matchState.currentGame !== "hex_collapse") {
         const qualCount = matchState.actors.filter(a => a.qualified).length;
         const maxSec = 95;
         if (qualCount >= matchState.targetQualify || matchState.roundClock > maxSec) {
@@ -3900,6 +4444,26 @@ function updateCamera(dt) {
         camera.position.y += (desiredY - camera.position.y) * Math.min(1, dt * 4);
         camera.position.z += (desiredZ - camera.position.z) * Math.min(1, dt * 4);
         camera.lookAt(0, 0.8, 0);
+        return;
+    }
+    if (matchState.currentGame === "mingle_spin") {
+        const desiredX = focus.x * 0.4;
+        const desiredY = 23.0;
+        const desiredZ = focus.z * 0.35 + 22.5;
+        camera.position.x += (desiredX - camera.position.x) * Math.min(1, dt * 4);
+        camera.position.y += (desiredY - camera.position.y) * Math.min(1, dt * 4);
+        camera.position.z += (desiredZ - camera.position.z) * Math.min(1, dt * 4);
+        camera.lookAt(0, 0.5, 0);
+        return;
+    }
+    if (matchState.currentGame === "hex_collapse") {
+        const desiredX = focus.x * 0.72;
+        const desiredY = focus.y + 13.5;
+        const desiredZ = focus.z + 12.5;
+        camera.position.x += (desiredX - camera.position.x) * Math.min(1, dt * 6);
+        camera.position.y += (desiredY - camera.position.y) * Math.min(1, dt * 6);
+        camera.position.z += (desiredZ - camera.position.z) * Math.min(1, dt * 6);
+        camera.lookAt(focus.x * 0.75, focus.y - 0.5, focus.z - 1.5);
         return;
     }
     const desiredX = focus.x * (isJS ? 0.35 : isHS ? 0.82 : 0.65);
