@@ -97,7 +97,7 @@
         }
         .p-tag.me { background: rgba(255,209,102,0.22); border-color: var(--gold); color: var(--gold); }
         .rules-strip {
-            display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0;
+            display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 12px 0;
             font-size: 12px; color: #dbe7ff;
         }
         @media (max-width: 560px) { .rules-strip { grid-template-columns: 1fr; } }
@@ -218,6 +218,41 @@
             pointer-events: none;
         }
         @media (pointer: coarse) { .controls-hint { display: none; } }
+
+        /* ===== 捉迷藏：被抓數字救命題彈窗 ===== */
+        #num-quiz-modal {
+            position: fixed; inset: 0; z-index: 45;
+            display: none; align-items: center; justify-content: center; padding: 14px;
+            background: rgba(12, 8, 32, 0.72); backdrop-filter: blur(4px);
+        }
+        #num-quiz-modal.show { display: flex; }
+        .nq-card {
+            width: 100%; max-width: 340px;
+            background: rgba(16, 20, 50, 0.96);
+            border: 2.5px solid var(--pink); border-radius: 22px; padding: 16px 15px;
+            box-shadow: 0 20px 55px rgba(255, 77, 109, 0.45);
+            text-align: center;
+        }
+        .nq-head { font-size: 13px; font-weight: 900; color: #ff8fb1; margin-bottom: 4px; }
+        .nq-q { font-size: 19px; font-weight: 900; color: #fff; margin: 6px 0 8px; line-height: 1.35; }
+        .nq-disp {
+            height: 46px; border-radius: 12px; background: #090d22;
+            border: 2px solid var(--sky); color: var(--gold);
+            font-size: 26px; font-weight: 900; letter-spacing: 3px;
+            display: flex; align-items: center; justify-content: center; margin: 8px 0 10px;
+        }
+        .nq-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+        .nq-key {
+            padding: 12px 0; border-radius: 12px; border: 1px solid rgba(255,255,255,0.2);
+            background: rgba(255,255,255,0.1); color: #fff; font-size: 20px; font-weight: 900;
+            cursor: pointer; touch-action: manipulation;
+        }
+        .nq-key:active { transform: scale(0.94); background: rgba(86,204,242,0.3); }
+        .nq-submit {
+            margin-top: 8px; width: 100%; padding: 12px; border-radius: 13px; border: none;
+            background: linear-gradient(135deg, #4ecca3, #2dd4bf); color: #091326;
+            font-size: 16px; font-weight: 900; cursor: pointer; touch-action: manipulation;
+        }
     </style>
 </head>
 <body>
@@ -240,8 +275,9 @@
 
         <div class="rules-strip">
             <div class="rule-box"><strong>🟦 真相玻璃橋</strong><br>10 秒內跑上正確 A/B/C/D 浮板，錯板瞬間碎裂掉落！</div>
-            <div class="rule-box"><strong>🚦 數學 123 木頭人</strong><br>綠燈衝刺！轉頭出是非題：<strong>對＝急停、錯＝跳起！</strong></div>
-            <div class="rule-box"><strong>🏃‍♂️ 公式障礙衝刺賽</strong><br>閃避旋轉巨錘，撞破正確數學門加速搶先衝線！</div>
+            <div class="rule-box"><strong>🚦 數學 123 木頭人</strong><br>綠燈衝刺！轉頭出是非題：<strong>對＝急停、錯＝原地起跳！</strong></div>
+            <div class="rule-box"><strong>🏃‍♂️ 公式障礙衝刺賽</strong><br>閃避旋轉巨錘，撞破 6 道數學門加速衝線！</div>
+            <div class="rule-box"><strong>👻 數學捉迷藏</strong><br>躲避巡邏鬼！被抓要<strong>輸入數字</strong>逃脫，答錯中搞怪詛咒！</div>
         </div>
 
         <div id="lobby-actions">
@@ -297,6 +333,31 @@
 </div>
 
 <div id="banner-flash"></div>
+
+<!-- 捉迷藏：被抓數字救命題彈窗 -->
+<div id="num-quiz-modal">
+    <div class="nq-card">
+        <div class="nq-head" id="nq-head">👻 被鬼捉住了！輸入正確數字逃脫（8秒）</div>
+        <div class="timer-bar-wrap" style="margin:6px 0;"><div class="timer-bar-fill" id="nq-bar"></div></div>
+        <div class="nq-q" id="nq-q">3x + 5 = 20, x = ?</div>
+        <div class="nq-disp" id="nq-disp">_</div>
+        <div class="nq-pad">
+            <button type="button" class="nq-key" onclick="nqTap('1')">1</button>
+            <button type="button" class="nq-key" onclick="nqTap('2')">2</button>
+            <button type="button" class="nq-key" onclick="nqTap('3')">3</button>
+            <button type="button" class="nq-key" onclick="nqTap('4')">4</button>
+            <button type="button" class="nq-key" onclick="nqTap('5')">5</button>
+            <button type="button" class="nq-key" onclick="nqTap('6')">6</button>
+            <button type="button" class="nq-key" onclick="nqTap('7')">7</button>
+            <button type="button" class="nq-key" onclick="nqTap('8')">8</button>
+            <button type="button" class="nq-key" onclick="nqTap('9')">9</button>
+            <button type="button" class="nq-key" onclick="nqTap('-')">−</button>
+            <button type="button" class="nq-key" onclick="nqTap('0')">0</button>
+            <button type="button" class="nq-key" onclick="nqTap('BS')">⌫</button>
+        </div>
+        <button type="button" class="nq-submit" onclick="nqSubmit()">✅ 送出答案逃脫！</button>
+    </div>
+</div>
 
 <div id="spectate-bar">
     <span>👀 觀戰中：<strong id="spectate-name" style="color:var(--gold);">-</strong></span>

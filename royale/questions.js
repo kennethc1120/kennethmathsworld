@@ -189,5 +189,60 @@
         };
     }
 
-    global.ROYALE_Q = { makeMcQuestion, makeTrueFalseQuestion, makeGateQuestion, setSeed, makeRng };
+    // 4) 整數填答救命題（給「👻 數學捉迷藏」被捉時輸入數字使用，答案必為整數）
+    function makeNumericQuestion(lang) {
+        const isZh = lang !== "en";
+        const kind = randInt(0, 6);
+        if (kind === 0) {
+            const a = randInt(3, 18), b = randInt(2, 9), c = randInt(2, 9);
+            const sub = _rng() < 0.45;
+            const ans = sub ? (a + b * c) : (a * b - c);
+            return { q: sub ? `${a} + ${b} × ${c} = ?` : `${a} × ${b} − ${c} = ?`, ans };
+        }
+        if (kind === 1) {
+            const a = randInt(2, 8), x = randInt(-6, 12), b = randInt(-15, 18);
+            const rhs = a * x + b;
+            const bStr = b >= 0 ? `+ ${b}` : `− ${Math.abs(b)}`;
+            return { q: isZh ? `解方程：${a}x ${bStr} = ${rhs}，x = ?` : `Solve: ${a}x ${bStr} = ${rhs}, x = ?`, ans: x };
+        }
+        if (kind === 2) {
+            const pct = pick([10, 15, 20, 25, 30, 40, 50, 75]);
+            const base = pick([40, 60, 80, 100, 120, 160, 200, 300, 400]);
+            const ans = Math.round(base * pct / 100);
+            return { q: isZh ? `${base} 的 ${pct}% = ?` : `${pct}% of ${base} = ?`, ans };
+        }
+        if (kind === 3) {
+            const pairs = [
+                ["2³ + 5 = ?", 13], ["2⁴ + 3 = ?", 19], ["2⁵ = ?", 32], ["3³ − 7 = ?", 20],
+                ["4² + 3² = ?", 25], ["5² − 3² = ?", 16], ["6² + 8² = ?", 100], ["7² − 9 = ?", 40],
+                ["2⁶ = ?", 64], ["3⁴ = ?", 81], ["9² − 11 = ?", 70], ["10² − 35 = ?", 65]
+            ];
+            const [q, ans] = pick(pairs);
+            return { q, ans };
+        }
+        if (kind === 4) {
+            const triples = [[3,4,5],[6,8,10],[5,12,13],[9,12,15],[8,15,17],[12,16,20]];
+            const [a, b, c] = pick(triples);
+            return {
+                q: isZh ? `直角三角形兩直角邊為 ${a} 及 ${b}，斜邊 = ?` : `Right triangle legs ${a} & ${b}. Hypotenuse = ?`,
+                ans: c
+            };
+        }
+        if (kind === 5) {
+            const A = randInt(25, 85), B = randInt(25, 80);
+            const C = 180 - A - B;
+            return {
+                q: isZh ? `三角形兩內角為 ${A}° 及 ${B}°，第三角（度）= ?` : `Triangle angles ${A}° and ${B}°. 3rd angle = ?`,
+                ans: C
+            };
+        }
+        const a1 = randInt(2, 15), d = randInt(3, 9);
+        const ans = a1 + 3 * d;
+        return {
+            q: isZh ? `等差數列下一項：${a1}, ${a1 + d}, ${a1 + 2 * d}, ?` : `Next term: ${a1}, ${a1 + d}, ${a1 + 2 * d}, ?`,
+            ans
+        };
+    }
+
+    global.ROYALE_Q = { makeMcQuestion, makeTrueFalseQuestion, makeGateQuestion, makeNumericQuestion, setSeed, makeRng };
 })(window);
