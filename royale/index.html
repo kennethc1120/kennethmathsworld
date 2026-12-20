@@ -154,6 +154,37 @@
         .hud-opt.c2 { background: rgba(245, 158, 11, 0.9); color: #111827; text-shadow: none; }
         .hud-opt.c3 { background: rgba(16, 185, 129, 0.85); }
         .hud-opt.win { box-shadow: 0 0 0 3px #fff, 0 0 16px #4ade80; }
+        .hud-opt.tug-btn {
+            pointer-events: auto; cursor: pointer; touch-action: manipulation;
+            border: 2px solid rgba(255,255,255,0.28); transition: transform 0.1s, opacity 0.15s;
+            padding: 9px 8px;
+        }
+        .hud-opt.tug-btn:active { transform: scale(0.95); }
+        .hud-opt.tug-btn.disabled { opacity: 0.45; pointer-events: none; filter: grayscale(0.5); }
+        .tug-bar-wrap {
+            position: relative; width: 100%; height: 14px; border-radius: 999px;
+            background: rgba(59,130,246,0.65); overflow: hidden; margin-bottom: 6px;
+            border: 1.5px solid rgba(255,255,255,0.35);
+        }
+        .tug-bar-red {
+            height: 100%; width: 50%;
+            background: linear-gradient(90deg, #ef4444, #fb7185);
+            transition: width 0.12s linear;
+        }
+        .tug-bar-pin {
+            position: absolute; top: -2px; left: 50%; width: 4px; height: 18px;
+            margin-left: -2px; background: #fff6cc; box-shadow: 0 0 8px #ffd166;
+            transition: left 0.12s linear;
+        }
+        .mode-pick-row {
+            display: flex; align-items: center; justify-content: center; gap: 8px;
+            flex-wrap: wrap; margin: 10px 0 6px; font-size: 13px; color: var(--sky); font-weight: 800;
+        }
+        .mode-select {
+            background: rgba(9,13,30,0.9); color: var(--gold);
+            border: 1.5px solid rgba(255,209,102,0.55); border-radius: 10px;
+            padding: 6px 12px; font-size: 13px; font-weight: 800; outline: none;
+        }
         .timer-bar-wrap {
             width: 100%; height: 8px; border-radius: 999px; margin-top: 8px;
             background: rgba(255,255,255,0.14); overflow: hidden;
@@ -280,6 +311,24 @@
             <div class="rule-box"><strong>🏃‍♂️ 公式障礙衝刺賽</strong><br>閃避旋轉巨錘，撞破 6 道數學門加速衝線！</div>
             <div class="rule-box"><strong>👻 數學捉迷藏</strong><br>躲避巡邏鬼與冰霜光線！被抓要<strong>輸入數字</strong>逃脫，答錯中搞怪詛咒！</div>
             <div class="rule-box"><strong>🪢 拍 7 跳大繩</strong><br>逢 7 或 7 的倍數必須起跳（含開方、sin/cos/tan）！決賽開啟聚光燈輪流點名！</div>
+            <div class="rule-box"><strong>🔦 函數雷射陣</strong><br>看懂坐標方程與象限（<code>x &gt; 1</code>、<code>y &gt; x</code>、<code>x²+y² &lt; 5</code>），在雷射降落前逃出危險區域！</div>
+            <div class="rule-box"><strong>⚖️ 高空天平拔河賽</strong><br>紅藍兩隊高空拉鋸！極速答題疊加拉力 Combo，同時搶場上 <strong>⚡ ×2 力量齒輪</strong> 把對手拉下深淵！</div>
+            <div class="rule-box"><strong>🤠 123 數學入子彈</strong><br>牛仔圓環大亂射！拍拍出招：答對是非題「<strong>🔋 入彈 +1</strong>」、🛡️ 擋槍、🔫 開槍（1彈）、💥 破防大炮（2彈破盾）！</div>
+        </div>
+
+        <div class="mode-pick-row">
+            <label for="first-game-select">🎮 首關模式選擇：</label>
+            <select id="first-game-select" class="mode-select">
+                <option value="random">🎲 隨機抽 3 關（全 8 款）</option>
+                <option value="bullet_duel">🤠 指定首關：123 數學入子彈</option>
+                <option value="laser_grid">🔦 指定首關：函數雷射陣</option>
+                <option value="tug_of_war">⚖️ 指定首關：高空天平拔河賽</option>
+                <option value="tile_fall">🟦 指定首關：真相玻璃橋</option>
+                <option value="red_light">🚦 指定首關：數學 123 木頭人</option>
+                <option value="obstacle_race">🏃‍♂️ 指定首關：公式障礙衝刺賽</option>
+                <option value="hide_seek">👻 指定首關：數學捉迷藏</option>
+                <option value="jump_seven">🪢 指定首關：拍 7 跳大繩</option>
+            </select>
         </div>
 
         <div id="lobby-actions">

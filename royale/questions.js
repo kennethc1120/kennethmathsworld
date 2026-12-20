@@ -330,5 +330,52 @@
         return { text, val, isSeven: isClapSeven(val) };
     }
 
-    global.ROYALE_Q = { makeMcQuestion, makeTrueFalseQuestion, makeGateQuestion, makeNumericQuestion, makeSevenQuestion, setSeed, makeRng };
+    // 6) 函數雷射陣波次產生器（給「🔦 函數雷射陣」3D 坐標平面躲避戰使用）
+    // 坐標範圍：mx ∈ [-4, 4]、my ∈ [-4, 4]（對應 3D 世界 x = mx * 3、z = -my * 3）
+    function makeLaserWave(lang, wave) {
+        const w = wave || 1;
+        const isZh = lang !== "en";
+        const tier1 = [
+            { titleZh: "x > 0", titleEn: "x > 0", hintZh: "右半邊危險！快跑向左邊 (x < 0)！", hintEn: "Right half danger! Run left (x < 0)!", isDanger: (mx) => mx > 0 },
+            { titleZh: "x < 0", titleEn: "x < 0", hintZh: "左半邊危險！快跑向右邊 (x > 0)！", hintEn: "Left half danger! Run right (x > 0)!", isDanger: (mx) => mx < 0 },
+            { titleZh: "y > 0", titleEn: "y > 0", hintZh: "上半邊危險！快跑向下方 (y < 0)！", hintEn: "Top half danger! Run down (y < 0)!", isDanger: (_, my) => my > 0 },
+            { titleZh: "y < 0", titleEn: "y < 0", hintZh: "下半邊危險！快跑向上方 (y > 0)！", hintEn: "Bottom half danger! Run up (y > 0)!", isDanger: (_, my) => my < 0 },
+            { titleZh: "x > 1", titleEn: "x > 1", hintZh: "逃離 x = 1 右側區域！", hintEn: "Leave the region right of x = 1!", isDanger: (mx) => mx > 1 },
+            { titleZh: "y < −1", titleEn: "y < −1", hintZh: "逃離 y = −1 下方區域！", hintEn: "Leave the region below y = −1!", isDanger: (_, my) => my < -1 },
+            { titleZh: "第一象限 (x>0, y>0)", titleEn: "Quadrant I (x>0, y>0)", hintZh: "快撤出右上角第一象限！", hintEn: "Escape Quadrant I (top-right)!", isDanger: (mx, my) => mx > 0 && my > 0 },
+            { titleZh: "第二象限 (x<0, y>0)", titleEn: "Quadrant II (x<0, y>0)", hintZh: "快撤出左上角第二象限！", hintEn: "Escape Quadrant II (top-left)!", isDanger: (mx, my) => mx < 0 && my > 0 },
+            { titleZh: "第三象限 (x<0, y<0)", titleEn: "Quadrant III (x<0, y<0)", hintZh: "快撤出左下角第三象限！", hintEn: "Escape Quadrant III (bottom-left)!", isDanger: (mx, my) => mx < 0 && my < 0 },
+            { titleZh: "第四象限 (x>0, y<0)", titleEn: "Quadrant IV (x>0, y<0)", hintZh: "快撤出右下角第四象限！", hintEn: "Escape Quadrant IV (bottom-right)!", isDanger: (mx, my) => mx > 0 && my < 0 }
+        ];
+        const tier2 = [
+            { titleZh: "x ≥ −1", titleEn: "x ≥ −1", hintZh: "只有最左邊 x < −1 安全！", hintEn: "Only x < −1 on the far left is safe!", isDanger: (mx) => mx >= -1 },
+            { titleZh: "y ≤ 1", titleEn: "y ≤ 1", hintZh: "只有最上方 y > 1 安全！", hintEn: "Only y > 1 at the top is safe!", isDanger: (_, my) => my <= 1 },
+            { titleZh: "y > x", titleEn: "y > x", hintZh: "直線 y = x 上方危險，跑去右下！", hintEn: "Above line y = x is danger! Go bottom-right!", isDanger: (mx, my) => my > mx },
+            { titleZh: "y < −x", titleEn: "y < −x", hintZh: "直線 y = −x 下方危險，跑去右上！", hintEn: "Below y = −x is danger! Go top-right!", isDanger: (mx, my) => my < -mx },
+            { titleZh: "|x| < 1.5", titleEn: "|x| < 1.5", hintZh: "中央直帶危險！快閃去左右兩側！", hintEn: "Center vertical strip danger! Run to sides!", isDanger: (mx) => Math.abs(mx) < 1.5 },
+            { titleZh: "|y| > 2", titleEn: "|y| > 2", hintZh: "上下邊緣危險！快回到中間帶！", hintEn: "Top & bottom edges danger! Go to middle!", isDanger: (_, my) => Math.abs(my) > 2 },
+            { titleZh: "第一及第三象限 (xy > 0)", titleEn: "Q I & Q III (xy > 0)", hintZh: "x 與 y 同號區危險！快跑去左上或右下！", hintEn: "Same-sign region danger! Go Q II or Q IV!", isDanger: (mx, my) => mx * my > 0 }
+        ];
+        const tier3 = [
+            { titleZh: "x + y > 1", titleEn: "x + y > 1", hintZh: "右上斜線上方危險！快往左下撤退！", hintEn: "Above x + y = 1 is danger! Retreat bottom-left!", isDanger: (mx, my) => mx + my > 1 },
+            { titleZh: "x + y < −1", titleEn: "x + y < −1", hintZh: "左下斜線下方危險！快往右上撤退！", hintEn: "Below x + y = −1 is danger! Retreat top-right!", isDanger: (mx, my) => mx + my < -1 },
+            { titleZh: "y > x + 1", titleEn: "y > x + 1", hintZh: "斜線 y = x + 1 上方危險！", hintEn: "Above line y = x + 1 is danger!", isDanger: (mx, my) => my > mx + 1 },
+            { titleZh: "x − y > 1", titleEn: "x − y > 1", hintZh: "右下角 x − y > 1 危險！", hintEn: "Bottom-right x − y > 1 is danger!", isDanger: (mx, my) => mx - my > 1 },
+            { titleZh: "x² + y² < 5", titleEn: "x² + y² < 5", hintZh: "圓心爆炸！快逃離原點半徑 √5 內！", hintEn: "Center blast! Leave circle radius √5!", isDanger: (mx, my) => mx * mx + my * my < 5 },
+            { titleZh: "x² + y² > 7", titleEn: "x² + y² > 7", hintZh: "外圍雷射收縮！快衝向原點安全圈！", hintEn: "Outer ring closing in! Rush to origin!", isDanger: (mx, my) => mx * mx + my * my > 7 }
+        ];
+        const pool = w <= 2 ? tier1 : (w <= 4 ? tier2 : tier3);
+        const item = pick(pool);
+        return {
+            title: isZh ? item.titleZh : item.titleEn,
+            hint: isZh ? item.hintZh : item.hintEn,
+            titleZh: item.titleZh,
+            titleEn: item.titleEn,
+            hintZh: item.hintZh,
+            hintEn: item.hintEn,
+            isDanger: item.isDanger
+        };
+    }
+
+    global.ROYALE_Q = { makeMcQuestion, makeTrueFalseQuestion, makeGateQuestion, makeNumericQuestion, makeSevenQuestion, makeLaserWave, setSeed, makeRng };
 })(window);
