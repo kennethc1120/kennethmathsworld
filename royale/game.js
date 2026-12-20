@@ -506,9 +506,10 @@ const GAME_META = {
     tile_fall:     { icon: "🟦", name: "真相玻璃橋",     en: "Truth Glass Bridge" },
     red_light:     { icon: "🚦", name: "數學 123 木頭人", en: "Math Red Light" },
     obstacle_race: { icon: "🏃‍♂️", name: "公式障礙衝刺賽", en: "Formula Obstacle Race" },
-    hide_seek:     { icon: "👻", name: "數學捉迷藏",     en: "Math Hide & Seek" }
+    hide_seek:     { icon: "👻", name: "數學捉迷藏",     en: "Math Hide & Seek" },
+    jump_seven:    { icon: "🪢", name: "拍 7 跳大繩",    en: "Clap-7 Jump Rope" }
 };
-const ALL_GAMES = ["tile_fall", "red_light", "obstacle_race", "hide_seek"];
+const ALL_GAMES = ["tile_fall", "red_light", "obstacle_race", "hide_seek", "jump_seven"];
 function pickThreeGames() {
     return ALL_GAMES.slice().sort(() => Math.random() - 0.5).slice(0, 3);
 }
@@ -558,6 +559,16 @@ const matchState = {
     hsQuizInput: "",
     hsQuizCount: 0,
     hsHudKey: "",
+    jsWave: 0,
+    jsTimer: 0,
+    jsDur: 4.2,
+    jsQuestion: null,
+    jsTurnMode: false,
+    jsTurnIdx: 0,
+    jsTargetUid: null,
+    jsRopeGroup: null,
+    jsSpotMesh: null,
+    jsFlyers: [],
     lastTickSec: -1
 };
 
@@ -658,6 +669,15 @@ function startRound(idx, seed, startAtServer) {
     matchState.hsQuizInput = "";
     matchState.hsQuizCount = 0;
     matchState.hsHudKey = "";
+    matchState.jsWave = 0;
+    matchState.jsTimer = 0;
+    matchState.jsQuestion = null;
+    matchState.jsTurnMode = false;
+    matchState.jsTurnIdx = 0;
+    matchState.jsTargetUid = null;
+    matchState.jsRopeGroup = null;
+    matchState.jsSpotMesh = null;
+    matchState.jsFlyers = [];
     closeHideSeekQuiz();
 
     const active = matchState.actors.filter(a => !a.eliminatedThisMatch);
@@ -685,6 +705,7 @@ function startRound(idx, seed, startAtServer) {
     if (matchState.currentGame === "tile_fall") buildTileFall();
     else if (matchState.currentGame === "red_light") buildRedLight();
     else if (matchState.currentGame === "hide_seek") buildHideSeek();
+    else if (matchState.currentGame === "jump_seven") buildJumpSeven();
     else buildObstacleRace();
 
     // 回合開始時重設自己的線上狀態
@@ -1425,18 +1446,41 @@ function buildHideSeek() {
         matchState.hsWalls.push({ x, z, hx: w / 2, hz: d / 2 });
     });
 
-    // 3 隻巨型發光巡邏鬼
+    // 3 隻巨型發光巡邏鬼（其中 2 號為「❄️ 冰霜光線鬼」，會定期發射減速光線！）
     const ghostDefs = [
-        { x: 0, z: -22, col: 0xff4d6d, speed: 7.4 },
-        { x: -21, z: 19, col: 0xa855f7, speed: 7.1 },
-        { x:  21, z: 19, col: 0xf97316, speed: 7.1 }
+        { x: 0,   z: -22, col: 0xff4d6d, speed: 7.4, hasBeam: false },
+        { x: -21, z:  19, col: 0x38bdf8, speed: 6.9, hasBeam: true  },
+        { x:  21, z:  19, col: 0xf97316, speed: 7.1, hasBeam: false }
     ];
     ghostDefs.forEach((gd, i) => {
         const mesh = createGhostMesh(gd.col);
         mesh.position.set(gd.x, 0, gd.z);
+        let beamMesh = null;
+        if (gd.hasBeam) {
+            // 冰霜鬼頭頂冰晶皇冠＋減速光線光柱（從鬼體往前射出，撞牆自動截斷）
+            const crown = new THREE.Mesh(
+                new THREE.TorusGeometry(1.05, 0.16, 8, 18),
+                new THREE.MeshBasicMaterial({ color: 0xe0f2fe })
+            );
+            crown.rotation.x = Math.PI / 2;
+            crown.position.y = 4.35;
+            mesh.add(crown);
+
+            const bGeo = new THREE.CylinderGeometry(0.45, 0.65, 1, 10, 1, true);
+            bGeo.rotateX(Math.PI / 2);
+            bGeo.translate(0, 0, 0.5); // 原點在鬼身，沿 +Z 延伸 1 單位，用 scale.z 調整長度
+            beamMesh = new THREE.Mesh(
+                bGeo,
+                new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.72, side: THREE.DoubleSide })
+            );
+            beamMesh.visible = false;
+            arenaGroup.add(beamMesh);
+        }
         arenaGroup.add(mesh);
         matchState.hsGhosts.push({
             idx: i, mesh, x: gd.x, z: gd.z, baseSpeed: gd.speed,
+            hasBeam: gd.hasBeam, beamMesh, beamState: "cool", beamTimer: 3.2,
+            beamDirX: 0, beamDirZ: -1, beamLen: 20,
             wanderAng: i * 2.1, rng: ROYALE_Q.makeRng((matchState.roundSeed + 800 + i * 53) >>> 0)
         });
     });
@@ -1473,6 +1517,7 @@ function buildHideSeek() {
         a.hsTrapTimer = 0;
         a.hsDebuff = null;
         a.hsDebuffTimer = 0;
+        a.hsSlowBeamTimer = 0;
         a.hsCatches = 0;
         a.mesh.position.set(a.x, a.y, a.z);
     });
@@ -1486,9 +1531,15 @@ function updateHideSeekHud(force) {
     const me = matchState.myActor;
     const sec = Math.max(0, Math.ceil(matchState.hsTimer));
     const lives = me && me.alive ? (me.hsLives || 0) : 0;
-    const db = (me && me.alive && me.hsDebuff && me.hsDebuffTimer > 0)
-        ? (HS_DEBUFFS.find(d => d.id === me.hsDebuff)?.short + " " + Math.ceil(me.hsDebuffTimer) + "s")
-        : "";
+    const tags = [];
+    if (me && me.alive && me.hsDebuff && me.hsDebuffTimer > 0) {
+        const nm = HS_DEBUFFS.find(d => d.id === me.hsDebuff)?.short || "";
+        tags.push(nm + " " + Math.ceil(me.hsDebuffTimer) + "s");
+    }
+    if (me && me.alive && me.hsSlowBeamTimer > 0) {
+        tags.push("❄️ 冰霜光線減速 " + Math.ceil(me.hsSlowBeamTimer) + "s");
+    }
+    const db = tags.join(" ｜ ");
     const key = `${sec}|${lives}|${db}`;
     if (!force && key === matchState.hsHudKey) return;
     matchState.hsHudKey = key;
@@ -1497,8 +1548,20 @@ function updateHideSeekHud(force) {
         ? `👻 躲避巡邏鬼！剩餘 ${sec} 秒 ｜ ${hearts}`
         : `👻 Dodge the Ghosts! ${sec}s left | ${hearts}`;
     $("hud-opts").innerHTML = db
-        ? `<div class="hud-opt c0" style="grid-column:span 4;">🤪 搞怪詛咒生效中：${escapeHtml(db)}</div>`
-        : `<div class="hud-opt c3" style="grid-column:span 4;">${currentLang === "zh" ? "被鬼捉到要輸入數字題逃脫！答錯會中搞怪詛咒！" : "Caught? Enter the integer answer to escape!"}</div>`;
+        ? `<div class="hud-opt c0" style="grid-column:span 4;">⚠️ 狀態：${escapeHtml(db)}</div>`
+        : `<div class="hud-opt c3" style="grid-column:span 4;">${currentLang === "zh" ? "小心藍色冰霜鬼的「❄️ 減速光線」（可躲牆後擋住）！被抓需答數字題！" : "Watch out for the Cyan Ghost's Slow Beam! Hide behind walls!"}</div>`;
+}
+
+// 計算光線遇到迷宮牆的最大長度（讓玩家可躲在牆後擋光線）
+function castHsBeamLength(ox, oz, dx, dz, maxLen) {
+    for (let dist = 1.0; dist <= maxLen; dist += 0.8) {
+        const px = ox + dx * dist, pz = oz + dz * dist;
+        if (Math.abs(px) >= HS_HALF || Math.abs(pz) >= HS_HALF) return dist;
+        for (const w of matchState.hsWalls) {
+            if (Math.abs(px - w.x) <= w.hx && Math.abs(pz - w.z) <= w.hz) return dist;
+        }
+    }
+    return maxLen;
 }
 
 function openHideSeekQuiz() {
@@ -1591,11 +1654,166 @@ function resolveHideSeekQuiz(correct, timedOut) {
     updateHideSeekHud(true);
 }
 
+// -------------------- 關卡 5：🪢 拍 7 跳大繩 (jump_seven · 方案 C 智能混合版) --------------------
+function buildJumpSeven() {
+    scene.background = new THREE.Color(0x28184d);
+    scene.fog = new THREE.Fog(0x3a1f6e, 50, 175);
+
+    // 霓虹日落天空穹頂
+    const skyTex = makeCanvasTexture(256, 256, (ctx, w, h) => {
+        const g = ctx.createLinearGradient(0, 0, 0, h);
+        g.addColorStop(0.0, "#140f36");
+        g.addColorStop(0.45, "#4c1d95");
+        g.addColorStop(0.75, "#ec4899");
+        g.addColorStop(1.0, "#fbbf24");
+        ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    });
+    arenaGroup.add(new THREE.Mesh(
+        new THREE.SphereGeometry(160, 18, 12),
+        new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false })
+    ));
+
+    // 下方雲海
+    const sea = new THREE.Mesh(
+        new THREE.CircleGeometry(140, 28),
+        new THREE.MeshBasicMaterial({ color: 0xfde68a, transparent: true, opacity: 0.18 })
+    );
+    sea.rotation.x = -Math.PI / 2;
+    sea.position.y = -22;
+    arenaGroup.add(sea);
+
+    // 高空跳繩長橋（黃黑警戒條紋邊緣）
+    const brTex = makeCanvasTexture(512, 128, (ctx, w, h) => {
+        ctx.fillStyle = "#1e293b"; ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = "#facc15";
+        for (let x = 0; x < w; x += 32) {
+            ctx.fillRect(x, 0, 16, 12);
+            ctx.fillRect(x, h - 12, 16, 12);
+        }
+        ctx.strokeStyle = "rgba(86,204,242,0.45)"; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2); ctx.stroke();
+    });
+    const bridge = new THREE.Mesh(
+        new THREE.BoxGeometry(30, 1.4, 6.8),
+        new THREE.MeshStandardMaterial({ map: brTex, roughness: 0.45 })
+    );
+    bridge.position.set(0, -0.7, 0);
+    bridge.receiveShadow = true;
+    arenaGroup.add(bridge);
+
+    // 左右兩側「甩繩巨塔」＋旋轉發光輪
+    [-16.4, 16.4].forEach((tx, ti) => {
+        const tg = new THREE.Group();
+        const col = ti === 0 ? 0xff4d6d : 0x38bdf8;
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 2.2, 8.5, 12), new THREE.MeshStandardMaterial({ color: col, roughness: 0.35 }));
+        base.position.y = 3.2; tg.add(base);
+        const head = new THREE.Mesh(new THREE.SphereGeometry(1.6, 14, 12), new THREE.MeshStandardMaterial({ color: 0xffd166, roughness: 0.3 }));
+        head.position.y = 8.4; tg.add(head);
+        const wheel = new THREE.Mesh(new THREE.TorusGeometry(1.3, 0.22, 8, 20), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+        wheel.rotation.y = Math.PI / 2;
+        wheel.position.set(ti === 0 ? 1.5 : -1.5, 3.6, 0);
+        tg.add(wheel);
+        tg.position.set(tx, 0, 0);
+        arenaGroup.add(tg);
+    });
+
+    // 3D 巨型發光拋物線跳大繩（繞 X 軸 360° 旋轉甩動）
+    const ropeGroup = new THREE.Group();
+    ropeGroup.position.set(0, 3.6, 0);
+    const segs = 18;
+    const ropeMat = new THREE.MeshBasicMaterial({ color: 0xffe066 });
+    for (let i = 0; i <= segs; i++) {
+        const u = (i / segs) * 2 - 1; // -1 .. +1
+        const rx = u * 15.2;
+        const ry = -3.45 * (1 - u * u); // 繩子在最底端幾乎擦著橋面 (3.6 - 3.45 = 0.15)
+        const bead = new THREE.Mesh(new THREE.SphereGeometry(i % 2 === 0 ? 0.34 : 0.24, 10, 8), ropeMat);
+        bead.position.set(rx, ry, 0);
+        ropeGroup.add(bead);
+    }
+    arenaGroup.add(ropeGroup);
+    matchState.jsRopeGroup = ropeGroup;
+
+    // 決賽聚光燈光柱（方案 C：人少／決賽自動啟用輪流點名！）
+    const spot = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.9, 2.5, 18, 16, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.28, side: THREE.DoubleSide })
+    );
+    spot.visible = false;
+    arenaGroup.add(spot);
+    matchState.jsSpotMesh = spot;
+
+    const active = matchState.actors.filter(a => a.alive);
+    matchState.jsTurnMode = (matchState.roundIdx === 2 || active.length <= 8);
+    matchState.jsTurnIdx = 0;
+    matchState.jsWave = 0;
+    matchState.jsFlyers = [];
+
+    // 把存活角色整齊排在跳繩橋上
+    active.forEach((a, i) => {
+        const frac = active.length > 1 ? (i / (active.length - 1)) : 0.5;
+        a.x = -12.6 + frac * 25.2;
+        a.z = active.length > 10 ? (i % 2 === 0 ? -1.15 : 1.15) : 0;
+        a.y = 0.2;
+        a.jsJumpedThisWave = false;
+        a.jsSurvivedWaves = 0;
+        a.mesh.position.set(a.x, a.y, a.z);
+        a.mesh.rotation.set(0, 0, 0);
+    });
+
+    nextSevenWave();
+}
+
+function nextSevenWave() {
+    matchState.jsWave++;
+    const w = matchState.jsWave;
+    matchState.jsDur = w >= 7 ? 3.2 : (w >= 4 ? 3.7 : 4.2);
+    matchState.jsTimer = matchState.jsDur;
+    matchState.lastTickSec = -1;
+    matchState.jsQuestion = seededQ(
+        matchState.roundSeed + 3000 + w * 67,
+        () => ROYALE_Q.makeSevenQuestion(currentLang, w)
+    );
+
+    const alive = matchState.actors.filter(a => a.alive);
+    alive.forEach(a => {
+        a.jsJumpedThisWave = false;
+        if (a.isBot && a.rng) {
+            const acc = Math.max(0.42, a.aiSkill - w * 0.035);
+            const ok = a.rng() < acc;
+            a.jsBotWillJump = ok ? matchState.jsQuestion.isSeven : !matchState.jsQuestion.isSeven;
+        }
+    });
+
+    // 方案 C：輪流聚光燈點名模式
+    matchState.jsTargetUid = null;
+    if (matchState.jsTurnMode && alive.length > 0) {
+        const target = alive[matchState.jsTurnIdx % alive.length];
+        matchState.jsTurnIdx++;
+        matchState.jsTargetUid = target.uid;
+        if (matchState.jsSpotMesh) {
+            matchState.jsSpotMesh.position.set(target.x, 9, target.z);
+            matchState.jsSpotMesh.visible = true;
+        }
+        const isMeTurn = matchState.myActor && target.uid === matchState.myActor.uid;
+        $("hud-q-title").innerHTML = `🪢 第 ${w} 圈【${escapeHtml(matchState.jsQuestion.text)}】— ${
+            isMeTurn ? `<span style="color:#ffd166;">🔦 輪到你啦！逢 7 跳起！</span>` : `🔦 輪到 ${escapeHtml(target.name)}`
+        }`;
+        $("hud-opts").innerHTML = isMeTurn
+            ? `<div class="hud-opt c0" id="js-status" style="grid-column:span 4;">⬆️ 逢 7 或 7 的倍數＝按跳躍！｜非 7＝站著不動！</div>`
+            : `<div class="hud-opt c1" id="js-status" style="grid-column:span 4;">👀 圍觀中：等 ${escapeHtml(target.name)} 決定跳定企...</div>`;
+    } else {
+        if (matchState.jsSpotMesh) matchState.jsSpotMesh.visible = false;
+        const spdTag = w >= 7 ? "🔥 魔王加速＋三角公式！" : (w >= 4 ? "⚡ 開方／指數進階！" : "🪢 逢 7 必跳！");
+        $("hud-q-title").innerHTML = `🪢 第 ${w} 圈：【 ${escapeHtml(matchState.jsQuestion.text)} 】 <span style="color:#ffd166;">${spdTag}</span>`;
+        $("hud-opts").innerHTML = `<div class="hud-opt c3" id="js-status" style="grid-column:span 4;">⬆️ 答案含 7 或為 7 的倍數 → 起跳！｜否則 → 站著不動！</div>`;
+    }
+}
+
 // ==================== 5. 回合結算（房主統一結算） ====================
 function updateAliveHud() {
     const aliveCount = matchState.actors.filter(a => a.alive).length;
     const qualCount = matchState.actors.filter(a => a.qualified).length;
-    if (matchState.currentGame === "tile_fall" || matchState.currentGame === "hide_seek") {
+    if (matchState.currentGame === "tile_fall" || matchState.currentGame === "hide_seek" || matchState.currentGame === "jump_seven") {
         $("hud-alive").textContent = `👥 存活：${aliveCount}（目標留 ${matchState.targetQualify}）`;
     } else {
         $("hud-alive").textContent = `🏁 晉級：${qualCount} / ${matchState.targetQualify}`;
@@ -1617,6 +1835,10 @@ function computeQualifiers() {
             if (matchState.currentGame === "hide_seek") {
                 // 捉迷藏：剩餘生命多者優先 → 被抓次數少者優先 → 種子隨機
                 return ((b.hsLives || 0) - (a.hsLives || 0)) || ((a.hsCatches || 0) - (b.hsCatches || 0)) || (tie(a) - tie(b));
+            }
+            if (matchState.currentGame === "jump_seven") {
+                // 拍 7 跳大繩：撐過圈數多者優先 → 種子隨機
+                return ((b.jsSurvivedWaves || 0) - (a.jsSurvivedWaves || 0)) || (tie(a) - tie(b));
             }
             return (a.z - b.z) || (tie(a) - tie(b));                              // 其他：距離終點近者優先
         });
@@ -1936,11 +2158,74 @@ function stepPhysics(dt) {
                 g.wanderAng += (g.rng() - 0.5) * 2.0 * dt;
                 gx = Math.cos(g.wanderAng); gz = Math.sin(g.wanderAng);
             }
-            g.x += gx * spd * dt;
-            g.z += gz * spd * dt;
+            g.x += gx * spd * (g.hasBeam && g.beamState === "fire" ? 0.35 : 1.0) * dt;
+            g.z += gz * spd * (g.hasBeam && g.beamState === "fire" ? 0.35 : 1.0) * dt;
             resolveHsWalls(g, 1.35);
             g.mesh.position.set(g.x, Math.sin(matchState.roundClock * 4 + g.idx) * 0.28, g.z);
             if (Math.hypot(gx, gz) > 0.1) g.mesh.rotation.y = Math.atan2(-gx, -gz);
+
+            // ❄️ 冰霜光線鬼技能：蓄力預警 (0.85s) → 發射減速光線 (1.15s) → 冷卻
+            if (g.hasBeam && g.beamMesh) {
+                g.beamTimer -= dt;
+                if (g.beamState === "cool") {
+                    g.beamMesh.visible = false;
+                    if (g.beamTimer <= 0 && best) {
+                        const distToBest = Math.hypot(best.x - g.x, best.z - g.z);
+                        if (distToBest < 24) {
+                            g.beamState = "charge";
+                            g.beamTimer = 0.85;
+                            g.beamDirX = (best.x - g.x) / (distToBest || 1);
+                            g.beamDirZ = (best.z - g.z) / (distToBest || 1);
+                        } else {
+                            g.beamTimer = 0.8;
+                        }
+                    }
+                } else if (g.beamState === "charge") {
+                    // 細青色預警光束（給玩家側閃或躲牆後）
+                    g.beamLen = castHsBeamLength(g.x, g.z, g.beamDirX, g.beamDirZ, 24);
+                    g.beamMesh.visible = true;
+                    g.beamMesh.position.set(g.x, 2.2, g.z);
+                    g.beamMesh.rotation.y = Math.atan2(g.beamDirX, g.beamDirZ);
+                    g.beamMesh.scale.set(0.28, 0.28, g.beamLen);
+                    g.beamMesh.material.color.setHex(0xbae6fd);
+                    g.beamMesh.material.opacity = 0.42;
+                    if (g.beamTimer <= 0) {
+                        g.beamState = "fire";
+                        g.beamTimer = 1.15;
+                        RoyaleSFX.tick();
+                    }
+                } else if (g.beamState === "fire") {
+                    // 粗發光冰霜減速光柱：掃中即減速 4 秒
+                    g.beamLen = castHsBeamLength(g.x, g.z, g.beamDirX, g.beamDirZ, 24);
+                    g.beamMesh.visible = true;
+                    g.beamMesh.position.set(g.x, 2.2, g.z);
+                    g.beamMesh.rotation.y = Math.atan2(g.beamDirX, g.beamDirZ);
+                    g.beamMesh.scale.set(1.35, 1.35, g.beamLen);
+                    g.beamMesh.material.color.setHex(0x38bdf8);
+                    g.beamMesh.material.opacity = 0.78;
+                    for (const t of targets) {
+                        if (!t.alive || t.hsTrapped || (t.hsInvuln || 0) > 0 || t.isRemoteHuman) continue;
+                        const vx = t.x - g.x, vz = t.z - g.z;
+                        const proj = vx * g.beamDirX + vz * g.beamDirZ;
+                        if (proj > 0.8 && proj <= g.beamLen) {
+                            const perp = Math.abs(vx * g.beamDirZ - vz * g.beamDirX);
+                            if (perp < 1.35) {
+                                const fresh = (t.hsSlowBeamTimer || 0) <= 0.2;
+                                t.hsSlowBeamTimer = 4.0;
+                                if (t.isMe && fresh) {
+                                    RoyaleSFX.zap();
+                                    showBanner("❄️ 被冰霜減速光線照中！移速減慢 4 秒！", 1400);
+                                }
+                            }
+                        }
+                    }
+                    if (g.beamTimer <= 0) {
+                        g.beamState = "cool";
+                        g.beamTimer = matchState.hsRaged ? 3.2 : 4.5;
+                        g.beamMesh.visible = false;
+                    }
+                }
+            }
 
             // 抓人判定
             for (const t of targets) {
@@ -1972,6 +2257,70 @@ function stepPhysics(dt) {
             onRoundEndCondition();
             return;
         }
+    } else if (matchState.currentGame === "jump_seven") {
+        matchState.jsTimer -= dt;
+        const pct = Math.max(0, matchState.jsTimer / matchState.jsDur);
+        $("hud-timer-bar").style.width = (pct * 100) + "%";
+
+        // 巨型跳繩 360° 旋轉（timer 歸零時正好掃到最低點 0 弧度）
+        if (matchState.jsRopeGroup) {
+            matchState.jsRopeGroup.rotation.x = (1 - pct) * Math.PI * 2;
+        }
+        // 被掃飛的玩家飛離長橋動畫
+        matchState.jsFlyers = (matchState.jsFlyers || []).filter(f => {
+            f.t -= dt;
+            f.vy -= 22 * dt;
+            f.mesh.position.x += f.vx * dt;
+            f.mesh.position.y += f.vy * dt;
+            f.mesh.position.z += f.vz * dt;
+            f.mesh.rotation.x += 7 * dt;
+            f.mesh.rotation.z += 5 * dt;
+            if (f.t <= 0) { f.mesh.visible = false; return false; }
+            return true;
+        });
+
+        // 最後 1 秒心跳提示音
+        const secL = Math.ceil(matchState.jsTimer);
+        if (secL === 1 && matchState.lastTickSec !== 1) { matchState.lastTickSec = 1; RoyaleSFX.tick(); }
+
+        if (matchState.jsTimer <= 0) {
+            const q = matchState.jsQuestion;
+            const judged = matchState.jsTurnMode
+                ? matchState.actors.filter(a => a.alive && a.uid === matchState.jsTargetUid)
+                : matchState.actors.filter(a => a.alive && !a.isRemoteHuman);
+
+            judged.forEach(a => {
+                const ok = a.isBot
+                    ? (q.isSeven ? a.jsBotWillJump : !a.jsBotWillJump)
+                    : (q.isSeven ? a.jsJumpedThisWave : !a.jsJumpedThisWave);
+                if (ok) {
+                    a.jsSurvivedWaves = (a.jsSurvivedWaves || 0) + 1;
+                    if (a.isMe) {
+                        RoyaleSFX.qualify();
+                        showBanner(`✅ 過關！${q.text} = ${q.val}（${q.isSeven ? "逢 7 起跳成功！" : "安全站穩！"}）`, 1100);
+                    }
+                } else {
+                    a.alive = false;
+                    matchState.jsFlyers.push({ mesh: a.mesh, vx: (a.x >= 0 ? 1 : -1) * 4, vy: 11, vz: 15, t: 1.0 });
+                    if (a.isMe) {
+                        forceSync = true;
+                        RoyaleSFX.shatter();
+                        const why = q.isSeven ? "逢 7 沒跳！" : "非 7 亂跳！";
+                        showBanner(`💥 FOUL！${q.text} = ${q.val}（${why}）被大繩掃飛！`, 2000);
+                        switchSpectateTarget();
+                        $("spectate-bar").classList.add("show");
+                    }
+                }
+            });
+            updateAliveHud();
+            const aliveCount = matchState.actors.filter(a => a.alive).length;
+            const maxWaves = matchState.jsTurnMode ? 24 : 10;
+            if (aliveCount <= matchState.targetQualify || matchState.jsWave >= maxWaves) {
+                onRoundEndCondition();
+                return;
+            }
+            nextSevenWave();
+        }
     }
 
     // ---- 每位角色的物理與 AI ----
@@ -1984,6 +2333,7 @@ function stepPhysics(dt) {
             a.hsDebuffTimer -= dt;
             if (a.hsDebuffTimer <= 0) a.hsDebuff = null;
         }
+        if (a.hsSlowBeamTimer > 0) a.hsSlowBeamTimer -= dt;
 
         // 其他真人：只讀取他自己回報的位置與狀態（不在本機模擬他）
         if (a.isRemoteHuman) {
@@ -2005,7 +2355,7 @@ function stepPhysics(dt) {
 
         let mvX = 0, mvZ = 0, wantsJump = false;
         let speedBase = (a.boostTimer > 0 ? 14.5 : 9.4) * (a.isBot ? (0.78 + a.aiSkill * 0.25) : 1.0);
-        if (matchState.currentGame === "hide_seek" && a.hsDebuff === "slow" && a.hsDebuffTimer > 0) speedBase *= 0.52;
+        if (matchState.currentGame === "hide_seek" && ((a.hsDebuff === "slow" && a.hsDebuffTimer > 0) || a.hsSlowBeamTimer > 0)) speedBase *= 0.52;
 
         if (matchState.currentGame === "hide_seek" && a.hsTrapped) {
             // 被關在能量籠中：等待答題（Bot 1.6 秒後按能力結算）
@@ -2061,6 +2411,11 @@ function stepPhysics(dt) {
                     const fl = Math.hypot(fx, fz) || 1;
                     mvX = fx / fl; mvZ = fz / fl;
                 }
+            } else if (matchState.currentGame === "jump_seven") {
+                const isJudgedBot = !matchState.jsTurnMode || a.uid === matchState.jsTargetUid;
+                if (isJudgedBot && a.jsBotWillJump && !a.jsJumpedThisWave && matchState.jsTimer < 0.75 && a.y <= 0.25) {
+                    wantsJump = true;
+                }
             } else if (matchState.currentGame === "obstacle_race" && !a.qualified) {
                 mvZ = -1;
                 const ng = matchState.raceGates.find(g => g.z < a.z + 1);
@@ -2088,6 +2443,13 @@ function stepPhysics(dt) {
             a.vy = 9.4;
             if (a.isMe) RoyaleSFX.jump();
             if (matchState.currentGame === "red_light" && matchState.rlPhase === "red") a.jumpedDuringRed = true;
+            if (matchState.currentGame === "jump_seven") {
+                a.jsJumpedThisWave = true;
+                if (a.isMe) {
+                    const st = $("js-status");
+                    if (st) st.textContent = "⬆️ 已起跳！（等待大繩掃過判定）";
+                }
+            }
         }
 
         // 紅燈全程偵測：不論題目「對」或「錯」，紅燈期間皆不可向前／左右偷跑（「錯」題只可原地起跳）
@@ -2127,6 +2489,10 @@ function stepPhysics(dt) {
             }
         } else if (matchState.currentGame === "hide_seek") {
             resolveHsWalls(a, 0.85);
+            if (a.y <= 0 && a.vy <= 0) { a.y = 0; a.vy = 0; }
+        } else if (matchState.currentGame === "jump_seven") {
+            a.x = Math.max(-13.5, Math.min(13.5, a.x));
+            a.z = Math.max(-2.4, Math.min(2.4, a.z));
             if (a.y <= 0 && a.vy <= 0) { a.y = 0; a.vy = 0; }
         } else {
             a.x = Math.max(-9.4, Math.min(9.4, a.x));
@@ -2192,7 +2558,7 @@ function stepPhysics(dt) {
     if (matchState.currentGame === "obstacle_race") updateRaceGateHud(false);
 
     // ---- 是否達成晉級人數／逾時（房主或單機才會真正結算） ----
-    if (matchState.currentGame !== "tile_fall" && matchState.currentGame !== "hide_seek") {
+    if (matchState.currentGame !== "tile_fall" && matchState.currentGame !== "hide_seek" && matchState.currentGame !== "jump_seven") {
         const qualCount = matchState.actors.filter(a => a.qualified).length;
         const maxSec = 95;
         if (qualCount >= matchState.targetQualify || matchState.roundClock > maxSec) {
@@ -2231,13 +2597,14 @@ function updateCamera(dt) {
     }
     const isHS = matchState.currentGame === "hide_seek";
     const isTF = matchState.currentGame === "tile_fall";
-    const desiredX = focus.x * (isHS ? 0.82 : 0.65);
-    const desiredY = (isHS ? 16.5 : isTF ? 13.5 : 8.8) + Math.max(0, focus.y * 0.4);
-    const desiredZ = focus.z + (isHS ? 16.5 : isTF ? 18 : 13.5);
+    const isJS = matchState.currentGame === "jump_seven";
+    const desiredX = focus.x * (isJS ? 0.35 : isHS ? 0.82 : 0.65);
+    const desiredY = (isJS ? 9.5 : isHS ? 16.5 : isTF ? 13.5 : 8.8) + Math.max(0, focus.y * 0.4);
+    const desiredZ = isJS ? 18.5 : (focus.z + (isHS ? 16.5 : isTF ? 18 : 13.5));
     camera.position.x += (desiredX - camera.position.x) * Math.min(1, dt * 6);
     camera.position.y += (desiredY - camera.position.y) * Math.min(1, dt * 6);
     camera.position.z += (desiredZ - camera.position.z) * Math.min(1, dt * 6);
-    camera.lookAt(focus.x * (isHS ? 0.8 : 0.5), 1.2, focus.z - (isHS ? 2 : 5));
+    camera.lookAt(focus.x * (isJS ? 0.25 : isHS ? 0.8 : 0.5), isJS ? 2.0 : 1.2, isJS ? 0 : (focus.z - (isHS ? 2 : 5)));
 }
 
 let lastFrame = performance.now();

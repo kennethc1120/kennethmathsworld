@@ -244,5 +244,66 @@
         };
     }
 
-    global.ROYALE_Q = { makeMcQuestion, makeTrueFalseQuestion, makeGateQuestion, makeNumericQuestion, setSeed, makeRng };
+    // 5) 拍 7 跳大繩題庫（逢 7 或 7 的倍數必跳！非順序＋隨波數加入開方與 sin/cos/tan）
+    function isClapSeven(n) {
+        const v = Math.abs(Math.round(n));
+        return (v > 0 && v % 7 === 0) || String(v).includes("7");
+    }
+
+    function makeSevenQuestion(lang, wave) {
+        const w = wave || 1;
+        const wantSeven = _rng() < 0.52;
+
+        // 第 7 圈起：高機率出現 sin / cos / tan 特別角公式
+        if (w >= 7 && _rng() < 0.6) {
+            const trigSeven = [
+                ["14 sin 30°", 7], ["28 cos 60°", 14], ["7 tan 45°", 7], ["21 tan 45°", 21],
+                ["34 sin 30°", 17], ["54 sin 30°", 27], ["42 sin 30°", 21], ["56 cos 60°", 28],
+                ["70 cos 60°", 35], ["14 cos 60° + 10", 17], ["√49 × tan 45°", 7], ["28 sin 30° + 7", 21]
+            ];
+            const trigSafe = [
+                ["12 sin 30°", 6], ["16 cos 60°", 8], ["10 tan 45°", 10], ["18 sin 30°", 9],
+                ["20 cos 60°", 10], ["24 sin 30°", 12], ["30 cos 60°", 15], ["32 sin 30°", 16],
+                ["8 tan 45° + 5", 13], ["12 cos 60° + 12", 18], ["√36 × tan 45°", 6], ["40 cos 60°", 20]
+            ];
+            const [text, val] = pick(wantSeven ? trigSeven : trigSafe);
+            return { text, val, isSeven: isClapSeven(val) };
+        }
+
+        // 第 4 圈起：開方、指數與進階速算
+        if (w >= 4 && _rng() < 0.65) {
+            const advSeven = [
+                ["√49", 7], ["√196", 14], ["√441", 21], ["2³ − 1", 7], ["2⁴ − 2", 14],
+                ["3³ − 10", 17], ["5² + 2", 27], ["4² + 5", 21], ["2⁵ − 4", 28],
+                ["84 ÷ 3", 28], ["63 ÷ 3", 21], ["√64 − 1", 7], ["6² + 1", 37], ["7²", 49]
+            ];
+            const advSafe = [
+                ["√36", 6], ["√64", 8], ["√81", 9], ["√144", 12], ["√169", 13],
+                ["2⁴", 16], ["2⁵", 32], ["3³ − 3", 24], ["5² − 5", 20], ["4² + 3", 19],
+                ["96 ÷ 4", 24], ["72 ÷ 3", 24], ["6² − 6", 30], ["√100 + 5", 15]
+            ];
+            const [text, val] = pick(wantSeven ? advSeven : advSafe);
+            return { text, val, isSeven: isClapSeven(val) };
+        }
+
+        // 第 1–3 圈（或隨機混出）：非順序數字＋簡單速算
+        if (_rng() < 0.5) {
+            const numsSeven = [7, 14, 17, 21, 27, 28, 35, 37, 42, 47, 49, 56, 57, 63, 67, 70, 71, 73, 77];
+            const numsSafe  = [6, 8, 9, 11, 12, 13, 15, 16, 18, 19, 22, 24, 25, 29, 31, 32, 36, 38, 41, 44, 48, 52, 54, 62, 64];
+            const val = pick(wantSeven ? numsSeven : numsSafe);
+            return { text: String(val), val, isSeven: isClapSeven(val) };
+        }
+        const basicSeven = [
+            ["6 × 7", 42], ["3 × 9", 27], ["50 − 15", 35], ["9 + 8", 17], ["4 × 7", 28],
+            ["30 + 7", 37], ["8 × 7", 56], ["25 − 4", 21], ["√49", 7], ["100 − 23", 77]
+        ];
+        const basicSafe = [
+            ["6 × 6", 36], ["4 × 8", 32], ["50 − 12", 38], ["9 + 6", 15], ["3 × 8", 24],
+            ["30 + 6", 36], ["9 × 6", 54], ["25 − 6", 19], ["√64", 8], ["100 − 36", 64]
+        ];
+        const [text, val] = pick(wantSeven ? basicSeven : basicSafe);
+        return { text, val, isSeven: isClapSeven(val) };
+    }
+
+    global.ROYALE_Q = { makeMcQuestion, makeTrueFalseQuestion, makeGateQuestion, makeNumericQuestion, makeSevenQuestion, setSeed, makeRng };
 })(window);
