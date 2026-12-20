@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>🛠️ 教師後台管理中心 · Kenneth Mathsland</title>
     <script src="./shared/mathsland-auth.js"></script>
+    <script src="./data/arena_heroes.js?v=20261220"></script>
     <script>MathslandAuth.requireAdmin("./index.html?locked=admin");</script>
     <style>
         :root {
@@ -310,7 +311,7 @@
     <section id="pane-arena" class="tab-pane">
         <div class="kpi-grid" style="margin-bottom:14px;">
             <div class="kpi" style="border-color:rgba(255,209,102,0.55);">
-                <div class="kpi-label">🌈 抽中 0.3% UR「Kenneth Chan」幸運兒</div>
+                <div class="kpi-label">🌈 限定 UR 擁有者（Kenneth / 🎅 / 🧧）</div>
                 <div class="kpi-val gold" id="arena-ur-count">0 人</div>
                 <div class="kpi-sub" id="arena-ur-list">暫未有人抽中</div>
             </div>
@@ -325,6 +326,30 @@
                 <div class="kpi-sub" id="arena-battle-count">總對戰場次：0</div>
             </div>
         </div>
+
+        <!-- 🐺 每日 07:00 數學狼人監察與控制台 -->
+        <div class="panel" style="border-color:rgba(248,113,113,0.65);background:linear-gradient(135deg,rgba(69,10,10,0.45),rgba(20,28,58,0.92));">
+            <div class="panel-head">
+                <h2>🐺 每日 07:00 數學狼人監察與控制台（暗狼模式 × 刺激版）</h2>
+                <span id="admin-wolf-status" style="font-size:12.5px;color:#fca5a5;font-weight:800;">載入中...</span>
+            </div>
+            <div id="admin-wolf-summary" style="font-size:13.5px;line-height:1.65;margin-bottom:12px;padding:12px 14px;border-radius:12px;background:rgba(9,14,34,0.72);border:1px solid rgba(248,113,113,0.35);">
+                請先重新整理讀取最新資料（需更新 Google Apps Script 後啟用）。
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+                <button class="btn btn-gold" onclick="adminWerewolfAction({ reroll: true })">🎲 立即重抽今日狼人</button>
+                <button id="btn-wolf-toggle" class="btn btn-pink" onclick="adminToggleWerewolf()">⏸️ 暫停狼人模式</button>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr><th>時間</th><th>受害者</th><th>電郵</th><th>被搶卡片</th><th>扣卡方式</th><th>已通知</th></tr>
+                    </thead>
+                    <tbody id="admin-wolf-steals-body"></tbody>
+                </table>
+            </div>
+        </div>
+
         <div class="panel" style="border-color:rgba(255,107,157,0.55);">
             <div class="panel-head">
                 <h2>👾 全校共鬥「測驗／考試世界王」控制台</h2>
@@ -352,12 +377,22 @@
         <div class="panel">
             <div class="panel-head">
                 <h2>🏆 全校大亂鬥勝率與卡庫總覽 (ArenaGyms)</h2>
-                <button class="btn btn-mint" onclick="exportArenaCsv()">📥 匯出 CSV</button>
+                <div class="filter-row">
+                    <select id="arena-sort-by" class="field" onchange="renderArenaTab()">
+                        <option value="winRate">排序：勝率高至低</option>
+                        <option value="cardCount">排序：收集圖鑑數</option>
+                        <option value="totalCopies">排序：總張數（含重複）</option>
+                        <option value="tickets">排序：召喚券數量</option>
+                        <option value="coins">排序：數幣餘額</option>
+                    </select>
+                    <button class="btn btn-mint" onclick="exportArenaCsv()">📥 匯出 CSV</button>
+                </div>
             </div>
+            <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">💡 點擊任意學生資料列，可展開查看該學生的完整卡片圖鑑與星數明細。</div>
             <div class="table-wrap">
                 <table>
                     <thead>
-                        <tr><th>姓名</th><th>班別</th><th>電郵</th><th>勝 / 敗</th><th>勝率</th><th>收集角色</th><th>UR Kenneth Chan</th><th>最後同步</th></tr>
+                        <tr><th>姓名</th><th>班別</th><th>電郵</th><th>勝 / 敗</th><th>勝率</th><th>圖鑑 / 32</th><th>總張數</th><th>券 / 數幣</th><th>限定 UR</th><th>最後同步</th></tr>
                     </thead>
                     <tbody id="arena-gyms-body"></tbody>
                 </table>
@@ -737,57 +772,149 @@ function fmtDuration(sec) {
     return m + " 分 " + r + " 秒";
 }
 
+const UR_LABELS = { kenneth_chan: "🌈Kenneth", santa_claus: "🎅聖誕老人", newyear_baby: "🧧新年寶寶" };
+const UR_ID_LIST = ["kenneth_chan", "santa_claus", "newyear_baby"];
+const TOTAL_HERO_COUNT = (typeof ARENA_HEROES !== "undefined" && Array.isArray(ARENA_HEROES)) ? ARENA_HEROES.length : 32;
+
+function escHtml(s) {
+    return String(s || "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function getHeroDisplayName(id) {
+    if (typeof ARENA_HERO_MAP !== "undefined" && ARENA_HERO_MAP[id]) return ARENA_HERO_MAP[id].name;
+    return id;
+}
+
+function toggleGymDetailRow(idx) {
+    const el = document.getElementById("gym-detail-" + idx);
+    if (!el) return;
+    el.style.display = el.style.display === "table-row" ? "none" : "table-row";
+}
+
 function renderArenaTab() {
     const gyms = adminData.arenaGyms || [];
     const battles = adminData.arenaBattles || [];
+    const sortBy = (document.getElementById("arena-sort-by") && document.getElementById("arena-sort-by").value) || "winRate";
     const urOwners = [];
     const parsedGyms = gyms.map(g => {
-        let saveObj = null;
-        try { saveObj = g.saveJson ? JSON.parse(g.saveJson) : null; } catch {}
-        const cards = (saveObj && saveObj.cards) ? saveObj.cards : {};
-        const cardCount = Object.keys(cards).length;
-        const hasUR = Boolean(cards.kenneth_chan) || (Array.isArray(g.team) && g.team.some(m => m.id === "kenneth_chan"));
-        if (hasUR) urOwners.push(g.name + (g.cls ? `(${g.cls})` : ""));
+        const cardCount = Number(g.cardCount) || 0;
+        const totalCopies = Number(g.totalCopies) || cardCount;
+        const tickets = Number(g.tickets) || 0;
+        const coins = Number(g.coins) || 0;
+        const urList = Array.isArray(g.urList) ? g.urList.filter(id => UR_LABELS[id]) : (g.hasUR ? ["kenneth_chan"] : []);
+        const hasUR = urList.length > 0 || Boolean(g.hasUR);
+        const cardsDetail = Array.isArray(g.cardsDetail) ? g.cardsDetail : [];
+        if (hasUR) {
+            const tags = urList.map(id => UR_LABELS[id] || id).join("+");
+            urOwners.push(`${g.name}${g.cls ? `(${g.cls})` : ""} [${tags}]`);
+        }
         const wins = Number(g.wins) || 0;
         const losses = Number(g.losses) || 0;
         const total = wins + losses;
         const winRate = total > 0 ? Math.round((wins / total) * 100) : 0;
-        return { ...g, wins, losses, winRate, cardCount, hasUR };
-    }).sort((a, b) => b.winRate - a.winRate || b.wins - a.wins);
+        return { ...g, wins, losses, winRate, cardCount, totalCopies, tickets, coins, urList, hasUR, cardsDetail };
+    });
+
+    parsedGyms.sort((a, b) => {
+        if (sortBy === "cardCount") return b.cardCount - a.cardCount || b.totalCopies - a.totalCopies;
+        if (sortBy === "totalCopies") return b.totalCopies - a.totalCopies || b.cardCount - a.cardCount;
+        if (sortBy === "tickets") return b.tickets - a.tickets || b.coins - a.coins;
+        if (sortBy === "coins") return b.coins - a.coins || b.tickets - a.tickets;
+        return b.winRate - a.winRate || b.wins - a.wins;
+    });
 
     const bossSlayers = Array.from(new Set(
         battles.filter(b => String(b.loserName || "").includes("Kenneth Chan")).map(b => b.winnerName)
     ));
 
     document.getElementById("arena-ur-count").textContent = urOwners.length + " 人";
-    document.getElementById("arena-ur-list").textContent = urOwners.length ? urOwners.join("、") : "暫未有人抽中 0.3% UR";
+    document.getElementById("arena-ur-list").textContent = urOwners.length ? urOwners.join("、") : "暫未有人抽中限定 UR";
     document.getElementById("arena-boss-count").textContent = bossSlayers.length + " 人";
     document.getElementById("arena-boss-list").textContent = bossSlayers.length ? bossSlayers.join("、") : "暫未有人擊敗終極魔王殿";
     document.getElementById("arena-player-count").textContent = parsedGyms.length;
     document.getElementById("arena-battle-count").textContent = "總對戰奪卡紀錄：" + battles.length + " 場";
 
+    // 🐺 渲染數學狼人控制台
+    const wf = adminData.werewolf;
+    const wfStatus = document.getElementById("admin-wolf-status");
+    const wfSum = document.getElementById("admin-wolf-summary");
+    const wfBody = document.getElementById("admin-wolf-steals-body");
+    const wfToggle = document.getElementById("btn-wolf-toggle");
+    if (wf && wf.today) {
+        const td = wf.today;
+        const steals = Array.isArray(td.steals) ? td.steals : [];
+        const maxS = Number(td.maxSteals) || 5;
+        wfStatus.textContent = `${td.enabled ? "🟢 運作中" : "⏸️ 已暫停"} ｜ 週期：${td.cycleDate} ｜ 今日真搶：${steals.length} / ${maxS}`;
+        wfToggle.textContent = td.enabled ? "⏸️ 暫停狼人模式" : "▶️ 啟用狼人模式";
+        const prevTxt = (wf.prev && wf.prev.wolfName)
+            ? `昨日（${escHtml(wf.prev.cycleDate)}）狼人：<strong>${escHtml(wf.prev.wolfName)}</strong>（${escHtml(wf.prev.wolfCls || "-")}，共搶 ${(wf.prev.steals || []).length} 張）`
+            : "昨日狼人：暫無紀錄";
+        wfSum.innerHTML = `
+            <div>🕵️ <strong>今日秘密狼人（僅老師可見）：</strong><span style="color:#ffd166;font-size:16px;font-weight:900;">${escHtml(td.wolfName || "未抽出")}</span> ${td.wolfCls ? `(${escHtml(td.wolfCls)})` : ""} — <span style="color:var(--sky);">${escHtml(td.wolfEmail || "")}</span></div>
+            <div style="color:var(--muted);font-size:12.5px;margin-top:4px;">${prevTxt}</div>
+        `;
+        wfBody.innerHTML = steals.length ? steals.map(st => `
+            <tr>
+                <td>${fmtTime(st.time)}</td>
+                <td style="font-weight:700;">${escHtml(st.victimName)}${st.victimCls ? ` (${escHtml(st.victimCls)})` : ""}</td>
+                <td>${escHtml(st.victimEmail)}</td>
+                <td style="color:#ffd166;font-weight:800;">${escHtml(st.heroName || st.heroId)}</td>
+                <td>${st.mode === "downgraded" ? '<span class="pill pill-vis">📉 降 1 星 / -1 張</span>' : '<span class="pill" style="background:rgba(239,68,68,0.22);color:#fca5a5;">💨 直接消失</span>'}</td>
+                <td>${st.notified ? "✅ 已讀" : "⏳ 未登入"}</td>
+            </tr>
+        `).join("") : '<tr><td colspan="6" style="text-align:center;color:var(--muted);">今日暫未有狼人真搶紀錄</td></tr>';
+    } else if (wfStatus) {
+        wfStatus.textContent = "等待更新後端 Apps Script";
+        wfBody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--muted);">尚未收到狼人資料（請先重新部署最新版 mc/gas_leaderboard.gs）</td></tr>';
+    }
+
     const gBody = document.getElementById("arena-gyms-body");
-    gBody.innerHTML = parsedGyms.length ? parsedGyms.map(g => `
-        <tr>
-            <td style="font-weight:700;">${g.name}</td>
-            <td>${g.cls || "-"}</td>
-            <td>${g.email}</td>
+    gBody.innerHTML = parsedGyms.length ? parsedGyms.map((g, idx) => {
+        const urHtml = g.urList.length
+            ? g.urList.map(id => `<span class="pill" style="background:linear-gradient(90deg,#ffd166,#ff6b9d);color:#0b1026;margin-right:3px;">${UR_LABELS[id]}</span>`).join("")
+            : "-";
+        const sortedCards = g.cardsDetail.slice().sort((a, b) => {
+            const aU = UR_ID_LIST.includes(a.id) ? 1 : 0;
+            const bU = UR_ID_LIST.includes(b.id) ? 1 : 0;
+            if (aU !== bU) return bU - aU;
+            return (b.stars || 1) - (a.stars || 1) || (b.count || 1) - (a.count || 1);
+        });
+        const detailHtml = sortedCards.length ? sortedCards.map(c => {
+            const isUr = UR_ID_LIST.includes(c.id);
+            const hName = escHtml(getHeroDisplayName(c.id));
+            return `<span class="pill" style="margin:3px 4px 3px 0;${isUr ? "background:linear-gradient(90deg,#ffd166,#ff6b9d);color:#0b1026;" : "background:rgba(255,255,255,0.08);color:#e2e8f0;border:1px solid rgba(255,255,255,0.16);"}">${hName} ★${c.stars} ×${c.count}${c.mega ? " 🔥MEGA" : ""}</span>`;
+        }).join("") : '<span style="color:var(--muted);">雲端存檔暫無卡片明細</span>';
+
+        return `
+        <tr onclick="toggleGymDetailRow(${idx})" style="cursor:pointer;" title="點擊展開／收合卡庫明細">
+            <td style="font-weight:700;">▸ ${escHtml(g.name)}</td>
+            <td>${escHtml(g.cls || "-")}</td>
+            <td>${escHtml(g.email)}</td>
             <td>${g.wins}勝 / ${g.losses}敗</td>
             <td style="color:${g.winRate >= 60 ? '#4ecca3' : '#ffd166'};font-weight:800;">${g.winRate}%</td>
-            <td>${g.cardCount || "-"} / 16</td>
-            <td>${g.hasUR ? '<span class="pill" style="background:linear-gradient(90deg,#ffd166,#ff6b9d);color:#0b1026;">🌈 已擁有 UR</span>' : "-"}</td>
+            <td style="font-weight:800;color:var(--sky);">${g.cardCount} / ${TOTAL_HERO_COUNT}</td>
+            <td style="font-weight:800;color:var(--gold);">${g.totalCopies}</td>
+            <td>🎫 ${g.tickets} ｜ 🪙 ${g.coins}</td>
+            <td>${urHtml}</td>
             <td>${fmtTime(g.updatedAt)}</td>
         </tr>
-    `).join("") : '<tr><td colspan="8" style="text-align:center;color:var(--muted);">暫無道館選手資料</td></tr>';
+        <tr id="gym-detail-${idx}" style="display:none;background:rgba(9,14,34,0.85);">
+            <td colspan="10" style="white-space:normal;padding:12px 16px;">
+                <div style="font-size:12px;color:var(--sky);font-weight:800;margin-bottom:6px;">🃏 ${escHtml(g.name)} 完整卡庫明細（共 ${g.cardCount} 種 / ${g.totalCopies} 張）：</div>
+                <div>${detailHtml}</div>
+            </td>
+        </tr>
+        `;
+    }).join("") : '<tr><td colspan="10" style="text-align:center;color:var(--muted);">暫無道館選手資料</td></tr>';
 
     const bBody = document.getElementById("arena-battles-body");
     bBody.innerHTML = battles.length ? battles.slice(0, 200).map(b => `
         <tr>
             <td>${fmtTime(b.time)}</td>
-            <td style="font-weight:700;color:var(--mint);">${b.winnerName}</td>
-            <td>${b.winnerEmail}</td>
-            <td>${b.loserName}</td>
-            <td style="color:var(--gold);font-weight:800;">🎁 ${b.stolenHero}</td>
+            <td style="font-weight:700;color:var(--mint);">${escHtml(b.winnerName)}</td>
+            <td>${escHtml(b.winnerEmail)}</td>
+            <td>${escHtml(b.loserName)}</td>
+            <td style="color:var(--gold);font-weight:800;">${String(b.stolenHero || "").includes("狼人") || String(b.stolenHero || "").includes("🐺") ? "" : "🎁 "}${escHtml(b.stolenHero)}</td>
         </tr>
     `).join("") : '<tr><td colspan="5" style="text-align:center;color:var(--muted);">暫無對戰戰報</td></tr>';
 
@@ -800,6 +927,35 @@ function renderArenaTab() {
         document.getElementById("admin-raid-status").textContent =
             `${wb.active ? "🟢 進行中" : "⏸️ 已暫停"} ｜ 剩餘 HP：${Number(wb.hp || 0).toLocaleString()} / ${Number(wb.maxHp || 50000).toLocaleString()}`;
     }
+}
+
+async function adminWerewolfAction(opts) {
+    const st = document.getElementById("admin-wolf-status");
+    if (opts && opts.reroll && !confirm("確定要立即重抽今日的「數學狼人」嗎？（原狼人今日紀錄會清空並重新指定一名學生）")) return;
+    if (st) st.textContent = "☁️ 正在更新狼人設定...";
+    try {
+        const resp = await fetch(MATHSLAND_AUTH_CONFIG.logEndpoint, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain" },
+            body: JSON.stringify({ action: "admin_werewolf", ...opts })
+        });
+        const j = await resp.json();
+        if (j && j.ok) {
+            adminData.werewolf = j.werewolf;
+            renderArenaTab();
+            setStatus("✅ 數學狼人設定已更新！", false);
+        } else {
+            throw new Error((j && j.error) || "後端未支援 admin_werewolf");
+        }
+    } catch (e) {
+        if (st) st.textContent = "⚠️ 更新失敗：" + e.message;
+        setStatus("⚠️ 更新狼人設定失敗：" + e.message, true);
+    }
+}
+
+function adminToggleWerewolf() {
+    const cur = Boolean(adminData.werewolf && adminData.werewolf.today && adminData.werewolf.today.enabled);
+    adminWerewolfAction({ enabled: !cur });
 }
 
 async function publishWorldBoss(active, resetHp) {
@@ -875,8 +1031,19 @@ function renderActivityTable() {
 }
 
 function exportArenaCsv() {
-    const rows = (adminData.arenaGyms || []).map(g => [g.name, g.cls, g.email, g.wins, g.losses, fmtTime(g.updatedAt)]);
-    downloadCsv("mathsland_arena_gyms.csv", ["姓名", "班別", "電郵", "勝場", "敗場", "最後同步"], rows);
+    const rows = (adminData.arenaGyms || []).map(g => {
+        const urNames = Array.isArray(g.urList) ? g.urList.map(id => UR_LABELS[id] || id).join(" / ") : (g.hasUR ? "Kenneth" : "");
+        return [
+            g.name, g.cls, g.email, g.wins, g.losses,
+            Number(g.cardCount) || 0,
+            Number(g.totalCopies) || 0,
+            Number(g.tickets) || 0,
+            Number(g.coins) || 0,
+            urNames,
+            fmtTime(g.updatedAt)
+        ];
+    });
+    downloadCsv("mathsland_arena_gyms.csv", ["姓名", "班別", "電郵", "勝場", "敗場", "圖鑑數", "總張數", "召喚券", "數幣", "限定UR", "最後同步"], rows);
 }
 
 function exportActivityCsv() {

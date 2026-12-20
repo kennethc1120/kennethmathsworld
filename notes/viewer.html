@@ -277,9 +277,30 @@ function renderTabs() {
     document.getElementById("progress-pill").textContent = `✅ 溫習進度：${doneCount} / 5 本`;
 }
 
+const NOTE_MIN_READ_SEC = 45;
+let bookOpenedAt = Date.now();
+let readTimerId = null;
+
+function updateDoneBtnLabel(isDone) {
+    const doneBtn = document.getElementById("btn-done");
+    if (!doneBtn) return;
+    doneBtn.classList.toggle("checked", isDone);
+    if (isDone) {
+        doneBtn.textContent = "✅ 已溫完這本筆記";
+        return;
+    }
+    const elapsed = Math.floor((Date.now() - bookOpenedAt) / 1000);
+    const left = Math.max(0, NOTE_MIN_READ_SEC - elapsed);
+    doneBtn.textContent = left > 0
+        ? `⏳ 閱讀滿 ${NOTE_MIN_READ_SEC} 秒可標記溫完並領券 (${left}s)`
+        : "⬜ 標記已溫完（領 🎫 召喚券）";
+}
+
 function selectBook(id, pushUrl) {
     const b = BOOKS[id] || BOOKS.red;
     currentBookId = b.id;
+    bookOpenedAt = Date.now();
+    clearInterval(readTimerId);
     document.documentElement.style.setProperty("--accent", b.color);
     document.getElementById("book-title").textContent = b.title;
     document.getElementById("book-sub").textContent = b.sub;
@@ -289,10 +310,16 @@ function selectBook(id, pushUrl) {
     document.getElementById("pdf-frame").src = b.file + "#view=FitH";
 
     const done = loadDone();
-    const doneBtn = document.getElementById("btn-done");
     const isDone = Boolean(done[b.id]);
-    doneBtn.classList.toggle("checked", isDone);
-    doneBtn.textContent = isDone ? "✅ 已溫完這本筆記" : "⬜ 標記已溫完";
+    updateDoneBtnLabel(isDone);
+    if (!isDone) {
+        readTimerId = setInterval(() => {
+            const dNow = loadDone();
+            if (dNow[currentBookId]) { clearInterval(readTimerId); return; }
+            updateDoneBtnLabel(false);
+            if (Date.now() - bookOpenedAt >= NOTE_MIN_READ_SEC * 1000) clearInterval(readTimerId);
+        }, 1000);
+    }
 
     if (pushUrl) {
         const u = new URL(location.href);
@@ -304,6 +331,14 @@ function selectBook(id, pushUrl) {
 
 function toggleDone() {
     const done = loadDone();
+    if (!done[currentBookId]) {
+        const elapsed = Math.floor((Date.now() - bookOpenedAt) / 1000);
+        const left = NOTE_MIN_READ_SEC - elapsed;
+        if (left > 0) {
+            alert(`📖 請先認真閱讀這本筆記至少 ${NOTE_MIN_READ_SEC} 秒，才能標記已溫完並領取 🎫 召喚券喔！（還差 ${left} 秒）`);
+            return;
+        }
+    }
     done[currentBookId] = !done[currentBookId];
     saveDone(done);
     if (done[currentBookId] && window.MathslandAuth && MathslandAuth.grantArenaTicket) {

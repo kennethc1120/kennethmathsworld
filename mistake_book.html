@@ -439,8 +439,21 @@ function answerDrill(i) {
         const totalCleared = MathslandAuth.clearMistake(q.id);
         drill.clearedInRun++;
         if (totalCleared > 0 && totalCleared % 3 === 0) {
-            const g = MathslandAuth.grantArenaTicket("mistake_clear_" + totalCleared);
-            if (g.granted) ticketMsg = `<div style="margin-top:6px;color:#ffd166;font-weight:900;">🎉 累積消滅 ${totalCleared} 條錯題！自動贈送【🎫 大亂鬥召喚券 +1】！</div>`;
+            const s = (window.MathslandAuth && MathslandAuth.getSession) ? MathslandAuth.getSession() : null;
+            const em = (s && s.email ? s.email : "guest").toLowerCase();
+            const hkDay = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
+            const capKey = "mathsland_mistake_tix_" + em + "_" + hkDay;
+            const MISTAKE_DAILY_TICKET_CAP = 2;
+            const used = Number(localStorage.getItem(capKey)) || 0;
+            if (used >= MISTAKE_DAILY_TICKET_CAP) {
+                ticketMsg = `<div style="margin-top:6px;color:#9eb0d6;font-weight:800;">ℹ️ 今日錯題本送券已達上限（${MISTAKE_DAILY_TICKET_CAP} 張），繼續消滅錯題提升雷達圖！</div>`;
+            } else {
+                const g = MathslandAuth.grantArenaTicket("mistake_clear_" + totalCleared);
+                if (g.granted) {
+                    localStorage.setItem(capKey, String(used + 1));
+                    ticketMsg = `<div style="margin-top:6px;color:#ffd166;font-weight:900;">🎉 累積消滅 ${totalCleared} 條錯題！自動贈送【🎫 大亂鬥召喚券 +1】（今日 ${used + 1}/${MISTAKE_DAILY_TICKET_CAP} 張）！</div>`;
+                }
+            }
         }
     }
     const fb = document.getElementById("drill-fb");

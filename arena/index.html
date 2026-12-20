@@ -729,11 +729,12 @@
     <header class="hero-bar">
         <div>
             <h1>⚔️ 數學家大亂鬥 · Mathsland Battle Arena</h1>
-            <p>每日抽卡收集 15 位數學家與科學家 · 五色屬性相剋 · 答 DSE 題發動街霸超必殺技 · 搶奪對手分身卡！</p>
+            <p>每日抽卡收集 32 位數學家與科學家 · 五色屬性相剋 · 答 DSE 題發動街霸超必殺技 · 搶奪對手分身卡！</p>
         </div>
         <div class="res-pills">
             <span class="pill" id="pill-rank" style="border-color:rgba(86,204,242,0.5);color:#56ccf2;">📘 Lv 3 潛力新星</span>
             <span class="pill pill-gold" id="pill-tickets">🎫 召喚券：0</span>
+            <span class="pill pill-gold" id="pill-coins">🪙 數幣：0</span>
             <span class="pill pill-mint" id="pill-record">🏆 戰績：0勝 0敗</span>
             <button type="button" class="pill pill-sky" id="sfx-btn" onclick="toggleSfx()">🔊 音效：開</button>
             <button type="button" class="pill pill-sky" id="lang-btn" onclick="toggleLang()">🌐 題庫：繁體中文</button>
@@ -745,8 +746,12 @@
         <button class="tab-btn" onclick="switchPane('deck', this)">🃏 卡庫 &amp; 神器裝備</button>
         <button class="tab-btn" onclick="switchPane('gyms', this)">🏟️ 全班道館 PVP</button>
         <button class="tab-btn" onclick="switchPane('raid', this)">👾 全校世界王共鬥</button>
+        <button class="tab-btn" onclick="switchPane('shop', this)">🏪 樂園道具屋</button>
         <button class="tab-btn" id="tab-battle" style="display:none;" onclick="switchPane('battle', this)">⚔️ 對戰中</button>
     </nav>
+
+    <!-- 🐺 每日 07:00 數學狼人暗狼橫幅 -->
+    <div id="werewolf-banner" style="display:none;margin:0 0 14px;padding:12px 16px;border-radius:14px;font-size:13.5px;line-height:1.55;"></div>
 
     <!-- 1. 每日抽卡祭壇 -->
     <section id="pane-gacha" class="pane active">
@@ -843,7 +848,7 @@
         </div>
         <div class="panel">
             <div class="sec-head">
-                <h2>📖 數學家／科學家圖鑑（共 24 位 · 由 R → SR → SSR → UR 排列）</h2>
+                <h2>📖 數學家／科學家圖鑑（共 32 位 · 由 R → SR → SSR → UR 排列）</h2>
                 <span id="dex-count" style="font-size:13px;color:var(--mint);font-weight:800;"></span>
             </div>
             <div id="hero-grid" class="hero-grid"></div>
@@ -885,6 +890,41 @@
         </div>
     </section>
 
+    <!-- 3.6 🏪 樂園道具屋 -->
+    <section id="pane-shop" class="pane">
+        <div class="panel" style="background:radial-gradient(circle at 50% 10%, rgba(255,209,102,0.2), rgba(14,18,44,0.95));border-color:rgba(255,209,102,0.48);">
+            <div class="sec-head">
+                <h2>🏪 樂園道具屋 · 數幣兌換站</h2>
+                <span class="pill pill-gold" id="shop-coins-display">🪙 數幣：0</span>
+            </div>
+            <p style="margin:0 0 12px;font-size:13px;color:var(--muted);line-height:1.55;">
+                賺幣途徑：答對出招 <strong style="color:#ffd166;">+10 🪙</strong>（配戴「🧧 新年開運利是符」額外 <strong style="color:#ffd166;">+15 🪙</strong>）· 道館勝利 <strong style="color:#ffd166;">+50 🪙</strong> · 每日簽到 <strong style="color:#ffd166;">+25 🪙</strong> · 每日任務 <strong style="color:#ffd166;">+30 🪙</strong> · 世界王／惜敗參與 <strong style="color:#ffd166;">+20 🪙</strong>
+            </p>
+            <div id="shop-msg" style="min-height:20px;font-size:13px;font-weight:800;color:var(--mint);margin-bottom:8px;"></div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 14px;border-radius:14px;background:rgba(11,16,38,0.85);border:1.5px solid rgba(86,204,242,0.4);">
+                <div>
+                    <div style="font-size:15px;font-weight:900;color:#fff;">🎫 召喚券兌換處</div>
+                    <div style="font-size:12.5px;color:var(--muted);">消耗 100 🪙 數幣，立即兌換 1 張數學家召喚券！</div>
+                </div>
+                <button type="button" id="btn-buy-ticket" class="btn btn-sky" onclick="buyTicketWithCoins()">🪙 100 兌換 🎫 +1</button>
+            </div>
+        </div>
+
+        <div class="panel">
+            <div class="sec-head">
+                <h2>🎒 戰鬥背包消耗道具（單人道館／世界王可用，每場限用 2 次）</h2>
+            </div>
+            <div id="shop-bag-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;"></div>
+        </div>
+
+        <div class="panel">
+            <div class="sec-head">
+                <h2>💍 永久數學神器（攜帶法寶 · 解鎖後於卡庫裝配）</h2>
+            </div>
+            <div id="shop-relic-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;"></div>
+        </div>
+    </section>
+
     <!-- 4. Pokémon 經典透視戰鬥畫面 -->
     <section id="pane-battle" class="pane">
         <div class="battle-arena">
@@ -907,6 +947,7 @@
                 <div class="battle-log" id="battle-log">⚔️ 對戰開始！選擇招式並答對 DSE 數學題即可發動攻擊！</div>
                 <div class="panel" style="margin:0;padding:12px;">
                     <div class="cmd-grid" id="cmd-grid"></div>
+                    <div id="bag-row" style="display:none;margin-top:8px;gap:6px;flex-wrap:wrap;align-items:center;"></div>
                     <div id="switch-row" style="display:none;margin-top:8px;gap:8px;flex-wrap:wrap;"></div>
                 </div>
             </div>
@@ -928,6 +969,8 @@
         </div>
         <div id="quiz-svg" style="text-align:center;margin-bottom:10px;"></div>
         <div id="quiz-q" style="font-size:15.5px;line-height:1.6;"></div>
+        <div id="quiz-bag-row" style="display:none;margin:8px 0;gap:8px;flex-wrap:wrap;align-items:center;"></div>
+        <div id="quiz-hint-box" style="display:none;margin:8px 0;padding:8px 11px;border-radius:10px;background:rgba(86,204,242,0.16);border:1px solid #56ccf2;color:#e0f2fe;font-size:13px;line-height:1.5;"></div>
         <div id="quiz-opts" class="opt-grid"></div>
         <div id="quiz-fb" style="display:none;margin-top:12px;padding:10px 12px;border-radius:10px;background:rgba(11,16,38,0.85);font-size:13.5px;line-height:1.5;"></div>
         <div style="text-align:right;margin-top:12px;">
@@ -1014,6 +1057,19 @@
     </div>
 </div>
 
+<!-- 🐺 狼人襲擊受害者戰報彈窗（暗狼模式：不揭露今日狼人身分） -->
+<div id="wolf-victim-modal" class="modal-bg">
+    <div class="modal-card" style="border:2px solid #ef4444;box-shadow:0 0 38px rgba(239,68,68,0.45);text-align:center;">
+        <h2 style="margin:0 0 8px;color:#fca5a5;">🐺 神秘狼人襲擊戰報！</h2>
+        <p style="margin:0 0 12px;color:var(--muted);font-size:13.5px;">
+            在你離線期間，有<strong>神秘數學狼人</strong>突襲了你的道館並奪走了卡片！<br>
+            🕵️ 暗狼身分保密中，明早 <strong>07:00</strong> 將全校揭曉兇手！
+        </p>
+        <div id="wolf-victim-list" style="display:grid;gap:8px;text-align:left;margin-bottom:14px;"></div>
+        <button type="button" class="btn btn-pink" onclick="document.getElementById('wolf-victim-modal').classList.remove('show')">😤 知道了，我要查出誰是狼人！</button>
+    </div>
+</div>
+
 <!-- 🔥 MEGA 黑金閃卡 5** 覺醒試煉彈窗 -->
 <div id="mega-modal" class="modal-bg">
     <div class="modal-card" style="border-color:#ffd166;box-shadow:0 0 36px rgba(255,209,102,0.45);">
@@ -1049,8 +1105,8 @@
     </div>
 </div>
 
-<!-- 載入 24 位數學家 + 1,560 題中英文 DSE MC 題庫 -->
-<script src="../data/arena_heroes.js?v=20261213"></script>
+<!-- 載入 32 位數學家 + 1,560 題中英文 DSE MC 題庫 -->
+<script src="../data/arena_heroes.js?v=20261220"></script>
 <script src="../data/dse_mc/bank.js"></script>
 <script src="../data/dse_mc/coord_ext.js"></script>
 <script src="../data/dse_mc/coord_ext2.js"></script>
@@ -1288,7 +1344,86 @@ function toggleSfx() {
     }
 }
 
-function todayStr() { return new Date().toISOString().slice(0, 10); }
+let serverTodayStr = "";
+let werewolfState = null;
+let cloudSyncReady = (session.type !== "tcss");
+let localTampered = false;
+let lootClaimedForBattle = false;
+const SHOP_DAILY_TICKET_CAP = 2;
+const DAILY_BATTLE_COIN_CAP = 250;
+
+function todayStr() {
+    if (serverTodayStr) return serverTodayStr;
+    return new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
+}
+
+function getDailyCounter(field) {
+    const t = todayStr();
+    if (!save.dailyCaps || save.dailyCaps.date !== t) return 0;
+    return Number(save.dailyCaps[field]) || 0;
+}
+function incDailyCounter(field, amt) {
+    const t = todayStr();
+    if (!save.dailyCaps || save.dailyCaps.date !== t) save.dailyCaps = { date: t };
+    save.dailyCaps[field] = (Number(save.dailyCaps[field]) || 0) + (Number(amt) || 1);
+}
+
+function computeSaveSig(s) {
+    const email = String(session.email || "guest").toLowerCase();
+    const cards = s && s.cards ? s.cards : {};
+    const cardStr = Object.keys(cards).sort().map(id => {
+        const c = cards[id] || {};
+        return id + ":" + (Number(c.stars) || 1) + ":" + (Number(c.count) || 1);
+    }).join(",");
+    const raw = [
+        "ML_V1", email, cardStr,
+        Number(s.tickets) || 0, Number(s.coins) || 0,
+        Number(s.wins) || 0, Number(s.losses) || 0,
+        s.starterSsrClaimed ? 1 : 0, s.firstWinRewardClaimed ? 1 : 0
+    ].join("|");
+    let h = 2166136261 >>> 0;
+    for (let i = 0; i < raw.length; i++) {
+        h ^= raw.charCodeAt(i);
+        h = Math.imul(h, 16777619) >>> 0;
+    }
+    return h.toString(16).padStart(8, "0");
+}
+
+function reportTamperWarning(reason) {
+    try {
+        fetch(MATHSLAND_AUTH_CONFIG.logEndpoint, {
+            method: "POST", mode: "no-cors",
+            headers: { "Content-Type": "text/plain" },
+            body: JSON.stringify({
+                action: "activity_log",
+                type: "alert",
+                name: localStorage.getItem("kenneth_mathsland_player") || session.name || "",
+                email: session.email || "",
+                page: "⚠️防作弊警報：" + reason,
+                durationSec: 1
+            })
+        }).catch(() => {});
+    } catch {}
+}
+
+function makeFreshStarterSave() {
+    return {
+        cards: {
+            galois:      { stars: 1, count: 1 },
+            descartes:   { stars: 1, count: 1 },
+            nightingale: { stars: 1, count: 1 }
+        },
+        team: ["galois", "descartes", "nightingale"],
+        items: { calc_fx50: 1 },
+        equips: { galois: "calc_fx50" },
+        coins: 120,
+        bag: { cut_5050: 2, trick_lens: 2, hp_potion: 2, ki_drink: 1, exam_amulet: 1 },
+        tickets: 3,
+        lastDailyDraw: "",
+        wins: 0,
+        losses: 0
+    };
+}
 
 function escHtml(s) {
     return String(s || "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -1312,56 +1447,157 @@ function loadSave() {
             const parsed = JSON.parse(raw);
             if (!parsed.items) parsed.items = { calc_fx50: 1 };
             if (!parsed.equips) parsed.equips = { galois: "calc_fx50" };
+            if (parsed._sig && parsed._sig !== computeSaveSig(parsed)) {
+                localTampered = true;
+                reportTamperWarning("偵測到本機存檔遭手動修改");
+                return makeFreshStarterSave();
+            }
             return parsed;
         }
     } catch {}
     // 新手禮包：送 3 位初始 R 卡 + 3 張召喚券 + 1 件計數機神器
-    return {
-        cards: {
-            galois:      { stars: 1, count: 1 },
-            descartes:   { stars: 1, count: 1 },
-            nightingale: { stars: 1, count: 1 }
-        },
-        team: ["galois", "descartes", "nightingale"],
-        items: { calc_fx50: 1 },
-        equips: { galois: "calc_fx50" },
-        tickets: 3,
-        lastDailyDraw: "",
-        wins: 0,
-        losses: 0
-    };
+    return makeFreshStarterSave();
 }
 let save = loadSave();
 if (!save.items) save.items = { calc_fx50: 1 };
 if (!save.equips) save.equips = {};
+if (save.coins === undefined || save.coins === null || Number.isNaN(Number(save.coins))) save.coins = 120;
+if (!save.bag) save.bag = { cut_5050: 2, trick_lens: 2, hp_potion: 2, ki_drink: 1, exam_amulet: 1 };
+const MAX_BAG_USES = 2;
 let cloudSyncTimer = null;
-function persistSave(skipCloud) {
+function persistSave(skipCloud, flushNow) {
+    if (localTampered && !skipCloud) return; // 未完成雲端還原前拒絕覆寫雲端
     save.updatedAt = Date.now();
+    save._sig = computeSaveSig(save);
     localStorage.setItem(SAVE_KEY, JSON.stringify(save));
     if (!skipCloud && session.type === "tcss") {
         clearTimeout(cloudSyncTimer);
-        cloudSyncTimer = setTimeout(() => syncSquadToCloud(true), 1200);
+        if (flushNow) syncSquadToCloud(true);
+        else cloudSyncTimer = setTimeout(() => syncSquadToCloud(true), 1200);
     }
 }
 
+function isActiveWolf() {
+    return Boolean(werewolfState && werewolfState.enabled && werewolfState.isWolf);
+}
+
+function canWolfRealStealGym(gym) {
+    if (!isActiveWolf() || !gym || !gym.email) return false;
+    if (String(gym.id || "").startsWith("bot_")) return false;
+    const myEmail = String(session.email || "").trim().toLowerCase();
+    const gEmail = String(gym.email || "").trim().toLowerCase();
+    if (!gEmail || gEmail === myEmail) return false;
+    const stolen = Array.isArray(werewolfState.stolenVictims) ? werewolfState.stolenVictims : [];
+    if (stolen.includes(gEmail)) return false;
+    const maxS = Number(werewolfState.maxSteals) || 5;
+    if ((Number(werewolfState.stealsTodayCount) || 0) >= maxS) return false;
+    return true;
+}
+
+function renderWerewolfBanner() {
+    const el = document.getElementById("werewolf-banner");
+    if (!el) return;
+    if (!werewolfState || session.type !== "tcss") {
+        el.style.display = "none";
+        return;
+    }
+    const prevHtml = werewolfState.prevReveal
+        ? `<div style="font-size:12px;color:#cbd5e1;margin-top:4px;">🕵️ 昨日（${escHtml(werewolfState.prevReveal.cycleDate)}）狼人揭曉：<strong>${escHtml(werewolfState.prevReveal.wolfName)}${werewolfState.prevReveal.wolfCls ? ` (${escHtml(werewolfState.prevReveal.wolfCls)})` : ""}</strong>（共奪走 ${Number(werewolfState.prevReveal.stealCount) || 0} 張卡）</div>`
+        : "";
+    if (!werewolfState.enabled) {
+        el.style.display = "block";
+        el.style.background = "rgba(30,41,59,0.8)";
+        el.style.border = "1px solid rgba(148,163,184,0.35)";
+        el.style.color = "#cbd5e1";
+        el.innerHTML = `🐺 <strong>數學狼人模式目前已暫停</strong>（老師重啟後將於每日 07:00 隨機抽出神秘狼人）${prevHtml}`;
+        return;
+    }
+    if (werewolfState.isWolf) {
+        const cnt = Number(werewolfState.stealsTodayCount) || 0;
+        const maxS = Number(werewolfState.maxSteals) || 5;
+        const left = Math.max(0, maxS - cnt);
+        el.style.display = "block";
+        el.style.background = "linear-gradient(135deg,rgba(127,29,29,0.92),rgba(153,27,27,0.8),rgba(30,27,75,0.9))";
+        el.style.border = "2px solid #f87171";
+        el.style.color = "#fee2e2";
+        el.style.boxShadow = "0 0 24px rgba(239,68,68,0.35)";
+        el.innerHTML = `
+            <div style="font-weight:900;font-size:15px;color:#fecaca;">🐺 【暗狼密令】你是今日的「數學狼人」！（請保密身分！）</div>
+            <div style="margin-top:3px;">挑戰同學道館勝利後，可直接<strong>從對方卡庫真搶 1 張非 UR 卡片</strong>（★1 直接消失、★2+ 降 1 星）。每名同學限搶 1 次，今日剩餘真搶額度：<strong>${left} / ${maxS}</strong> 次！（明早 07:00 換人並揭曉）</div>
+            ${prevHtml}
+        `;
+    } else {
+        el.style.display = "block";
+        el.style.background = "linear-gradient(135deg,rgba(30,27,75,0.88),rgba(15,23,42,0.92))";
+        el.style.border = "1.5px solid rgba(167,139,250,0.45)";
+        el.style.color = "#e2e8f0";
+        el.innerHTML = `
+            <div>🐺 <strong>今日暗狼已潛伏於全班某位同學之中</strong>（每日 07:00 隨機抽出並揭曉昨日狼人）— 狼人擊敗道館可<strong>真搶 1 張非 UR 卡</strong>（★1 直接消失、★2+ 降 1 星，UR 與新手保底卡受保護）！</div>
+            ${prevHtml}
+        `;
+    }
+}
+
+function showWolfVictimAlerts(alerts) {
+    const box = document.getElementById("wolf-victim-list");
+    const modal = document.getElementById("wolf-victim-modal");
+    if (!box || !modal || !Array.isArray(alerts) || !alerts.length) return;
+    box.innerHTML = alerts.map(a => {
+        const modeTxt = a.mode === "downgraded" ? "📉 降 1 星並扣除 1 張" : "💨 已被直接奪走（從卡庫消失）";
+        const timeStr = a.time ? new Date(a.time).toLocaleString("zh-HK", { hour12: false }) : (a.cycleDate || "");
+        return `<div style="padding:10px 12px;border-radius:10px;background:rgba(127,29,29,0.45);border:1px solid rgba(248,113,113,0.55);font-size:13.5px;">
+            <div style="font-weight:900;color:#fecaca;">🎴 【${escHtml(a.heroName || a.heroId)}】— ${modeTxt}</div>
+            <div style="font-size:12px;color:#fca5a5;margin-top:2px;">襲擊時間：${escHtml(timeStr)} ｜ 狼人身分將於明早 07:00 揭曉</div>
+        </div>`;
+    }).join("");
+    modal.classList.add("show");
+}
+
 async function loadCloudSave() {
-    if (session.type !== "tcss" || !session.email) return;
+    if (session.type !== "tcss" || !session.email) {
+        cloudSyncReady = true;
+        updateTopBar();
+        return;
+    }
+    const unlockTimer = setTimeout(() => {
+        if (!cloudSyncReady) { cloudSyncReady = true; updateTopBar(); renderCheckIn(); }
+    }, 4000);
+    let needAckCloud = false;
     try {
         const res = await fetch(MATHSLAND_AUTH_CONFIG.logEndpoint + "?action=arena_load&email=" + encodeURIComponent(session.email));
         const data = await res.json();
+        if (data && data.serverDate) serverTodayStr = String(data.serverDate).slice(0, 10);
+        if (data && data.werewolf) werewolfState = data.werewolf;
         if (data && data.ok && data.save && data.save.cards) {
             const cloudTs = Number(data.save.updatedAt) || 0;
             const localTs = Number(save.updatedAt) || 0;
-            const cloudCardCount = Object.keys(data.save.cards).length;
-            const localCardCount = Object.keys(save.cards).length;
-            if (cloudTs > localTs || cloudCardCount > localCardCount) {
+            if (data.forceCloud || localTampered || cloudTs > localTs) {
                 save = { ...save, ...data.save };
-                persistSave(true);
-                updateTopBar();
-                renderDeck();
+                if (data.forceCloud || save._serverModified) {
+                    delete save._serverModified;
+                    needAckCloud = true;
+                }
+                localTampered = false;
+                persistSave(!needAckCloud, needAckCloud);
             }
+        } else if (localTampered) {
+            localTampered = false;
+            persistSave(true);
         }
-    } catch {}
+    } catch {
+        if (localTampered) localTampered = false;
+    } finally {
+        clearTimeout(unlockTimer);
+        cloudSyncReady = true;
+        updateTopBar();
+        renderWerewolfBanner();
+        renderCheckIn();
+        renderDailyQuests();
+        renderDeck();
+        if (werewolfState && Array.isArray(werewolfState.pendingVictimAlerts) && werewolfState.pendingVictimAlerts.length) {
+            showWolfVictimAlerts(werewolfState.pendingVictimAlerts);
+        }
+    }
 }
 
 function scaledStats(heroId, stars, isMega) {
@@ -1392,15 +1628,25 @@ function updateTopBar() {
         rp.title = rank.nextWins ? `再贏 ${rank.nextWins - (save.wins || 0)} 場即可升級段位！` : "已達最高段位：👑 Lv 5** 狀元傳說！";
     }
     document.getElementById("pill-tickets").textContent = `🎫 召喚券：${save.tickets}`;
+    const pc = document.getElementById("pill-coins");
+    if (pc) pc.textContent = `🪙 數幣：${Number(save.coins) || 0}`;
     document.getElementById("pill-record").textContent = `🏆 戰績：${save.wins}勝 ${save.losses}敗`;
     document.getElementById("sfx-btn").textContent = sfxEnabled ? "🔊 音效：開" : "🔇 音效：關";
     document.getElementById("lang-btn").textContent = currentLang === "zh" ? "🌐 題庫：繁體中文" : "🌐 題庫：English";
 
     const dailyDone = save.lastDailyDraw === todayStr();
     const dBtn = document.getElementById("btn-daily-draw");
-    dBtn.disabled = dailyDone;
-    dBtn.textContent = dailyDone ? "✅ 今日免費 1 抽已領取" : "🎁 領取今日免費 1 抽";
-    document.getElementById("btn-ticket-draw").disabled = save.tickets <= 0;
+    if (!cloudSyncReady) {
+        dBtn.disabled = true;
+        dBtn.textContent = "⏳ 同步雲端存檔中...";
+        document.getElementById("btn-ticket-draw").disabled = true;
+        const ciBtn = document.getElementById("btn-checkin");
+        if (ciBtn) { ciBtn.disabled = true; ciBtn.textContent = "⏳ 同步雲端中..."; }
+    } else {
+        dBtn.disabled = dailyDone;
+        dBtn.textContent = dailyDone ? "✅ 今日免費 1 抽已領取" : "🎁 領取今日免費 1 抽";
+        document.getElementById("btn-ticket-draw").disabled = save.tickets <= 0;
+    }
 
     const pSR = Number(save.pitySR) || 0;
     const pSSR = Number(save.pitySSR) || 0;
@@ -1422,6 +1668,134 @@ function switchPane(id, btn) {
     if (id === "deck") renderDeck();
     if (id === "gyms") renderGyms();
     if (id === "raid") renderWorldBoss();
+    if (id === "shop") renderShop();
+}
+
+// ==================== 🏪 數幣與樂園道具屋 ====================
+function addCoins(n, isBattleEarn) {
+    let add = Number(n || 0);
+    if (isBattleEarn && add > 0) {
+        const used = getDailyCounter("battleCoins");
+        add = Math.max(0, Math.min(add, DAILY_BATTLE_COIN_CAP - used));
+        if (add > 0) incDailyCounter("battleCoins", add);
+    }
+    if (add !== 0) save.coins = Math.max(0, (Number(save.coins) || 0) + add);
+    const pc = document.getElementById("pill-coins");
+    if (pc) pc.textContent = `🪙 數幣：${save.coins}`;
+    return add;
+}
+
+function tryMarkGymLoot(gymKey) {
+    if (!save.dailyGymLoots) save.dailyGymLoots = {};
+    const alreadyLooted = save.dailyGymLoots[gymKey] === todayStr();
+    const dailyCapped = getTodayLootCount() >= DAILY_LOOT_LIMIT;
+    if (alreadyLooted || dailyCapped) {
+        return { ok: false, alreadyLooted, dailyCapped };
+    }
+    save.dailyGymLoots[gymKey] = todayStr();
+    incTodayLootCount();
+    save.tickets++;
+    return { ok: true, alreadyLooted: false, dailyCapped: false };
+}
+
+function grantRandomBagItem() {
+    if (!save.bag) save.bag = {};
+    const list = window.ARENA_CONSUMABLES || [];
+    if (!list.length) return null;
+    const it = list[Math.floor(Math.random() * list.length)];
+    save.bag[it.id] = (Number(save.bag[it.id]) || 0) + 1;
+    return it;
+}
+
+function renderShop(msgText) {
+    const coins = Number(save.coins) || 0;
+    const cd = document.getElementById("shop-coins-display");
+    if (cd) cd.textContent = `🪙 數幣：${coins}`;
+    const msgEl = document.getElementById("shop-msg");
+    if (msgEl && msgText !== undefined) msgEl.textContent = msgText;
+    const tBtn = document.getElementById("btn-buy-ticket");
+    const tUsed = getDailyCounter("shopTickets");
+    if (tBtn) {
+        tBtn.disabled = coins < 100 || tUsed >= SHOP_DAILY_TICKET_CAP;
+        tBtn.textContent = tUsed >= SHOP_DAILY_TICKET_CAP
+            ? `✅ 今日兌換已達上限（${tUsed}/${SHOP_DAILY_TICKET_CAP}）`
+            : `🪙 100 兌換 🎫 +1（今日 ${tUsed}/${SHOP_DAILY_TICKET_CAP}）`;
+    }
+
+    const bagGrid = document.getElementById("shop-bag-grid");
+    if (bagGrid && window.ARENA_CONSUMABLES) {
+        bagGrid.innerHTML = ARENA_CONSUMABLES.map(c => {
+            const cnt = Number(save.bag && save.bag[c.id]) || 0;
+            const canBuy = coins >= c.price;
+            return `
+                <div style="padding:12px 13px;border-radius:14px;background:rgba(11,16,38,0.88);border:1px solid rgba(86,204,242,0.34);display:flex;flex-direction:column;gap:6px;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                        <strong style="font-size:14.5px;color:#fff;">${c.icon} ${c.name}</strong>
+                        <span class="pill" style="padding:2px 8px;font-size:11.5px;color:#4ecca3;border-color:rgba(78,204,163,0.45);">持有 ${cnt}</span>
+                    </div>
+                    <div style="font-size:12px;color:var(--muted);line-height:1.45;">${c.desc}</div>
+                    <button type="button" class="btn btn-gold" style="margin-top:auto;padding:7px 12px;font-size:12.5px;" ${canBuy ? "" : "disabled"} onclick="buyConsumable('${c.id}')">🪙 ${c.price} 購買 ×1</button>
+                </div>
+            `;
+        }).join("");
+    }
+
+    const relicGrid = document.getElementById("shop-relic-grid");
+    if (relicGrid && window.ARENA_ITEMS) {
+        relicGrid.innerHTML = ARENA_ITEMS.map(it => {
+            const owned = Boolean(save.items && save.items[it.id]);
+            const price = Number(it.price) || 250;
+            const canBuy = !owned && coins >= price;
+            return `
+                <div style="padding:12px 13px;border-radius:14px;background:rgba(11,16,38,0.88);border:1px solid ${owned ? "rgba(78,204,163,0.55)" : "rgba(255,209,102,0.38)"};display:flex;flex-direction:column;gap:6px;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                        <strong style="font-size:14.5px;color:#ffd166;">${it.icon} ${it.name}</strong>
+                        <span class="pill" style="padding:2px 8px;font-size:11.5px;color:${owned ? "#4ecca3" : "#b8c6e6"};">${owned ? "✅ 已擁有" : "永久法寶"}</span>
+                    </div>
+                    <div style="font-size:12px;color:var(--muted);line-height:1.45;">${it.desc}</div>
+                    <button type="button" class="btn ${owned ? "" : "btn-mint"}" style="margin-top:auto;padding:7px 12px;font-size:12.5px;" ${owned || !canBuy ? "disabled" : ""} onclick="buyRelic('${it.id}')">${owned ? "已解鎖（前往卡庫裝配）" : `🪙 ${price} 永久解鎖`}</button>
+                </div>
+            `;
+        }).join("");
+    }
+}
+
+function buyConsumable(id) {
+    const c = window.ARENA_CONSUMABLE_MAP && ARENA_CONSUMABLE_MAP[id];
+    if (!c) return;
+    if ((Number(save.coins) || 0) < c.price) { renderShop("⚠️ 數幣不足！"); return; }
+    save.coins -= c.price;
+    if (!save.bag) save.bag = {};
+    save.bag[id] = (Number(save.bag[id]) || 0) + 1;
+    persistSave(); updateTopBar();
+    ArenaSFX.hit(false);
+    renderShop(`✅ 成功購買【${c.icon} ${c.name} ×1】！目前持有 ${save.bag[id]} 個。`);
+}
+
+function buyRelic(id) {
+    const it = window.ARENA_ITEM_MAP && ARENA_ITEM_MAP[id];
+    if (!it) return;
+    if (save.items && save.items[id]) { renderShop("ℹ️ 你已擁有這件神器！"); return; }
+    const price = Number(it.price) || 250;
+    if ((Number(save.coins) || 0) < price) { renderShop("⚠️ 數幣不足！"); return; }
+    save.coins -= price;
+    if (!save.items) save.items = {};
+    save.items[id] = 1;
+    persistSave(); updateTopBar(); renderDeck();
+    ArenaSFX.gacha("SR");
+    renderShop(`🎉 成功解鎖永久神器【${it.icon} ${it.name}】！快到「卡庫 & 神器裝備」給數學家裝上吧！`);
+}
+
+function buyTicketWithCoins() {
+    const tUsed = getDailyCounter("shopTickets");
+    if (tUsed >= SHOP_DAILY_TICKET_CAP) { renderShop(`ℹ️ 今日道具屋兌換召喚券已達上限（${SHOP_DAILY_TICKET_CAP} 張），明天再來吧！`); return; }
+    if ((Number(save.coins) || 0) < 100) { renderShop("⚠️ 數幣不足 100！"); return; }
+    save.coins -= 100;
+    incDailyCounter("shopTickets", 1);
+    save.tickets = (Number(save.tickets) || 0) + 1;
+    persistSave(false, true); updateTopBar();
+    ArenaSFX.gacha("SR");
+    renderShop(`🎫 成功以 100 數幣兌換【召喚券 +1】（今日 ${tUsed + 1}/${SHOP_DAILY_TICKET_CAP}）！目前共有 ${save.tickets} 張。`);
 }
 
 function grantRandomRelic(chance) {
@@ -1455,6 +1829,7 @@ function grantHero(heroId) {
 }
 
 function doGacha(isDaily, forceSsr) {
+    if (!cloudSyncReady) { alert("⏳ 正在同步雲端存檔，請稍候 1 秒再抽卡！"); return; }
     if (!forceSsr) {
         if (isDaily) {
             if (save.lastDailyDraw === todayStr()) return;
@@ -1470,9 +1845,9 @@ function doGacha(isDaily, forceSsr) {
     const isStarterBonus = !save.starterSsrClaimed;
     let rarity = "R";
     let pityNote = "";
-    if (Math.random() < 0.005) {
+    if (Math.random() < 0.006) {
         rarity = "UR";
-        pityNote = "🌈 奇蹟降臨！傳說級超級魔王降世！！";
+        pityNote = "🌈 奇蹟降臨！傳說級 UR 角色降世！！";
     } else if (forceSsr) {
         rarity = "SSR";
         pityNote = "📅 7 日簽到大獎：必中 🌟 SSR 傳說數學家！";
@@ -1506,7 +1881,11 @@ function doGacha(isDaily, forceSsr) {
         }
     }
     const picked = pool[Math.floor(Math.random() * pool.length)];
+    if (picked.id === "santa_claus") pityNote = "🎅 聖誕奇蹟！限定 UR【聖誕老人】降臨！！";
+    else if (picked.id === "newyear_baby") pityNote = "🧧 新年大吉！限定 UR【新年寶寶】降臨！！";
+    else if (picked.id === "kenneth_chan") pityNote = "🌈 奇蹟降臨！傳說級超級魔王降世！！";
     const res = grantHero(picked.id);
+    persistSave(false, true);
     const relicDrop = grantRandomRelic(0.35);
     trackDailyQuest("gacha", 1);
     const el = ARENA_ELEMENTS[picked.el];
@@ -2010,10 +2389,12 @@ function renderGyms() {
         const gymKey = g.id || g.email || g.name;
         const lootedToday = save.dailyGymLoots && save.dailyGymLoots[gymKey] === todayStr();
         const limitReached = lootLeft <= 0;
+        const isWolfTarget = canWolfRealStealGym(g);
         const isConquered = Boolean(save.conqueredGyms && save.conqueredGyms[gymKey]);
         const tier = getWinTier(g.wins, g.id === "bot_kenneth" ? "ur" : (g.id === "bot_master" ? "boss" : ""));
         const card = document.createElement("div");
         card.className = "gym-card" + (isConquered ? " conquered" : "");
+        if (isWolfTarget) card.style.borderColor = "rgba(248,113,113,0.75)";
         const teamHtml = (g.team || []).map(m => {
             const h = ARENA_HERO_MAP[m.id] || ARENA_HEROES[0];
             const el = ARENA_ELEMENTS[h.el];
@@ -2021,6 +2402,9 @@ function renderGyms() {
             const mg = m.mega ? " 🔥MEGA" : "";
             return `<span class="mini-hero">${h.avatar} ${h.name} ${el.icon} ★${m.stars || 1}${mg}${it}</span>`;
         }).join("");
+        const btnText = isWolfTarget
+            ? "🐺 狼人狩獵道館（贏可真搶 1 張卡！）"
+            : (lootedToday ? "✅ 今日已搶此館（仍可切磋衝勝場）" : (limitReached ? "🛡️ 今日搶卡 5 次已滿（仍可切磋奪章）" : "⚔️ 挑戰道館（贏可奪分身卡＋徽章）"));
         card.innerHTML = `
             <div class="gym-head">
                 <div class="gym-badge-wrap" title="${tier.label}">${renderGymBadgeSvg(g, 50)}</div>
@@ -2032,12 +2416,13 @@ function renderGyms() {
                     <div style="font-size:11.5px;color:var(--muted);margin-top:3px;display:flex;gap:8px;flex-wrap:wrap;">
                         <span style="color:${tier.rim};font-weight:800;">${tier.label}${g.wins ? ` · ${g.wins}勝` : ""}</span>
                         ${isConquered ? '<span style="color:#ffd166;font-weight:900;">🏅 已奪章</span>' : ""}
+                        ${isWolfTarget ? '<span style="color:#f87171;font-weight:900;">🐺 可真搶 1 張卡！</span>' : ""}
                     </div>
                 </div>
             </div>
             <div class="gym-team">${teamHtml}</div>
-            <button type="button" class="btn ${lootedToday || limitReached ? "btn-sky" : "btn-pink"}" style="margin-top:auto;">
-                ${lootedToday ? "✅ 今日已搶此館（仍可切磋衝勝場）" : (limitReached ? "🛡️ 今日搶卡 5 次已滿（仍可切磋奪章）" : "⚔️ 挑戰道館（贏可奪分身卡＋徽章）")}
+            <button type="button" class="btn ${isWolfTarget ? "btn-pink" : (lootedToday || limitReached ? "btn-sky" : "btn-pink")}" style="margin-top:auto;${isWolfTarget ? "background:linear-gradient(135deg,#dc2626,#991b1b);color:#fff;border-color:#fca5a5;" : ""}">
+                ${btnText}
             </button>
         `;
         card.querySelector("button").onclick = () => startBattle(g);
@@ -2161,6 +2546,8 @@ function startRaidBattle() {
         gym: { id: worldBoss.bossId, name: worldBoss.name, team: [] },
         isHotSeat: false,
         isRaid: true,
+        bagUsed: 0,
+        amuletActive: false,
         raidTurnsLeft: 5,
         raidDamage: 0,
         turn: "p1",
@@ -2225,6 +2612,9 @@ async function finishRaidRun(logs) {
             }
         }
     }
+    const raidAdded = addCoins(20, true);
+    const raidBag = grantRandomBagItem();
+    rewardMsg += (raidAdded > 0 ? ` 🪙 +${raidAdded} 數幣` : "") + (raidBag ? ` ＋ ${raidBag.icon} ${raidBag.name}` : "");
     persistSave();
     updateTopBar();
 
@@ -2261,9 +2651,12 @@ let quizTimerId = null;
 function makeUnit(heroId, stars, itemId, isMega) {
     const s = scaledStats(heroId, stars, isMega);
     const it = itemId && ARENA_ITEM_MAP[itemId] ? itemId : "";
-    const atkBoost = it === "golden_compass" ? Math.round(s.atk * 1.18) : s.atk;
+    let atkBoost = s.atk;
+    if (it === "golden_compass") atkBoost = Math.round(atkBoost * 1.18);
+    if (it === "red_packet_charm") atkBoost = Math.round(atkBoost * 1.12);
     const initKi = it === "five_scroll" ? 2 : 1;
-    const initShield = it === "mobius_ring" ? 25 : 0;
+    let initShield = it === "mobius_ring" ? 25 : 0;
+    if (it === "santa_bell") initShield += 20;
     return { ...s, atk: atkBoost, hp: s.maxHp, ki: initKi, shield: initShield, poison: 0, weaken: 0, stunned: false, item: it, sashUsed: false };
 }
 
@@ -2277,6 +2670,14 @@ function applyTeamSynergies(teamUnits) {
             teamUnits.forEach(u => { u.shield += 35; });
         } else if (syn.id === "chinese_masters") {
             teamUnits.forEach(u => { u.atk = Math.round(u.atk * 1.16); u.shield += 20; });
+        } else if (syn.id === "chinese_sages") {
+            teamUnits.forEach(u => { u.shield += 25; });
+        } else if (syn.id === "electro_duo") {
+            teamUnits.forEach(u => { u.atk = Math.round(u.atk * 1.16); });
+        } else if (syn.id === "info_pioneers") {
+            teamUnits.forEach(u => { u.ki = Math.min(3, u.ki + 1); });
+        } else if (syn.id === "festive_miracle") {
+            teamUnits.forEach(u => { u.atk = Math.round(u.atk * 1.20); u.shield += 40; });
         }
     });
     return active;
@@ -2390,6 +2791,8 @@ function startBattle(gym) {
     battle = {
         gym,
         isHotSeat: false,
+        bagUsed: 0,
+        amuletActive: false,
         turn: "p1",
         p1Name: localStorage.getItem("kenneth_mathsland_player") || session.name,
         p2Name: gym.name,
@@ -2865,6 +3268,117 @@ function renderBattle() {
             </div>
         </button>
     `;
+    renderBattleBagRow();
+}
+
+// ==================== 🎒 戰鬥背包道具（A） ====================
+function isBagAllowed() {
+    return Boolean(battle && !battle.over && !battle.isHotSeat && !battle.isOnline);
+}
+
+function renderBattleBagRow() {
+    const row = document.getElementById("bag-row");
+    if (!row) return;
+    if (!isBagAllowed() || !window.ARENA_CONSUMABLES) { row.style.display = "none"; return; }
+    const used = Number(battle.bagUsed) || 0;
+    const fieldItems = ARENA_CONSUMABLES.filter(c => c.phase === "field");
+    const statusChip = battle.amuletActive ? `<span class="pill" style="padding:3px 8px;font-size:11.5px;border-color:#4ecca3;color:#4ecca3;">🛡️ 免死護符生效中</span>` : "";
+    row.style.display = "flex";
+    row.innerHTML = `<span style="font-size:12px;font-weight:900;color:#ffd166;margin-right:2px;">🎒 背包 (${used}/${MAX_BAG_USES})</span>`
+        + fieldItems.map(c => {
+            const cnt = Number(save.bag && save.bag[c.id]) || 0;
+            const dis = used >= MAX_BAG_USES || cnt <= 0 || (c.id === "exam_amulet" && battle.amuletActive);
+            return `<button type="button" class="btn" style="padding:5px 10px;font-size:12px;border-color:rgba(255,209,102,0.4);" ${dis ? "disabled" : ""} title="${c.desc}" onclick="useFieldItem('${c.id}')">${c.icon} ${c.name} (${cnt})</button>`;
+        }).join("")
+        + statusChip;
+}
+
+function useFieldItem(id) {
+    if (!isBagAllowed()) return;
+    const c = window.ARENA_CONSUMABLE_MAP && ARENA_CONSUMABLE_MAP[id];
+    if (!c || c.phase !== "field") return;
+    const used = Number(battle.bagUsed) || 0;
+    if (used >= MAX_BAG_USES) { setLog(`⚠️ 本場戰鬥背包已達上限（${MAX_BAG_USES} 次）！`); return; }
+    const cnt = Number(save.bag && save.bag[id]) || 0;
+    if (cnt <= 0) { setLog(`⚠️ 【${c.name}】數量不足，可到「🏪 樂園道具屋」補充！`); return; }
+    const p = battle.pTeam[battle.pIdx];
+    let msg = "";
+    if (id === "hp_potion") {
+        if (p.hp >= p.maxHp) { setLog(`ℹ️ ${p.name} 目前已滿血，無需使用藥水！`); return; }
+        const heal = Math.max(1, Math.round(p.maxHp * 0.35));
+        p.hp = Math.min(p.maxHp, p.hp + heal);
+        msg = `💊 使用【數學能量藥水】，<strong>${p.name}</strong> 回復 <strong>${heal} HP</strong>！`;
+    } else if (id === "ki_drink") {
+        if (p.ki >= 3) { setLog(`ℹ️ ${p.name} 氣已滿（3/3），可直接發動超必殺！`); return; }
+        const before = p.ki;
+        p.ki = Math.min(3, p.ki + 2);
+        msg = `⚡ 使用【爆氣飲料】，<strong>${p.name}</strong> 補充 +${p.ki - before} 格氣（${p.ki}/3）！`;
+    } else if (id === "exam_amulet") {
+        if (battle.amuletActive) return;
+        battle.amuletActive = true;
+        msg = `🛡️ 使用【考場免死護符】，本回合免疫敵方下一次反擊，答錯也不斷 Combo！`;
+    }
+    save.bag[id] = cnt - 1;
+    battle.bagUsed = used + 1;
+    ArenaSFX.hit(false);
+    persistSave();
+    setLog(msg);
+    renderBattle();
+}
+
+function renderQuizBagRow() {
+    const row = document.getElementById("quiz-bag-row");
+    if (!row) return;
+    if (!isBagAllowed() || !window.ARENA_CONSUMABLES || (quizState && quizState.answered)) { row.style.display = "none"; return; }
+    const used = Number(battle.bagUsed) || 0;
+    const quizItems = ARENA_CONSUMABLES.filter(c => c.phase === "quiz");
+    row.style.display = "flex";
+    row.innerHTML = `<span style="font-size:12px;font-weight:900;color:#ffd166;">🎒 道具 (${used}/${MAX_BAG_USES})：</span>`
+        + quizItems.map(c => {
+            const cnt = Number(save.bag && save.bag[c.id]) || 0;
+            const already = (c.id === "cut_5050" && quizState.used5050) || (c.id === "trick_lens" && quizState.usedLens);
+            const dis = used >= MAX_BAG_USES || cnt <= 0 || already;
+            return `<button type="button" class="btn" style="padding:5px 10px;font-size:12px;border-color:rgba(86,204,242,0.5);" ${dis ? "disabled" : ""} onclick="useQuizItem('${c.id}')">${c.icon} ${c.name} (${cnt})</button>`;
+        }).join("");
+}
+
+function useQuizItem(id) {
+    if (!isBagAllowed() || !quizState || quizState.answered) return;
+    const c = window.ARENA_CONSUMABLE_MAP && ARENA_CONSUMABLE_MAP[id];
+    if (!c || c.phase !== "quiz") return;
+    const used = Number(battle.bagUsed) || 0;
+    if (used >= MAX_BAG_USES) return;
+    const cnt = Number(save.bag && save.bag[id]) || 0;
+    if (cnt <= 0) return;
+
+    if (id === "cut_5050") {
+        if (quizState.used5050) return;
+        const btns = Array.from(document.querySelectorAll("#quiz-opts .opt-btn"));
+        const wrongIdx = quizState.opts.map((o, i) => (!o.isCorrect ? i : -1)).filter(i => i >= 0);
+        wrongIdx.sort(() => Math.random() - 0.5).slice(0, 2).forEach(i => {
+            if (btns[i]) {
+                btns[i].disabled = true;
+                btns[i].style.opacity = "0.22";
+                btns[i].style.textDecoration = "line-through";
+            }
+        });
+        quizState.used5050 = true;
+    } else if (id === "trick_lens") {
+        if (quizState.usedLens) return;
+        const hb = document.getElementById("quiz-hint-box");
+        if (hb) {
+            hb.style.display = "block";
+            hb.innerHTML = `🔍 <strong>DSE 秒殺技提示：</strong>${quizState.q.trick || "仔細觀察選項特徵與邊界條件！"}`;
+            if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([hb]);
+        }
+        quizState.usedLens = true;
+    }
+    save.bag[id] = cnt - 1;
+    battle.bagUsed = used + 1;
+    ArenaSFX.hit(false);
+    persistSave();
+    renderQuizBagRow();
+    renderBattleBagRow();
 }
 
 function toggleSwitchRow() {
@@ -2932,16 +3446,19 @@ function openMoveQuiz(moveType) {
     const isP2Turn = battle.isHotSeat && battle.turn === "p2";
     const actor = isP2Turn ? battle.eTeam[battle.eIdx] : battle.pTeam[battle.pIdx];
     let critLimit = actor.item === "calc_fx50" ? 16 : 10;
+    if (actor.item === "lucky_d20") critLimit += 4;
     let weatherTimeNote = "";
     if (battle.weather === "alg_sun") { critLimit += 3; weatherTimeNote = " ☀️烈日+3s"; }
     else if (battle.weather === "dse_gale") { critLimit = Math.max(6, critLimit - 3); weatherTimeNote = " 🌪️風暴1.8×暴擊"; }
 
-    quizState = { q, opts, startMs: Date.now(), critLimit, answered: false, isCorrect: false, isCrit: false };
+    quizState = { q, opts, startMs: Date.now(), critLimit, answered: false, isCorrect: false, isCrit: false, used5050: false, usedLens: false };
     document.getElementById("quiz-move-label").textContent =
         moveType === "ult" ? "🔥 超必殺技蓄力驗證！" : (moveType === "skill" ? "✨ 屬性特技驗證" : "🗡️ 普通攻擊驗證");
     document.getElementById("quiz-svg").innerHTML = q.svg || "";
     document.getElementById("quiz-q").innerHTML = getQText(q);
     document.getElementById("quiz-fb").style.display = "none";
+    const hb = document.getElementById("quiz-hint-box");
+    if (hb) { hb.style.display = "none"; hb.innerHTML = ""; }
     document.getElementById("quiz-continue-btn").style.display = "none";
 
     const grid = document.getElementById("quiz-opts");
@@ -2957,7 +3474,8 @@ function openMoveQuiz(moveType) {
 
     clearInterval(quizTimerId);
     let left = critLimit;
-    document.getElementById("quiz-crit-timer").textContent = `⚡ ${left}s 內答對觸發會心一擊！${actor.item === "calc_fx50" ? " (🧮計數機)" : ""}${weatherTimeNote}`;
+    document.getElementById("quiz-crit-timer").textContent = `⚡ ${left}s 內答對觸發會心一擊！${actor.item === "calc_fx50" ? " (🧮計數機)" : (actor.item === "lucky_d20" ? " (🎲20面骰)" : "")}${weatherTimeNote}`;
+    renderQuizBagRow();
     quizTimerId = setInterval(() => {
         left--;
         document.getElementById("quiz-crit-timer").textContent = left > 0 ? `⚡ ${left}s 內答對觸發會心一擊！` : "⏱️ 一般攻擊速度";
@@ -2979,6 +3497,14 @@ function answerMoveQuiz(idx) {
     if (quizState.isCorrect) trackDailyQuest("correct", 1);
     if (window.MathslandAuth && MathslandAuth.recordAnswer) MathslandAuth.recordAnswer(quizState.q, quizState.isCorrect);
     quizState.isCrit = quizState.isCorrect && elapsed <= (quizState.critLimit || 10);
+    const _qActor = (battle.isHotSeat && battle.turn === "p2") ? battle.eTeam[battle.eIdx] : battle.pTeam[battle.pIdx];
+    let luckyCritNote = "";
+    if (quizState.isCorrect && !quizState.isCrit && _qActor && _qActor.item === "lucky_d20" && Math.random() < 0.30) {
+        quizState.isCrit = true;
+        luckyCritNote = " (🎲 幸運 20 面骰暴擊!)";
+    }
+    const qbr = document.getElementById("quiz-bag-row");
+    if (qbr) qbr.style.display = "none";
 
     const btns = document.querySelectorAll("#quiz-opts .opt-btn");
     btns.forEach((b, i) => {
@@ -2990,7 +3516,7 @@ function answerMoveQuiz(idx) {
     const fb = document.getElementById("quiz-fb");
     fb.style.display = "block";
     fb.innerHTML = (quizState.isCorrect
-        ? `<strong style="color:#4ecca3;">✅ 答對了！${quizState.isCrit ? "⚡ 10秒內秒殺，觸發會心一擊 1.35×！" : "發動攻擊！"}</strong>`
+        ? `<strong style="color:#4ecca3;">✅ 答對了！${quizState.isCrit ? `⚡ 觸發會心一擊！${luckyCritNote}` : "發動攻擊！"}</strong>`
         : `<strong style="color:#ff6b9d;">❌ 答錯了！招式落空，輪到對手反擊！</strong>`)
         + `<br>⚡ <strong>DSE 秒殺技：</strong>${quizState.q.trick}`;
     document.getElementById("quiz-continue-btn").style.display = "inline-block";
@@ -3034,12 +3560,26 @@ function closeQuizAndResolve() {
         const atkSyns = isP2Turn ? (battle.eSynergies || []) : (battle.pSynergies || []);
         const hasAlgDynasty = atkSyns.some(s => s.id === "algebra_dynasty");
         const hasModernTitans = atkSyns.some(s => s.id === "modern_titans");
-        let critMult = p.item === "calc_fx50" ? 1.45 : 1.35;
+        let critMult = (p.item === "calc_fx50" || p.item === "lucky_d20") ? 1.45 : 1.35;
         if (hasAlgDynasty) critMult = Math.max(critMult, 1.55);
         if (battle.weather === "dse_gale") critMult = Math.max(critMult, 1.80);
         const mult = elMultiplier(p.el, e.el) * (quizState.isCrit ? critMult : 1.0) * (1 + comboBonus);
         let dmg = p.atk * mult;
         let pierce = false;
+        if (!isP2Turn) {
+            battle.pCorrectCount = (battle.pCorrectCount || 0) + 1;
+            const gotC = addCoins(10, true);
+            if (p.item === "red_packet_charm") {
+                const bonusC = addCoins(15, true);
+                if (bonusC > 0) logs.push(`🧧【新年開運利是符】額外獲得 +${bonusC} 🪙 數幣！`);
+            } else if (gotC === 0 && getDailyCounter("battleCoins") >= DAILY_BATTLE_COIN_CAP) {
+                logs.push(`（ℹ️ 今日對戰數幣已達上限 ${DAILY_BATTLE_COIN_CAP} 🪙）`);
+            }
+        }
+        if (p.item === "dse_5star_bible" && (quizState.q.section === "B" || (quizState.q.diff || 1) >= 4)) {
+            dmg *= 1.35;
+            logs.push(`📖【5** 狀元秘笈】乙部／魔王題傷害 ×1.35！`);
+        }
         if (curCombo >= 2) logs.push(`🔥【${curCombo} HIT COMBO】傷害 +${Math.round(comboBonus * 100)}%！`);
 
         if (pendingMove === "ult") {
@@ -3049,6 +3589,14 @@ function closeQuizAndResolve() {
                 const heal = Math.round(p.maxHp * 0.30);
                 p.hp = Math.min(p.maxHp, p.hp + heal);
                 logs.push(`🌈 <strong>${p.name}</strong> 展開終極魔王領域【${p.ultName}】貫穿護盾、回復 ${heal} HP 並令對手眩暈！`);
+            } else if (p.ultType === "santa_gift") {
+                dmg *= 2.2; pierce = true; p.shield += 55;
+                const heal = Math.round(p.maxHp * 0.25);
+                p.hp = Math.min(p.maxHp, p.hp + heal);
+                logs.push(`🎅 <strong>${p.name}</strong> 降下【${p.ultName}】貫穿護盾、展開 55 冰雪護盾並回復 ${heal} HP！`);
+            } else if (p.ultType === "newyear_blessing") {
+                dmg *= 2.25; pierce = true; e.ki = Math.max(0, e.ki - 1); p.ki = Math.min(3, p.ki + 1); e.stunned = true;
+                logs.push(`🧧 <strong>${p.name}</strong> 施展【${p.ultName}】貫穿護盾、偷取 1 格氣並令對手眩暈！`);
             } else if (p.ultType === "pierce_heal") {
                 dmg *= 1.85; pierce = true;
                 const heal = Math.round(p.maxHp * 0.25);
@@ -3079,6 +3627,11 @@ function closeQuizAndResolve() {
             } else {
                 dmg *= 1.6; p.ki = Math.min(3, p.ki + 1);
                 logs.push(`🔥 <strong>${p.name}</strong> 發動【${p.ultName}】！`);
+            }
+            if (p.item === "santa_bell" && p.hp > 0 && p.hp < p.maxHp) {
+                const healBell = Math.max(1, Math.round(p.maxHp * 0.18));
+                p.hp = Math.min(p.maxHp, p.hp + healBell);
+                logs.push(`🔔【聖誕奇蹟金鈴】回復 ${healBell} HP！`);
             }
         } else if (pendingMove === "skill") {
             dmg *= 1.3; p.ki = Math.min(3, p.ki + 1);
@@ -3142,8 +3695,26 @@ function closeQuizAndResolve() {
             p.hp = Math.min(p.maxHp, p.hp + healG);
             logs.push(`🌀【黃金比例美學】回復 ${healG} HP！`);
         }
+        if (atkSyns.some(s => s.id === "chinese_sages") && p.hp > 0 && p.hp < p.maxHp) {
+            const healC = Math.max(1, Math.round(p.maxHp * 0.10));
+            p.hp = Math.min(p.maxHp, p.hp + healC);
+            logs.push(`🐉【華夏數聖】回復 ${healC} HP！`);
+        }
+        if (atkSyns.some(s => s.id === "festive_miracle") && p.hp > 0 && p.hp < p.maxHp) {
+            const healF = Math.max(1, Math.round(p.maxHp * 0.10));
+            p.hp = Math.min(p.maxHp, p.hp + healF);
+            logs.push(`🎄【聖誕新年雙慶】回復 ${healF} HP！`);
+        }
+        if (atkSyns.some(s => s.id === "electro_duo") && e.ki > 0 && Math.random() < 0.35) {
+            e.ki = Math.max(0, e.ki - 1);
+            logs.push(`⚡【電磁雙雄】削減對手 1 格氣！`);
+        }
     } else {
-        if (isP2Turn) battle.eCombo = 0; else battle.pCombo = 0;
+        if (!isP2Turn && battle.amuletActive) {
+            logs.push(`🛡️【考場免死護符】保住了你的連擊 Combo！`);
+        } else {
+            if (isP2Turn) battle.eCombo = 0; else battle.pCombo = 0;
+        }
         ArenaSFX.miss();
         const correctOpt = quizState.opts.find(o => o.isCorrect);
         battle.wrongLog.push({
@@ -3171,6 +3742,9 @@ function closeQuizAndResolve() {
                 ArenaSFX.announceVoice("K O! You win!");
                 ArenaSFX.ko(true);
                 save.wins++;
+            const winC = addCoins(50, true);
+            const winBag = grantRandomBagItem();
+            logs.push(`${winC > 0 ? `🪙 獲贈 <strong>+${winC} 數幣</strong>` : `（今日對戰數幣已達上限）`}${winBag ? ` ＋ 隨機道具【${winBag.icon} ${winBag.name}】` : ""}！`);
             trackDailyQuest("battle", 1);
             if (!save.firstWinRewardClaimed) {
                 save.firstWinRewardClaimed = true;
@@ -3179,14 +3753,14 @@ function closeQuizAndResolve() {
                 logs.push(`🎉 <strong>新手首勝破冰大禮包！</strong>額外獲贈【🎫 召喚券 ×2${fwRelic ? ` ＋ 🎒 ${fwRelic.item.name}` : ""}】！`);
             }
                 const oppKey = "online_" + (battle.opponentEmail || battle.p2Name);
-                if (!save.dailyGymLoots) save.dailyGymLoots = {};
-                const alreadyLooted = save.dailyGymLoots[oppKey] === todayStr();
-                if (!alreadyLooted) { save.dailyGymLoots[oppKey] = todayStr(); save.tickets++; }
-                persistSave();
+                const lootRes = tryMarkGymLoot(oppKey);
+                persistSave(false, true);
                 updateTopBar();
-                logs.push(alreadyLooted
-                    ? `🏆 連線 1v1 勝利！（今日已向【${battle.p2Name}】搶過卡，明天可再搶！）`
-                    : `🏆 連線 1v1 勝利！立即從【${battle.p2Name}】的真實戰隊挑選 1 張數學家分身卡！`);
+                logs.push(lootRes.ok
+                    ? `🏆 連線 1v1 勝利！立即從【${battle.p2Name}】的真實戰隊挑選 1 張數學家分身卡！`
+                    : (lootRes.dailyCapped
+                        ? `🏆 連線 1v1 勝利！（今日已達全校搶卡上限 ${DAILY_LOOT_LIMIT} 次，明天重置！）`
+                        : `🏆 連線 1v1 勝利！（今日已向【${battle.p2Name}】搶過卡，明天可再搶！）`));
                 setLog(logs.join(" "));
                 renderBattle();
                 renderBattleReview();
@@ -3200,7 +3774,7 @@ function closeQuizAndResolve() {
                     heroName: p.name,
                     log: logs.join(" ")
                 }, winnerSide);
-                if (!alreadyLooted) openLootModal();
+                if (lootRes.ok) openLootModal();
                 return;
             }
             battle.eIdx = nextE;
@@ -3266,6 +3840,10 @@ function closeQuizAndResolve() {
             e.stunned = false;
             logs.push(`💫 世界王被眩暈，本回合無法反擊！`);
             finalizeRaidAfterEnemy(logs);
+        } else if (battle.amuletActive) {
+            battle.amuletActive = false;
+            logs.push(`🛡️【考場免死護符】發動，完全免疫世界王本次反擊！`);
+            finalizeRaidAfterEnemy(logs);
         } else {
             const rawBossDmg = e.atk * elMultiplier(e.el, p.el);
             // 世界王第 2、4 回合發動狂暴必殺 → 觸發 🛡️ 極限格擋 (Parry)！
@@ -3297,6 +3875,9 @@ function closeQuizAndResolve() {
             ArenaSFX.announceVoice("K O! You win!");
             ArenaSFX.ko(true);
             save.wins++;
+            const winC = addCoins(50, true);
+            const winBag = grantRandomBagItem();
+            logs.push(`${winC > 0 ? `🪙 獲贈 <strong>+${winC} 數幣</strong>` : `（今日對戰數幣已達上限）`}${winBag ? ` ＋ 隨機道具【${winBag.icon} ${winBag.name}】` : ""}！`);
             trackDailyQuest("battle", 1);
             if (!save.firstWinRewardClaimed) {
                 save.firstWinRewardClaimed = true;
@@ -3307,26 +3888,18 @@ function closeQuizAndResolve() {
             const gymKey = battle.gym.id || battle.gym.email || battle.gym.name;
             if (!save.conqueredGyms) save.conqueredGyms = {};
             save.conqueredGyms[gymKey] = { id: battle.gym.id || "", email: battle.gym.email || "", name: battle.gym.name, cls: battle.gym.cls || "", wins: battle.gym.wins || 0, at: Date.now() };
-            if (!save.dailyGymLoots) save.dailyGymLoots = {};
-            const alreadyLooted = save.dailyGymLoots[gymKey] === todayStr();
-            const dailyCapped = getTodayLootCount() >= DAILY_LOOT_LIMIT;
-            const canLoot = !alreadyLooted && !dailyCapped;
-            if (canLoot) {
-                save.dailyGymLoots[gymKey] = todayStr();
-                incTodayLootCount();
-                save.tickets++;
-            }
-            persistSave();
+            const lootRes = tryMarkGymLoot(gymKey);
+            persistSave(false, true);
             updateTopBar();
-            if (!canLoot) {
-                logs.push(dailyCapped
+            if (!lootRes.ok) {
+                logs.push(lootRes.dailyCapped
                     ? `🏆 切磋勝利！（今日已達全校搶卡上限 ${DAILY_LOOT_LIMIT} 次，明天重置！仍可繼續衝勝場與奪道館徽章！）`
                     : `🏆 切磋勝利！（今日已向此道館搶過卡，明天可再搶，或挑戰其他同學道館！）`);
             }
             setLog(logs.join(" "));
             renderBattle();
             renderBattleReview();
-            if (canLoot) openLootModal();
+            if (lootRes.ok) openLootModal();
             return;
         }
         battle.eIdx = nextE;
@@ -3342,6 +3915,9 @@ function closeQuizAndResolve() {
             if (e.stunned) {
                 e.stunned = false;
                 logs.push(`💫 對手 <strong>${e.name}</strong> 眩暈中，無法行動！`);
+            } else if (battle.amuletActive) {
+                battle.amuletActive = false;
+                logs.push(`🛡️【考場免死護符】發動，完全免疫 <strong>${e.name}</strong> 的反擊！`);
             } else {
                 const eMult = elMultiplier(e.el, p.el) * (e.weaken > 0 ? 0.5 : 1.0);
                 if (e.weaken > 0) e.weaken--;
@@ -3403,6 +3979,9 @@ function finalizeGymTurn(logs) {
             ArenaSFX.announceVoice("K O! You win!");
             ArenaSFX.ko(true);
             save.wins++;
+            const winC = addCoins(50, true);
+            const winBag = grantRandomBagItem();
+            logs.push(`${winC > 0 ? `🪙 獲贈 <strong>+${winC} 數幣</strong>` : `（今日對戰數幣已達上限）`}${winBag ? ` ＋ 隨機道具【${winBag.icon} ${winBag.name}】` : ""}！`);
             trackDailyQuest("battle", 1);
             if (!save.firstWinRewardClaimed) {
                 save.firstWinRewardClaimed = true;
@@ -3413,15 +3992,18 @@ function finalizeGymTurn(logs) {
             const gymKey = battle.gym.id || battle.gym.email || battle.gym.name;
             if (!save.conqueredGyms) save.conqueredGyms = {};
             save.conqueredGyms[gymKey] = { id: battle.gym.id || "", email: battle.gym.email || "", name: battle.gym.name, cls: battle.gym.cls || "", wins: battle.gym.wins || 0, at: Date.now() };
-            if (!save.dailyGymLoots) save.dailyGymLoots = {};
-            const alreadyLooted = save.dailyGymLoots[gymKey] === todayStr();
-            if (!alreadyLooted) { save.dailyGymLoots[gymKey] = todayStr(); save.tickets++; }
-            persistSave();
+            const lootRes = tryMarkGymLoot(gymKey);
+            persistSave(false, true);
             updateTopBar();
+            if (!lootRes.ok) {
+                logs.push(lootRes.dailyCapped
+                    ? `🏆 切磋勝利！（今日已達全校搶卡上限 ${DAILY_LOOT_LIMIT} 次，明天重置！）`
+                    : `🏆 切磋勝利！（今日已向此道館搶過卡，明天可再搶！）`);
+            }
             setLog(logs.join(" "));
             renderBattle();
             renderBattleReview();
-            if (!alreadyLooted) openLootModal();
+            if (lootRes.ok) openLootModal();
             return;
         }
         battle.eIdx = nextE;
@@ -3438,11 +4020,12 @@ function finalizeGymTurn(logs) {
             ArenaSFX.announceVoice("K O!");
             ArenaSFX.ko(false);
             save.losses++;
+            const lossC = (battle.pCorrectCount || 0) >= 2 ? addCoins(20, true) : 0;
             trackDailyQuest("battle", 1);
-            persistSave();
+            persistSave(false, true);
             updateTopBar();
             renderBattleReview();
-            logs.push(`😢 惜敗給「${battle.gym.name}」，快看看下方錯題復盤再來復仇吧！`);
+            logs.push(`😢 惜敗給「${battle.gym.name}」${lossC > 0 ? `，獲得參與獎勵 <strong>+${lossC} 🪙 數幣</strong>` : "（答對滿 2 題可領參與數幣）"}，快看看下方錯題復盤再來復仇吧！`);
         } else {
             battle.pIdx = nextP;
             logs.push(`自動派出 <strong>${battle.pTeam[nextP].name}</strong> 接棒！`);
@@ -3555,8 +4138,16 @@ function renderBattleReview() {
 }
 
 function openLootModal() {
+    lootClaimedForBattle = false;
     const wrap = document.getElementById("loot-choices");
     wrap.innerHTML = "";
+    const isRealSteal = canWolfRealStealGym(battle.gym);
+    if (isRealSteal) {
+        const wNote = document.createElement("div");
+        wNote.style.cssText = "grid-column:1/-1;padding:10px 12px;border-radius:12px;background:rgba(127,29,29,0.58);border:2px solid #f87171;color:#fee2e2;font-size:13px;font-weight:800;text-align:center;";
+        wNote.innerHTML = "🐺 <strong>【狼人真搶模式已發動！】</strong>你選擇的卡片將從對手雲端卡庫<strong>真實扣除 1 張</strong>（★1 直接消失、★2+ 降 1 星）！<br>🛡️ 傳說級 UR 與新手保底卡（總卡種 ≤ 3 且 ★1）受保護。";
+        wrap.appendChild(wNote);
+    }
     const hasUR = (battle.gym.team || []).some(m => ARENA_HERO_MAP[m.id] && ARENA_HERO_MAP[m.id].rarity === "UR");
     if (hasUR) {
         save.tickets++;
@@ -3564,7 +4155,7 @@ function openLootModal() {
         updateTopBar();
         const note = document.createElement("div");
         note.style.cssText = "grid-column:1/-1;padding:10px 12px;border-radius:12px;background:rgba(255,209,102,0.16);border:1.5px solid #ffd166;color:#ffe699;font-size:13px;font-weight:800;text-align:center;";
-        note.innerHTML = "🌈 傳說級 UR（Kenneth Chan）僅限抽卡奇蹟獲得，不可直接搶奪！<br>🏆 恭喜擊敗超級魔王殿，額外加贈 <strong>🎫 召喚券 +1（共 +2 券）</strong>！請從以下隊員挑選分身卡：";
+        note.innerHTML = "🌈 傳說級 UR 僅限抽卡奇蹟獲得，不可直接搶奪！<br>🏆 額外加贈 <strong>🎫 召喚券 +1（共 +2 券）</strong>！請從以下隊員挑選：";
         wrap.appendChild(note);
     }
     const lootable = (battle.gym.team || []).filter(m => ARENA_HERO_MAP[m.id] && ARENA_HERO_MAP[m.id].rarity !== "UR");
@@ -3576,7 +4167,7 @@ function openLootModal() {
         card.innerHTML = `
             <div class="pk-head"><span class="pk-title">${h.name} ${el.icon}</span><span class="rarity-tag rarity-${h.rarity}">${h.rarity}</span></div>
             <div class="pk-art-wrap"><img class="pk-art" src="${getHeroImgPath(h.id)}" alt="${h.name}"></div>
-            <button type="button" class="btn btn-gold" style="margin-top:8px;">🎁 複製此分身卡！</button>
+            <button type="button" class="btn ${isRealSteal ? "btn-pink" : "btn-gold"}" style="margin-top:8px;${isRealSteal ? "background:linear-gradient(135deg,#dc2626,#991b1b);color:#fff;" : ""}">${isRealSteal ? "🐺 真搶此卡！" : "🎁 複製此分身卡！"}</button>
         `;
         card.querySelector("button").onclick = () => claimLoot(h.id);
         wrap.appendChild(card);
@@ -3584,9 +4175,56 @@ function openLootModal() {
     document.getElementById("loot-modal").classList.add("show");
 }
 
-function claimLoot(heroId) {
-    const res = grantHero(heroId);
+async function claimLoot(heroId) {
+    if (lootClaimedForBattle) return;
+    lootClaimedForBattle = true;
+    document.querySelectorAll("#loot-choices button").forEach(b => { b.disabled = true; });
     const h = ARENA_HERO_MAP[heroId];
+    const isRealSteal = canWolfRealStealGym(battle.gym);
+
+    if (isRealSteal) {
+        try {
+            const resp = await fetch(MATHSLAND_AUTH_CONFIG.logEndpoint, {
+                method: "POST",
+                headers: { "Content-Type": "text/plain" },
+                body: JSON.stringify({
+                    action: "werewolf_steal",
+                    wolfEmail: session.email,
+                    wolfName: localStorage.getItem("kenneth_mathsland_player") || session.name,
+                    victimEmail: battle.gym.email,
+                    heroId,
+                    heroName: h.name
+                })
+            });
+            const j = await resp.json();
+            const res = grantHero(heroId);
+            persistSave(false, true);
+            document.getElementById("loot-modal").classList.remove("show");
+            if (j && j.ok) {
+                if (typeof j.stealsTodayCount === "number") werewolfState.stealsTodayCount = j.stealsTodayCount;
+                if (Array.isArray(j.stolenVictims)) werewolfState.stolenVictims = j.stolenVictims;
+                renderWerewolfBanner();
+                renderGyms();
+                if (j.mode === "removed" || j.mode === "downgraded") {
+                    const effectDesc = j.mode === "removed"
+                        ? "對手該卡片已從雲端卡庫直接消失！"
+                        : "對手該卡片已降 1 星並扣除 1 張！";
+                    alert(`🐺 【狼人真搶成功！】\n你從「${battle.gym.name}」手上真實搶走了【${h.name}】！\n${effectDesc}\n${res.isNew ? "（全新入隊！）" : `（你的卡突破升至 ★${res.stars}！）`}`);
+                } else {
+                    alert(`🛡️ 觸發保護機制（對手卡片不足或不在卡庫），改為複製【${h.name}】分身卡給你！${res.isNew ? "（全新入隊！）" : `（突破升至 ★${res.stars}！）`}`);
+                }
+            } else {
+                alert(`🎉 已獲得【${h.name}】分身卡！${res.isNew ? "（全新入隊！）" : `（突破升至 ★${res.stars}！）`}\n（狼人真搶伺服器回覆：${(j && j.error) || "未執行扣卡"}）`);
+            }
+            switchPane("deck", document.querySelectorAll("#main-tabs .tab-btn")[1]);
+            return;
+        } catch (err) {
+            // 網路異常時降級為分身卡，避免玩家損失勝利獎勵
+        }
+    }
+
+    const res = grantHero(heroId);
+    persistSave(false, true);
     document.getElementById("loot-modal").classList.remove("show");
 
     // 雲端記錄勝場與對戰搶卡戰報
@@ -3683,7 +4321,11 @@ function answerMegaQuestion(idx) {
         nextBtn.textContent = isLast ? "✨ 完成 MEGA 黑金覺醒！" : "進入下一關 ▶";
         nextBtn.style.display = "inline-block";
     } else {
-        if (isP2Turn) battle.eCombo = 0; else battle.pCombo = 0;
+        if (!isP2Turn && battle.amuletActive) {
+            logs.push(`🛡️【考場免死護符】保住了你的連擊 Combo！`);
+        } else {
+            if (isP2Turn) battle.eCombo = 0; else battle.pCombo = 0;
+        }
         ArenaSFX.miss();
         megaTrial.failed = true;
         fb.innerHTML = `<strong style="color:#ff6b9d;">❌ 試煉中斷！必須連續答對 3 題 5** 魔王題才可覺醒。</strong><br>⚡ <strong>DSE 秒殺技：</strong>${q.trick}<br><span style="color:#9eb0d6;">📘 詳解：${q.explain}</span>`;
@@ -3968,7 +4610,9 @@ async function pollOnlineBattle() {
 // ==================== 7. 🔥 每週主題 UP ＋ 📅 7日簽到 ＋ 📜 每日 3 任務 ====================
 const WEEKLY_UP_BANNERS = [
     { name: "🐉 華人數學之光 UP", ids: ["hua", "yau", "fermat"], sub: "華羅庚、丘成桐、費馬 機率大幅提升！" },
+    { name: "🎄 節慶與華夏數聖 UP", ids: ["zuchongzhi", "vonneumann", "pascal"], sub: "祖沖之、馮·諾伊曼、帕斯卡 機率大幅提升！" },
     { name: "🏛️ 古希臘幾何三賢 UP", ids: ["euclid", "archimedes", "pythagoras"], sub: "歐幾里得、阿基米德、畢達哥拉斯 機率大幅提升！" },
+    { name: "⚡ 電磁與流形奇才 UP", ids: ["tesla", "riemann", "ada"], sub: "特斯拉、黎曼、艾達·勒芙蕾絲 機率大幅提升！" },
     { name: "🌌 宇宙與量子巨擘 UP", ids: ["einstein", "hawking", "ramanujan"], sub: "愛因斯坦、霍金、拉馬努金 機率大幅提升！" },
     { name: "👑 代數與微積分宗師 UP", ids: ["euler", "newton", "gauss"], sub: "歐拉、牛頓、高斯 機率大幅提升！" }
 ];
@@ -4031,22 +4675,26 @@ function renderCheckIn() {
 }
 
 function claimDailyCheckIn() {
+    if (!cloudSyncReady) { alert("⏳ 正在同步雲端存檔，請稍候 1 秒！"); return; }
     if (!save.checkIn) save.checkIn = { lastDate: "", day: 0 };
     if (save.checkIn.lastDate === todayStr()) return;
     const nextDay = ((save.checkIn.day || 0) % 7) + 1;
     save.checkIn.day = nextDay;
     save.checkIn.lastDate = todayStr();
     const rew = CHECKIN_REWARDS[nextDay - 1];
+    addCoins(25);
+    const ciBag = grantRandomBagItem();
+    const ciBonus = `（額外 +25 🪙 數幣${ciBag ? ` ＋ ${ciBag.icon} ${ciBag.name}` : ""}）`;
     if (rew.type === "ticket") {
         save.tickets = (Number(save.tickets) || 0) + rew.amt;
-        persistSave(); updateTopBar(); renderCheckIn(); ArenaSFX.gacha("SR");
-        alert(`🎉 第 ${nextDay} 天簽到成功！獲得【🎫 召喚券 ×${rew.amt}】！`);
+        persistSave(false, true); updateTopBar(); renderCheckIn(); ArenaSFX.gacha("SR");
+        alert(`🎉 第 ${nextDay} 天簽到成功！獲得【🎫 召喚券 ×${rew.amt}】${ciBonus}！`);
     } else if (rew.type === "relic") {
         const drop = grantRandomRelic(1.0);
-        persistSave(); updateTopBar(); renderCheckIn(); ArenaSFX.gacha("SSR");
-        alert(`🎉 第 ${nextDay} 天簽到成功！獲得數學神器【${drop.item.icon} ${drop.item.name}】！`);
+        persistSave(false, true); updateTopBar(); renderCheckIn(); ArenaSFX.gacha("SSR");
+        alert(`🎉 第 ${nextDay} 天簽到成功！獲得數學神器【${drop.item.icon} ${drop.item.name}】${ciBonus}！`);
     } else if (rew.type === "ssr") {
-        persistSave(); updateTopBar(); renderCheckIn();
+        persistSave(false, true); updateTopBar(); renderCheckIn();
         doGacha(false, true);
     }
 }
@@ -4091,12 +4739,14 @@ function renderDailyQuests() {
 }
 
 function claimDailyQuest(id) {
+    if (!cloudSyncReady) { alert("⏳ 正在同步雲端存檔，請稍候 1 秒！"); return; }
     const dq = ensureDailyQuests();
     if (dq.claimed && dq.claimed[id]) return;
     if (!dq.claimed) dq.claimed = {};
     dq.claimed[id] = true;
     save.tickets = (Number(save.tickets) || 0) + 1;
-    persistSave();
+    addCoins(30);
+    persistSave(false, true);
     updateTopBar();
     renderDailyQuests();
     ArenaSFX.gacha("SR");

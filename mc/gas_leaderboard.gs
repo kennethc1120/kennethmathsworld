@@ -52,6 +52,155 @@ function getOrCreateRaidSheet() {
   return sh;
 }
 
+// ==================== 🐺 每日 07:00 數學狼人（方案 A：暗狼模式） ====================
+var WEREWOLF_UR_IDS = { kenneth_chan: 1, santa_claus: 1, newyear_baby: 1 };
+var WEREWOLF_MAX_STEALS = 5;
+
+function getWerewolfCycleDate(nowDate) {
+  var dt = nowDate ? new Date(nowDate) : new Date();
+  var shifted = new Date(dt.getTime() - 7 * 3600000);
+  return Utilities.formatDate(shifted, "Asia/Hong_Kong", "yyyy-MM-dd");
+}
+
+function isTeacherOrAdminEmail(email) {
+  var em = String(email || "").trim().toLowerCase();
+  if (!em || em.indexOf("@") === -1) return true;
+  if (em === "khchan@tcss.edu.hk") return true;
+  if (em.indexOf("admin") === 0 || em.indexOf("guest") === 0) return true;
+  return false;
+}
+
+function getOrCreateWerewolfSheet(ss) {
+  var targetSs = ss || SpreadsheetApp.getActiveSpreadsheet();
+  var sh = targetSs.getSheetByName("ArenaWerewolf");
+  if (!sh) {
+    sh = targetSs.insertSheet("ArenaWerewolf");
+    sh.appendRow(["CycleDate", "WolfEmail", "WolfName", "WolfCls", "StealsJSON", "Enabled", "UpdatedAt"]);
+  }
+  return sh;
+}
+
+function parseWolfRow(row, rowIdx) {
+  var steals = [];
+  try { steals = JSON.parse(row[4] || "[]"); } catch (err) { steals = []; }
+  if (!Array.isArray(steals)) steals = [];
+  var enabledVal = row[5];
+  var enabled = enabledVal !== false && String(enabledVal).toLowerCase() !== "false";
+  return {
+    rowIdx: rowIdx || -1,
+    cycleDate: String(row[0] || ""),
+    wolfEmail: String(row[1] || ""),
+    wolfName: String(row[2] || ""),
+    wolfCls: String(row[3] || ""),
+    steals: steals,
+    enabled: enabled,
+    updatedAt: row[6] || ""
+  };
+}
+
+function ensureTodayWerewolf(ss, forceReroll) {
+  var targetSs = ss || SpreadsheetApp.getActiveSpreadsheet();
+  var lock = LockService.getScriptLock();
+  var hasLock = false;
+  try { hasLock = lock.tryLock(4000); } catch (err) { hasLock = false; }
+  try {
+    var cycleDate = getWerewolfCycleDate();
+    var shW = getOrCreateWerewolfSheet(targetSs);
+    var vals = shW.getDataRange().getValues();
+    var today = null;
+    var prev = null;
+    for (var i = 1; i < vals.length; i++) {
+      var cd = String(vals[i][0] || "");
+      if (!cd) continue;
+      if (cd === cycleDate) {
+        today = parseWolfRow(vals[i], i + 1);
+      } else if (cd < cycleDate) {
+        if (!prev || cd > prev.cycleDate) {
+          prev = parseWolfRow(vals[i], i + 1);
+        }
+      }
+    }
+
+    if (!today || forceReroll) {
+      var shG = targetSs.getSheetByName("ArenaGyms");
+      var candidates = [];
+      var fallbackCandidates = [];
+      if (shG) {
+        var gv = shG.getDataRange().getValues();
+        for (var g = 1; g < gv.length; g++) {
+          var em = String(gv[g][0] || "").trim();
+          if (!em) continue;
+          var item = {
+            email: em,
+            name: String(gv[g][1] || "無名勇士"),
+            cls: String(gv[g][2] || "")
+          };
+          fallbackCandidates.push(item);
+          if (!isTeacherOrAdminEmail(em)) {
+            candidates.push(item);
+          }
+        }
+      }
+      var pool = candidates.length ? candidates : fallbackCandidates;
+      if (pool.length) {
+        var pickPool = pool;
+        if (forceReroll && today && today.wolfEmail && pool.length > 1) {
+          var curLow = today.wolfEmail.toLowerCase();
+          var filtered = pool.filter(function (c) { return c.email.toLowerCase() !== curLow; });
+          if (filtered.length) pickPool = filtered;
+        }
+        var chosen = pickPool[Math.floor(Math.random() * pickPool.length)];
+        var enabledKeep = today ? today.enabled : (prev ? prev.enabled : true);
+        var nowObj = new Date();
+        var newRow = [cycleDate, chosen.email, chosen.name, chosen.cls, "[]", enabledKeep, nowObj];
+        if (today && today.rowIdx > 0) {
+          shW.getRange(today.rowIdx, 1, 1, 7).setValues([newRow]);
+          today = parseWolfRow(newRow, today.rowIdx);
+        } else {
+          shW.appendRow(newRow);
+          today = parseWolfRow(newRow, shW.getLastRow());
+        }
+      }
+    }
+
+    return { today: today, prev: prev, cycleDate: cycleDate };
+  } finally {
+    if (hasLock) lock.releaseLock();
+  }
+}
+
+function getPendingVictimAlertsAndMark(ss, wolfInfo, targetEmail) {
+  var alerts = [];
+  if (!targetEmail) return alerts;
+  var low = targetEmail.toLowerCase();
+  var shW = getOrCreateWerewolfSheet(ss);
+  var checkTargets = [];
+  if (wolfInfo.prev && wolfInfo.prev.rowIdx > 0) checkTargets.push(wolfInfo.prev);
+  if (wolfInfo.today && wolfInfo.today.rowIdx > 0) checkTargets.push(wolfInfo.today);
+  for (var t = 0; t < checkTargets.length; t++) {
+    var rec = checkTargets[t];
+    var changed = false;
+    for (var s = 0; s < rec.steals.length; s++) {
+      var st = rec.steals[s];
+      if (st && String(st.victimEmail || "").toLowerCase() === low && !st.notified) {
+        alerts.push({
+          cycleDate: rec.cycleDate,
+          time: st.time || "",
+          heroId: st.heroId || "",
+          heroName: st.heroName || "",
+          mode: st.mode || "removed"
+        });
+        st.notified = true;
+        changed = true;
+      }
+    }
+    if (changed) {
+      shW.getRange(rec.rowIdx, 5).setValue(JSON.stringify(rec.steals));
+    }
+  }
+  return alerts;
+}
+
 function doGet(e) {
   var action = (e && e.parameter && e.parameter.action) ? String(e.parameter.action) : "";
 
@@ -81,10 +230,11 @@ function doGet(e) {
     }
   }
 
-  // 1) 數學家大亂鬥：讀取個人跨裝置雲端卡庫
+  // 1) 數學家大亂鬥：讀取個人跨裝置雲端卡庫（含暗狼狀態與被搶通知）
   if (action === "arena_load") {
     var targetEmail = String((e && e.parameter && e.parameter.email) || "").toLowerCase();
-    var shLoad = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("ArenaGyms");
+    var ssLoad = SpreadsheetApp.getActiveSpreadsheet();
+    var shLoad = ssLoad.getSheetByName("ArenaGyms");
     var foundSave = null;
     if (shLoad && targetEmail) {
       var lVals = shLoad.getDataRange().getValues();
@@ -95,7 +245,28 @@ function doGet(e) {
         }
       }
     }
-    return jsonOut({ ok: true, save: foundSave });
+    var wolfInfo = ensureTodayWerewolf(ssLoad, false);
+    var isWolf = Boolean(targetEmail && wolfInfo.today && wolfInfo.today.wolfEmail.toLowerCase() === targetEmail);
+    var pendingAlerts = getPendingVictimAlertsAndMark(ssLoad, wolfInfo, targetEmail);
+    var forceCloud = Boolean(foundSave && foundSave._serverModified);
+    // 方案 A（暗狼模式）：絕不向非狼人外洩今日狼人身分
+    var werewolfPayload = {
+      cycleDate: wolfInfo.today ? wolfInfo.today.cycleDate : wolfInfo.cycleDate,
+      enabled: Boolean(wolfInfo.today && wolfInfo.today.enabled),
+      isWolf: isWolf,
+      stealsTodayCount: (isWolf && wolfInfo.today) ? wolfInfo.today.steals.length : 0,
+      maxSteals: WEREWOLF_MAX_STEALS,
+      stolenVictims: (isWolf && wolfInfo.today) ? wolfInfo.today.steals.map(function (x) { return String(x.victimEmail || "").toLowerCase(); }) : [],
+      pendingVictimAlerts: pendingAlerts,
+      prevReveal: (wolfInfo.prev && wolfInfo.prev.wolfEmail) ? {
+        cycleDate: wolfInfo.prev.cycleDate,
+        wolfName: wolfInfo.prev.wolfName,
+        wolfCls: wolfInfo.prev.wolfCls,
+        stealCount: (wolfInfo.prev.steals || []).length
+      } : null
+    };
+    var hkToday = Utilities.formatDate(new Date(), "Asia/Hong_Kong", "yyyy-MM-dd");
+    return jsonOut({ ok: true, save: foundSave, serverDate: hkToday, forceCloud: forceCloud, werewolf: werewolfPayload });
   }
 
   // 2) 數學家大亂鬥：讀取全班同學道館陣容
@@ -199,13 +370,28 @@ function doGet(e) {
       var gv = shG.getDataRange().getValues();
       for (var gi = 1; gi < gv.length; gi++) {
         if (!gv[gi][0]) continue;
-        var hasUR = false;
         var cardCount = 0;
+        var totalCopies = 0;
+        var tickets = 0;
+        var coins = 0;
+        var urList = [];
+        var cardsDetail = [];
         try {
           var sv = JSON.parse(gv[gi][7] || "{}");
+          tickets = Number(sv && sv.tickets) || 0;
+          coins = Number(sv && sv.coins) || 0;
           if (sv && sv.cards) {
-            cardCount = Object.keys(sv.cards).length;
-            hasUR = Boolean(sv.cards.kenneth_chan);
+            var cKeys = Object.keys(sv.cards);
+            cardCount = cKeys.length;
+            for (var ci = 0; ci < cKeys.length; ci++) {
+              var cid = cKeys[ci];
+              var cObj = sv.cards[cid] || {};
+              var cCnt = Math.max(1, Number(cObj.count) || 1);
+              var cStars = Math.max(1, Number(cObj.stars) || 1);
+              totalCopies += cCnt;
+              if (WEREWOLF_UR_IDS[cid]) urList.push(cid);
+              cardsDetail.push({ id: cid, stars: cStars, count: cCnt, mega: Boolean(cObj.mega) });
+            }
           }
         } catch (err) {}
         arenaGyms.push({
@@ -216,8 +402,13 @@ function doGet(e) {
           wins: Number(gv[gi][4]) || 0,
           losses: Number(gv[gi][5]) || 0,
           updatedAt: gv[gi][6],
-          hasUR: hasUR,
-          cardCount: cardCount
+          hasUR: urList.length > 0,
+          urList: urList,
+          cardCount: cardCount,
+          totalCopies: totalCopies,
+          tickets: tickets,
+          coins: coins,
+          cardsDetail: cardsDetail
         });
       }
     }
@@ -237,8 +428,30 @@ function doGet(e) {
       }
     }
 
+    var wolfAdminInfo = ensureTodayWerewolf(ss, false);
+    var werewolfAdmin = {
+      cycleDate: wolfAdminInfo.cycleDate,
+      today: wolfAdminInfo.today ? {
+        cycleDate: wolfAdminInfo.today.cycleDate,
+        wolfEmail: wolfAdminInfo.today.wolfEmail,
+        wolfName: wolfAdminInfo.today.wolfName,
+        wolfCls: wolfAdminInfo.today.wolfCls,
+        enabled: wolfAdminInfo.today.enabled,
+        steals: wolfAdminInfo.today.steals,
+        maxSteals: WEREWOLF_MAX_STEALS,
+        updatedAt: wolfAdminInfo.today.updatedAt
+      } : null,
+      prev: wolfAdminInfo.prev ? {
+        cycleDate: wolfAdminInfo.prev.cycleDate,
+        wolfEmail: wolfAdminInfo.prev.wolfEmail,
+        wolfName: wolfAdminInfo.prev.wolfName,
+        wolfCls: wolfAdminInfo.prev.wolfCls,
+        steals: wolfAdminInfo.prev.steals
+      } : null
+    };
+
     var scores = [];
-    var skipSheets = { LoginLogs: 1, ActivityLogs: 1, ArenaGyms: 1, ArenaBattles: 1, ArenaRaid: 1, ArenaRaidHits: 1 };
+    var skipSheets = { LoginLogs: 1, ActivityLogs: 1, ArenaGyms: 1, ArenaBattles: 1, ArenaRaid: 1, ArenaRaidHits: 1, ArenaWerewolf: 1 };
     var sheets = ss.getSheets();
     for (var s = 0; s < sheets.length; s++) {
       var sh = sheets[s];
@@ -262,7 +475,7 @@ function doGet(e) {
       }
     }
 
-    return jsonOut({ ok: true, logs: logs, activities: activities, scores: scores, arenaGyms: arenaGyms, arenaBattles: arenaBattles });
+    return jsonOut({ ok: true, logs: logs, activities: activities, scores: scores, arenaGyms: arenaGyms, arenaBattles: arenaBattles, werewolf: werewolfAdmin });
   }
 
   // 5) 單科 Top 10 排行榜
@@ -513,11 +726,42 @@ function doPost(e) {
       var gVals = shGym.getDataRange().getValues();
       var rowIdx = -1;
       var targetEmail = String(data.email || "").toLowerCase();
+      var prevSaveRaw = "";
       for (var k = 1; k < gVals.length; k++) {
         if (String(gVals[k][0]).toLowerCase() === targetEmail) {
           rowIdx = k + 1;
+          prevSaveRaw = String(gVals[k][7] || "");
           break;
         }
+      }
+      // 防外掛校驗：單次同步若召喚券或總卡片張數異常暴增（> 15），拒絕寫入 SaveJSON 並寫入警告紀錄
+      var incomingSaveStr = String(data.saveJson || "");
+      if (prevSaveRaw && incomingSaveStr) {
+        try {
+          var prevObj = JSON.parse(prevSaveRaw);
+          var nextObj = JSON.parse(incomingSaveStr);
+          var prevTix = Number(prevObj.tickets) || 0;
+          var nextTix = Number(nextObj.tickets) || 0;
+          var countCards = function(o) {
+            var c = o && o.cards ? o.cards : {};
+            var sum = 0;
+            for (var cid in c) { if (c.hasOwnProperty(cid)) sum += Number(c[cid].count) || 1; }
+            return sum;
+          };
+          var prevCards = countCards(prevObj);
+          var nextCards = countCards(nextObj);
+          if ((nextTix - prevTix) > 15 || (nextCards - prevCards) > 15) {
+            var warnSheet = ss.getSheetByName("ActivityLogs") || ss.insertSheet("ActivityLogs");
+            if (warnSheet.getLastRow() === 0) {
+              warnSheet.appendRow(["ServerTime", "Role", "Name", "Email", "Page", "DurationSec"]);
+            }
+            warnSheet.appendRow([
+              new Date(), "alert", cleanText(data.name, 40), cleanText(data.email, 80),
+              "⚠️後端攔截：單次同步卡片/券異常暴增 (tix " + prevTix + "->" + nextTix + ", cards " + prevCards + "->" + nextCards + ")", 1
+            ]);
+            return jsonOut({ ok: false, error: "anomaly_detected" });
+          }
+        } catch (err) {}
       }
       var rowData = [
         cleanText(data.email, 80),
@@ -589,6 +833,170 @@ function doPost(e) {
         new Date()
       ]]);
       return jsonOut({ ok: true });
+    }
+
+    // 分流 3D：🐺 每日 07:00 數學狼人 — 刺激版真搶卡
+    if (data.action === "werewolf_steal") {
+      var wLock = LockService.getScriptLock();
+      wLock.waitLock(5000);
+      try {
+        var wolfInfo = ensureTodayWerewolf(ss, false);
+        var todayRec = wolfInfo.today;
+        if (!todayRec || !todayRec.enabled) {
+          return jsonOut({ ok: false, error: "werewolf_disabled" });
+        }
+        var callerEmail = String(data.wolfEmail || "").trim().toLowerCase();
+        var callerName = cleanText(data.wolfName || "神秘狼人", 30);
+        if (!callerEmail || callerEmail !== todayRec.wolfEmail.toLowerCase()) {
+          return jsonOut({ ok: false, error: "not_wolf" });
+        }
+        if (todayRec.steals.length >= WEREWOLF_MAX_STEALS) {
+          return jsonOut({ ok: false, error: "steal_limit_reached" });
+        }
+        var victimEmail = String(data.victimEmail || "").trim().toLowerCase();
+        if (!victimEmail || victimEmail === callerEmail) {
+          return jsonOut({ ok: false, error: "invalid_victim" });
+        }
+        for (var sx = 0; sx < todayRec.steals.length; sx++) {
+          if (String(todayRec.steals[sx].victimEmail || "").toLowerCase() === victimEmail) {
+            return jsonOut({ ok: false, error: "already_stole_victim" });
+          }
+        }
+        var heroId = String(data.heroId || "").trim();
+        var heroName = cleanText(data.heroName || heroId, 30);
+        if (!heroId || WEREWOLF_UR_IDS[heroId]) {
+          return jsonOut({ ok: false, error: "ur_protected" });
+        }
+
+        var shGymW = ss.getSheetByName("ArenaGyms");
+        if (!shGymW) return jsonOut({ ok: false, error: "victim_not_found" });
+        var gvW = shGymW.getDataRange().getValues();
+        var vRowIdx = -1;
+        var vRow = null;
+        for (var vi = 1; vi < gvW.length; vi++) {
+          if (String(gvW[vi][0] || "").trim().toLowerCase() === victimEmail) {
+            vRowIdx = vi + 1;
+            vRow = gvW[vi];
+            break;
+          }
+        }
+        if (vRowIdx < 0 || !vRow) {
+          return jsonOut({ ok: false, error: "victim_not_found" });
+        }
+        var victimName = String(vRow[1] || "同學");
+        var victimCls = String(vRow[2] || "");
+        var vSave = null;
+        try { vSave = JSON.parse(vRow[7] || "{}"); } catch (err) { vSave = null; }
+        if (!vSave || !vSave.cards || !vSave.cards[heroId]) {
+          return jsonOut({
+            ok: true,
+            mode: "victim_protected",
+            reason: "card_not_in_save",
+            stealsTodayCount: todayRec.steals.length,
+            maxSteals: WEREWOLF_MAX_STEALS
+          });
+        }
+
+        var uniqueCount = Object.keys(vSave.cards).length;
+        var cardEntry = vSave.cards[heroId];
+        var oldStars = Math.max(1, Number(cardEntry.stars) || 1);
+        var oldCount = Math.max(1, Number(cardEntry.count) || 1);
+        if (uniqueCount <= 3 && oldStars <= 1 && oldCount <= 1) {
+          return jsonOut({
+            ok: true,
+            mode: "victim_protected",
+            reason: "min_cards_protection",
+            stealsTodayCount: todayRec.steals.length,
+            maxSteals: WEREWOLF_MAX_STEALS
+          });
+        }
+
+        var stealMode = "removed";
+        var vTeamJson = String(vRow[3] || "[]");
+        if (oldStars > 1 || oldCount > 1) {
+          cardEntry.count = Math.max(1, oldCount - 1);
+          cardEntry.stars = Math.max(1, oldStars - 1);
+          stealMode = "downgraded";
+        } else {
+          delete vSave.cards[heroId];
+          stealMode = "removed";
+          if (Array.isArray(vSave.team)) {
+            vSave.team = vSave.team.filter(function (tid) { return tid !== heroId; });
+            var remIds = Object.keys(vSave.cards);
+            for (var ri = 0; ri < remIds.length && vSave.team.length < 3; ri++) {
+              if (vSave.team.indexOf(remIds[ri]) === -1) vSave.team.push(remIds[ri]);
+            }
+          }
+          try {
+            var teamArr = JSON.parse(vTeamJson || "[]");
+            if (Array.isArray(teamArr)) {
+              teamArr = teamArr.filter(function (m) { return (m && m.id ? m.id : m) !== heroId; });
+              vTeamJson = JSON.stringify(teamArr);
+            }
+          } catch (err) {}
+        }
+
+        // 清除本機校驗碼並標記由伺服器扣卡，讓受害者下次登入自動強制同步而不誤報作弊
+        delete vSave._sig;
+        vSave._serverModified = true;
+        vSave.updatedAt = Date.now();
+        shGymW.getRange(vRowIdx, 4).setValue(vTeamJson);
+        shGymW.getRange(vRowIdx, 7).setValue(new Date());
+        shGymW.getRange(vRowIdx, 8).setValue(JSON.stringify(vSave));
+
+        var shW2 = getOrCreateWerewolfSheet(ss);
+        todayRec.steals.push({
+          time: new Date().toISOString(),
+          victimEmail: victimEmail,
+          victimName: victimName,
+          victimCls: victimCls,
+          heroId: heroId,
+          heroName: heroName,
+          mode: stealMode,
+          notified: false
+        });
+        shW2.getRange(todayRec.rowIdx, 5).setValue(JSON.stringify(todayRec.steals));
+        shW2.getRange(todayRec.rowIdx, 7).setValue(new Date());
+
+        var shBatW = ss.getSheetByName("ArenaBattles") || ss.insertSheet("ArenaBattles");
+        if (shBatW.getLastRow() === 0) {
+          shBatW.appendRow(["Time", "WinnerEmail", "WinnerName", "LoserName", "StolenHero"]);
+        }
+        shBatW.appendRow([new Date(), callerEmail, callerName, victimName, "🐺[真搶] " + heroName]);
+
+        return jsonOut({
+          ok: true,
+          mode: stealMode,
+          heroId: heroId,
+          heroName: heroName,
+          victimEmail: victimEmail,
+          victimName: victimName,
+          stealsTodayCount: todayRec.steals.length,
+          maxSteals: WEREWOLF_MAX_STEALS,
+          stolenVictims: todayRec.steals.map(function (x) { return String(x.victimEmail || "").toLowerCase(); })
+        });
+      } finally {
+        wLock.releaseLock();
+      }
+    }
+
+    // 分流 3E：教師後台控制今日數學狼人（重抽／啟用暫停）
+    if (data.action === "admin_werewolf") {
+      var awInfo = ensureTodayWerewolf(ss, Boolean(data.reroll));
+      if (awInfo.today && awInfo.today.rowIdx > 0 && typeof data.enabled === "boolean") {
+        var shWA = getOrCreateWerewolfSheet(ss);
+        shWA.getRange(awInfo.today.rowIdx, 6).setValue(data.enabled);
+        shWA.getRange(awInfo.today.rowIdx, 7).setValue(new Date());
+        awInfo.today.enabled = data.enabled;
+      }
+      return jsonOut({
+        ok: true,
+        werewolf: {
+          cycleDate: awInfo.cycleDate,
+          today: awInfo.today,
+          prev: awInfo.prev
+        }
+      });
     }
 
     // 分流 4：DSE MC 單科新成績
