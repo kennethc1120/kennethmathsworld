@@ -192,81 +192,24 @@
 
     <!-- 分頁按鈕 -->
     <div class="tabs">
-        <button class="tab-btn active" onclick="switchTab('prelesson', this)">✨ S.5 Locus 預習分析</button>
-        <button class="tab-btn" onclick="switchTab('topics', this)">🎯 13 課題強弱分析</button>
+        <button class="tab-btn active" onclick="switchTab('topics', this)">🎯 13 課題強弱分析</button>
         <button class="tab-btn" onclick="switchTab('scores', this)">🏆 班別與學生成績查詢</button>
         <button class="tab-btn" onclick="switchTab('arena', this)">⚔️ 大亂鬥戰報</button>
         <button class="tab-btn" onclick="switchTab('activity', this)">⏱️ 遊玩項目與停留時間</button>
         <button class="tab-btn" onclick="switchTab('logins', this)">👥 登入紀錄 (LoginLogs)</button>
     </div>
 
-    <!-- 分頁 0：S.5 Locus 預習分析 -->
-    <section id="pane-prelesson" class="tab-pane active">
-        <div class="kpi-grid" style="margin-bottom:14px;">
-            <div class="kpi">
-                <div class="kpi-label">✅ 已完成預習人數 (目標 28 人)</div>
-                <div class="kpi-val sky" id="pl-completed">-</div>
-                <div class="kpi-sub" id="pl-rate">完成率：-</div>
-            </div>
-            <div class="kpi">
-                <div class="kpi-label">🎯 全班平均準確率</div>
-                <div class="kpi-val mint" id="pl-avg-acc">-</div>
-                <div class="kpi-sub" id="pl-attempts">總提交次數：-</div>
-            </div>
-            <div class="kpi">
-                <div class="kpi-label">🌟 A / A* 優良表現</div>
-                <div class="kpi-val gold" id="pl-high">-</div>
-                <div class="kpi-sub" id="pl-high-pct">佔已完成學生比例</div>
-            </div>
-            <div class="kpi">
-                <div class="kpi-label">⚠️ 需堂上重點跟進 (&lt;70%)</div>
-                <div class="kpi-val pink" id="pl-watch">-</div>
-                <div class="kpi-sub">建議於 Activity 1–2 優先關顧</div>
-            </div>
-        </div>
-
-        <div class="panel">
-            <div class="panel-head">
-                <h2>📊 評級分佈與各班表現（12/16 觀課投影用）</h2>
-            </div>
-            <div id="pl-bars" class="bar-list"></div>
-        </div>
-
-        <div class="panel">
-            <div class="panel-head">
-                <h2>📋 S.5 Locus 預習學生名單明細</h2>
-                <div class="filter-row">
-                    <select id="pl-filter-class" class="field" onchange="renderPrelessonAnalysis()">
-                        <option value="ALL">全部班別</option>
-                        <option value="5A">S.5A</option>
-                        <option value="5C">S.5C</option>
-                        <option value="5D">S.5D</option>
-                        <option value="5B">S.5B</option>
-                        <option value="Guest">Guest</option>
-                    </select>
-                    <label style="font-size:13px;color:var(--pink);font-weight:700;display:inline-flex;align-items:center;gap:5px;cursor:pointer;">
-                        <input type="checkbox" id="pl-only-watch" onchange="renderPrelessonAnalysis()"> 只顯示需跟進 (&lt;70%)
-                    </label>
-                    <button class="btn btn-mint" onclick="exportPrelessonCsv()">📥 匯出預習 CSV</button>
-                </div>
-            </div>
-            <div class="table-wrap">
-                <table>
-                    <thead>
-                        <tr><th>完成時間</th><th>姓名</th><th>班別</th><th>分數</th><th>準確率</th><th>評級</th><th>狀態提示</th></tr>
-                    </thead>
-                    <tbody id="pl-table-body"></tbody>
-                </table>
-            </div>
-        </div>
-    </section>
-
     <!-- 分頁 1：課題強弱分析 -->
-    <section id="pane-topics" class="tab-pane">
+    <section id="pane-topics" class="tab-pane active">
         <div class="panel">
             <div class="panel-head">
                 <h2>📊 各課題平均正確率與挑戰熱度</h2>
+                <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--gold);cursor:pointer;font-weight:700;">
+                    <input type="checkbox" id="toggle-hide-spam" onchange="onToggleHideSpam(this.checked)">
+                    隱藏疑極速盲按紀錄
+                </label>
             </div>
+            <div id="mc-clean-notice" style="display:none;margin-bottom:12px;padding:9px 12px;border-radius:10px;background:rgba(78,204,163,0.12);border:1px solid rgba(78,204,163,0.38);color:#b9f6e1;font-size:12.5px;line-height:1.5;"></div>
             <div id="topic-bars" class="bar-list"></div>
         </div>
         <div class="panel">
@@ -293,6 +236,10 @@
                     </select>
                     <input id="filter-class" class="field" placeholder="班別（例：5A）" style="width:120px;" oninput="renderScoresTable()">
                     <input id="filter-name" class="field" placeholder="搜尋學生姓名..." style="width:160px;" oninput="renderScoresTable()">
+                    <label style="display:flex;align-items:center;gap:5px;font-size:12.5px;color:var(--gold);cursor:pointer;font-weight:700;white-space:nowrap;">
+                        <input type="checkbox" id="toggle-hide-spam-scores" onchange="onToggleHideSpam(this.checked)">
+                        隱藏疑盲按
+                    </label>
                     <button class="btn btn-mint" onclick="exportScoresCsv()">📥 匯出 CSV</button>
                 </div>
             </div>
@@ -472,7 +419,123 @@ const TOPIC_NAMES = {
     seq: "等差與等比數列", geo: "平面幾何與圓性質", mens: "面積、體積與相似立體", trig: "三角學 (2D/3D)"
 };
 
-let adminData = { logs: [], scores: [] };
+const NON_MC_TOPICS = {
+    WorldBoss: 1, trigame: 1, trigameM2: 1, ffs4: 1, ffs4_3d: 1, locus_prelesson: 1
+};
+
+let adminData = { logs: [], scores: [], rawCleanScores: [], scoreMeta: { filteredNoiseCount: 0, dedupedCount: 0, rapidSpamCount: 0 } };
+let hideRapidSpam = false;
+
+function parseScoreTimeMs(val) {
+    if (!val) return NaN;
+    if (val instanceof Date) return val.getTime();
+    const s = String(val).trim();
+    const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
+    if (m) {
+        return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), Number(m[4] || 0), Number(m[5] || 0), Number(m[6] || 0)).getTime();
+    }
+    const t = Date.parse(s);
+    return isNaN(t) ? NaN : t;
+}
+
+function normalizeAdminScores(rawScores) {
+    const arr = Array.isArray(rawScores) ? rawScores : [];
+    let filteredNoiseCount = 0;
+    const valid = [];
+    arr.forEach(s => {
+        const topic = String(s.topic || "all").trim();
+        const score = Number(s.score) || 0;
+        const acc = Number(s.acc) || 0;
+        const grade = String(s.grade || "").trim();
+        const mode = String(s.mode || "").trim();
+        if (NON_MC_TOPICS[topic] || (score === 0 && acc === 0 && !grade && !mode)) {
+            filteredNoiseCount++;
+            return;
+        }
+        const name = String(s.name || "無名勇士");
+        const timeMs = parseScoreTimeMs(s.time);
+        valid.push({
+            ...s,
+            topic,
+            name,
+            cls: inferClassFromName(name, s.cls),
+            score,
+            acc,
+            grade,
+            mode,
+            timeMs,
+            isRapidSpam: false,
+            spamReason: ""
+        });
+    });
+
+    // 30 秒內同課題／同人／同分／同正確率去重
+    const sortedAsc = valid.slice().sort((a, b) => (a.timeMs || 0) - (b.timeMs || 0));
+    const lastBySig = {};
+    const deduped = [];
+    let dedupedCount = 0;
+    sortedAsc.forEach(r => {
+        const sig = `${r.topic}|${r.name.trim().toLowerCase()}|${r.score}|${r.acc}`;
+        const prevMs = lastBySig[sig];
+        if (isFinite(r.timeMs) && isFinite(prevMs) && Math.abs(r.timeMs - prevMs) <= 30000) {
+            dedupedCount++;
+            return;
+        }
+        if (isFinite(r.timeMs)) lastBySig[sig] = r.timeMs;
+        deduped.push(r);
+    });
+
+    // 偵測極速盲按：1) 與前一場間隔 <25 秒且正確率 <=20% 2) 90 秒視窗內 >=3 場且正確率 <=20%
+    const byPlayer = {};
+    deduped.forEach(r => {
+        const pk = r.name.trim().toLowerCase();
+        if (!byPlayer[pk]) byPlayer[pk] = [];
+        byPlayer[pk].push(r);
+    });
+    let rapidSpamCount = 0;
+    Object.values(byPlayer).forEach(list => {
+        list.sort((a, b) => (a.timeMs || 0) - (b.timeMs || 0));
+        for (let i = 0; i < list.length; i++) {
+            const cur = list[i];
+            if (!isFinite(cur.timeMs) || cur.acc > 20) continue;
+            const prev = i > 0 ? list[i - 1] : null;
+            const dtSec = (prev && isFinite(prev.timeMs)) ? Math.round((cur.timeMs - prev.timeMs) / 1000) : NaN;
+            let burstLow = 0;
+            for (let j = 0; j < list.length; j++) {
+                if (isFinite(list[j].timeMs) && list[j].acc <= 20 && Math.abs(list[j].timeMs - cur.timeMs) <= 90000) {
+                    burstLow++;
+                }
+            }
+            if (isFinite(dtSec) && dtSec >= 0 && dtSec < 25) {
+                cur.isRapidSpam = true;
+                cur.spamReason = `間隔${dtSec}秒/低命中(${cur.acc}%)`;
+            } else if (burstLow >= 3) {
+                cur.isRapidSpam = true;
+                cur.spamReason = `90秒內連刷${burstLow}場低命中`;
+            }
+            if (cur.isRapidSpam) rapidSpamCount++;
+        }
+    });
+
+    const cleanScores = deduped.sort((a, b) => (b.timeMs || 0) - (a.timeMs || 0));
+    return { cleanScores, filteredNoiseCount, dedupedCount, rapidSpamCount };
+}
+
+function getActiveScores() {
+    const base = adminData.rawCleanScores || adminData.scores || [];
+    return hideRapidSpam ? base.filter(r => !r.isRapidSpam) : base;
+}
+
+function onToggleHideSpam(checked) {
+    hideRapidSpam = Boolean(checked);
+    const cb1 = document.getElementById("toggle-hide-spam");
+    const cb2 = document.getElementById("toggle-hide-spam-scores");
+    if (cb1) cb1.checked = hideRapidSpam;
+    if (cb2) cb2.checked = hideRapidSpam;
+    renderKPIs();
+    renderTopicsAnalysis();
+    renderScoresTable();
+}
 
 function setStatus(msg, isErr) {
     const el = document.getElementById("status-bar");
@@ -497,7 +560,7 @@ function switchTab(id, btn) {
 
 function renderKPIs() {
     const logs = adminData.logs || [];
-    const scores = adminData.scores || [];
+    const scores = getActiveScores();
     const todayStr = new Date().toISOString().slice(0, 10);
     const todayCount = logs.filter(l => String(l.loginAt || l.serverTime || "").slice(0, 10) === todayStr).length;
     const tcssCount = logs.filter(l => l.type === "tcss").length;
@@ -518,7 +581,25 @@ function renderKPIs() {
 }
 
 function renderTopicsAnalysis() {
-    const scores = adminData.scores || [];
+    const scores = getActiveScores();
+    const meta = adminData.scoreMeta || { filteredNoiseCount: 0, dedupedCount: 0, rapidSpamCount: 0 };
+    const notice = document.getElementById("mc-clean-notice");
+    if (notice) {
+        const parts = [];
+        if (meta.filteredNoiseCount > 0) parts.push(`非 MC／0 分幽靈列 ${meta.filteredNoiseCount} 筆`);
+        if (meta.dedupedCount > 0) parts.push(`30 秒內重複提交 ${meta.dedupedCount} 筆`);
+        if (meta.rapidSpamCount > 0) {
+            parts.push(hideRapidSpam
+                ? `已隱藏疑極速盲按 ${meta.rapidSpamCount} 筆`
+                : `偵測到疑極速盲按 ${meta.rapidSpamCount} 筆（可勾選右上角隱藏）`);
+        }
+        if (parts.length > 0) {
+            notice.style.display = "block";
+            notice.textContent = "🧹 已自動淨化統計：" + parts.join(" · ");
+        } else {
+            notice.style.display = "none";
+        }
+    }
     const map = {};
     scores.forEach(s => {
         const k = s.topic || "all";
@@ -583,7 +664,7 @@ function getFilteredScores() {
     const topic = document.getElementById("filter-topic").value;
     const cls = document.getElementById("filter-class").value.trim().toLowerCase();
     const name = document.getElementById("filter-name").value.trim().toLowerCase();
-    return (adminData.scores || []).filter(s => {
+    return getActiveScores().filter(s => {
         if (topic !== "ALL" && s.topic !== topic) return false;
         if (cls && !String(s.cls || "").toLowerCase().includes(cls)) return false;
         if (name && !String(s.name || "").toLowerCase().includes(name)) return false;
@@ -601,15 +682,21 @@ function renderScoresTable() {
     }
     rows.slice(0, 300).forEach(r => {
         const tr = document.createElement("tr");
+        if (r.isRapidSpam) {
+            tr.style.background = "rgba(255, 209, 102, 0.08)";
+        }
+        const spamBadge = r.isRapidSpam
+            ? ` <span title="${escHtml(r.spamReason)}" style="display:inline-block;margin-left:4px;padding:1px 6px;border-radius:999px;font-size:11px;font-weight:800;background:rgba(255,209,102,0.18);border:1px solid rgba(255,209,102,0.55);color:#ffd166;">⚡ 疑盲按</span>`
+            : "";
         tr.innerHTML = `
-            <td>${fmtTime(r.time)}</td>
-            <td>${TOPIC_NAMES[r.topic] || r.topic}</td>
-            <td style="font-weight:700;">${r.name}</td>
-            <td>${r.cls || "-"}</td>
+            <td>${escHtml(fmtTime(r.time))}</td>
+            <td>${escHtml(TOPIC_NAMES[r.topic] || r.topic)}</td>
+            <td style="font-weight:700;">${escHtml(r.name)}</td>
+            <td>${escHtml(r.cls || "-")}</td>
             <td style="color:var(--gold);font-weight:800;">${r.score}</td>
             <td>${r.acc}%</td>
-            <td>${r.grade || "-"}</td>
-            <td>${r.mode || "-"}</td>
+            <td>${escHtml(r.grade || "-")}</td>
+            <td>${escHtml(r.mode || "-")}${spamBadge}</td>
         `;
         tbody.appendChild(tr);
     });
@@ -657,107 +744,13 @@ function downloadCsv(filename, headers, rows) {
     a.click();
 }
 
-function exportPrelessonCsv() {
-    const rows = getPrelessonRows().map(r => [fmtTime(r.time), r.name, r.cls, r.score, r.acc, r.grade]);
-    downloadCsv("s5_locus_prelesson_report.csv", ["完成時間", "姓名", "班別", "分數", "準確率(%)", "評級"], rows);
-}
-
-function getPrelessonRows() {
-    const cls = document.getElementById("pl-filter-class").value;
-    const onlyWatch = document.getElementById("pl-only-watch").checked;
-    return (adminData.scores || []).filter(s => {
-        if (s.topic !== "locus_prelesson") return false;
-        if (cls !== "ALL" && String(s.cls || "") !== cls) return false;
-        if (onlyWatch && (Number(s.acc) || 0) >= 70) return false;
-        return true;
-    });
-}
-
-function renderPrelessonAnalysis() {
-    const allPl = (adminData.scores || []).filter(s => s.topic === "locus_prelesson");
-    // Deduplicate by student name (keep highest accuracy/score per student)
-    const bestByStudent = {};
-    allPl.forEach(r => {
-        const key = String(r.name || "Unknown").trim().toLowerCase();
-        if (!bestByStudent[key] || (Number(r.acc) || 0) > (Number(bestByStudent[key].acc) || 0)) {
-            bestByStudent[key] = r;
-        }
-    });
-    const uniqueStudents = Object.values(bestByStudent);
-    const totalTarget = 28;
-    const doneCount = uniqueStudents.length;
-    const donePct = Math.round((doneCount / totalTarget) * 100);
-    const avgAcc = doneCount ? Math.round(uniqueStudents.reduce((a, b) => a + (Number(b.acc) || 0), 0) / doneCount) : 0;
-    const highCount = uniqueStudents.filter(s => s.grade === "A*" || s.grade === "A").length;
-    const highPct = doneCount ? Math.round((highCount / doneCount) * 100) : 0;
-    const watchCount = uniqueStudents.filter(s => (Number(s.acc) || 0) < 70).length;
-
-    document.getElementById("pl-completed").textContent = `${doneCount} / ${totalTarget}`;
-    document.getElementById("pl-rate").textContent = `完成率：${donePct}%`;
-    document.getElementById("pl-avg-acc").textContent = doneCount ? `${avgAcc}%` : "-";
-    document.getElementById("pl-attempts").textContent = `總提交次數：${allPl.length} 次`;
-    document.getElementById("pl-high").textContent = `${highCount} 人`;
-    document.getElementById("pl-high-pct").textContent = `佔已完成學生 ${highPct}%`;
-    document.getElementById("pl-watch").textContent = `${watchCount} 人`;
-
-    // Grade & Class breakdown bars
-    const barsEl = document.getElementById("pl-bars");
-    barsEl.innerHTML = "";
-    if (doneCount === 0) {
-        barsEl.innerHTML = '<div style="color:var(--muted);text-align:center;padding:16px;">暫未有 S.5 Locus 預習提交紀錄（12月14日開放後將自動更新）</div>';
-    } else {
-        const grades = [
-            { label: "🌟 Grade A* (≥90%)", key: "A*", col: "#4ecca3" },
-            { label: "✨ Grade A (75–89%)", key: "A", col: "#56ccf2" },
-            { label: "👍 Grade B (60–74%)", key: "B", col: "#ffd166" },
-            { label: "⚠️ Grade C (<60%)", key: "C", col: "#ff6b9d" }
-        ];
-        grades.forEach(g => {
-            const cnt = uniqueStudents.filter(s => s.grade === g.key).length;
-            const pct = Math.round((cnt / doneCount) * 100);
-            const div = document.createElement("div");
-            div.className = "bar-item";
-            div.innerHTML = `
-                <div style="font-weight:700;">${g.label}</div>
-                <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${g.col};"></div></div>
-                <div style="text-align:right;font-weight:800;color:${g.col};">${cnt} 人 (${pct}%)</div>
-            `;
-            barsEl.appendChild(div);
-        });
-    }
-
-    // Student detail table
-    const rows = getPrelessonRows();
-    const tbody = document.getElementById("pl-table-body");
-    tbody.innerHTML = "";
-    if (rows.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--muted);">沒有符合條件的預習紀錄</td></tr>';
-        return;
-    }
-    rows.forEach(r => {
-        const accNum = Number(r.acc) || 0;
-        const statusHtml = accNum >= 75
-            ? '<span class="pill" style="background:rgba(78,204,163,0.18);color:#4ecca3;">✅ 掌握良好</span>'
-            : (accNum >= 70
-                ? '<span class="pill" style="background:rgba(255,209,102,0.18);color:#ffd166;">👍 基本達標</span>'
-                : '<span class="pill" style="background:rgba(255,107,157,0.2);color:#ff6b9d;">⚠️ 建議堂上跟進</span>');
-        const tr = document.createElement("tr");
-        tr.innerHTML = `
-            <td>${fmtTime(r.time)}</td>
-            <td style="font-weight:700;">${r.name}</td>
-            <td>${r.cls || "-"}</td>
-            <td style="color:var(--gold);font-weight:800;">${r.score}</td>
-            <td style="font-weight:800;">${accNum}%</td>
-            <td>${r.grade || "-"}</td>
-            <td>${statusHtml}</td>
-        `;
-        tbody.appendChild(tr);
-    });
-}
-
 function exportScoresCsv() {
-    const rows = getFilteredScores().map(r => [fmtTime(r.time), r.topic, TOPIC_NAMES[r.topic] || r.topic, r.name, r.cls, r.score, r.acc, r.grade, r.mode]);
-    downloadCsv("mathsland_mc_scores.csv", ["時間", "課題代碼", "課題名稱", "姓名", "班別", "分數", "正確率(%)", "段位", "模式"], rows);
+    const rows = getFilteredScores().map(r => [
+        fmtTime(r.time), r.topic, TOPIC_NAMES[r.topic] || r.topic, r.name,
+        inferClassFromName(r.name, r.cls), r.score, r.acc, r.grade, r.mode,
+        r.isRapidSpam ? "⚡ 疑盲按" : "正常"
+    ]);
+    downloadCsv("mathsland_mc_scores.csv", ["時間", "課題代碼", "課題名稱", "姓名", "班別", "分數", "正確率(%)", "段位", "模式", "狀態"], rows);
 }
 
 function exportLoginsCsv() {
@@ -1128,8 +1121,14 @@ async function loadAdminData() {
             throw new Error((data && data.error) || "請確認 Google Apps Script 已更新並部署新版本（含 action=admin_summary）。");
         }
         adminData = data;
+        const norm = normalizeAdminScores(data.scores);
+        adminData.rawCleanScores = norm.cleanScores;
+        adminData.scoreMeta = {
+            filteredNoiseCount: norm.filteredNoiseCount,
+            dedupedCount: norm.dedupedCount,
+            rapidSpamCount: norm.rapidSpamCount
+        };
         renderKPIs();
-        renderPrelessonAnalysis();
         renderTopicsAnalysis();
         renderScoresTable();
         renderArenaTab();

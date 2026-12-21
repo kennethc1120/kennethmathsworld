@@ -504,7 +504,11 @@ function doGet(e) {
     };
 
     var scores = [];
-    var skipSheets = { LoginLogs: 1, ActivityLogs: 1, ArenaGyms: 1, ArenaBattles: 1, ArenaRaid: 1, ArenaRaidHits: 1, ArenaWerewolf: 1 };
+    var skipSheets = {
+      LoginLogs: 1, ActivityLogs: 1, ArenaGyms: 1, ArenaBattles: 1,
+      ArenaRaid: 1, ArenaRaidHits: 1, ArenaWerewolf: 1,
+      WorldBoss: 1, trigame: 1, trigameM2: 1, ffs4: 1, ffs4_3d: 1, locus_prelesson: 1
+    };
     var sheets = ss.getSheets();
     for (var s = 0; s < sheets.length; s++) {
       var sh = sheets[s];
@@ -514,15 +518,21 @@ function doGet(e) {
       for (var r = vals.length - 1; r >= 1; r--) {
         var row2 = vals[r];
         if (!row2[1]) continue;
+        var scScore = Number(row2[3]) || 0;
+        var scAcc = Number(row2[4]) || 0;
+        var scGrade = String(row2[5] || "").trim();
+        var scMode = String(row2[6] || "").trim();
+        if (scScore === 0 && scAcc === 0 && !scGrade && !scMode) continue;
+        var scName = String(row2[1]);
         scores.push({
           topic: sName,
           time: row2[0],
-          name: String(row2[1]),
-          cls: String(row2[2] || ""),
-          score: Number(row2[3]) || 0,
-          acc: Number(row2[4]) || 0,
-          grade: String(row2[5] || ""),
-          mode: String(row2[6] || ""),
+          name: scName,
+          cls: extractClassFromName(scName, row2[2]),
+          score: scScore,
+          acc: scAcc,
+          grade: scGrade,
+          mode: scMode,
           seed: String(row2[7] || "")
         });
       }
@@ -1141,18 +1151,45 @@ function doPost(e) {
       }
     }
 
-    // 分流 4：DSE MC 單科新成績
-    var topic = data.topic || "all";
+    // 分流 4：DSE MC 單科新成績（封堵未知 action 漏穿、自動拆班別、30 秒重複攔截）
+    if (data.action && data.action !== "mc_score") {
+      return jsonOut({ ok: false, error: "unknown_action:" + String(data.action).slice(0, 40) });
+    }
+    var topic = String(data.topic || "").trim();
+    if (!topic) {
+      return jsonOut({ ok: false, error: "missing_topic" });
+    }
     var sheet = getOrCreateTopicSheet(topic);
+    var now = new Date();
+    var nowMs = now.getTime();
+    var cleanName = cleanText(data.name || "無名勇士", 40) || "無名勇士";
+    var resolvedCls = extractClassFromName(data.name || cleanName, data.cls);
+    var safeScore = Math.max(0, Number(data.score) || 0);
+    var safeAcc = Math.max(0, Math.min(100, Number(data.acc) || 0));
+    var lastRow = sheet.getLastRow();
+    if (lastRow > 1) {
+      var checkCount = Math.min(5, lastRow - 1);
+      var recentRows = sheet.getRange(lastRow - checkCount + 1, 1, checkCount, 5).getValues();
+      for (var dr = 0; dr < recentRows.length; dr++) {
+        var prevRow = recentRows[dr];
+        var prevMs = prevRow[0] instanceof Date ? prevRow[0].getTime() : new Date(prevRow[0]).getTime();
+        if (isFinite(prevMs) && Math.abs(nowMs - prevMs) <= 30000 &&
+            String(prevRow[1]) === cleanName &&
+            (Number(prevRow[3]) || 0) === safeScore &&
+            (Number(prevRow[4]) || 0) === safeAcc) {
+          return jsonOut({ ok: true, deduped: true });
+        }
+      }
+    }
     sheet.appendRow([
-      new Date(),
-      String(data.name || "無名勇士").slice(0, 20),
-      String(data.cls || "").slice(0, 10),
-      Math.max(0, Number(data.score) || 0),
-      Math.max(0, Math.min(100, Number(data.acc) || 0)),
-      String(data.grade || "").slice(0, 8),
-      String(data.mode || "").slice(0, 16),
-      String(data.seed || "").slice(0, 20)
+      now,
+      cleanName,
+      resolvedCls,
+      safeScore,
+      safeAcc,
+      cleanText(data.grade, 8),
+      cleanText(data.mode, 16),
+      cleanText(data.seed, 20)
     ]);
     return jsonOut({ ok: true });
   } catch (err) {

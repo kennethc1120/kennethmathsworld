@@ -860,13 +860,25 @@ async function renderLobbyLB() {
 }
 
 let lastUploadPayload = null;
+let lastUploadedSig = "";
+let lastUploadedAt = 0;
+let uploadInFlight = false;
 async function uploadCloudScore(payload) {
     const statusEl = $("upload-status");
     if (!MC_GAS_URL || !MC_GAS_URL.startsWith("http")) {
         statusEl.textContent = "💾 成績已儲存至本機（貼上 MC_GAS_URL 即可開啟全班雲端單科榜）";
         return;
     }
+    const sig = JSON.stringify([payload.topic, payload.name, payload.score, payload.acc, payload.mode]);
+    const now = Date.now();
+    if (uploadInFlight) return;
+    if (sig === lastUploadedSig && now - lastUploadedAt < 10000) {
+        statusEl.style.color = "var(--mint)";
+        statusEl.textContent = "✅ 成績已成功同步至 Google Sheet 單科雲端榜！";
+        return;
+    }
     lastUploadPayload = payload;
+    uploadInFlight = true;
     statusEl.style.color = "var(--sky)";
     statusEl.textContent = "☁️ 正在上傳成績至雲端單科榜...";
     try {
@@ -875,12 +887,18 @@ async function uploadCloudScore(payload) {
             headers: { "Content-Type": "text/plain;charset=utf-8" },
             body: JSON.stringify(payload)
         });
+        lastUploadedSig = sig;
+        lastUploadedAt = Date.now();
         lastUploadPayload = null;
         statusEl.style.color = "var(--mint)";
         statusEl.textContent = "✅ 成績已成功同步至 Google Sheet 單科雲端榜！";
     } catch {
+        lastUploadedSig = "";
+        lastUploadedAt = 0;
         statusEl.style.color = "var(--red)";
         statusEl.innerHTML = `⚠️ 雲端上傳失敗 <button class="sub-btn" style="margin-left:8px;padding:4px 10px;" onclick="retryUpload()">重試上傳</button>`;
+    } finally {
+        uploadInFlight = false;
     }
 }
 function retryUpload() {
@@ -1183,7 +1201,11 @@ function finishMatch() {
     const rank = getDseGrade(accPct, avgSec);
 
     const name = $("playerNameInput").value.trim() || "無名勇士";
-    const cls  = $("playerClassInput").value.trim();
+    let cls  = $("playerClassInput").value.trim();
+    if (!cls) {
+        const clsMatch = name.match(/\b([1-6][A-E])\d{0,2}\b/i);
+        if (clsMatch) cls = clsMatch[1].toUpperCase();
+    }
     const topicName = selectedTopic === "all" ? "全課題綜合" : DSE_MC_TOPICS[selectedTopic].name;
 
     $("res-subtitle").textContent = `${name}${cls ? ` (${cls})` : ""} · ${topicName}${activeSeed ? ` · PK碼 ${activeSeed}` : ""}`;
@@ -1212,6 +1234,7 @@ function finishMatch() {
     saveLB(lb);
 
     uploadCloudScore({
+        action: "mc_score",
         topic: selectedTopic,
         name,
         cls,
