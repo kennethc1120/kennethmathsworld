@@ -134,17 +134,71 @@ function initFirebaseIfReady() {
     return false;
 }
 
+function getInviteUrl(code) {
+    return window.location.href.split("?")[0].split("#")[0] + "?room=" + encodeURIComponent(code);
+}
+function copyInviteLink() {
+    if (!roomCode) return;
+    const url = getInviteUrl(roomCode);
+    const btn = $("btn-copy-invite");
+    const done = () => {
+        if (btn) {
+            btn.textContent = "✅ 已複製測試連結！";
+            clearTimeout(btn._t);
+            btn._t = setTimeout(() => { btn.textContent = "📋 複製學生測試連結"; }, 2000);
+        }
+        $("lobby-hint").textContent = "✅ 已複製學生測試連結（房號 " + roomCode + "），發給學生即可自動進房！";
+    };
+    const fallbackCopy = () => {
+        const ta = document.createElement("textarea");
+        ta.value = url;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        try { document.execCommand("copy"); } catch (e) {}
+        document.body.removeChild(ta);
+        done();
+    };
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        navigator.clipboard.writeText(url).then(done).catch(fallbackCopy);
+    } else {
+        fallbackCopy();
+    }
+}
+function applyInviteModeUI() {
+    if (window.ROYALE_INVITE_ONLY) {
+        const modeRow = $("mode-pick-row");
+        const soloHostRow = $("solo-and-host-row");
+        const banner = $("invite-only-banner");
+        if (modeRow) modeRow.style.display = "none";
+        if (soloHostRow) soloHostRow.style.display = "none";
+        if (banner) banner.style.display = "block";
+    }
+}
 function resetLobbyUI() {
     $("lobby-actions").style.display = "block";
     $("room-wait-panel").style.display = "none";
+    const inviteBox = $("host-invite-box");
+    if (inviteBox) inviteBox.style.display = "none";
     $("lobby-hint").textContent = "";
     $("btn-host-start").disabled = false;
+    applyInviteModeUI();
 }
 function openRoomWaitUI() {
     $("lobby-actions").style.display = "none";
     $("room-wait-panel").style.display = "block";
     $("room-code-display").textContent = roomCode;
     $("btn-host-start").style.display = isHost ? "inline-flex" : "none";
+    const inviteBox = $("host-invite-box");
+    if (inviteBox) {
+        inviteBox.style.display = isHost ? "block" : "none";
+        if (isHost) {
+            const preview = $("invite-link-preview");
+            if (preview) preview.textContent = getInviteUrl(roomCode);
+        }
+    }
     $("lobby-hint").textContent = isHost ? "等同學加入後，按「立即開始」將自動以 AI Bot 補滿 30 人！" : "⏳ 等待房主按下開始...";
     refreshLobbyList();
 }
@@ -185,6 +239,10 @@ async function writeMyPlayer(color) {
 }
 
 async function createPrivateRoom() {
+    if (window.ROYALE_INVITE_ONLY) {
+        $("lobby-hint").textContent = "🔒 目前為老師邀請封測模式，僅可加入老師開啟的房間！";
+        return;
+    }
     RoyaleSFX.unlock();
     const hint = $("lobby-hint");
     if (!fbDb) {
@@ -708,6 +766,10 @@ function createActor(uid, name, color, isMe, isRemoteHuman) {
 }
 
 function startSoloMatch() {
+    if (window.ROYALE_INVITE_ONLY) {
+        $("lobby-hint").textContent = "🔒 目前為老師邀請封測模式，僅可加入老師開啟的房間！";
+        return;
+    }
     RoyaleSFX.unlock();
     detachRoom();
     const order = pickThreeGames();
@@ -4486,6 +4548,14 @@ function animate(now) {
 }
 
 initFirebaseIfReady();
+applyInviteModeUI();
+if (window.ROYALE_INVITE_ROOM && window.ROYALE_INVITE_ROOM.length === 4) {
+    $("join-code-input").value = window.ROYALE_INVITE_ROOM;
+    if (fbDb) {
+        $("lobby-hint").textContent = "⏳ 正在自動加入老師房間（" + window.ROYALE_INVITE_ROOM + "）...";
+        joinPrivateRoom();
+    }
+}
 $("btn-lang").textContent = currentLang === "zh" ? "🌐 繁體中文" : "🌐 English";
 $("btn-sfx").textContent = sfxEnabled ? "🔊 音效：開" : "🔇 音效：關";
 requestAnimationFrame(animate);
