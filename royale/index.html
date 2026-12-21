@@ -5,7 +5,21 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>🐟 咸魚遊戲 · 30 人 3D 數學大逃走</title>
     <script src="../shared/mathsland-auth.js"></script>
-    <script>MathslandAuth.requireAdmin("../index.html?locked=royale");</script>
+    <script>
+        (function () {
+            const inviteRoom = (new URLSearchParams(window.location.search).get("room") || "").trim().replace(/[^0-9]/g, "");
+            if (MathslandAuth.isAdmin()) {
+                window.ROYALE_INVITE_ONLY = false;
+                window.ROYALE_INVITE_ROOM = inviteRoom.length === 4 ? inviteRoom : "";
+            } else if (inviteRoom.length === 4) {
+                MathslandAuth.requireAuth("../login.html");
+                window.ROYALE_INVITE_ONLY = true;
+                window.ROYALE_INVITE_ROOM = inviteRoom;
+            } else {
+                window.location.replace("../index.html?locked=royale");
+            }
+        })();
+    </script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -318,7 +332,7 @@
             <div class="rule-box"><strong>🐝 蜂巢大崩塌</strong><br>3 層六角浮島大亂戰！踩到普通格 0.75 秒後碎裂，<strong>滿足每波數學規則</strong>（質數／倍數／平方數）的格永久穩固！</div>
         </div>
 
-        <div class="mode-pick-row">
+        <div id="mode-pick-row" class="mode-pick-row">
             <label for="first-game-select">🎮 首關模式選擇：</label>
             <select id="first-game-select" class="mode-select">
                 <option value="random">🎲 隨機抽 3 關（全 10 款）</option>
@@ -336,9 +350,12 @@
         </div>
 
         <div id="lobby-actions">
-            <div class="btn-row">
+            <div id="solo-and-host-row" class="btn-row">
                 <button type="button" class="btn btn-gold" style="font-size:16px;padding:13px 24px;" onclick="startSoloMatch()">⚡ 單機／快速開戰（30 人含 AI 補位）</button>
                 <button type="button" class="btn btn-pink" onclick="createPrivateRoom()">👑 建立私人房間（4 位房號）</button>
+            </div>
+            <div id="invite-only-banner" style="display:none;margin-bottom:10px;padding:8px 12px;border-radius:12px;background:rgba(86,204,242,0.14);border:1px solid rgba(86,204,242,0.45);font-size:13px;color:#bfeaff;font-weight:700;">
+                🔒 老師邀請封測模式：請加入老師開啟的測試房間（正式版將於下月推出）
             </div>
             <div class="join-box">
                 <input id="join-code-input" class="code-input" placeholder="0000" maxlength="4" inputmode="numeric">
@@ -349,6 +366,11 @@
         <div id="room-wait-panel" style="display:none;margin-top:12px;">
             <div style="font-size:13px;color:var(--sky);font-weight:900;">私人房間已建立！請同學輸入房號加入：</div>
             <div id="room-code-display" class="big-code">----</div>
+            <div id="host-invite-box" style="display:none;margin:8px auto 10px;max-width:520px;padding:10px 12px;border-radius:14px;background:rgba(255,209,102,0.10);border:1px solid rgba(255,209,102,0.40);text-align:center;">
+                <div style="font-size:12px;color:var(--gold);font-weight:800;margin-bottom:6px;">📩 學生封測專用邀請連結（關房後自動失效）</div>
+                <div id="invite-link-preview" style="font-size:11.5px;color:#dbe7ff;word-break:break-all;background:rgba(0,0,0,0.28);padding:6px 8px;border-radius:8px;margin-bottom:8px;user-select:all;-webkit-user-select:all;"></div>
+                <button type="button" id="btn-copy-invite" class="btn btn-sky" style="padding:7px 16px;font-size:13px;" onclick="copyInviteLink()">📋 複製學生測試連結</button>
+            </div>
             <div id="room-human-count" style="font-size:13px;color:var(--mint);font-weight:800;">真人玩家：1 人 ｜ 開戰時將自動以 AI Bot 補滿至 30 人</div>
             <div id="room-player-list" class="lobby-list"></div>
             <div class="btn-row">

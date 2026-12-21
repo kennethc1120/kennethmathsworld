@@ -20,6 +20,51 @@ function cleanText(val, maxLen) {
   return String(val || "").replace(/<[^>]*>/g, "").replace(/[<>]/g, "").trim().slice(0, maxLen || 40);
 }
 
+// 從姓名尾端（如 "5D16"、"6A21"）自動解析班別（如 "5D"、"6A"）
+function extractClassFromName(name, cls) {
+  var c = cleanText(cls, 12);
+  if (c) return c;
+  var m = String(name || "").match(/\b([1-6][A-E])\d{0,2}\b/i);
+  return m ? m[1].toUpperCase() : "";
+}
+
+// 嚴格校驗大亂鬥存檔（絕對上限＋增量雙重防線＋空檔攔截）
+function detectArenaAnomaly(obj, wins, losses, name) {
+  var reasons = [];
+  if (/<[^>]*>/.test(String(name || ""))) reasons.push("姓名含HTML標籤");
+  if (wins < 0 || losses < 0 || !isFinite(wins) || !isFinite(losses)) reasons.push("負數或異常勝敗");
+  if (wins > 2000 || losses > 2000) reasons.push("勝敗場超限(" + wins + "/" + losses + ")");
+  if (obj && typeof obj === "object") {
+    var tix = Number(obj.tickets);
+    var coins = Number(obj.coins);
+    if (obj.tickets !== undefined && (!isFinite(tix) || tix < 0 || tix > 80)) {
+      reasons.push("召喚券超限(" + obj.tickets + ")");
+    }
+    if (obj.coins !== undefined && (!isFinite(coins) || coins < 0 || coins > 20000)) {
+      reasons.push("數幣超限(" + obj.coins + ")");
+    }
+    var cards = obj.cards && typeof obj.cards === "object" ? obj.cards : {};
+    var totalCopies = 0;
+    for (var cid in cards) {
+      if (!cards.hasOwnProperty(cid)) continue;
+      var ce = cards[cid] || {};
+      var cnt = Number(ce.count);
+      var st = Number(ce.stars);
+      if (!isFinite(cnt) || cnt < 0 || cnt > 50) {
+        reasons.push("單卡張數異常(" + cid + ":" + ce.count + ")");
+        break;
+      }
+      if (ce.stars !== undefined && (!isFinite(st) || st < 1 || st > 5)) {
+        reasons.push("星數異常(" + cid + ":" + ce.stars + ")");
+        break;
+      }
+      totalCopies += Math.max(1, cnt || 1);
+    }
+    if (totalCopies > 500) reasons.push("總張數超限(" + totalCopies + ")");
+  }
+  return reasons.join("、");
+}
+
 function getOrCreateTopicSheet(topic) {
   var safeName = String(topic || "all").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 30) || "all";
   var ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -376,8 +421,10 @@ function doGet(e) {
         var coins = 0;
         var urList = [];
         var cardsDetail = [];
+        var parsedSv = null;
         try {
           var sv = JSON.parse(gv[gi][7] || "{}");
+          parsedSv = sv;
           tickets = Number(sv && sv.tickets) || 0;
           coins = Number(sv && sv.coins) || 0;
           if (sv && sv.cards) {
@@ -394,13 +441,18 @@ function doGet(e) {
             }
           }
         } catch (err) {}
+        var gNameRaw = String(gv[gi][1] || "");
+        var gWins = Number(gv[gi][4]) || 0;
+        var gLosses = Number(gv[gi][5]) || 0;
+        var gCls = extractClassFromName(gNameRaw, gv[gi][2]);
+        var anomalyReason = detectArenaAnomaly(parsedSv, gWins, gLosses, gNameRaw);
         arenaGyms.push({
           email: String(gv[gi][0]),
-          name: String(gv[gi][1] || ""),
-          cls: String(gv[gi][2] || ""),
+          name: gNameRaw,
+          cls: gCls,
           teamJson: String(gv[gi][3] || "[]"),
-          wins: Number(gv[gi][4]) || 0,
-          losses: Number(gv[gi][5]) || 0,
+          wins: gWins,
+          losses: gLosses,
           updatedAt: gv[gi][6],
           hasUR: urList.length > 0,
           urList: urList,
@@ -408,7 +460,8 @@ function doGet(e) {
           totalCopies: totalCopies,
           tickets: tickets,
           coins: coins,
-          cardsDetail: cardsDetail
+          cardsDetail: cardsDetail,
+          anomalyReason: anomalyReason
         });
       }
     }
@@ -734,44 +787,69 @@ function doPost(e) {
           break;
         }
       }
-      // 防外掛校驗：單次同步若召喚券或總卡片張數異常暴增（> 15），拒絕寫入 SaveJSON 並寫入警告紀錄
+      // 防外掛雙重校驗：1) 禁空檔覆蓋 2) 絕對合理上限（不論有無舊檔必檢） 3) 單次暴增增量檢查
       var incomingSaveStr = String(data.saveJson || "");
-      if (prevSaveRaw && incomingSaveStr) {
-        try {
-          var prevObj = JSON.parse(prevSaveRaw);
-          var nextObj = JSON.parse(incomingSaveStr);
-          var prevTix = Number(prevObj.tickets) || 0;
-          var nextTix = Number(nextObj.tickets) || 0;
-          var countCards = function(o) {
-            var c = o && o.cards ? o.cards : {};
-            var sum = 0;
-            for (var cid in c) { if (c.hasOwnProperty(cid)) sum += Number(c[cid].count) || 1; }
-            return sum;
-          };
-          var prevCards = countCards(prevObj);
-          var nextCards = countCards(nextObj);
-          if ((nextTix - prevTix) > 15 || (nextCards - prevCards) > 15) {
-            var warnSheet = ss.getSheetByName("ActivityLogs") || ss.insertSheet("ActivityLogs");
-            if (warnSheet.getLastRow() === 0) {
-              warnSheet.appendRow(["ServerTime", "Role", "Name", "Email", "Page", "DurationSec"]);
-            }
-            warnSheet.appendRow([
-              new Date(), "alert", cleanText(data.name, 40), cleanText(data.email, 80),
-              "⚠️後端攔截：單次同步卡片/券異常暴增 (tix " + prevTix + "->" + nextTix + ", cards " + prevCards + "->" + nextCards + ")", 1
-            ]);
-            return jsonOut({ ok: false, error: "anomaly_detected" });
-          }
-        } catch (err) {}
+      var safeWins = Math.max(0, Math.round(Number(data.wins) || 0));
+      var safeLosses = Math.max(0, Math.round(Number(data.losses) || 0));
+      var logCheatAlert = function(reason) {
+        var warnSheet = ss.getSheetByName("ActivityLogs") || ss.insertSheet("ActivityLogs");
+        if (warnSheet.getLastRow() === 0) {
+          warnSheet.appendRow(["ServerTime", "Role", "Name", "Email", "Page", "DurationSec"]);
+        }
+        warnSheet.appendRow([
+          new Date(), "alert", cleanText(data.name, 40), cleanText(data.email, 80),
+          "⚠️後端攔截：" + String(reason || "").slice(0, 140), 1
+        ]);
+      };
+      if (prevSaveRaw && !incomingSaveStr.trim()) {
+        logCheatAlert("嘗試以空白存檔覆蓋既有雲端存檔");
+        return jsonOut({ ok: false, error: "empty_save_rejected" });
       }
+      if (incomingSaveStr) {
+        var nextObj = null;
+        try { nextObj = JSON.parse(incomingSaveStr); } catch (err) {
+          logCheatAlert("SaveJSON 格式無效");
+          return jsonOut({ ok: false, error: "invalid_json" });
+        }
+        var absReason = detectArenaAnomaly(nextObj, Number(data.wins) || 0, Number(data.losses) || 0, "");
+        if (absReason) {
+          logCheatAlert("絕對上限違規：" + absReason);
+          return jsonOut({ ok: false, error: "anomaly_detected", reason: absReason });
+        }
+        if (prevSaveRaw) {
+          try {
+            var prevObj = JSON.parse(prevSaveRaw);
+            var prevTix = Number(prevObj.tickets) || 0;
+            var nextTix = Number(nextObj.tickets) || 0;
+            var prevCoins = Number(prevObj.coins) || 0;
+            var nextCoins = Number(nextObj.coins) || 0;
+            var countCards = function(o) {
+              var c = o && o.cards ? o.cards : {};
+              var sum = 0;
+              for (var cid in c) { if (c.hasOwnProperty(cid)) sum += Number(c[cid].count) || 1; }
+              return sum;
+            };
+            var prevCards = countCards(prevObj);
+            var nextCards = countCards(nextObj);
+            if ((nextTix - prevTix) > 15 || (nextCards - prevCards) > 15 || (nextCoins - prevCoins) > 2000) {
+              var deltaMsg = "單次暴增 (tix " + prevTix + "->" + nextTix + ", cards " + prevCards + "->" + nextCards + ", coins " + prevCoins + "->" + nextCoins + ")";
+              logCheatAlert(deltaMsg);
+              return jsonOut({ ok: false, error: "anomaly_detected", reason: deltaMsg });
+            }
+          } catch (err) {}
+        }
+      }
+      var cleanPlayerName = cleanText(data.name || "無名勇士", 40) || "無名勇士";
+      var resolvedCls = extractClassFromName(data.name || cleanPlayerName, data.cls);
       var rowData = [
         cleanText(data.email, 80),
-        cleanText(data.name || "無名勇士", 30) || "無名勇士",
-        cleanText(data.cls, 12),
+        cleanPlayerName,
+        resolvedCls,
         JSON.stringify(data.team || []),
-        Math.max(0, Math.round(Number(data.wins) || 0)),
-        Math.max(0, Math.round(Number(data.losses) || 0)),
+        safeWins,
+        safeLosses,
         new Date(),
-        String(data.saveJson || "")
+        incomingSaveStr
       ];
       if (rowIdx > 0) shGym.getRange(rowIdx, 1, 1, 8).setValues([rowData]);
       else shGym.appendRow(rowData);
@@ -997,6 +1075,70 @@ function doPost(e) {
           prev: awInfo.prev
         }
       });
+    }
+
+    // 分流 3F：教師後台一鍵重置異常存檔／刪除測試列
+    if (data.action === "admin_reset_arena") {
+      var rLock = LockService.getScriptLock();
+      rLock.waitLock(5000);
+      try {
+        var rEmail = String(data.email || "").trim().toLowerCase();
+        var rMode = String(data.mode || "reset");
+        if (!rEmail) return jsonOut({ ok: false, error: "missing_email" });
+        var shGR = ss.getSheetByName("ArenaGyms");
+        if (!shGR) return jsonOut({ ok: false, error: "sheet_not_found" });
+        var rVals = shGR.getDataRange().getValues();
+        var rIdx = -1;
+        var rName = "";
+        for (var ri = 1; ri < rVals.length; ri++) {
+          if (String(rVals[ri][0] || "").trim().toLowerCase() === rEmail) {
+            rIdx = ri + 1;
+            rName = String(rVals[ri][1] || "");
+            break;
+          }
+        }
+        if (rIdx < 0) return jsonOut({ ok: false, error: "player_not_found" });
+
+        var logShR = ss.getSheetByName("ActivityLogs") || ss.insertSheet("ActivityLogs");
+        if (logShR.getLastRow() === 0) {
+          logShR.appendRow(["ServerTime", "Role", "Name", "Email", "Page", "DurationSec"]);
+        }
+        if (rMode === "delete") {
+          shGR.deleteRow(rIdx);
+          logShR.appendRow([new Date(), "admin", cleanText(rName, 40), cleanText(rEmail, 80), "🗑️ 教師後台刪除異常測試列", 1]);
+          return jsonOut({ ok: true, mode: "delete", email: rEmail });
+        }
+        var freshSave = {
+          cards: {
+            galois:      { stars: 1, count: 1 },
+            descartes:   { stars: 1, count: 1 },
+            nightingale: { stars: 1, count: 1 }
+          },
+          team: ["galois", "descartes", "nightingale"],
+          items: { calc_fx50: 1 },
+          equips: { galois: "calc_fx50" },
+          coins: 120,
+          bag: { cut_5050: 2, trick_lens: 2, hp_potion: 2, ki_drink: 1, exam_amulet: 1 },
+          tickets: 3,
+          lastDailyDraw: "",
+          wins: 0,
+          losses: 0,
+          updatedAt: Date.now(),
+          _serverModified: true
+        };
+        var freshTeam = [
+          { id: "galois", stars: 1 },
+          { id: "descartes", stars: 1 },
+          { id: "nightingale", stars: 1 }
+        ];
+        shGR.getRange(rIdx, 4, 1, 5).setValues([[
+          JSON.stringify(freshTeam), 0, 0, new Date(), JSON.stringify(freshSave)
+        ]]);
+        logShR.appendRow([new Date(), "admin", cleanText(rName, 40), cleanText(rEmail, 80), "🔄 教師後台重置為乾淨新手存檔", 1]);
+        return jsonOut({ ok: true, mode: "reset", email: rEmail });
+      } finally {
+        rLock.releaseLock();
+      }
     }
 
     // 分流 4：DSE MC 單科新成績

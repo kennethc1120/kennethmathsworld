@@ -1293,6 +1293,8 @@
 <script src="../data/dse_mc/zh/trig_zh3.js"></script>
 
 <script>
+(function () {
+"use strict";
 const session = MathslandAuth.getSession() || { email: "guest@visitor", name: "VIP 訪客", type: "visitor" };
 const SAVE_KEY = "mathsland_arena_save_" + (session.email || "guest").toLowerCase();
 const LANG_KEY = "mathsland_dse_mc_lang_v1";
@@ -1534,6 +1536,24 @@ function incTodayLootCount() {
     save.dailyLootCount.count++;
 }
 
+function isSaveValuesSane(s) {
+    if (!s || typeof s !== "object") return true;
+    const tix = Number(s.tickets);
+    if (s.tickets !== undefined && (!Number.isFinite(tix) || tix < 0 || tix > 80)) return false;
+    const coins = Number(s.coins);
+    if (s.coins !== undefined && (!Number.isFinite(coins) || coins < 0 || coins > 20000)) return false;
+    const cards = s.cards && typeof s.cards === "object" ? s.cards : {};
+    let total = 0;
+    for (const cid of Object.keys(cards)) {
+        const ce = cards[cid] || {};
+        const cnt = Number(ce.count);
+        if (!Number.isFinite(cnt) || cnt < 0 || cnt > 50) return false;
+        total += Math.max(1, cnt || 1);
+    }
+    if (total > 500) return false;
+    return true;
+}
+
 function loadSave() {
     try {
         const raw = localStorage.getItem(SAVE_KEY);
@@ -1541,6 +1561,11 @@ function loadSave() {
             const parsed = JSON.parse(raw);
             if (!parsed.items) parsed.items = { calc_fx50: 1 };
             if (!parsed.equips) parsed.equips = { galois: "calc_fx50" };
+            if (!isSaveValuesSane(parsed)) {
+                localTampered = true;
+                reportTamperWarning("偵測到本機存檔數值超出合理上限");
+                return makeFreshStarterSave();
+            }
             if (parsed._sig && parsed._sig !== computeSaveSig(parsed)) {
                 localTampered = true;
                 reportTamperWarning("偵測到本機存檔遭手動修改");
@@ -4882,6 +4907,19 @@ function closeWolfPromo(markRead, goGyms) {
     }
 }
 
+// 僅將 HTML 內嵌按鈕所需的 UI 回調掛載至 window（save / persistSave / computeSaveSig 等核心狀態完全密封於閉包內）
+Object.assign(window, {
+    buyConsumable, buyRelic, buyTicketWithCoins,
+    claimDailyCheckIn, claimDailyQuest, claimRaidClearReward,
+    closeGachaCeremony, closeMegaModal, closeOnlineModal, closeQuizAndResolve, closeWolfPromo,
+    createOnlineRoom, doGacha, joinOnlineRoom,
+    loadCloudGyms, loadWorldBoss, nextMegaStep,
+    openHotSeatModal, openMoveQuiz, openOnlineModal,
+    skipGachaCeremony, startHotSeatBattle, startMegaTrial, startRaidBattle,
+    switchPane, syncSquadToCloud, toggleLang, toggleSfx, toggleSwitchRow,
+    useFieldItem, useQuizItem
+});
+
 (function init() {
     updateTopBar();
     renderWeeklyUp();
@@ -4891,6 +4929,7 @@ function closeWolfPromo(markRead, goGyms) {
     loadCloudSave();
     loadCloudGyms();
     loadWorldBoss();
+})();
 })();
 </script>
 

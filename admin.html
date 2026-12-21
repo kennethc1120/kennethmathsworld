@@ -388,11 +388,12 @@
                     <button class="btn btn-mint" onclick="exportArenaCsv()">📥 匯出 CSV</button>
                 </div>
             </div>
+            <div id="arena-anomaly-banner" style="display:none;margin-bottom:10px;padding:10px 14px;border-radius:12px;background:rgba(127,29,29,0.52);border:1.5px solid #f87171;color:#fecaca;font-size:13px;line-height:1.55;"></div>
             <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">💡 點擊任意學生資料列，可展開查看該學生的完整卡片圖鑑與星數明細。</div>
             <div class="table-wrap">
                 <table>
                     <thead>
-                        <tr><th>姓名</th><th>班別</th><th>電郵</th><th>勝 / 敗</th><th>勝率</th><th>圖鑑 / 32</th><th>總張數</th><th>券 / 數幣</th><th>限定 UR</th><th>最後同步</th></tr>
+                        <tr><th>姓名</th><th>班別</th><th>電郵</th><th>勝 / 敗</th><th>勝率</th><th>圖鑑 / 32</th><th>總張數</th><th>券 / 數幣</th><th>限定 UR</th><th>最後同步</th><th>管理操作</th></tr>
                     </thead>
                     <tbody id="arena-gyms-body"></tbody>
                 </table>
@@ -791,29 +792,86 @@ function toggleGymDetailRow(idx) {
     el.style.display = el.style.display === "table-row" ? "none" : "table-row";
 }
 
+function inferClassFromName(name, cls) {
+    const c = String(cls || "").trim();
+    if (c) return c;
+    const m = String(name || "").match(/\b([1-6][A-E])\d{0,2}\b/i);
+    return m ? m[1].toUpperCase() : "";
+}
+
+function detectClientAnomaly(g) {
+    if (g.anomalyReason) return g.anomalyReason;
+    const reasons = [];
+    if (/<[^>]*>/.test(String(g.name || ""))) reasons.push("姓名含HTML標籤");
+    const wins = Number(g.wins) || 0, losses = Number(g.losses) || 0;
+    if (wins < 0 || losses < 0) reasons.push("負數勝敗");
+    const tix = Number(g.tickets);
+    if (!Number.isFinite(tix) || tix < 0 || tix > 80) reasons.push(`召喚券超限(${g.tickets})`);
+    const coins = Number(g.coins);
+    if (!Number.isFinite(coins) || coins < 0 || coins > 20000) reasons.push(`數幣超限(${g.coins})`);
+    const total = Number(g.totalCopies) || 0;
+    if (total > 500) reasons.push(`總張數超限(${total})`);
+    return reasons.join("、");
+}
+
+async function adminResetArenaPlayer(email, name, mode) {
+    const msg = mode === "delete"
+        ? `確定要徹底刪除【${name}】（${email}）的道館紀錄列嗎？（不可復原）`
+        : `確定要把【${name}】（${email}）的大亂鬥存檔重置為乾淨新手狀態（3 張初始卡、3 券、120 數幣、0 勝 0 敗）嗎？\n對方下次打開遊戲將自動強制覆蓋本機存檔！`;
+    if (!confirm(msg)) return;
+    setStatus(`☁️ 正在${mode === "delete" ? "刪除" : "重置"} ${email}...`, false);
+    try {
+        const resp = await fetch(MATHSLAND_AUTH_CONFIG.logEndpoint, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain" },
+            body: JSON.stringify({ action: "admin_reset_arena", email, mode })
+        });
+        const j = await resp.json();
+        if (!j || !j.ok) throw new Error((j && j.error) || "後端未支援 admin_reset_arena（請重新部署新版 GAS）");
+        setStatus(`✅ 已完成${mode === "delete" ? "刪除" : "重置"}：${email}`, false);
+        loadAdminData();
+    } catch (e) {
+        setStatus(`⚠️ 操作失敗：${e.message}`, true);
+    }
+}
+
 function renderArenaTab() {
     const gyms = adminData.arenaGyms || [];
     const battles = adminData.arenaBattles || [];
     const sortBy = (document.getElementById("arena-sort-by") && document.getElementById("arena-sort-by").value) || "winRate";
     const urOwners = [];
+    const anomalies = [];
     const parsedGyms = gyms.map(g => {
         const cardCount = Number(g.cardCount) || 0;
         const totalCopies = Number(g.totalCopies) || cardCount;
         const tickets = Number(g.tickets) || 0;
         const coins = Number(g.coins) || 0;
+        const cls = inferClassFromName(g.name, g.cls);
         const urList = Array.isArray(g.urList) ? g.urList.filter(id => UR_LABELS[id]) : (g.hasUR ? ["kenneth_chan"] : []);
         const hasUR = urList.length > 0 || Boolean(g.hasUR);
         const cardsDetail = Array.isArray(g.cardsDetail) ? g.cardsDetail : [];
         if (hasUR) {
             const tags = urList.map(id => UR_LABELS[id] || id).join("+");
-            urOwners.push(`${g.name}${g.cls ? `(${g.cls})` : ""} [${tags}]`);
+            urOwners.push(`${g.name}${cls ? `(${cls})` : ""} [${tags}]`);
         }
         const wins = Number(g.wins) || 0;
         const losses = Number(g.losses) || 0;
         const total = wins + losses;
         const winRate = total > 0 ? Math.round((wins / total) * 100) : 0;
-        return { ...g, wins, losses, winRate, cardCount, totalCopies, tickets, coins, urList, hasUR, cardsDetail };
+        const anomaly = detectClientAnomaly({ ...g, tickets, coins, totalCopies, wins, losses });
+        if (anomaly) anomalies.push(`${g.name}（${anomaly}）`);
+        return { ...g, cls, wins, losses, winRate, cardCount, totalCopies, tickets, coins, urList, hasUR, cardsDetail, anomaly };
     });
+
+    const aBanner = document.getElementById("arena-anomaly-banner");
+    if (aBanner) {
+        if (anomalies.length) {
+            aBanner.style.display = "block";
+            aBanner.innerHTML = `🚨 <strong>偵測到 ${anomalies.length} 筆異常／外掛數據！</strong>請使用表格右側「🔄 重置」或「🗑️ 刪除」處理：<br>${anomalies.map(x => "• " + escHtml(x)).join("<br>")}`;
+        } else {
+            aBanner.style.display = "none";
+        }
+    }
 
     parsedGyms.sort((a, b) => {
         if (sortBy === "cardCount") return b.cardCount - a.cardCount || b.totalCopies - a.totalCopies;
@@ -885,27 +943,36 @@ function renderArenaTab() {
             return `<span class="pill" style="margin:3px 4px 3px 0;${isUr ? "background:linear-gradient(90deg,#ffd166,#ff6b9d);color:#0b1026;" : "background:rgba(255,255,255,0.08);color:#e2e8f0;border:1px solid rgba(255,255,255,0.16);"}">${hName} ★${c.stars} ×${c.count}${c.mega ? " 🔥MEGA" : ""}</span>`;
         }).join("") : '<span style="color:var(--muted);">雲端存檔暫無卡片明細</span>';
 
+        const safeEmailJs = escHtml(String(g.email || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'"));
+        const safeNameJs = escHtml(String(g.name || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'"));
+        const rowBg = g.anomaly ? "background:rgba(127,29,29,0.38);" : "";
+        const anomBadge = g.anomaly ? `<br><span class="pill" style="background:rgba(239,68,68,0.35);color:#fecaca;font-size:10.5px;">🚨 ${escHtml(g.anomaly)}</span>` : "";
+
         return `
-        <tr onclick="toggleGymDetailRow(${idx})" style="cursor:pointer;" title="點擊展開／收合卡庫明細">
-            <td style="font-weight:700;">▸ ${escHtml(g.name)}</td>
+        <tr onclick="toggleGymDetailRow(${idx})" style="cursor:pointer;${rowBg}" title="點擊展開／收合卡庫明細">
+            <td style="font-weight:700;">▸ ${escHtml(g.name)}${anomBadge}</td>
             <td>${escHtml(g.cls || "-")}</td>
             <td>${escHtml(g.email)}</td>
             <td>${g.wins}勝 / ${g.losses}敗</td>
             <td style="color:${g.winRate >= 60 ? '#4ecca3' : '#ffd166'};font-weight:800;">${g.winRate}%</td>
             <td style="font-weight:800;color:var(--sky);">${g.cardCount} / ${TOTAL_HERO_COUNT}</td>
-            <td style="font-weight:800;color:var(--gold);">${g.totalCopies}</td>
-            <td>🎫 ${g.tickets} ｜ 🪙 ${g.coins}</td>
+            <td style="font-weight:800;color:var(--gold);">${g.totalCopies.toLocaleString()}</td>
+            <td>🎫 ${g.tickets.toLocaleString()} ｜ 🪙 ${g.coins.toLocaleString()}</td>
             <td>${urHtml}</td>
             <td>${fmtTime(g.updatedAt)}</td>
+            <td onclick="event.stopPropagation();" style="white-space:nowrap;">
+                <button type="button" class="btn btn-gold" style="padding:4px 8px;font-size:11.5px;" onclick="adminResetArenaPlayer('${safeEmailJs}','${safeNameJs}','reset')">🔄 重置</button>
+                <button type="button" class="btn btn-pink" style="padding:4px 8px;font-size:11.5px;" onclick="adminResetArenaPlayer('${safeEmailJs}','${safeNameJs}','delete')">🗑️ 刪除</button>
+            </td>
         </tr>
         <tr id="gym-detail-${idx}" style="display:none;background:rgba(9,14,34,0.85);">
-            <td colspan="10" style="white-space:normal;padding:12px 16px;">
-                <div style="font-size:12px;color:var(--sky);font-weight:800;margin-bottom:6px;">🃏 ${escHtml(g.name)} 完整卡庫明細（共 ${g.cardCount} 種 / ${g.totalCopies} 張）：</div>
+            <td colspan="11" style="white-space:normal;padding:12px 16px;">
+                <div style="font-size:12px;color:var(--sky);font-weight:800;margin-bottom:6px;">🃏 ${escHtml(g.name)} 完整卡庫明細（共 ${g.cardCount} 種 / ${g.totalCopies.toLocaleString()} 張）：</div>
                 <div>${detailHtml}</div>
             </td>
         </tr>
         `;
-    }).join("") : '<tr><td colspan="10" style="text-align:center;color:var(--muted);">暫無道館選手資料</td></tr>';
+    }).join("") : '<tr><td colspan="11" style="text-align:center;color:var(--muted);">暫無道館選手資料</td></tr>';
 
     const bBody = document.getElementById("arena-battles-body");
     bBody.innerHTML = battles.length ? battles.slice(0, 200).map(b => `
@@ -1034,7 +1101,7 @@ function exportArenaCsv() {
     const rows = (adminData.arenaGyms || []).map(g => {
         const urNames = Array.isArray(g.urList) ? g.urList.map(id => UR_LABELS[id] || id).join(" / ") : (g.hasUR ? "Kenneth" : "");
         return [
-            g.name, g.cls, g.email, g.wins, g.losses,
+            g.name, inferClassFromName(g.name, g.cls), g.email, g.wins, g.losses,
             Number(g.cardCount) || 0,
             Number(g.totalCopies) || 0,
             Number(g.tickets) || 0,
