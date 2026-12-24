@@ -20,6 +20,249 @@ function cleanText(val, maxLen) {
   return String(val || "").replace(/<[^>]*>/g, "").replace(/[<>]/g, "").trim().slice(0, maxLen || 40);
 }
 
+// ==================== 🔒 伺服器端管理員授權與私隱遮罩 ====================
+var EXPECTED_GOOGLE_CLIENT_ID = "446094708483-eu5l2v8bjl5djvpcqnmotori6ob6or1p.apps.googleusercontent.com";
+var ADMIN_EMAIL_WHITELIST = { "khchan@tcss.edu.hk": 1 };
+
+function simpleTokenHash(str) {
+  var h = 2166136261;
+  var s = String(str || "");
+  for (var i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = (h + (h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24)) >>> 0;
+  }
+  return "t" + h.toString(16);
+}
+
+// 精簡 User-Agent 為裝置類別，避免於後台暴露完整瀏覽器指紋
+function summarizeUserAgent(ua) {
+  var s = String(ua || "");
+  if (!s) return "-";
+  var os = /iPad/i.test(s) ? "iPad" : (/iPhone|iPod/i.test(s) ? "iOS" : (/Android/i.test(s) ? "Android" : (/Windows/i.test(s) ? "Windows" : (/Macintosh|Mac OS/i.test(s) ? "macOS" : (/CrOS/i.test(s) ? "ChromeOS" : "Other")))));
+  var br = /Edg\//i.test(s) ? "Edge" : (/Chrome\//i.test(s) && !/Chromium/i.test(s) ? "Chrome" : (/Safari\//i.test(s) && !/Chrome/i.test(s) ? "Safari" : (/Firefox\//i.test(s) ? "Firefox" : "Browser")));
+  return os + " / " + br;
+}
+
+function logAdminAudit(ss, actor, desc) {
+  try {
+    var sh = ss.getSheetByName("ActivityLogs") || ss.insertSheet("ActivityLogs");
+    if (sh.getLastRow() === 0) {
+      sh.appendRow(["ServerTime", "Role", "Name", "Email", "Page", "DurationSec"]);
+    }
+    sh.appendRow([new Date(), "admin", cleanText(actor, 40), cleanText(actor, 80), "🔒 " + cleanText(desc, 140), 1]);
+  } catch (err) {}
+}
+
+function verifyAdminRequest(idToken, adminKey, ss) {
+  try {
+    var props = PropertiesService.getScriptProperties();
+    var secret = String(props.getProperty("ADMIN_SECRET") || "").trim();
+    var givenKey = String(adminKey || "").trim();
+    if (secret && givenKey && secret.length >= 8 && givenKey === secret) {
+      return { ok: true, actor: "admin_secret" };
+    }
+  } catch (err) {}
+
+  var tok = String(idToken || "").trim();
+  if (tok && tok.split(".").length === 3) {
+    var cache = CacheService.getScriptCache();
+    var cKey = "ADM_TOK_" + simpleTokenHash(tok);
+    var cached = cache.get(cKey);
+    if (cached && ADMIN_EMAIL_WHITELIST[cached] === 1) {
+      return { ok: true, actor: cached };
+    }
+    try {
+      var res = UrlFetchApp.fetch("https://oauth2.googleapis.com/tokeninfo?id_token=" + encodeURIComponent(tok), { muteHttpExceptions: true });
+      if (res.getResponseCode() === 200) {
+        var info = JSON.parse(res.getContentText() || "{}");
+        var email = String(info.email || "").trim().toLowerCase();
+        var verified = info.email_verified === true || String(info.email_verified) === "true";
+        var expMs = Number(info.exp) * 1000;
+        if (info.aud === EXPECTED_GOOGLE_CLIENT_ID && verified && expMs > Date.now() && ADMIN_EMAIL_WHITELIST[email] === 1) {
+          cache.put(cKey, email, 240);
+          return { ok: true, actor: email };
+        }
+      }
+    } catch (err) {}
+  }
+
+  // 節流紀錄未授權嘗試（每分鐘最多記 1 筆，避免刷爆紀錄表）
+  try {
+    var alertCache = CacheService.getScriptCache();
+    if (!alertCache.get("ADM_FAIL_LOG")) {
+      alertCache.put("ADM_FAIL_LOG", "1", 60);
+      if (ss) logAdminAudit(ss, "unknown", "攔截未授權管理請求");
+    }
+  } catch (err) {}
+  return { ok: false, error: "unauthorized_admin" };
+}
+
+function buildAdminSummary(ss) {
+  var logSheet = getOrCreateLoginSheet();
+  var logValues = logSheet.getDataRange().getValues();
+  var logs = [];
+  for (var j = logValues.length - 1; j >= 1 && logs.length < 500; j--) {
+    var lr = logValues[j];
+    logs.push({
+      serverTime: lr[0],
+      loginAt: String(lr[1] || ""),
+      type: cleanText(lr[2], 16),
+      name: cleanText(lr[3], 40),
+      email: cleanText(lr[4], 80),
+      userAgent: summarizeUserAgent(lr[5])
+    });
+  }
+
+  var activities = [];
+  var actSheet = ss.getSheetByName("ActivityLogs");
+  if (actSheet) {
+    var aVals = actSheet.getDataRange().getValues();
+    for (var a = aVals.length - 1; a >= 1 && activities.length < 500; a--) {
+      var ar = aVals[a];
+      activities.push({
+        time: ar[0],
+        type: cleanText(ar[1], 16),
+        role: cleanText(ar[1], 16),
+        name: cleanText(ar[2], 40),
+        email: cleanText(ar[3], 80),
+        page: cleanText(ar[4], 120),
+        durationSec: Number(ar[5]) || 0
+      });
+    }
+  }
+
+  var arenaGyms = [];
+  var shG = ss.getSheetByName("ArenaGyms");
+  if (shG) {
+    var gv = shG.getDataRange().getValues();
+    for (var gi = 1; gi < gv.length; gi++) {
+      if (!gv[gi][0]) continue;
+      var cardCount = 0;
+      var totalCopies = 0;
+      var tickets = 0;
+      var coins = 0;
+      var urList = [];
+      var cardsDetail = [];
+      var parsedSv = null;
+      try {
+        var sv = JSON.parse(gv[gi][7] || "{}");
+        parsedSv = sv;
+        tickets = Number(sv && sv.tickets) || 0;
+        coins = Number(sv && sv.coins) || 0;
+        if (sv && sv.cards) {
+          var cKeys = Object.keys(sv.cards);
+          cardCount = cKeys.length;
+          for (var ci = 0; ci < cKeys.length; ci++) {
+            var cid = cKeys[ci];
+            var cObj = sv.cards[cid] || {};
+            var cCnt = Math.max(1, Number(cObj.count) || 1);
+            var cStars = Math.max(1, Number(cObj.stars) || 1);
+            totalCopies += cCnt;
+            if (WEREWOLF_UR_IDS[cid]) urList.push(cid);
+            cardsDetail.push({ id: cid, stars: cStars, count: cCnt, mega: Boolean(cObj.mega) });
+          }
+        }
+      } catch (err) {}
+      var gNameRaw = String(gv[gi][1] || "");
+      var gWins = Number(gv[gi][4]) || 0;
+      var gLosses = Number(gv[gi][5]) || 0;
+      var gCls = extractClassFromName(gNameRaw, gv[gi][2]);
+      var anomalyReason = detectArenaAnomaly(parsedSv, gWins, gLosses, gNameRaw);
+      arenaGyms.push({
+        email: cleanText(gv[gi][0], 80),
+        name: cleanText(gNameRaw, 40),
+        cls: gCls,
+        teamJson: String(gv[gi][3] || "[]"),
+        wins: gWins,
+        losses: gLosses,
+        updatedAt: gv[gi][6],
+        hasUR: urList.length > 0,
+        urList: urList,
+        cardCount: cardCount,
+        totalCopies: totalCopies,
+        tickets: tickets,
+        coins: coins,
+        cardsDetail: cardsDetail,
+        anomalyReason: anomalyReason
+      });
+    }
+  }
+
+  var arenaBattles = [];
+  var shB = ss.getSheetByName("ArenaBattles");
+  if (shB) {
+    var bv = shB.getDataRange().getValues();
+    for (var bi = bv.length - 1; bi >= 1 && arenaBattles.length < 200; bi--) {
+      arenaBattles.push({
+        time: bv[bi][0],
+        winnerEmail: cleanText(bv[bi][1], 80),
+        winnerName: cleanText(bv[bi][2], 40),
+        loserName: cleanText(bv[bi][3], 40),
+        stolenHero: cleanText(bv[bi][4], 40)
+      });
+    }
+  }
+
+  var wolfAdminInfo = ensureTodayWerewolf(ss, false);
+  var werewolfAdmin = {
+    cycleDate: wolfAdminInfo.cycleDate,
+    today: wolfAdminInfo.today ? {
+      cycleDate: wolfAdminInfo.today.cycleDate,
+      wolfEmail: wolfAdminInfo.today.wolfEmail,
+      wolfName: wolfAdminInfo.today.wolfName,
+      wolfCls: wolfAdminInfo.today.wolfCls,
+      enabled: wolfAdminInfo.today.enabled,
+      steals: wolfAdminInfo.today.steals,
+      maxSteals: WEREWOLF_MAX_STEALS,
+      updatedAt: wolfAdminInfo.today.updatedAt
+    } : null,
+    prev: wolfAdminInfo.prev ? {
+      cycleDate: wolfAdminInfo.prev.cycleDate,
+      wolfEmail: wolfAdminInfo.prev.wolfEmail,
+      wolfName: wolfAdminInfo.prev.wolfName,
+      wolfCls: wolfAdminInfo.prev.wolfCls,
+      steals: wolfAdminInfo.prev.steals
+    } : null
+  };
+
+  var scores = [];
+  var skipSheets = {
+    LoginLogs: 1, ActivityLogs: 1, ArenaGyms: 1, ArenaBattles: 1,
+    ArenaRaid: 1, ArenaRaidHits: 1, ArenaWerewolf: 1,
+    WorldBoss: 1, trigame: 1, trigameM2: 1, ffs4: 1, ffs4_3d: 1, locus_prelesson: 1
+  };
+  var sheets = ss.getSheets();
+  for (var s = 0; s < sheets.length; s++) {
+    var sh = sheets[s];
+    var sName = sh.getName();
+    if (skipSheets[sName]) continue;
+    var vals = sh.getDataRange().getValues();
+    for (var r = vals.length - 1; r >= 1; r--) {
+      var row2 = vals[r];
+      if (!row2[1]) continue;
+      var scScore = Number(row2[3]) || 0;
+      var scAcc = Number(row2[4]) || 0;
+      var scGrade = cleanText(row2[5], 12);
+      var scMode = cleanText(row2[6], 20);
+      if (scScore === 0 && scAcc === 0 && !scGrade && !scMode) continue;
+      var scName = cleanText(row2[1], 40);
+      scores.push({
+        topic: sName,
+        time: row2[0],
+        name: scName,
+        cls: extractClassFromName(scName, row2[2]),
+        score: scScore,
+        acc: scAcc,
+        grade: scGrade,
+        mode: scMode,
+        seed: cleanText(row2[7], 24)
+      });
+    }
+  }
+
+  return jsonOut({ ok: true, logs: logs, activities: activities, scores: scores, arenaGyms: arenaGyms, arenaBattles: arenaBattles, werewolf: werewolfAdmin });
+}
+
 // 從姓名尾端（如 "5D16"、"6A21"）自動解析班別（如 "5D"、"6A"）
 function extractClassFromName(name, cls) {
   var c = cleanText(cls, 12);
@@ -452,172 +695,9 @@ function doGet(e) {
     return jsonOut({ ok: true, boss: boss, ranking: ranking.slice(0, 30) });
   }
 
-  // 4) 教師後台總覽：一次讀取 LoginLogs + ActivityLogs + Arena + 所有 MC 課題成績分頁
+  // 4) 教師後台總覽已改為 POST + 伺服器端管理員驗證（禁止未授權 GET 讀取學生資料）
   if (action === "admin_summary") {
-    var ss = SpreadsheetApp.getActiveSpreadsheet();
-    var logSheet = getOrCreateLoginSheet();
-    var logValues = logSheet.getDataRange().getValues();
-    var logs = [];
-    for (var j = logValues.length - 1; j >= 1 && logs.length < 500; j--) {
-      var lr = logValues[j];
-      logs.push({
-        serverTime: lr[0],
-        loginAt: String(lr[1] || ""),
-        type: String(lr[2] || ""),
-        name: String(lr[3] || ""),
-        email: String(lr[4] || ""),
-        userAgent: String(lr[5] || "")
-      });
-    }
-
-    var activities = [];
-    var actSheet = ss.getSheetByName("ActivityLogs");
-    if (actSheet) {
-      var aVals = actSheet.getDataRange().getValues();
-      for (var a = aVals.length - 1; a >= 1 && activities.length < 500; a--) {
-        var ar = aVals[a];
-        activities.push({
-          time: ar[0],
-          type: String(ar[1] || ""),
-          role: String(ar[1] || ""),
-          name: String(ar[2] || ""),
-          email: String(ar[3] || ""),
-          page: String(ar[4] || ""),
-          durationSec: Number(ar[5]) || 0
-        });
-      }
-    }
-
-    var arenaGyms = [];
-    var shG = ss.getSheetByName("ArenaGyms");
-    if (shG) {
-      var gv = shG.getDataRange().getValues();
-      for (var gi = 1; gi < gv.length; gi++) {
-        if (!gv[gi][0]) continue;
-        var cardCount = 0;
-        var totalCopies = 0;
-        var tickets = 0;
-        var coins = 0;
-        var urList = [];
-        var cardsDetail = [];
-        var parsedSv = null;
-        try {
-          var sv = JSON.parse(gv[gi][7] || "{}");
-          parsedSv = sv;
-          tickets = Number(sv && sv.tickets) || 0;
-          coins = Number(sv && sv.coins) || 0;
-          if (sv && sv.cards) {
-            var cKeys = Object.keys(sv.cards);
-            cardCount = cKeys.length;
-            for (var ci = 0; ci < cKeys.length; ci++) {
-              var cid = cKeys[ci];
-              var cObj = sv.cards[cid] || {};
-              var cCnt = Math.max(1, Number(cObj.count) || 1);
-              var cStars = Math.max(1, Number(cObj.stars) || 1);
-              totalCopies += cCnt;
-              if (WEREWOLF_UR_IDS[cid]) urList.push(cid);
-              cardsDetail.push({ id: cid, stars: cStars, count: cCnt, mega: Boolean(cObj.mega) });
-            }
-          }
-        } catch (err) {}
-        var gNameRaw = String(gv[gi][1] || "");
-        var gWins = Number(gv[gi][4]) || 0;
-        var gLosses = Number(gv[gi][5]) || 0;
-        var gCls = extractClassFromName(gNameRaw, gv[gi][2]);
-        var anomalyReason = detectArenaAnomaly(parsedSv, gWins, gLosses, gNameRaw);
-        arenaGyms.push({
-          email: String(gv[gi][0]),
-          name: gNameRaw,
-          cls: gCls,
-          teamJson: String(gv[gi][3] || "[]"),
-          wins: gWins,
-          losses: gLosses,
-          updatedAt: gv[gi][6],
-          hasUR: urList.length > 0,
-          urList: urList,
-          cardCount: cardCount,
-          totalCopies: totalCopies,
-          tickets: tickets,
-          coins: coins,
-          cardsDetail: cardsDetail,
-          anomalyReason: anomalyReason
-        });
-      }
-    }
-
-    var arenaBattles = [];
-    var shB = ss.getSheetByName("ArenaBattles");
-    if (shB) {
-      var bv = shB.getDataRange().getValues();
-      for (var bi = bv.length - 1; bi >= 1 && arenaBattles.length < 200; bi--) {
-        arenaBattles.push({
-          time: bv[bi][0],
-          winnerEmail: String(bv[bi][1] || ""),
-          winnerName: String(bv[bi][2] || ""),
-          loserName: String(bv[bi][3] || ""),
-          stolenHero: String(bv[bi][4] || "")
-        });
-      }
-    }
-
-    var wolfAdminInfo = ensureTodayWerewolf(ss, false);
-    var werewolfAdmin = {
-      cycleDate: wolfAdminInfo.cycleDate,
-      today: wolfAdminInfo.today ? {
-        cycleDate: wolfAdminInfo.today.cycleDate,
-        wolfEmail: wolfAdminInfo.today.wolfEmail,
-        wolfName: wolfAdminInfo.today.wolfName,
-        wolfCls: wolfAdminInfo.today.wolfCls,
-        enabled: wolfAdminInfo.today.enabled,
-        steals: wolfAdminInfo.today.steals,
-        maxSteals: WEREWOLF_MAX_STEALS,
-        updatedAt: wolfAdminInfo.today.updatedAt
-      } : null,
-      prev: wolfAdminInfo.prev ? {
-        cycleDate: wolfAdminInfo.prev.cycleDate,
-        wolfEmail: wolfAdminInfo.prev.wolfEmail,
-        wolfName: wolfAdminInfo.prev.wolfName,
-        wolfCls: wolfAdminInfo.prev.wolfCls,
-        steals: wolfAdminInfo.prev.steals
-      } : null
-    };
-
-    var scores = [];
-    var skipSheets = {
-      LoginLogs: 1, ActivityLogs: 1, ArenaGyms: 1, ArenaBattles: 1,
-      ArenaRaid: 1, ArenaRaidHits: 1, ArenaWerewolf: 1,
-      WorldBoss: 1, trigame: 1, trigameM2: 1, ffs4: 1, ffs4_3d: 1, locus_prelesson: 1
-    };
-    var sheets = ss.getSheets();
-    for (var s = 0; s < sheets.length; s++) {
-      var sh = sheets[s];
-      var sName = sh.getName();
-      if (skipSheets[sName]) continue;
-      var vals = sh.getDataRange().getValues();
-      for (var r = vals.length - 1; r >= 1; r--) {
-        var row2 = vals[r];
-        if (!row2[1]) continue;
-        var scScore = Number(row2[3]) || 0;
-        var scAcc = Number(row2[4]) || 0;
-        var scGrade = String(row2[5] || "").trim();
-        var scMode = String(row2[6] || "").trim();
-        if (scScore === 0 && scAcc === 0 && !scGrade && !scMode) continue;
-        var scName = String(row2[1]);
-        scores.push({
-          topic: sName,
-          time: row2[0],
-          name: scName,
-          cls: extractClassFromName(scName, row2[2]),
-          score: scScore,
-          acc: scAcc,
-          grade: scGrade,
-          mode: scMode,
-          seed: String(row2[7] || "")
-        });
-      }
-    }
-
-    return jsonOut({ ok: true, logs: logs, activities: activities, scores: scores, arenaGyms: arenaGyms, arenaBattles: arenaBattles, werewolf: werewolfAdmin });
+    return jsonOut({ ok: false, error: "unauthorized_admin_use_post" });
   }
 
   // 5) 單科 Top 10 排行榜
@@ -826,16 +906,46 @@ function doPost(e) {
       }
     }
 
+    // 分流 0D：🔒 教師後台總覽（必須通過伺服器端管理員驗證）
+    if (data.action === "admin_summary") {
+      var authSum = verifyAdminRequest(data.idToken, data.adminKey, ss);
+      if (!authSum.ok) return jsonOut(authSum);
+      return buildAdminSummary(ss);
+    }
+
+    // 分流 0E：🎟️ 訪客通道後端密碼驗證（密碼僅存 Script Properties VISITOR_PASS，不寫進公開 repo）
+    if (data.action === "visitor_login") {
+      var vCache = CacheService.getScriptCache();
+      var failKey = "VIS_FAIL_CNT";
+      var failCnt = Number(vCache.get(failKey) || 0);
+      if (failCnt >= 10) {
+        return jsonOut({ ok: false, error: "too_many_attempts" });
+      }
+      var vProps = PropertiesService.getScriptProperties();
+      var expectedUser = String(vProps.getProperty("VISITOR_USER") || "guest").trim().toLowerCase();
+      var expectedPass = String(vProps.getProperty("VISITOR_PASS") || "").trim();
+      if (!expectedPass) {
+        return jsonOut({ ok: false, error: "visitor_not_configured" });
+      }
+      var givenUser = String(data.username || "").trim().toLowerCase();
+      var givenPass = String(data.password || "").trim();
+      if (givenUser !== expectedUser || givenPass !== expectedPass) {
+        vCache.put(failKey, String(failCnt + 1), 60);
+        return jsonOut({ ok: false, error: "invalid_visitor_credentials" });
+      }
+      return jsonOut({ ok: true, name: cleanText(data.nickname, 20) || "VIP 訪客" });
+    }
+
     // 分流 1：樂園登入紀錄
     if (data.action === "login_log") {
       var logSheet = getOrCreateLoginSheet();
       logSheet.appendRow([
         new Date(),
-        String(data.loginAt || new Date().toISOString()).slice(0, 40),
-        String(data.type || "visitor").slice(0, 16),
-        String(data.name || "").slice(0, 40),
-        String(data.email || "").slice(0, 80),
-        String(data.userAgent || "").slice(0, 200)
+        cleanText(data.loginAt || new Date().toISOString(), 40),
+        cleanText(data.type || "visitor", 16),
+        cleanText(data.name || "", 40),
+        cleanText(data.email || "", 80),
+        summarizeUserAgent(data.userAgent)
       ]);
       return jsonOut({ ok: true });
     }
@@ -848,10 +958,10 @@ function doPost(e) {
       }
       actSheet.appendRow([
         new Date(),
-        String(data.type || data.role || "visitor").slice(0, 16),
-        String(data.name || "").slice(0, 40),
-        String(data.email || "").slice(0, 80),
-        String(data.page || "").slice(0, 80),
+        cleanText(data.type || data.role || "visitor", 16),
+        cleanText(data.name || "", 40),
+        cleanText(data.email || "", 80),
+        cleanText(data.page || "", 80),
         Math.max(1, Math.round(Number(data.durationSec) || 0))
       ]);
       return jsonOut({ ok: true });
@@ -984,21 +1094,25 @@ function doPost(e) {
       return jsonOut({ ok: true });
     }
 
-    // 分流 3C：教師後台設定／重置世界王
+    // 分流 3C：教師後台設定／重置世界王（須管理員授權）
     if (data.action === "arena_raid_config") {
+      var authRaid = verifyAdminRequest(data.idToken, data.adminKey, ss);
+      if (!authRaid.ok) return jsonOut(authRaid);
       var shRc = getOrCreateRaidSheet();
       var maxHp = Math.max(200, Math.round(Number(data.maxHp) || 3000));
+      var bossName = cleanText(data.name || "微積分巨龍 · 期考終極魔王", 40);
       shRc.getRange(2, 1, 1, 9).setValues([[
-        String(data.bossId || ("boss_" + Date.now())).slice(0, 24),
-        String(data.name || "微積分巨龍 · 期考終極魔王").slice(0, 40),
+        cleanText(data.bossId || ("boss_" + Date.now()), 24),
+        bossName,
         maxHp,
         maxHp,
-        String(data.el || "calc").slice(0, 10),
-        String(data.topics || "ALL").slice(0, 120),
+        cleanText(data.el || "calc", 10),
+        cleanText(data.topics || "ALL", 120),
         Math.max(15, Math.round(Number(data.atk) || 46)),
         data.active !== false,
         new Date()
       ]]);
+      logAdminAudit(ss, authRaid.actor, "更新世界王：" + bossName);
       return jsonOut({ ok: true });
     }
 
@@ -1147,8 +1261,10 @@ function doPost(e) {
       }
     }
 
-    // 分流 3E：教師後台控制今日數學狼人（重抽／啟用暫停）
+    // 分流 3E：教師後台控制今日數學狼人（重抽／啟用暫停，須管理員授權）
     if (data.action === "admin_werewolf") {
+      var authWolf = verifyAdminRequest(data.idToken, data.adminKey, ss);
+      if (!authWolf.ok) return jsonOut(authWolf);
       var awInfo = ensureTodayWerewolf(ss, Boolean(data.reroll));
       if (awInfo.today && awInfo.today.rowIdx > 0 && typeof data.enabled === "boolean") {
         var shWA = getOrCreateWerewolfSheet(ss);
@@ -1156,6 +1272,7 @@ function doPost(e) {
         shWA.getRange(awInfo.today.rowIdx, 7).setValue(new Date());
         awInfo.today.enabled = data.enabled;
       }
+      logAdminAudit(ss, authWolf.actor, data.reroll ? "重抽今日狼人" : ("切換狼人模式：" + data.enabled));
       return jsonOut({
         ok: true,
         werewolf: {
@@ -1166,8 +1283,10 @@ function doPost(e) {
       });
     }
 
-    // 分流 3F：教師後台一鍵重置異常存檔／刪除測試列
+    // 分流 3F：教師後台一鍵重置異常存檔／刪除測試列（須管理員授權）
     if (data.action === "admin_reset_arena") {
+      var authReset = verifyAdminRequest(data.idToken, data.adminKey, ss);
+      if (!authReset.ok) return jsonOut(authReset);
       var rLock = LockService.getScriptLock();
       rLock.waitLock(5000);
       try {

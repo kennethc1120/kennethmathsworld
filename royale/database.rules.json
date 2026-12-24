@@ -12,12 +12,17 @@
           ".read": "auth != null",
           "$uid": {
             ".write": "auth != null && auth.uid === $uid",
-            ".validate": "newData.hasChildren(['name'])"
+            ".validate": "newData.hasChildren(['name']) && newData.child('name').isString() && newData.child('name').val().length <= 30"
           }
         },
         "hits": {
           ".read": "auth != null",
-          ".write": "auth != null"
+          "$targetUid": {
+            "$hitId": {
+              ".write": "auth != null && (!newData.exists() || newData.child('fromUid').val() === auth.uid)",
+              ".validate": "!newData.exists() || (newData.hasChildren(['fromUid', 'fromName', 'ix', 'iz', 'at']) && newData.child('fromName').isString() && newData.child('fromName').val().length <= 30 && newData.child('ix').isNumber() && newData.child('ix').val() >= -24 && newData.child('ix').val() <= 24 && newData.child('iz').isNumber() && newData.child('iz').val() >= -24 && newData.child('iz').val() <= 24 && newData.child('at').isNumber())"
+            }
+          }
         }
       }
     }

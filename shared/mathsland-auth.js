@@ -1,6 +1,6 @@
 // Kenneth Mathsland — 共用入園驗證與樂園通行證模組
-// 支援：1) 學校 @tcss.edu.hk Google 帳戶 (Google Identity Services)
-//       2) 一般訪客 VIP 帳號 (login: guest / password: VIP)
+// 支援：1) 學校 @tcss.edu.hk Google 帳戶 (Google Identity Services，保存簽章 idToken 供後端驗證)
+//       2) 一般訪客 VIP 帳號（由後端 GAS Script Properties VISITOR_PASS 驗證，前端不保存密碼）
 (function (global) {
     "use strict";
 
@@ -10,10 +10,6 @@
         googleClientId: "446094708483-eu5l2v8bjl5djvpcqnmotori6ob6or1p.apps.googleusercontent.com",
         allowedDomain: "tcss.edu.hk",
         adminEmails: ["khchan@tcss.edu.hk"],
-        visitorAccount: {
-            username: "guest",
-            password: "VIP"
-        },
         storageKey: "kenneth_mathsland_auth",
         playerKey: "kenneth_mathsland_player",
         logStorageKey: "kenneth_mathsland_login_logs",
@@ -104,6 +100,13 @@
         if (!payload || !payload.email) {
             return { ok: false, error: "無法讀取 Google 帳戶資料，請重試。" };
         }
+        if (payload.aud && payload.aud !== MATHSLAND_AUTH_CONFIG.googleClientId) {
+            return { ok: false, error: "Google 登入憑證來源不符，請重新登入。" };
+        }
+        const expMs = Number(payload.exp || 0) * 1000;
+        if (expMs && expMs <= Date.now()) {
+            return { ok: false, error: "Google 登入憑證已過期，請重新登入。" };
+        }
         const email = String(payload.email).toLowerCase();
         const hd = String(payload.hd || "").toLowerCase();
         const domain = MATHSLAND_AUTH_CONFIG.allowedDomain.toLowerCase();
@@ -121,34 +124,66 @@
             name: displayName,
             email: payload.email,
             avatar: payload.picture || "",
+            idToken: String(credential || ""),
+            tokenExp: expMs,
             loginAt: new Date().toISOString()
         };
         saveSession(session);
         return { ok: true, session: session };
     }
 
-    function loginAsVisitor(username, password, nickname) {
-        const u = String(username || "").trim().toLowerCase();
+    function getIdToken() {
+        const s = getSession();
+        if (!s || s.type !== "tcss" || !s.idToken) return "";
+        if (s.tokenExp && Number(s.tokenExp) <= Date.now() + 15000) return "";
+        return String(s.idToken);
+    }
+
+    async function loginAsVisitor(username, password, nickname) {
+        const u = String(username || "").trim();
         const p = String(password || "").trim();
-        const expected = MATHSLAND_AUTH_CONFIG.visitorAccount;
-
-        if (u !== expected.username.toLowerCase() || p !== expected.password) {
-            return {
-                ok: false,
-                error: "訪客帳號或密碼不正確！請向老師查詢授權帳號及密碼。"
-            };
+        const ep = (MATHSLAND_AUTH_CONFIG.logEndpoint || "").trim();
+        if (!u || !p) {
+            return { ok: false, error: "請輸入訪客帳號及密碼！" };
         }
-
-        const cleanNick = String(nickname || "").trim();
-        const session = {
-            type: "visitor",
-            name: cleanNick || "VIP 訪客",
-            email: "guest@visitor",
-            avatar: "",
-            loginAt: new Date().toISOString()
-        };
-        saveSession(session);
-        return { ok: true, session: session };
+        if (!ep || typeof global.fetch !== "function") {
+            return { ok: false, error: "後端驗證服務未設定，請改用學校 Google 帳號登入。" };
+        }
+        try {
+            const resp = await global.fetch(ep, {
+                method: "POST",
+                headers: { "Content-Type": "text/plain" },
+                body: JSON.stringify({
+                    action: "visitor_login",
+                    username: u,
+                    password: p,
+                    nickname: String(nickname || "").trim()
+                })
+            });
+            const j = await resp.json();
+            if (!j || !j.ok) {
+                const err = j && j.error;
+                if (err === "too_many_attempts") {
+                    return { ok: false, error: "嘗試次數過多，請 1 分鐘後再試。" };
+                }
+                if (err === "visitor_not_configured") {
+                    return { ok: false, error: "老師尚未在後端啟用訪客密碼（VISITOR_PASS），請先使用學校 Google 帳號登入。" };
+                }
+                return { ok: false, error: "訪客帳號或密碼不正確！請向老師查詢授權帳號及密碼。" };
+            }
+            const cleanNick = String(j.name || nickname || "").trim();
+            const session = {
+                type: "visitor",
+                name: cleanNick || "VIP 訪客",
+                email: "guest@visitor",
+                avatar: "",
+                loginAt: new Date().toISOString()
+            };
+            saveSession(session);
+            return { ok: true, session: session };
+        } catch (e) {
+            return { ok: false, error: "無法連接驗證伺服器，請稍後重試。" };
+        }
     }
 
     function logout(loginPagePath) {
@@ -364,6 +399,7 @@
         requireAdmin: requireAdmin,
         requireTeacherOrStudent: requireTeacherOrStudent,
         grantArenaTicket: grantArenaTicket,
+        getIdToken: getIdToken,
         loginWithGoogleCredential: loginWithGoogleCredential,
         loginAsVisitor: loginAsVisitor,
         logout: logout,

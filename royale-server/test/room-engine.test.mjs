@@ -64,11 +64,12 @@ const snap = engine.flushSnapshot(t + 420 + SNAP_INTERVAL_MS, false);
 assert(snap && snap.type === "snap" && Array.isArray(snap.p.u4) && snap.p.u4.length === 13);
 console.log("✅ 15 Hz compact 13-tuple snapshot batching verified");
 
-// 7) Active bump: targeted impulse, impulse clamping, and cooldown enforcement
-const b1 = engine.handleBump("u4", { targetUid: "u5", ix: 99, iz: 0, ri: 0 }, t + 1000);
+// 7) Active bump: targeted impulse, impulse clamping, freeze relay, and cooldown enforcement
+const b1 = engine.handleBump("u4", { targetUid: "u5", ix: 99, iz: 0, freeze: 1, ri: 0 }, t + 1000);
 const hitMsg = b1.find(a => a.sendTo === "u5" && a.broadcast?.type === "bumped");
 assert(hitMsg, "victim must receive direct bumped message");
 assert.equal(hitMsg.broadcast.ix, MAX_BUMP_IMPULSE, "impulse must be clamped");
+assert.equal(hitMsg.broadcast.freeze, 1, "freeze flag must be forwarded");
 assert(b1.some(a => !a.sendTo && a.broadcast?.type === "bump_fx"), "bump_fx must broadcast");
 const b2 = engine.handleBump("u4", { targetUid: "u5", ix: 10, iz: 0, ri: 0 }, t + 1000 + 500);
 assert.equal(b2.length, 0, "bump during cooldown must be ignored");

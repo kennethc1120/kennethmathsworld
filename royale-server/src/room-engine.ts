@@ -6,7 +6,7 @@
 export const MAX_PLAYERS = 30;
 export const ROUND_TARGETS = [15, 7, 1];
 export const BUMP_COOLDOWN_MS = 2400;
-export const MAX_BUMP_IMPULSE = 16;
+export const MAX_BUMP_IMPULSE = 24;
 export const SNAP_INTERVAL_MS = 65; // ~15 Hz 打包廣播
 export const HOST_SETTLE_FAILOVER_MS = 1800;
 export const AUTO_NEXT_ROUND_MS = 6200;
@@ -439,6 +439,7 @@ export class RoomEngine {
         fromName: attacker.name,
         ix: r1(ix),
         iz: r1(iz),
+        freeze: msg.freeze ? 1 : 0,
         ri: this.meta.roundIdx,
       },
     });

@@ -165,6 +165,14 @@
     </header>
 
     <div id="status-bar" class="status-bar"></div>
+    <div id="admin-auth-box" style="display:none;margin-bottom:14px;padding:14px 16px;border-radius:14px;background:rgba(127,29,29,0.38);border:1.5px solid #f87171;color:#fecaca;font-size:13.5px;line-height:1.6;">
+        <div style="font-weight:900;margin-bottom:8px;">🔒 伺服器需要管理員憑證驗證（Google 登入憑證已過期或尚未設定）</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <button type="button" class="btn btn-gold" onclick="MathslandAuth.logout('./login.html?redirect=/admin.html')">🔄 重新以 Google 登入刷新憑證</button>
+            <input id="admin-secret-input" type="password" class="field" placeholder="或輸入 GAS ADMIN_SECRET" style="width:220px;">
+            <button type="button" class="btn btn-mint" onclick="unlockWithAdminSecret()">🔑 以管理密鑰解鎖</button>
+        </div>
+    </div>
 
     <!-- KPI 總覽 -->
     <section class="kpi-grid">
@@ -632,7 +640,8 @@ function renderTopicsAnalysis() {
     }
 
     list.forEach(item => {
-        const name = TOPIC_NAMES[item.topic] || item.topic;
+        const name = escHtml(TOPIC_NAMES[item.topic] || item.topic);
+        const safeTopic = escHtml(item.topic);
         const col = item.avgAcc < 60 ? "#ff6b9d" : (item.avgAcc < 80 ? "#ffd166" : "#4ecca3");
         const row = document.createElement("div");
         row.className = "bar-item";
@@ -644,7 +653,7 @@ function renderTopicsAnalysis() {
         bars.appendChild(row);
 
         const tr = document.createElement("tr");
-        tr.innerHTML = `<td>${item.topic}</td><td>${name}</td><td>${item.count}</td><td style="color:${col};font-weight:800;">${item.avgAcc}%</td><td>${item.avgScore}</td><td style="color:var(--gold);font-weight:800;">${item.maxScore}</td>`;
+        tr.innerHTML = `<td>${safeTopic}</td><td>${name}</td><td>${item.count}</td><td style="color:${col};font-weight:800;">${item.avgAcc}%</td><td>${item.avgScore}</td><td style="color:var(--gold);font-weight:800;">${item.maxScore}</td>`;
         tbody.appendChild(tr);
     });
 
@@ -724,11 +733,11 @@ function renderLoginsTable() {
         const tr = document.createElement("tr");
         const isTcss = l.type === "tcss";
         tr.innerHTML = `
-            <td>${fmtTime(l.loginAt || l.serverTime)}</td>
+            <td>${escHtml(fmtTime(l.loginAt || l.serverTime))}</td>
             <td><span class="pill ${isTcss ? "pill-tcss" : "pill-vis"}">${isTcss ? "🎓 師生" : "🎟️ VIP訪客"}</span></td>
-            <td style="font-weight:700;">${l.name || "-"}</td>
-            <td>${l.email || "-"}</td>
-            <td style="color:var(--muted);max-width:280px;overflow:hidden;text-overflow:ellipsis;">${l.userAgent || "-"}</td>
+            <td style="font-weight:700;">${escHtml(l.name || "-")}</td>
+            <td>${escHtml(l.email || "-")}</td>
+            <td style="color:var(--muted);max-width:280px;overflow:hidden;text-overflow:ellipsis;">${escHtml(l.userAgent || "-")}</td>
         `;
         tbody.appendChild(tr);
     });
@@ -807,6 +816,27 @@ function detectClientAnomaly(g) {
     return reasons.join("、");
 }
 
+function getAdminAuthPayload() {
+    let adminKey = "";
+    try { adminKey = sessionStorage.getItem("ml_admin_secret") || ""; } catch {}
+    const idToken = (window.MathslandAuth && MathslandAuth.getIdToken) ? MathslandAuth.getIdToken() : "";
+    return { idToken, adminKey };
+}
+
+function showAdminAuthBox(show) {
+    const el = document.getElementById("admin-auth-box");
+    if (el) el.style.display = show ? "block" : "none";
+}
+
+function unlockWithAdminSecret() {
+    const inp = document.getElementById("admin-secret-input");
+    const val = (inp && inp.value || "").trim();
+    if (!val) return;
+    try { sessionStorage.setItem("ml_admin_secret", val); } catch {}
+    if (inp) inp.value = "";
+    loadAdminData();
+}
+
 async function adminResetArenaPlayer(email, name, mode) {
     const msg = mode === "delete"
         ? `確定要徹底刪除【${name}】（${email}）的道館紀錄列嗎？（不可復原）`
@@ -817,9 +847,13 @@ async function adminResetArenaPlayer(email, name, mode) {
         const resp = await fetch(MATHSLAND_AUTH_CONFIG.logEndpoint, {
             method: "POST",
             headers: { "Content-Type": "text/plain" },
-            body: JSON.stringify({ action: "admin_reset_arena", email, mode })
+            body: JSON.stringify({ action: "admin_reset_arena", email, mode, ...getAdminAuthPayload() })
         });
         const j = await resp.json();
+        if (j && String(j.error || "").startsWith("unauthorized_admin")) {
+            showAdminAuthBox(true);
+            throw new Error("管理員憑證未通過驗證，請重新登入或輸入 ADMIN_SECRET");
+        }
         if (!j || !j.ok) throw new Error((j && j.error) || "後端未支援 admin_reset_arena（請重新部署新版 GAS）");
         setStatus(`✅ 已完成${mode === "delete" ? "刪除" : "重置"}：${email}`, false);
         loadAdminData();
@@ -997,9 +1031,13 @@ async function adminWerewolfAction(opts) {
         const resp = await fetch(MATHSLAND_AUTH_CONFIG.logEndpoint, {
             method: "POST",
             headers: { "Content-Type": "text/plain" },
-            body: JSON.stringify({ action: "admin_werewolf", ...opts })
+            body: JSON.stringify({ action: "admin_werewolf", ...opts, ...getAdminAuthPayload() })
         });
         const j = await resp.json();
+        if (j && String(j.error || "").startsWith("unauthorized_admin")) {
+            showAdminAuthBox(true);
+            throw new Error("管理員憑證未通過驗證，請重新登入或輸入 ADMIN_SECRET");
+        }
         if (j && j.ok) {
             adminData.werewolf = j.werewolf;
             renderArenaTab();
@@ -1026,14 +1064,21 @@ async function publishWorldBoss(active, resetHp) {
     const st = document.getElementById("admin-raid-status");
     st.textContent = "☁️ 正在同步世界王設定...";
     try {
-        await fetch(MATHSLAND_AUTH_CONFIG.logEndpoint, {
-            method: "POST", mode: "no-cors",
+        const resp = await fetch(MATHSLAND_AUTH_CONFIG.logEndpoint, {
+            method: "POST",
             headers: { "Content-Type": "text/plain" },
             body: JSON.stringify({
                 action: "arena_raid_config",
-                name, maxHp, el, topics, active, resetHp
+                name, maxHp, el, topics, active, resetHp,
+                ...getAdminAuthPayload()
             })
         });
+        const j = await resp.json();
+        if (j && String(j.error || "").startsWith("unauthorized_admin")) {
+            showAdminAuthBox(true);
+            throw new Error("管理員憑證未通過驗證，請重新登入或輸入 ADMIN_SECRET");
+        }
+        if (!j || !j.ok) throw new Error((j && j.error) || "更新失敗");
         st.textContent = resetHp ? "✅ 已滿血開啟新世界王！" : (active ? "✅ 已更新世界王設定！" : "⏸️ 已暫停世界王！");
         setTimeout(loadAdminData, 1000);
     } catch (e) {
@@ -1063,7 +1108,7 @@ function renderActivityTab() {
     const bars = document.getElementById("activity-bars");
     bars.innerHTML = list.length ? list.map(item => `
         <div class="bar-item">
-            <div style="font-weight:700;">${item.page}</div>
+            <div style="font-weight:700;">${escHtml(item.page)}</div>
             <div class="bar-track"><div class="bar-fill" style="width:${Math.round((item.totalSec / maxSec) * 100)}%;background:#56ccf2;"></div></div>
             <div style="text-align:right;font-weight:800;color:var(--sky);">${fmtDuration(item.totalSec)} (${item.visits}次)</div>
         </div>
@@ -1079,11 +1124,11 @@ function renderActivityTable() {
         const isTcss = a.type === "tcss";
         return `
             <tr>
-                <td>${fmtTime(a.time)}</td>
+                <td>${escHtml(fmtTime(a.time))}</td>
                 <td><span class="pill ${isTcss ? "pill-tcss" : "pill-vis"}">${isTcss ? "🎓 師生" : "🎟️ 訪客"}</span></td>
-                <td style="font-weight:700;">${a.name || "-"}</td>
-                <td>${a.email || "-"}</td>
-                <td style="color:var(--gold);font-weight:700;">${a.page || "-"}</td>
+                <td style="font-weight:700;">${escHtml(a.name || "-")}</td>
+                <td>${escHtml(a.email || "-")}</td>
+                <td style="color:var(--gold);font-weight:700;">${escHtml(a.page || "-")}</td>
                 <td style="color:var(--mint);font-weight:800;">${fmtDuration(a.durationSec)}</td>
             </tr>
         `;
@@ -1115,11 +1160,20 @@ async function loadAdminData() {
     const endpoint = MATHSLAND_AUTH_CONFIG.logEndpoint;
     setStatus("📡 正在從 Google Sheet 讀取最新後台數據...", false);
     try {
-        const res = await fetch(endpoint + "?action=admin_summary");
+        const res = await fetch(endpoint, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain" },
+            body: JSON.stringify({ action: "admin_summary", ...getAdminAuthPayload() })
+        });
         const data = await res.json();
-        if (!data || !data.ok) {
-            throw new Error((data && data.error) || "請確認 Google Apps Script 已更新並部署新版本（含 action=admin_summary）。");
+        if (data && String(data.error || "").startsWith("unauthorized_admin")) {
+            showAdminAuthBox(true);
+            throw new Error("管理員憑證已過期或未驗證，請按上方「重新以 Google 登入」或輸入 ADMIN_SECRET。");
         }
+        if (!data || !data.ok) {
+            throw new Error((data && data.error) || "請確認 Google Apps Script 已更新並部署新版本（含 POST admin_summary 驗證）。");
+        }
+        showAdminAuthBox(false);
         adminData = data;
         const norm = normalizeAdminScores(data.scores);
         adminData.rawCleanScores = norm.cleanScores;

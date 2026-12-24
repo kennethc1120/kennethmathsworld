@@ -593,6 +593,13 @@
             <div id="vip-error" class="error-box"></div>
         </article>
     </section>
+
+    <!-- 🔒 私隱與學習紀錄說明 -->
+    <div style="margin-top:16px;padding:12px 16px;border-radius:14px;background:rgba(12,18,44,0.78);border:1px solid rgba(148,163,184,0.28);font-size:12px;color:#b3bedb;line-height:1.6;">
+        <strong style="color:#ffd166;">🔒 私隱與學習紀錄說明：</strong>
+        本平台僅作校內數學教學與遊戲化評估用途。登入後會記錄你的<strong>姓名／暱稱、學校電郵、作答成績、頁面停留時間及簡化裝置類別</strong>（如 iOS / Safari，不保存完整瀏覽器指紋）。
+        所有紀錄<strong>僅限授權教師後台查閱</strong>（需通過伺服器端 Google 身分驗證），並會於學年結束後定期清理。如有查詢請聯絡數學科老師。
+    </div>
 </main>
 
 <!-- 開閘歡迎畫面 -->
@@ -639,7 +646,7 @@ function togglePw() {
     pw.type = pw.type === "password" ? "text" : "password";
 }
 
-function handleVipLogin(e) {
+async function handleVipLogin(e) {
     e.preventDefault();
     const errBox = document.getElementById("vip-error");
     errBox.classList.remove("show");
@@ -647,14 +654,21 @@ function handleVipLogin(e) {
     const u = document.getElementById("vip-user").value;
     const p = document.getElementById("vip-pass").value;
     const nick = document.getElementById("vip-nick").value;
+    const btn = e.target && e.target.querySelector ? e.target.querySelector('button[type="submit"]') : null;
+    const oldTxt = btn ? btn.textContent : "";
+    if (btn) { btn.disabled = true; btn.textContent = "⏳ 驗票驗證中..."; }
 
-    const res = MathslandAuth.loginAsVisitor(u, p, nick);
-    if (!res.ok) {
-        errBox.textContent = res.error;
-        errBox.classList.add("show");
-        return;
+    try {
+        const res = await MathslandAuth.loginAsVisitor(u, p, nick);
+        if (!res.ok) {
+            errBox.textContent = res.error;
+            errBox.classList.add("show");
+            return;
+        }
+        showGateSuccess(res.session);
+    } finally {
+        if (btn) { btn.disabled = false; btn.textContent = oldTxt; }
     }
-    showGateSuccess(res.session);
 }
 
 function handleGoogleCallback(response) {

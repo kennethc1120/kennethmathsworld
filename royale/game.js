@@ -387,7 +387,7 @@ function handleCfMessage(raw) {
     }
     if (type === "bumped") {
         if (typeof msg.ri === "number" && msg.ri !== matchState.roundIdx) return;
-        applyIncomingBump(msg.fromName || "同學", Number(msg.ix) || 0, Number(msg.iz) || 0);
+        applyIncomingBump(msg.fromName || "同學", Number(msg.ix) || 0, Number(msg.iz) || 0, Boolean(msg.freeze));
         return;
     }
     if (type === "bump_fx") {
@@ -576,7 +576,7 @@ function attachRoomListeners() {
             if (!h || !matchState.running || matchState.phase !== "playing") return;
             if (typeof h.ri === "number" && h.ri !== matchState.roundIdx) return;
             if (Date.now() - (Number(h.at) || Date.now()) > 3500) return;
-            applyIncomingBump(h.fromName || "同學", Number(h.ix) || 0, Number(h.iz) || 0);
+            applyIncomingBump(h.fromName || "同學", Number(h.ix) || 0, Number(h.iz) || 0, Boolean(h.freeze));
         });
     }
 }
@@ -1033,9 +1033,11 @@ function createActor(uid, name, color, isMe, isRemoteHuman) {
         isBot: !isMe && !isRemoteHuman,
         mesh,
         x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0,
+        onGround: true,
         lastDirX: 0, lastDirZ: -1,
         alive: true, qualified: false, qt: 0, eliminatedThisMatch: false,
         boostTimer: 0, stunTimer: 0,
+        hsFrozenTimer: 0, hsPadCd: 0, hsPortalCd: 0, iceMesh: null,
         bumpCd: 0, bumpDashTimer: 0, bumpHitShield: 0, botBumpCd: 4.5 + Math.random() * 5,
         jumpedDuringRed: false,
         rng: null, aiSkill: 0.7,
@@ -1047,12 +1049,33 @@ function createActor(uid, name, color, isMe, isRemoteHuman) {
 
 // ==================== 角色互相碰撞與主動衝撞推人（Stumble Guys 手感） ====================
 const BUMP_COOLDOWN_SEC = 3.5;
-const BUMP_PUSH_DIST = 1.15;
-const BUMP_REACH = 2.35;
+const BUMP_PUSH_DIST = 1.18;
+const BUMP_REACH = 2.65;
 
 function isBumpEnabledGame(g) {
     return g === "tile_fall" || g === "red_light" || g === "obstacle_race" ||
            g === "hide_seek" || g === "laser_grid" || g === "mingle_spin" || g === "hex_collapse";
+}
+
+function ensureIceMesh(a) {
+    if (!a || !a.mesh || a.iceMesh || typeof THREE.BoxGeometry !== "function") return;
+    const geo = new THREE.BoxGeometry(1.35, 1.95, 1.35);
+    const mat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.48 });
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(0, 0.95, 0);
+    m.visible = false;
+    a.mesh.add(m);
+    a.iceMesh = m;
+}
+
+function applyFreezeToActor(target, sec) {
+    if (!target || !target.alive || target.qualified) return;
+    target.hsFrozenTimer = Math.max(target.hsFrozenTimer || 0, sec || 3.0);
+    target.vx = 0;
+    target.vz = 0;
+    ensureIceMesh(target);
+    if (target.iceMesh) target.iceMesh.visible = true;
+    spawnBumpRing(target.x, target.y + 0.55, target.z, 0x38bdf8);
 }
 
 function spawnBumpRing(x, y, z, color) {
@@ -1070,31 +1093,39 @@ function applyBumpImpulseToActor(target, ix, iz) {
     if (!target || !target.alive || target.qualified) return;
     target.vx = ix;
     target.vz = iz;
-    target.vy = Math.max(target.vy || 0, 4.2);
-    target.stunTimer = Math.max(target.stunTimer || 0, 0.45);
+    target.vy = Math.max(target.vy || 0, 7.2);
+    target.onGround = false;
+    target.stunTimer = Math.max(target.stunTimer || 0, 0.72);
     target.bumpHitShield = 0.75;
     spawnBumpRing(target.x, target.y + 0.55, target.z, 0xff6b9d);
 }
 
-function applyIncomingBump(fromName, ix, iz) {
+function applyIncomingBump(fromName, ix, iz, freeze) {
     const me = matchState.myActor;
     if (!me || !me.alive || me.qualified || !isBumpEnabledGame(matchState.currentGame)) return;
+    if (freeze && matchState.currentGame === "hide_seek") {
+        applyFreezeToActor(me, 3.0);
+        forceSync = true;
+        RoyaleSFX.zap();
+        showBanner(`❄️ 被 ${escapeHtml(fromName)} 凍結 3 秒！快逃！`, 1100);
+        return;
+    }
     applyBumpImpulseToActor(me, ix, iz);
     forceSync = true;
     RoyaleSFX.bump();
     showBanner(`💥 被 ${escapeHtml(fromName)} 撞飛！`, 850);
 }
 
-function sendBumpEvent(targetUid, ix, iz, fromName) {
+function sendBumpEvent(targetUid, ix, iz, fromName, freeze) {
     if (!isOnlineRoom || !targetUid) return;
     if (cfWs && cfWs.readyState === WebSocket.OPEN) {
-        sendCfMsg({ type: "bump", targetUid, ix: r1(ix), iz: r1(iz), ri: matchState.roundIdx });
+        sendCfMsg({ type: "bump", targetUid, ix: r1(ix), iz: r1(iz), freeze: freeze ? 1 : 0, ri: matchState.roundIdx });
         return;
     }
     if (hitsRef) {
         hitsRef.child(targetUid).push({
             fromUid: myUid, fromName: fromName || PLAYER_NAME,
-            ix: r1(ix), iz: r1(iz), ri: matchState.roundIdx, at: Date.now()
+            ix: r1(ix), iz: r1(iz), freeze: freeze ? 1 : 0, ri: matchState.roundIdx, at: Date.now()
         }).catch(() => {});
     }
 }
@@ -1102,7 +1133,8 @@ function sendBumpEvent(targetUid, ix, iz, fromName) {
 function performBump(attacker) {
     if (!attacker || !attacker.alive || attacker.qualified || attacker.hsTrapped) return false;
     if (!isBumpEnabledGame(matchState.currentGame)) return false;
-    if ((attacker.bumpCd || 0) > 0 || (attacker.stunTimer || 0) > 0) return false;
+    if ((attacker.bumpCd || 0) > 0 || (attacker.stunTimer || 0) > 0 || (attacker.hsFrozenTimer || 0) > 0) return false;
+    const isFreezeHit = matchState.currentGame === "hide_seek" && Boolean(matchState.hsFreezeMode);
     const dx = attacker.lastDirX || 0;
     const dz = attacker.lastDirZ || -1;
     const dl = Math.hypot(dx, dz) || 1;
@@ -1110,36 +1142,43 @@ function performBump(attacker) {
 
     attacker.bumpCd = BUMP_COOLDOWN_SEC;
     attacker.bumpDashTimer = 0.16;
-    attacker.vx = ndx * 14.5;
-    attacker.vz = ndz * 14.5;
-    spawnBumpRing(attacker.x + ndx * 0.65, attacker.y + 0.55, attacker.z + ndz * 0.65, 0xffd166);
+    attacker.vx = ndx * 16.5;
+    attacker.vz = ndz * 16.5;
+    spawnBumpRing(attacker.x + ndx * 0.65, attacker.y + 0.55, attacker.z + ndz * 0.65, isFreezeHit ? 0x38bdf8 : 0xffd166);
     if (attacker.isMe) {
-        RoyaleSFX.bump();
+        RoyaleSFX[isFreezeHit ? "zap" : "bump"]();
         forceSync = true;
     }
 
     let hitCount = 0;
     for (const target of matchState.actors) {
         if (target === attacker || !target.alive || target.qualified || target.hsTrapped) continue;
-        if (Math.abs(target.y - attacker.y) > 1.55) continue;
+        if (Math.abs(target.y - attacker.y) > 1.7) continue;
         const tx = target.x - attacker.x, tz = target.z - attacker.z;
         const d = Math.hypot(tx, tz);
         if (d > BUMP_REACH || d < 0.001) continue;
         const nx = tx / d, nz = tz / d;
-        // 前方 200° 錐形或極近距離皆可撞飛
-        if (d > 1.1 && (nx * ndx + nz * ndz) < -0.15) continue;
-        const ix = nx * 13.8, iz = nz * 13.8;
+        // 前方 200° 錐形或極近距離皆可撞飛／凍結
+        if (d > 1.15 && (nx * ndx + nz * ndz) < -0.15) continue;
+        const ix = nx * 21.0, iz = nz * 21.0;
         hitCount++;
         if (target.isRemoteHuman) {
             if (attacker.isMe) {
-                sendBumpEvent(target.uid, ix, iz, attacker.name);
-                spawnBumpRing(target.x, target.y + 0.55, target.z, 0xff6b9d);
-                showBanner(`💥 撞飛了 ${escapeHtml(target.name)}！`, 800);
+                sendBumpEvent(target.uid, ix, iz, attacker.name, isFreezeHit);
+                spawnBumpRing(target.x, target.y + 0.55, target.z, isFreezeHit ? 0x38bdf8 : 0xff6b9d);
+                showBanner(isFreezeHit ? `❄️ 冰封了 ${escapeHtml(target.name)} 3 秒！` : `💥 撞飛了 ${escapeHtml(target.name)}！`, 850);
             }
         } else {
-            applyBumpImpulseToActor(target, ix, iz);
-            if (attacker.isMe && hitCount === 1) {
-                showBanner(`💥 撞飛了 ${escapeHtml(target.name)}！`, 750);
+            if (isFreezeHit) {
+                applyFreezeToActor(target, 3.0);
+                if (attacker.isMe && hitCount === 1) {
+                    showBanner(`❄️ 冰封了 ${escapeHtml(target.name)} 3 秒！`, 850);
+                }
+            } else {
+                applyBumpImpulseToActor(target, ix, iz);
+                if (attacker.isMe && hitCount === 1) {
+                    showBanner(`💥 撞飛了 ${escapeHtml(target.name)}！`, 800);
+                }
             }
         }
     }
@@ -1163,13 +1202,13 @@ function resolveActorCollisions(dt) {
             if (d < 0.001) { dx = 1; dz = 0; d = 1; }
             const nx = dx / d, nz = dz / d;
             const overlap = minDist - d;
-            const push = overlap * Math.min(1, 0.52 + dt * 4);
+            const push = overlap * Math.min(1, 0.72 + dt * 5);
             // 遠端真人不在此覆寫位置，改由本機／Bot 主動讓開，避免視覺抖動
             if (!a.isRemoteHuman && !b.isRemoteHuman) {
                 a.x -= nx * push * 0.5; a.z -= nz * push * 0.5;
                 b.x += nx * push * 0.5; b.z += nz * push * 0.5;
-                a.x -= nx * 0.65 * dt; a.z -= nz * 0.65 * dt;
-                b.x += nx * 0.65 * dt; b.z += nz * 0.65 * dt;
+                a.x -= nx * 1.1 * dt; a.z -= nz * 1.1 * dt;
+                b.x += nx * 1.1 * dt; b.z += nz * 1.1 * dt;
             } else if (!a.isRemoteHuman) {
                 a.x -= nx * push; a.z -= nz * push;
             } else if (!b.isRemoteHuman) {
@@ -1207,7 +1246,7 @@ function updateBumpFxAndUi(dt) {
                 bbtn.textContent = `${cd}s`;
             } else {
                 bbtn.classList.remove("cooling");
-                bbtn.textContent = "💥 撞";
+                bbtn.textContent = (matchState.currentGame === "hide_seek" && matchState.hsFreezeMode) ? "❄️ 凍" : "💥 撞";
             }
         }
     }
@@ -1284,6 +1323,10 @@ function startRound(idx, seed, startAtServer) {
     matchState.rlDollHead = null;
     matchState.rlLasers = null;
     matchState.hsWalls = [];
+    matchState.hsBoostPads = [];
+    matchState.hsPortals = [];
+    matchState.hsFreezeMode = false;
+    matchState.hsRaged = false;
     matchState.hsGhosts = [];
     matchState.hsCageMesh = null;
     matchState.hsBeaconMesh = null;
@@ -1378,10 +1421,14 @@ function startRound(idx, seed, startAtServer) {
     active.forEach((a, i) => {
         a.alive = true; a.qualified = false; a.qt = 0;
         a.vx = 0; a.vy = 0; a.vz = 0;
+        a.onGround = true;
         a.lastDirX = 0; a.lastDirZ = -1;
         a.boostTimer = 0; a.stunTimer = 0;
+        a.hsFrozenTimer = 0; a.hsPadCd = 0; a.hsPortalCd = 0;
+        if (a.iceMesh) a.iceMesh.visible = false;
         a.bumpCd = 0; a.bumpDashTimer = 0; a.bumpHitShield = 0;
         a.botBumpCd = 4 + Math.random() * 5;
+        a.mesh.rotation.z = 0;
         a.mesh.visible = true;
         const oldRing = a.mesh.getObjectByName && a.mesh.getObjectByName("tugRing");
         if (oldRing) a.mesh.remove(oldRing);
@@ -2131,7 +2178,7 @@ function buildHideSeek() {
         arenaGroup.add(m);
     });
 
-    // 迷宮掩體牆（可供繞路與卡視角）
+    // 迷宮掩體牆（加強轉角與內圈掩體，增加繞路與伏擊策略）
     const wallSpecs = [
         [ 0,   0, 8.0, 2.2, 0xffd166],
         [ 0,   0, 2.2, 8.0, 0xffd166],
@@ -2142,7 +2189,13 @@ function buildHideSeek() {
         [-18,   0, 2.4, 9.0, 0x38bdf8],
         [ 18,   0, 2.4, 9.0, 0xfb923c],
         [  0, -18, 9.0, 2.2, 0x34d399],
-        [  0,  18, 9.0, 2.2, 0xf472b6]
+        [  0,  18, 9.0, 2.2, 0xf472b6],
+        [-9.5, -18.5, 2.2, 6.2, 0x60a5fa],
+        [ 9.5, -18.5, 2.2, 6.2, 0xfbbf24],
+        [-9.5,  18.5, 2.2, 6.2, 0xc084fc],
+        [ 9.5,  18.5, 2.2, 6.2, 0x4ade80],
+        [-17, -14, 2.2, 6.0, 0xf87171],
+        [ 17,  14, 2.2, 6.0, 0x2dd4bf]
     ];
     wallSpecs.forEach(([x, z, w, d, col]) => {
         const mesh = new THREE.Mesh(
@@ -2154,6 +2207,42 @@ function buildHideSeek() {
         mesh.receiveShadow = true;
         arenaGroup.add(mesh);
         matchState.hsWalls.push({ x, z, hx: w / 2, hz: d / 2 });
+    });
+
+    // 4 個發光加速踏板（踩上獲得 1.8s 衝刺加速！）
+    [[-10, -6.5], [10, -6.5], [-10, 6.5], [10, 6.5]].forEach(([px, pz]) => {
+        const pad = new THREE.Mesh(
+            new THREE.CylinderGeometry(1.45, 1.6, 0.16, 16),
+            new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.85 })
+        );
+        pad.position.set(px, 0.08, pz);
+        arenaGroup.add(pad);
+        matchState.hsBoostPads.push({ x: px, z: pz, r: 1.65 });
+    });
+
+    // 2 對瞬移傳送門（紫門 0↔1、青門 2↔3）
+    const portalDefs = [
+        { x: -22, z: -22, toX:  22, toZ:  22, col: 0xa855f7 },
+        { x:  22, z:  22, toX: -22, toZ: -22, col: 0xa855f7 },
+        { x: -22, z:  22, toX:  22, toZ: -22, col: 0x06b6d4 },
+        { x:  22, z: -22, toX: -22, toZ:  22, col: 0x06b6d4 }
+    ];
+    portalDefs.forEach(pd => {
+        const ring = new THREE.Mesh(
+            new THREE.TorusGeometry(1.45, 0.2, 8, 24),
+            new THREE.MeshBasicMaterial({ color: pd.col })
+        );
+        ring.rotation.x = Math.PI / 2;
+        ring.position.set(pd.x, 0.22, pd.z);
+        arenaGroup.add(ring);
+        const disc = new THREE.Mesh(
+            new THREE.CircleGeometry(1.3, 20),
+            new THREE.MeshBasicMaterial({ color: pd.col, transparent: true, opacity: 0.42, side: THREE.DoubleSide })
+        );
+        disc.rotation.x = -Math.PI / 2;
+        disc.position.set(pd.x, 0.12, pd.z);
+        arenaGroup.add(disc);
+        matchState.hsPortals.push({ x: pd.x, z: pd.z, toX: pd.toX, toZ: pd.toZ, r: 1.55, col: pd.col });
     });
 
     // 3 隻巨型發光巡邏鬼（其中 2 號為「❄️ 冰霜光線鬼」，會定期發射減速光線！）
@@ -3996,6 +4085,11 @@ function stepPhysics(dt) {
     } else if (matchState.currentGame === "hide_seek") {
         matchState.hsTimer -= dt;
         $("hud-timer-bar").style.width = Math.max(0, (matchState.hsTimer / HS_DURATION) * 100) + "%";
+        if (!matchState.hsFreezeMode && matchState.hsTimer <= 30) {
+            matchState.hsFreezeMode = true;
+            RoyaleSFX.tick();
+            showBanner("❄️ 最後 30 秒！互相凍結開啟！按【💥 撞 / Shift / E】冰封對手 3 秒！", 2000);
+        }
         if (!matchState.hsRaged && matchState.hsTimer <= 20) {
             matchState.hsRaged = true;
             RoyaleSFX.tick();
@@ -4567,6 +4661,12 @@ function stepPhysics(dt) {
             if (a.hsDebuffTimer <= 0) a.hsDebuff = null;
         }
         if (a.hsSlowBeamTimer > 0) a.hsSlowBeamTimer -= dt;
+        if (a.hsPadCd > 0) a.hsPadCd -= dt;
+        if (a.hsPortalCd > 0) a.hsPortalCd -= dt;
+        if (a.hsFrozenTimer > 0) {
+            a.hsFrozenTimer -= dt;
+            if (a.hsFrozenTimer <= 0 && a.iceMesh) a.iceMesh.visible = false;
+        }
 
         // 其他真人：速度預測插值＋嚴格回合過濾＋即時衝線播報！
         if (a.isRemoteHuman) {
@@ -4619,9 +4719,15 @@ function stepPhysics(dt) {
         let speedBase = (a.boostTimer > 0 ? 14.5 : 9.4) * (a.isBot ? (0.78 + a.aiSkill * 0.25) : 1.0);
         if (matchState.currentGame === "hide_seek" && ((a.hsDebuff === "slow" && a.hsDebuffTimer > 0) || a.hsSlowBeamTimer > 0)) speedBase *= 0.52;
 
-        if (matchState.currentGame === "hide_seek" && a.hsTrapped) {
-            // 被關在能量籠中：等待答題（Bot 1.6 秒後按能力結算）
-            if (a.isBot) {
+        if ((matchState.currentGame === "red_light" || matchState.currentGame === "obstacle_race") && a.qualified) {
+            mvX = 0; mvZ = 0; a.vx = 0; a.vz = 0;
+            if (a.isMe) {
+                if (jumpQueued) { wantsJump = true; jumpQueued = false; } // 可原地跳躍慶祝，但不能移動
+                bumpQueued = false;
+            }
+        } else if (matchState.currentGame === "hide_seek" && (a.hsTrapped || a.hsFrozenTimer > 0)) {
+            if (a.hsTrapped && a.isBot) {
+                // 被關在能量籠中：等待答題（Bot 1.6 秒後按能力結算）
                 a.hsTrapTimer -= dt;
                 if (a.hsTrapTimer <= 0) {
                     a.hsTrapped = false;
@@ -4656,7 +4762,7 @@ function stepPhysics(dt) {
                 if (matchState.rlPhase === "green" && !a.qualified) {
                     mvZ = -1;
                 } else if (matchState.rlPhase === "red" && matchState.rlQuestion && !matchState.rlQuestion.isTrue &&
-                           !a.aiRedFail && !a.jumpedDuringRed && matchState.rlTimer < 2.6 && a.y <= 0.25) {
+                           !a.aiRedFail && !a.jumpedDuringRed && matchState.rlTimer < 2.6 && a.onGround) {
                     wantsJump = true;
                 }
             } else if (matchState.currentGame === "hide_seek") {
@@ -4675,7 +4781,7 @@ function stepPhysics(dt) {
                 }
             } else if (matchState.currentGame === "jump_seven") {
                 const isJudgedBot = !matchState.jsTurnMode || a.uid === matchState.jsTargetUid;
-                if (isJudgedBot && a.jsBotWillJump && !a.jsJumpedThisWave && matchState.jsTimer < 0.75 && a.y <= 0.25) {
+                if (isJudgedBot && a.jsBotWillJump && !a.jsJumpedThisWave && matchState.jsTimer < 0.75 && a.onGround) {
                     wantsJump = true;
                 }
             } else if (matchState.currentGame === "laser_grid" && a.lgTarget) {
@@ -4748,7 +4854,7 @@ function stepPhysics(dt) {
                 }
                 matchState.raceHammers.forEach((h, hi) => {
                     const gap = a.z - h.z;
-                    if (!a.hammerMiss[hi] && gap > 0 && gap < 2.4 && a.y <= 0.25) wantsJump = true;
+                    if (!a.hammerMiss[hi] && gap > 0 && gap < 2.4 && a.onGround) wantsJump = true;
                 });
             }
         }
@@ -4757,11 +4863,12 @@ function stepPhysics(dt) {
             const ml = Math.hypot(mvX, mvZ);
             a.lastDirX = mvX / ml; a.lastDirZ = mvZ / ml;
         }
-        if (a.stunTimer <= 0 && (a.bumpDashTimer || 0) <= 0) {
+        if (a.stunTimer <= 0 && (a.bumpDashTimer || 0) <= 0 && (a.hsFrozenTimer || 0) <= 0) {
             a.vx = mvX * speedBase;
             a.vz = mvZ * speedBase;
         } else if ((a.bumpDashTimer || 0) <= 0) {
-            a.vx *= 0.9; a.vz *= 0.9;
+            const drag = Math.pow(a.hsFrozenTimer > 0 ? 0.04 : 0.18, dt);
+            a.vx *= drag; a.vz *= drag;
         }
 
         if (a.isMe && bumpQueued) {
@@ -4770,14 +4877,16 @@ function stepPhysics(dt) {
         } else if (a.isBot && isBumpEnabledGame(matchState.currentGame) && matchState.currentGame !== "red_light") {
             a.botBumpCd = (a.botBumpCd || 4) - dt;
             if (a.botBumpCd <= 0 && !a.qualified) {
-                a.botBumpCd = 4.5 + Math.random() * 5.5;
-                const near = matchState.actors.find(t => t !== a && t.alive && !t.qualified && Math.hypot(t.x - a.x, t.z - a.z) < 2.0);
-                if (near && Math.random() < 0.35) performBump(a);
+                const isHsFreeze = matchState.currentGame === "hide_seek" && matchState.hsFreezeMode;
+                a.botBumpCd = isHsFreeze ? (3.2 + Math.random() * 3.5) : (4.5 + Math.random() * 5.5);
+                const near = matchState.actors.find(t => t !== a && t.alive && !t.qualified && Math.hypot(t.x - a.x, t.z - a.z) < 2.3);
+                if (near && Math.random() < (isHsFreeze ? 0.65 : 0.35)) performBump(a);
             }
         }
 
-        if (wantsJump && a.y <= 0.25) {
+        if (wantsJump && a.onGround && (a.hsFrozenTimer || 0) <= 0) {
             a.vy = 9.4;
+            a.onGround = false;
             if (a.isMe) RoyaleSFX.jump();
             if (matchState.currentGame === "red_light" && matchState.rlPhase === "red") a.jumpedDuringRed = true;
             if (matchState.currentGame === "jump_seven") {
@@ -4802,6 +4911,7 @@ function stepPhysics(dt) {
                 penalizeRedLight(a, "⚡ 紅燈不能偷跑！要原地起跳！");
             }
         }
+        a.onGround = false;
         a.vy -= 22 * dt;
         a.x += a.vx * dt;
         a.y += a.vy * dt;
@@ -4813,7 +4923,7 @@ function stepPhysics(dt) {
                 if (!t.dropped && Math.abs(a.x - t.x) <= t.half && Math.abs(a.z - t.z) <= t.half) { onTile = true; break; }
             }
             if (!onTile && matchState.tileState === "choose" && ((Math.abs(a.x) <= 1.45 && Math.abs(a.z) <= 12.95) || (Math.abs(a.z) <= 1.45 && Math.abs(a.x) <= 12.95))) onTile = true;   // 中央窄橋：答題期間可站，揭曉時和錯板一起塌陷（不是安全區）
-            if (onTile && a.y <= 0 && a.vy <= 0) { a.y = 0; a.vy = 0; }
+            if (onTile && a.y <= 0 && a.vy <= 0) { a.y = 0; a.vy = 0; a.onGround = true; }
             if (a.y < -12) {
                 a.alive = false; a.elimClock = matchState.roundClock; a.mesh.visible = false;
                 if (a.isMe) {
@@ -4827,30 +4937,52 @@ function stepPhysics(dt) {
             }
         } else if (matchState.currentGame === "hide_seek") {
             resolveHsWalls(a, 0.85);
-            if (a.y <= 0 && a.vy <= 0) { a.y = 0; a.vy = 0; }
+            if (a.y <= 0 && a.vy <= 0) { a.y = 0; a.vy = 0; a.onGround = true; }
+            if ((a.hsPadCd || 0) <= 0) {
+                for (const pad of (matchState.hsBoostPads || [])) {
+                    if (Math.hypot(a.x - pad.x, a.z - pad.z) <= pad.r) {
+                        a.hsPadCd = 3.0;
+                        a.boostTimer = Math.max(a.boostTimer || 0, 1.8);
+                        if (a.isMe) { RoyaleSFX.smash(); showBanner("⚡ 踩到加速踏板！疾跑 1.8 秒！", 900); }
+                        break;
+                    }
+                }
+            }
+            if ((a.hsPortalCd || 0) <= 0 && !a.hsTrapped && (a.hsFrozenTimer || 0) <= 0) {
+                for (const pt of (matchState.hsPortals || [])) {
+                    if (Math.hypot(a.x - pt.x, a.z - pt.z) <= pt.r) {
+                        spawnBumpRing(a.x, a.y + 0.5, a.z, pt.col);
+                        a.x = pt.toX; a.z = pt.toZ;
+                        a.hsPortalCd = 4.0;
+                        spawnBumpRing(a.x, a.y + 0.5, a.z, pt.col);
+                        if (a.isMe) { RoyaleSFX.jump(); showBanner("🌀 瞬移傳送！", 700); forceSync = true; }
+                        break;
+                    }
+                }
+            }
         } else if (matchState.currentGame === "jump_seven") {
             a.x = Math.max(-13.5, Math.min(13.5, a.x));
             a.z = Math.max(-2.4, Math.min(2.4, a.z));
-            if (a.y <= 0 && a.vy <= 0) { a.y = 0; a.vy = 0; }
+            if (a.y <= 0 && a.vy <= 0) { a.y = 0; a.vy = 0; a.onGround = true; }
         } else if (matchState.currentGame === "laser_grid") {
             a.x = Math.max(-LG_HALF + 0.8, Math.min(LG_HALF - 0.8, a.x));
             a.z = Math.max(-LG_HALF + 0.8, Math.min(LG_HALF - 0.8, a.z));
-            if (a.y <= 0 && a.vy <= 0) { a.y = 0; a.vy = 0; }
+            if (a.y <= 0 && a.vy <= 0) { a.y = 0; a.vy = 0; a.onGround = true; }
             a.mesh.visible = (a.lgInvuln || 0) > 0 ? (Math.floor(matchState.roundClock * 16) % 2 === 0) : true;
         } else if (matchState.currentGame === "tug_of_war") {
             if (a.tugTeam === "red") a.x = Math.max(-16.6, Math.min(-3.4, a.x));
             else a.x = Math.max(3.4, Math.min(16.6, a.x));
             a.z = Math.max(-4.6, Math.min(4.6, a.z));
-            if (a.y <= 0 && a.vy <= 0) { a.y = 0; a.vy = 0; }
+            if (a.y <= 0 && a.vy <= 0) { a.y = 0; a.vy = 0; a.onGround = true; }
         } else if (matchState.currentGame === "bullet_duel") {
             // 牛仔圓環定點決鬥（原地跳躍慶祝仍可，不走離圓環）
             a.x -= a.vx * dt;
             a.z -= a.vz * dt;
-            if (a.y <= 0 && a.vy <= 0) { a.y = 0; a.vy = 0; }
+            if (a.y <= 0 && a.vy <= 0) { a.y = 0; a.vy = 0; a.onGround = true; }
         } else if (matchState.currentGame === "mingle_spin") {
             const rad = Math.hypot(a.x, a.z);
             if (rad > 18.6) { a.x = (a.x / rad) * 18.6; a.z = (a.z / rad) * 18.6; }
-            if (a.y <= 0 && a.vy <= 0) { a.y = 0; a.vy = 0; }
+            if (a.y <= 0 && a.vy <= 0) { a.y = 0; a.vy = 0; a.onGround = true; }
         } else if (matchState.currentGame === "hex_collapse") {
             let landed = null;
             for (const t of matchState.hxTiles) {
@@ -4860,7 +4992,7 @@ function stepPhysics(dt) {
                 }
             }
             if (landed) {
-                a.y = landed.y; a.vy = 0;
+                a.y = landed.y; a.vy = 0; a.onGround = true;
                 if (matchState.hxRule && matchState.hxRule.match(landed.num)) {
                     a.boostTimer = Math.max(a.boostTimer || 0, 0.35);
                 } else if (!landed.breaking) {
@@ -4880,7 +5012,7 @@ function stepPhysics(dt) {
             }
         } else {
             a.x = Math.max(-9.4, Math.min(9.4, a.x));
-            if (a.y <= 0 && a.vy <= 0) { a.y = 0; a.vy = 0; }
+            if (a.y <= 0 && a.vy <= 0) { a.y = 0; a.vy = 0; a.onGround = true; }
             if (matchState.currentGame === "red_light" && !a.qualified) {
                 // 經過檢查點自動存檔（45m / 90m）
                 RED_LIGHT_CHECKPOINTS.forEach((cpz, ci) => {
@@ -4892,9 +5024,15 @@ function stepPhysics(dt) {
                 });
                 if (a.z <= RED_LIGHT_FINISH_Z) {
                     a.qualified = true; a.qt = matchState.roundClock;
-                    if (a.isMe) { forceSync = true; RoyaleSFX.qualify(); showBanner("🏁 率先衝線晉級！", 1600); }
+                    a.z = Math.max(RED_LIGHT_FINISH_Z - 3.0, Math.min(RED_LIGHT_FINISH_Z - 1.0, a.z));
+                    a.vx = 0; a.vz = 0;
+                    if (a.isMe) { forceSync = true; RoyaleSFX.qualify(); showBanner(matchState.roundIdx === 2 ? "👑 奪得總冠軍皇冠！！" : "🏁 已衝過終點晉級！等待其他同學完賽...", 1800); }
                     updateAliveHud();
                 }
+            }
+            if (matchState.currentGame === "red_light" && a.qualified) {
+                a.z = Math.max(RED_LIGHT_FINISH_Z - 3.5, Math.min(RED_LIGHT_FINISH_Z - 0.8, a.z));
+                a.vx = 0; a.vz = 0;
             }
             if (matchState.currentGame === "obstacle_race") {
                 matchState.raceHammers.forEach((h, hi) => {
@@ -4929,13 +5067,20 @@ function stepPhysics(dt) {
                 });
                 if (a.z <= RACE_FINISH_Z && !a.qualified) {
                     a.qualified = true; a.qt = matchState.roundClock;
-                    if (a.isMe) { forceSync = true; RoyaleSFX.qualify(); showBanner(matchState.roundIdx === 2 ? "👑 奪得總冠軍皇冠！！" : "🏁 率先衝線晉級！", 1600); }
+                    a.z = Math.max(RACE_FINISH_Z - 3.0, Math.min(RACE_FINISH_Z - 1.0, a.z));
+                    a.vx = 0; a.vz = 0;
+                    if (a.isMe) { forceSync = true; RoyaleSFX.qualify(); showBanner(matchState.roundIdx === 2 ? "👑 奪得總冠軍皇冠！！" : "🏁 已衝過終點晉級！等待其他同學完賽...", 1800); }
                     updateAliveHud();
+                }
+                if (a.qualified) {
+                    a.z = Math.max(RACE_FINISH_Z - 3.5, Math.min(RACE_FINISH_Z - 0.8, a.z));
+                    a.vx = 0; a.vz = 0;
                 }
             }
         }
 
         a.mesh.position.set(a.x, a.y, a.z);
+        a.mesh.rotation.z = (a.stunTimer > 0) ? Math.sin(matchState.roundClock * 26) * 0.55 : 0;
         if (matchState.currentGame === "bullet_duel") {
             a.mesh.rotation.y = Math.atan2(-a.x, -a.z);
         } else if (Math.hypot(a.vx, a.vz) > 0.4) {
