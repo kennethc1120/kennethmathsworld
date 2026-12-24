@@ -26,7 +26,7 @@
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
     <script src="./firebase-config.js"></script>
     <script src="./questions_bank.js"></script>
-    <script src="./questions.js"></script>
+    <script src="./questions.js?v=20261224c"></script>
     <style>
         :root {
             --gold: #ffd166;
@@ -342,12 +342,18 @@
             <div class="rule-box"><strong>🤠 123 數學入子彈</strong><br>牛仔圓環大亂射！拍拍出招：答對是非題「<strong>🔋 入彈 +1</strong>」、🛡️ 擋槍、🔫 開槍（1彈）、💥 破防大炮（2彈破盾）！</div>
             <div class="rule-box"><strong>🎪 數學大風吹・旋轉轉盤</strong><br>魷魚遊戲 2 圓圓轉轉！算式一停，快跑進房間讓<strong>人數剛好等於答案 N</strong>（多一個少一個都出局）！</div>
             <div class="rule-box"><strong>🐝 蜂巢大崩塌</strong><br>3 層六角浮島大亂戰！踩到普通格 0.75 秒後碎裂，<strong>滿足每波數學規則</strong>（質數／倍數／平方數）的格永久穩固！</div>
+            <div class="rule-box"><strong>💣 數學傳炸彈</strong><br>頭頂炸彈 10 秒倒數！衝去「💥 撞」對手或秒答是非題把炸彈甩鍋出去！</div>
+            <div class="rule-box"><strong>🧱 數學洞洞牆</strong><br>3D 巨牆迎面壓來！找出正確答案缺口鑽過（後期加跳欄），站錯直接推落深淵！</div>
+            <div class="rule-box"><strong>🪨 算式巨石斜坡</strong><br>衝上 3D 斜坡奪皇冠！看懂跑道數學規則閃避巨型滾石，小心被對手撞進滾石道！</div>
         </div>
 
         <div id="mode-pick-row" class="mode-pick-row">
             <label for="first-game-select">🎮 首關模式選擇：</label>
             <select id="first-game-select" class="mode-select">
-                <option value="random">🎲 隨機抽 3 關（全 10 款）</option>
+                <option value="random">🎲 隨機抽 3 關（全 13 款）</option>
+                <option value="bomb_pass">💣 指定首關：數學傳炸彈</option>
+                <option value="wall_dash">🧱 指定首關：數學洞洞牆</option>
+                <option value="boulder_slope">🪨 指定首關：算式巨石斜坡</option>
                 <option value="mingle_spin">🎪 指定首關：數學大風吹・旋轉轉盤</option>
                 <option value="hex_collapse">🐝 指定首關：蜂巢大崩塌</option>
                 <option value="bullet_duel">🤠 指定首關：123 數學入子彈</option>
@@ -462,6 +468,6 @@
 </div>
 <div class="controls-hint">鍵盤：WASD / 方向鍵移動 · Space 跳躍 · Shift / E 衝撞推人</div>
 
-<script src="./game.js?v=20261224b"></script>
+<script src="./game.js?v=20261224c"></script>
 </body>
 </html>
