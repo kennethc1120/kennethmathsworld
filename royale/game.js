@@ -961,38 +961,21 @@ const GAME_META = {
     card_24:       { icon: "🃏", name: "湊 24 搶牌大作戰", en: "Card-24 Grab" }
 };
 const ALL_GAMES = ["tile_fall", "red_light", "obstacle_race", "hide_seek", "jump_seven", "laser_grid", "tug_of_war", "bullet_duel", "mingle_spin", "hex_collapse", "bomb_pass", "wall_dash", "boulder_slope", "king_hill", "math_soccer", "card_24"];
+const R1_POOL = ["tile_fall", "red_light", "obstacle_race", "boulder_slope", "wall_dash", "bomb_pass", "king_hill", "hide_seek", "tug_of_war", "math_soccer", "mingle_spin"];
+const R3_POOL = ["obstacle_race", "boulder_slope", "red_light", "hex_collapse", "bullet_duel", "jump_seven", "laser_grid", "bomb_pass", "king_hill", "card_24", "wall_dash"];
+
 function pickThreeGames() {
     const sel = (typeof document !== "undefined" && document.getElementById("first-game-select"))
         ? document.getElementById("first-game-select").value
         : "random";
-    let order = [];
-    if (sel && sel !== "random" && ALL_GAMES.includes(sel)) {
-        order.push(sel);
-    }
-    const rest = ALL_GAMES.filter(g => !order.includes(g)).sort(() => Math.random() - 0.5);
-    while (order.length < 3 && rest.length > 0) order.push(rest.shift());
-    // 團體拔河賽與數學大風吹（需多人組房）絕不放在 Round 3（決賽只決出 1 位總冠軍）
-    const NO_FINAL_GAMES = ["tug_of_war", "mingle_spin", "math_soccer"];
-    if (NO_FINAL_GAMES.includes(order[2])) {
-        const swapIdx = !NO_FINAL_GAMES.includes(order[1]) ? 1 : 0;
-        const tmp = order[swapIdx];
-        order[swapIdx] = order[2];
-        order[2] = tmp;
-    }
-    // 🤠 123 數學入子彈偏向較後環節（除非老師明確指定為首關，否則移到 Round 2 或 Round 3）
-    if (sel !== "bullet_duel") {
-        if (order[0] === "bullet_duel") {
-            const swapIdx = !NO_FINAL_GAMES.includes(order[2]) ? 2 : 1;
-            const tmp = order[swapIdx];
-            order[swapIdx] = order[0];
-            order[0] = tmp;
-        } else if (order[1] === "bullet_duel" && !NO_FINAL_GAMES.includes(order[2]) && Math.random() < 0.55) {
-            const tmp = order[2];
-            order[2] = order[1];
-            order[1] = tmp;
-        }
-    }
-    return order;
+    const r1 = (sel && sel !== "random" && ALL_GAMES.includes(sel))
+        ? sel
+        : R1_POOL[Math.floor(Math.random() * R1_POOL.length)];
+    const r3Cands = R3_POOL.filter(g => g !== r1);
+    const r3 = r3Cands[Math.floor(Math.random() * r3Cands.length)];
+    const r2Cands = ALL_GAMES.filter(g => g !== r1 && g !== r3);
+    const r2 = r2Cands[Math.floor(Math.random() * r2Cands.length)];
+    return [r1, r2, r3];
 }
 const ROUND_TARGETS = [15, 7, 1]; // 30 -> 15 -> 7 -> 1 冠軍
 
@@ -2583,7 +2566,7 @@ function buildHideSeek() {
         a.z = Math.sin(ang) * rad;
         a.y = 0.2;
         resolveHsWalls(a, 0.9);
-        a.hsLives = 3;
+        a.hsLives = matchState.roundIdx === 2 ? 1 : 3;
         a.hsInvuln = 2.8;
         a.hsTrapped = false;
         a.hsTrapTimer = 0;
@@ -2615,7 +2598,8 @@ function updateHideSeekHud(force) {
     const key = `${sec}|${lives}|${db}`;
     if (!force && key === matchState.hsHudKey) return;
     matchState.hsHudKey = key;
-    const hearts = "❤️".repeat(lives) + "🖤".repeat(Math.max(0, 3 - lives));
+    const maxLives = matchState.roundIdx === 2 ? 1 : 3;
+    const hearts = "❤️".repeat(lives) + "🖤".repeat(Math.max(0, maxLives - lives));
     $("hud-q-title").textContent = currentLang === "zh"
         ? `👻 躲避巡邏鬼！剩餘 ${sec} 秒 ｜ ${hearts}`
         : `👻 Dodge the Ghosts! ${sec}s left | ${hearts}`;
@@ -6609,7 +6593,7 @@ function stepPhysics(dt) {
                     for (const c of matchState.c24Cards) {
                         if (!c.active) continue;
                         if (Math.hypot(a.x - c.x, a.z - c.z) < 1.55) {
-                            c.active = false; c.mesh.visible = false; c.respawnTimer = 3.5;
+                            c.active = false; c.mesh.visible = false; c.respawnTimer = matchState.actors.filter(x => x.alive).length > 15 ? 1.8 : 2.2;
                             if (!Array.isArray(a.c24Cards)) a.c24Cards = [];
                             a.c24Cards.push(c.num);
                             if (a.c24Cards.length > 2) a.c24Cards.shift();
