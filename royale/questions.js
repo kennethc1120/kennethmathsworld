@@ -521,5 +521,47 @@
         };
     }
 
-    global.ROYALE_Q = { makeMcQuestion, makeTrueFalseQuestion, makeGateQuestion, makeNumericQuestion, makeSevenQuestion, makeLaserWave, makeMingleQuestion, makeHexRule, makeBoulderWave, setSeed, makeRng };
+    // 10) 數學足球規則產生器（球上數字 1..36，符合規則的「好球」踢進對手龍門才得分）
+    function makeSoccerRule(lang, wave) {
+        const isZh = lang !== "en";
+        const isPrime = n => {
+            if (n < 2) return false;
+            for (let i = 2; i * i <= n; i++) if (n % i === 0) return false;
+            return true;
+        };
+        const isSquare = n => { const r = Math.round(Math.sqrt(n)); return r * r === n; };
+        const rules = [
+            { zh: "只有【偶數】球算分！", en: "Only EVEN balls score!", match: n => n % 2 === 0 },
+            { zh: "只有【奇數】球算分！", en: "Only ODD balls score!", match: n => n % 2 === 1 },
+            { zh: "只有【3 的倍數】球算分！", en: "Only multiples of 3 score!", match: n => n % 3 === 0 },
+            { zh: "只有【4 的倍數】球算分！", en: "Only multiples of 4 score!", match: n => n % 4 === 0 },
+            { zh: "只有【5 的倍數】球算分！", en: "Only multiples of 5 score!", match: n => n % 5 === 0 },
+            { zh: "只有【質數】球算分！", en: "Only PRIME balls score!", match: isPrime },
+            { zh: "只有【完全平方數】球算分！", en: "Only SQUARE numbers score!", match: isSquare },
+            { zh: "只有【大於 20】的球算分！", en: "Only balls > 20 score!", match: n => n > 20 },
+            { zh: "只有【小於 15】的球算分！", en: "Only balls < 15 score!", match: n => n < 15 }
+        ];
+        const pool = (wave || 1) <= 1 ? rules.slice(0, 5) : rules;
+        const r = pick(pool);
+        return { title: isZh ? r.zh : r.en, match: r.match };
+    }
+
+    // 11) 湊 24 搶牌大作戰目標產生器（由 1..12 中選兩張牌配對達成目標）
+    function makeCard24Target(lang) {
+        const isZh = lang !== "en";
+        const targets = [
+            { zh: "兩張相乘 = 24", en: "Product = 24", match: (a, b) => a * b === 24 },
+            { zh: "兩張相乘 = 36", en: "Product = 36", match: (a, b) => a * b === 36 },
+            { zh: "兩張相乘 = 18", en: "Product = 18", match: (a, b) => a * b === 18 },
+            { zh: "兩張相乘 = 20", en: "Product = 20", match: (a, b) => a * b === 20 },
+            { zh: "兩張相乘 = 30", en: "Product = 30", match: (a, b) => a * b === 30 },
+            { zh: "兩張相加 = 15", en: "Sum = 15", match: (a, b) => a + b === 15 },
+            { zh: "兩張相加 = 17", en: "Sum = 17", match: (a, b) => a + b === 17 },
+            { zh: "兩張相差 = 7",  en: "Difference = 7", match: (a, b) => Math.abs(a - b) === 7 }
+        ];
+        const t = pick(targets);
+        return { text: isZh ? t.zh : t.en, match: t.match };
+    }
+
+    global.ROYALE_Q = { makeMcQuestion, makeTrueFalseQuestion, makeGateQuestion, makeNumericQuestion, makeSevenQuestion, makeLaserWave, makeMingleQuestion, makeHexRule, makeBoulderWave, makeSoccerRule, makeCard24Target, setSeed, makeRng };
 })(window);
