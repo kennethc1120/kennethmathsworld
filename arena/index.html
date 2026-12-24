@@ -1164,6 +1164,26 @@
     </div>
 </div>
 
+<!-- 🐺 今日狼人秘密登入通知彈窗（僅當事人本人可見，與首頁共用已讀狀態） -->
+<div id="wolf-secret-modal" class="wolf-promo-bg" role="dialog" aria-modal="true" aria-labelledby="wolf-secret-heading" onclick="if(event.target===this) closeWolfSecretModal(false)">
+    <div class="wolf-promo-card" style="border-color:#ef4444;box-shadow:0 24px 64px rgba(0,0,0,0.78), 0 0 48px rgba(239,68,68,0.55);">
+        <div class="wolf-promo-body" style="padding:26px 22px 22px;text-align:center;">
+            <div style="font-size:48px;line-height:1;margin-bottom:8px;">🐺</div>
+            <h2 id="wolf-secret-heading" class="wolf-promo-title" style="color:#fecaca;">噓！你是今日的「數學狼人」！</h2>
+            <p class="wolf-promo-sub" style="color:#fee2e2;margin-bottom:14px;">
+                請對全班同學<strong>絕對保密</strong>你的身分！<br>
+                今日（至明早 07:00）擊敗同學道館後，可直接<strong>真搶 1 張非 UR 卡片</strong>（★1 直接消失、★2+ 降 1 星）。
+            </p>
+            <div style="padding:10px 14px;border-radius:12px;background:rgba(127,29,29,0.55);border:1px solid rgba(248,113,113,0.65);font-size:13.5px;color:#fde68a;font-weight:800;margin-bottom:16px;">
+                ⚔️ 今日剩餘真搶額度：<span id="arena-wolf-left">5 / 5</span> 次（每名同學限搶 1 次）
+            </div>
+            <div class="wolf-promo-actions" style="justify-content:center;margin-left:0;">
+                <button type="button" class="wolf-promo-btn wolf-promo-btn-go" onclick="closeWolfSecretModal(true)">😈 開始潛行狩獵！</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- 🔥 MEGA 黑金閃卡 5** 覺醒試煉彈窗 -->
 <div id="mega-modal" class="modal-bg">
     <div class="modal-card" style="border-color:#ffd166;box-shadow:0 0 36px rgba(255,209,102,0.45);">
@@ -1715,6 +1735,8 @@ async function loadCloudSave() {
         renderDeck();
         if (werewolfState && Array.isArray(werewolfState.pendingVictimAlerts) && werewolfState.pendingVictimAlerts.length) {
             showWolfVictimAlerts(werewolfState.pendingVictimAlerts);
+        } else if (maybeShowWolfSecretModal()) {
+            // 今日狼人秘密彈窗優先顯示
         } else {
             maybeShowWolfPromo();
         }
@@ -4907,11 +4929,38 @@ function closeWolfPromo(markRead, goGyms) {
     }
 }
 
+function maybeShowWolfSecretModal() {
+    if (!isActiveWolf() || !werewolfState || !werewolfState.cycleDate) return false;
+    const key = "ml_wolf_secret_seen_" + String(werewolfState.cycleDate);
+    try { if (localStorage.getItem(key) === "1") return false; } catch {}
+    const maxS = Number(werewolfState.maxSteals) || 5;
+    const left = Math.max(0, maxS - (Number(werewolfState.stealsTodayCount) || 0));
+    const leftEl = document.getElementById("arena-wolf-left");
+    if (leftEl) leftEl.textContent = `${left} / ${maxS}`;
+    const promo = document.getElementById("wolf-promo-modal");
+    if (promo) promo.classList.remove("show");
+    const secret = document.getElementById("wolf-secret-modal");
+    if (secret) { secret.classList.add("show"); return true; }
+    return false;
+}
+
+function closeWolfSecretModal(goGyms) {
+    if (werewolfState && werewolfState.cycleDate) {
+        try { localStorage.setItem("ml_wolf_secret_seen_" + String(werewolfState.cycleDate), "1"); } catch {}
+    }
+    const secret = document.getElementById("wolf-secret-modal");
+    if (secret) secret.classList.remove("show");
+    if (goGyms) {
+        const tabBtns = document.querySelectorAll("#main-tabs .tab-btn");
+        if (tabBtns[2]) switchPane("gyms", tabBtns[2]);
+    }
+}
+
 // 僅將 HTML 內嵌按鈕所需的 UI 回調掛載至 window（save / persistSave / computeSaveSig 等核心狀態完全密封於閉包內）
 Object.assign(window, {
     buyConsumable, buyRelic, buyTicketWithCoins,
     claimDailyCheckIn, claimDailyQuest, claimRaidClearReward,
-    closeGachaCeremony, closeMegaModal, closeOnlineModal, closeQuizAndResolve, closeWolfPromo,
+    closeGachaCeremony, closeMegaModal, closeOnlineModal, closeQuizAndResolve, closeWolfPromo, closeWolfSecretModal,
     createOnlineRoom, doGacha, joinOnlineRoom,
     loadCloudGyms, loadWorldBoss, nextMegaStep,
     openHotSeatModal, openMoveQuiz, openOnlineModal,

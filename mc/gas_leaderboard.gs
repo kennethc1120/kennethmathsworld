@@ -107,6 +107,21 @@ function getWerewolfCycleDate(nowDate) {
   return Utilities.formatDate(shifted, "Asia/Hong_Kong", "yyyy-MM-dd");
 }
 
+// 防止 Google Sheets 自動將 "yyyy-MM-dd" 轉成 Date 物件導致比對永遠失敗、同日不停重抽
+function normalizeCycleDateCell(cellVal) {
+  if (!cellVal && cellVal !== 0) return "";
+  if (Object.prototype.toString.call(cellVal) === "[object Date]" && isFinite(cellVal.getTime())) {
+    return Utilities.formatDate(cellVal, "Asia/Hong_Kong", "yyyy-MM-dd");
+  }
+  var s = String(cellVal).replace(/^'+/, "").trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  var parsed = new Date(s);
+  if (isFinite(parsed.getTime())) {
+    return Utilities.formatDate(parsed, "Asia/Hong_Kong", "yyyy-MM-dd");
+  }
+  return "";
+}
+
 function isTeacherOrAdminEmail(email) {
   var em = String(email || "").trim().toLowerCase();
   if (!em || em.indexOf("@") === -1) return true;
@@ -133,7 +148,7 @@ function parseWolfRow(row, rowIdx) {
   var enabled = enabledVal !== false && String(enabledVal).toLowerCase() !== "false";
   return {
     rowIdx: rowIdx || -1,
-    cycleDate: String(row[0] || ""),
+    cycleDate: normalizeCycleDateCell(row[0]),
     wolfEmail: String(row[1] || ""),
     wolfName: String(row[2] || ""),
     wolfCls: String(row[3] || ""),
@@ -152,17 +167,37 @@ function ensureTodayWerewolf(ss, forceReroll) {
     var cycleDate = getWerewolfCycleDate();
     var shW = getOrCreateWerewolfSheet(targetSs);
     var vals = shW.getDataRange().getValues();
-    var today = null;
+    var todayRows = [];
     var prev = null;
     for (var i = 1; i < vals.length; i++) {
-      var cd = String(vals[i][0] || "");
+      var cd = normalizeCycleDateCell(vals[i][0]);
       if (!cd) continue;
       if (cd === cycleDate) {
-        today = parseWolfRow(vals[i], i + 1);
+        todayRows.push(parseWolfRow(vals[i], i + 1));
       } else if (cd < cycleDate) {
         if (!prev || cd > prev.cycleDate) {
           prev = parseWolfRow(vals[i], i + 1);
         }
+      }
+    }
+
+    var today = null;
+    if (todayRows.length > 0) {
+      // 保留有搶卡紀錄（steals 最多）或最早建立的一列，並清理因舊版 Date Bug 產生的同日重複列
+      today = todayRows.slice().sort(function (a, b) {
+        return (b.steals.length - a.steals.length) || (a.rowIdx - b.rowIdx);
+      })[0];
+      if (todayRows.length > 1) {
+        var delIdxs = todayRows
+          .filter(function (r) { return r.rowIdx !== today.rowIdx; })
+          .map(function (r) { return r.rowIdx; })
+          .sort(function (a, b) { return b - a; });
+        var shiftedAbove = 0;
+        for (var d = 0; d < delIdxs.length; d++) {
+          if (delIdxs[d] < today.rowIdx) shiftedAbove++;
+          shW.deleteRow(delIdxs[d]);
+        }
+        today.rowIdx -= shiftedAbove;
       }
     }
 
@@ -199,11 +234,15 @@ function ensureTodayWerewolf(ss, forceReroll) {
         var nowObj = new Date();
         var newRow = [cycleDate, chosen.email, chosen.name, chosen.cls, "[]", enabledKeep, nowObj];
         if (today && today.rowIdx > 0) {
+          shW.getRange(today.rowIdx, 1).setNumberFormat("@");
           shW.getRange(today.rowIdx, 1, 1, 7).setValues([newRow]);
+          shW.getRange(today.rowIdx, 1).setNumberFormat("@");
           today = parseWolfRow(newRow, today.rowIdx);
         } else {
           shW.appendRow(newRow);
-          today = parseWolfRow(newRow, shW.getLastRow());
+          var newRowIdx = shW.getLastRow();
+          shW.getRange(newRowIdx, 1).setNumberFormat("@").setValue(cycleDate);
+          today = parseWolfRow(newRow, newRowIdx);
         }
       }
     }
@@ -273,6 +312,46 @@ function doGet(e) {
     } catch (err) {
       return jsonOut({ ok: false, error: String(err) });
     }
+  }
+
+  // 0C) 🐺 暗狼狀態唯讀查詢（供首頁登入後提示今日狼人或未讀被襲擊通知，不改寫 notified 旗標）
+  if (action === "werewolf_status") {
+    var wsEmail = String((e && e.parameter && e.parameter.email) || "").trim().toLowerCase();
+    var ssWs = SpreadsheetApp.getActiveSpreadsheet();
+    var wsInfo = ensureTodayWerewolf(ssWs, false);
+    var wsIsWolf = Boolean(wsEmail && wsInfo.today && wsInfo.today.wolfEmail.toLowerCase() === wsEmail);
+    var unreadVictimCount = 0;
+    if (wsEmail) {
+      var wsTargets = [];
+      if (wsInfo.prev) wsTargets.push(wsInfo.prev);
+      if (wsInfo.today) wsTargets.push(wsInfo.today);
+      for (var wt = 0; wt < wsTargets.length; wt++) {
+        var wsSteals = wsTargets[wt].steals || [];
+        for (var wsIdx = 0; wsIdx < wsSteals.length; wsIdx++) {
+          var stItem = wsSteals[wsIdx];
+          if (stItem && String(stItem.victimEmail || "").toLowerCase() === wsEmail && !stItem.notified) {
+            unreadVictimCount++;
+          }
+        }
+      }
+    }
+    return jsonOut({
+      ok: true,
+      werewolf: {
+        cycleDate: wsInfo.today ? wsInfo.today.cycleDate : wsInfo.cycleDate,
+        enabled: Boolean(wsInfo.today && wsInfo.today.enabled),
+        isWolf: wsIsWolf,
+        stealsTodayCount: (wsIsWolf && wsInfo.today) ? wsInfo.today.steals.length : 0,
+        maxSteals: WEREWOLF_MAX_STEALS,
+        unreadVictimCount: unreadVictimCount,
+        prevReveal: (wsInfo.prev && wsInfo.prev.wolfEmail) ? {
+          cycleDate: wsInfo.prev.cycleDate,
+          wolfName: wsInfo.prev.wolfName,
+          wolfCls: wsInfo.prev.wolfCls,
+          stealCount: (wsInfo.prev.steals || []).length
+        } : null
+      }
+    });
   }
 
   // 1) 數學家大亂鬥：讀取個人跨裝置雲端卡庫（含暗狼狀態與被搶通知）

@@ -1647,9 +1647,47 @@ function closeWolfPromo(markRead, goArena) {
 if (shouldShowWolfPromo()) {
     setTimeout(() => {
         const modal = document.getElementById("wolf-promo-modal");
-        if (modal) modal.classList.add("show");
+        if (modal && !document.getElementById("wolf-secret-modal")?.classList.contains("show")) {
+            modal.classList.add("show");
+        }
     }, 650);
 }
+
+// 🐺 今日狼人秘密登入彈窗（與 arena 共用 ml_wolf_secret_seen_<cycleDate> 避免同日重複彈出）
+let activeWolfSecretCycle = "";
+function closeWolfSecretModal(goArena) {
+    if (activeWolfSecretCycle) {
+        try { localStorage.setItem("ml_wolf_secret_seen_" + activeWolfSecretCycle, "1"); } catch {}
+    }
+    const modal = document.getElementById("wolf-secret-modal");
+    if (modal) modal.classList.remove("show");
+    if (goArena) window.location.href = "./arena/index.html";
+}
+(async function checkHomepageWerewolf() {
+    try {
+        const sess = window.MathslandAuth && MathslandAuth.getSession ? MathslandAuth.getSession() : null;
+        const ep = window.MATHSLAND_AUTH_CONFIG && MATHSLAND_AUTH_CONFIG.logEndpoint;
+        if (!sess || sess.type !== "tcss" || !sess.email || !ep) return;
+        const res = await fetch(ep + "?action=werewolf_status&email=" + encodeURIComponent(sess.email));
+        const data = await res.json();
+        const w = data && data.werewolf;
+        if (!w || !w.enabled) return;
+        if (w.isWolf && w.cycleDate) {
+            activeWolfSecretCycle = String(w.cycleDate);
+            const seenKey = "ml_wolf_secret_seen_" + activeWolfSecretCycle;
+            if (localStorage.getItem(seenKey) === "1") return;
+            const left = Math.max(0, (Number(w.maxSteals) || 5) - (Number(w.stealsTodayCount) || 0));
+            const leftEl = document.getElementById("home-wolf-left");
+            if (leftEl) leftEl.textContent = `${left} / ${Number(w.maxSteals) || 5}`;
+            const promo = document.getElementById("wolf-promo-modal");
+            if (promo) promo.classList.remove("show");
+            const secret = document.getElementById("wolf-secret-modal");
+            if (secret) secret.classList.add("show");
+        } else if (Number(w.unreadVictimCount) > 0) {
+            showToast(`🐺 你的道館遭到神秘狼人突襲（${w.unreadVictimCount} 次）！快進《數學家大亂鬥》查看戰報！`);
+        }
+    } catch {}
+})();
 
 const lockedParam = new URLSearchParams(window.location.search).get("locked");
 if (lockedParam === "notes") {
@@ -1685,6 +1723,26 @@ if (lockedParam === "notes") {
                     <button type="button" class="wolf-promo-btn wolf-promo-btn-later" onclick="closeWolfPromo(true, false)">稍後再看</button>
                     <button type="button" class="wolf-promo-btn wolf-promo-btn-go" onclick="closeWolfPromo(true, true)">⚔️ 立即進入數學家大亂鬥</button>
                 </div>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- 🐺 今日狼人秘密登入通知彈窗（僅當事人本人可見） -->
+<div id="wolf-secret-modal" class="wolf-promo-bg" role="dialog" aria-modal="true" aria-labelledby="wolf-secret-heading" onclick="if(event.target===this) closeWolfSecretModal(false)">
+    <div class="wolf-promo-card" style="border-color:#ef4444;box-shadow:0 24px 64px rgba(0,0,0,0.78), 0 0 48px rgba(239,68,68,0.55);">
+        <div class="wolf-promo-body" style="padding:26px 22px 22px;text-align:center;">
+            <div style="font-size:48px;line-height:1;margin-bottom:8px;">🐺</div>
+            <h2 id="wolf-secret-heading" class="wolf-promo-title" style="color:#fecaca;">噓！你是今日的「數學狼人」！</h2>
+            <p class="wolf-promo-sub" style="color:#fee2e2;margin-bottom:14px;">
+                請對全班同學<strong>絕對保密</strong>你的身分！<br>
+                今日（至明早 07:00）你在《數學家大亂鬥》擊敗同學道館後，可直接<strong>真搶 1 張非 UR 卡片</strong>（★1 直接消失、★2+ 降 1 星）。
+            </p>
+            <div style="padding:10px 14px;border-radius:12px;background:rgba(127,29,29,0.55);border:1px solid rgba(248,113,113,0.65);font-size:13.5px;color:#fde68a;font-weight:800;margin-bottom:16px;">
+                ⚔️ 今日剩餘真搶額度：<span id="home-wolf-left">5 / 5</span> 次（每名同學限搶 1 次）
+            </div>
+            <div class="wolf-promo-actions" style="justify-content:center;margin-left:0;">
+                <button type="button" class="wolf-promo-btn wolf-promo-btn-later" onclick="closeWolfSecretModal(false)">🤫 先保密</button>
+                <button type="button" class="wolf-promo-btn wolf-promo-btn-go" onclick="closeWolfSecretModal(true)">⚔️ 立即潛入大亂鬥狩獵</button>
             </div>
         </div>
     </div>
