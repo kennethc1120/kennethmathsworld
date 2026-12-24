@@ -70,7 +70,8 @@ const RoyaleSFX = (function () {
         smash: () => { tone(520, 0.16, "triangle", 0.15, 0, 880); tone(160, 0.18, "sawtooth", 0.1, 0.02, 70); },
         qualify: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.22, "triangle", 0.15, i * 0.09)),
         elim: () => [330, 294, 247, 196].forEach((f, i) => tone(f, 0.24, "sawtooth", 0.12, i * 0.1)),
-        crown: () => [523, 659, 784, 1046, 784, 1046, 1318].forEach((f, i) => tone(f, 0.26, "triangle", 0.17, i * 0.095))
+        crown: () => [523, 659, 784, 1046, 784, 1046, 1318].forEach((f, i) => tone(f, 0.26, "triangle", 0.17, i * 0.095)),
+        bump: () => { tone(140, 0.14, "sawtooth", 0.2, 0, 52); tone(380, 0.09, "triangle", 0.14, 0.02, 160); }
     };
 })();
 
@@ -93,44 +94,88 @@ function showBanner(text, ms) {
     el._t = setTimeout(() => el.classList.remove("show"), ms || 1300);
 }
 
-// ==================== 1. Firebase 連線層（房主統一結算） ====================
+// ==================== 1. 雙通道極速連線層（Cloudflare DO WebSocket 優先 ／ Firebase 備援） ====================
+let transportMode = "solo";           // "cf" | "firebase" | "solo"
+let cfWs = null, cfWsBaseUrl = "", cfPingMs = 0, cfPingTimer = null;
 let fbDb = null;
 let serverOffset = 0;                 // 伺服器時間 - 本機時間
 let authReady = Promise.resolve();
 let authMode = "none";                // anon | open | none
-let roomCode = null, roomRef = null, metaRef = null, playersRef = null;
+let roomCode = null, roomRef = null, metaRef = null, playersRef = null, hitsRef = null;
 let isHost = false, isOnlineRoom = false;
 let roomMeta = null;
 let remotePlayersMeta = {};
 let lastStartedMatchId = null;
 let hostAdvanceTimer = null;
+let roundHeartbeatTimer = null;
 let lastSyncMs = 0, lastSyncSig = "", forceSync = false;
 
 function serverNow() { return Date.now() + serverOffset; }
 
-function initFirebaseIfReady() {
+function updateConnPillText(extra) {
     const pill = $("conn-pill");
+    if (!pill) return;
+    if (transportMode === "cf") {
+        pill.className = "status-pill online";
+        const pingStr = cfPingMs > 0 ? ` · ${cfPingMs}ms` : "";
+        pill.textContent = `⚡ Cloudflare 香港邊緣極速連線已就緒${pingStr}${extra || ""}`;
+    } else if (transportMode === "firebase") {
+        pill.className = "status-pill online";
+        pill.textContent = extra || "🟢 Firebase 30 人即時連線已就緒（已提速至 9Hz + 即時播報）";
+    } else {
+        pill.className = "status-pill";
+        pill.textContent = extra || "🟡 單機 30 人 AI 試玩模式（填入 royale/firebase-config.js 即啟用多人連線）";
+    }
+}
+
+function initFirebaseIfReady() {
+    cfWsBaseUrl = (window.getRoyaleWsUrl && window.getRoyaleWsUrl()) || "";
+    if (cfWsBaseUrl) {
+        transportMode = "cf";
+        updateConnPillText();
+        const httpBase = cfWsBaseUrl.replace(/^wss:/i, "https:").replace(/^ws:/i, "http:");
+        fetch(httpBase + "/health").then(r => r.json()).then(info => {
+            if (info && info.ok) {
+                if (typeof info.serverTime === "number") serverOffset = info.serverTime - Date.now();
+                updateConnPillText(`（節點 ${info.colo || "HKG"}）`);
+            }
+        }).catch(() => {});
+        // 背景同步初始化 Firebase 作為備援
+    }
     if (window.isFirebaseConfigured && window.isFirebaseConfigured() && window.firebase) {
         try {
             if (!firebase.apps.length) firebase.initializeApp(window.MATHSLAND_FIREBASE_CONFIG);
             fbDb = firebase.database();
-            fbDb.ref(".info/serverTimeOffset").on("value", s => { serverOffset = Number(s.val()) || 0; });
-            pill.className = "status-pill online";
-            pill.textContent = "🟢 Firebase 30 人即時連線已就緒！";
+            fbDb.ref(".info/serverTimeOffset").on("value", s => { if (transportMode !== "cf") serverOffset = Number(s.val()) || 0; });
+            if (transportMode !== "cf") {
+                transportMode = "firebase";
+                updateConnPillText("🟢 Firebase 30 人即時連線已就緒（9Hz + 即時播報）");
+            }
             if (firebase.auth) {
                 authReady = firebase.auth().signInAnonymously()
-                    .then(cred => { myUid = cred.user.uid; authMode = "anon"; pill.textContent = "🟢 Firebase 30 人即時連線已就緒（匿名安全登入）"; })
-                    .catch(() => { authMode = "open"; pill.textContent = "🟢 Firebase 已連線（未啟用匿名登入，目前為測試規則；正式開放前請套用 royale/database.rules.json）"; });
+                    .then(cred => {
+                        myUid = cred.user.uid;
+                        authMode = "anon";
+                        if (transportMode === "firebase") updateConnPillText("🟢 Firebase 30 人即時連線已就緒（匿名安全登入 · 9Hz）");
+                    })
+                    .catch(() => {
+                        authMode = "open";
+                        if (transportMode === "firebase") updateConnPillText("🟢 Firebase 已連線（測試規則 · 9Hz 即時播報）");
+                    });
             }
             return true;
         } catch (e) {
             fbDb = null;
-            pill.className = "status-pill";
-            pill.textContent = "⚠️ Firebase 設定錯誤，已自動切換單機 30 人 AI 模式";
-            return false;
+            if (transportMode !== "cf") {
+                transportMode = "solo";
+                updateConnPillText("⚠️ Firebase 設定錯誤，已自動切換單機 30 人 AI 模式");
+                return false;
+            }
         }
     }
-    pill.textContent = "🟡 單機 30 人 AI 試玩模式（填入 royale/firebase-config.js 即啟用多人連線）";
+    if (transportMode === "cf") return true;
+    transportMode = "solo";
+    updateConnPillText();
     return false;
 }
 
@@ -212,18 +257,194 @@ function refreshLobbyList() {
     ).join("");
 }
 
+function stopRoundHeartbeat() {
+    if (roundHeartbeatTimer) { clearInterval(roundHeartbeatTimer); roundHeartbeatTimer = null; }
+}
+function startRoundHeartbeat() {
+    stopRoundHeartbeat();
+    roundHeartbeatTimer = setInterval(() => {
+        if (!matchState.running || matchState.phase !== "playing") return;
+        if (Date.now() < matchState.startAtLocal) return;
+        if (matchState.currentGame === "red_light" || matchState.currentGame === "obstacle_race") {
+            const qualCount = matchState.actors.filter(a => a.qualified).length;
+            if (qualCount >= matchState.targetQualify || matchState.roundClock > 95) {
+                onRoundEndCondition();
+            }
+        } else if (matchState.currentGame === "tile_fall" || matchState.currentGame === "hide_seek" ||
+                   matchState.currentGame === "jump_seven" || matchState.currentGame === "laser_grid" ||
+                   matchState.currentGame === "mingle_spin" || matchState.currentGame === "hex_collapse") {
+            const aliveCount = matchState.actors.filter(a => a.alive).length;
+            if (aliveCount <= matchState.targetQualify) {
+                onRoundEndCondition();
+            }
+        }
+    }, 400);
+}
+
+function sendCfMsg(obj) {
+    if (cfWs && cfWs.readyState === WebSocket.OPEN) {
+        try { cfWs.send(JSON.stringify(obj)); return true; } catch (e) {}
+    }
+    return false;
+}
+
+function handleCfMessage(raw) {
+    let msg;
+    try { msg = JSON.parse(raw); } catch (e) { return; }
+    const type = msg.type;
+    if (type === "pong") {
+        const rtt = Date.now() - (Number(msg.c) || Date.now());
+        cfPingMs = Math.max(1, Math.round(rtt / 2));
+        if (typeof msg.s === "number") serverOffset = msg.s - Date.now() + cfPingMs;
+        updateConnPillText();
+        return;
+    }
+    if (type === "error") {
+        const errMap = {
+            room_not_found: "❌ 找不到該房間，請確認房號！",
+            room_already_playing: "⚠️ 該房間已開戰，請等下一場！",
+            room_full: "⚠️ 房間已滿 30 人！"
+        };
+        $("lobby-hint").textContent = errMap[msg.error] || ("⚠️ 連線錯誤：" + msg.error);
+        return;
+    }
+    if (type === "welcome") {
+        if (typeof msg.serverTime === "number") serverOffset = msg.serverTime - Date.now();
+        remotePlayersMeta = msg.players || {};
+        roomMeta = msg.meta || null;
+        isHost = Boolean(roomMeta && roomMeta.hostId === myUid);
+        isOnlineRoom = true;
+        openRoomWaitUI();
+        if (roomMeta && roomMeta.status === "playing") handleMeta(roomMeta);
+        return;
+    }
+    if (type === "roster") {
+        remotePlayersMeta = msg.players || {};
+        refreshLobbyList();
+        return;
+    }
+    if (type === "player_left") {
+        delete remotePlayersMeta[msg.uid];
+        refreshLobbyList();
+        onRemoteLeft(msg.uid);
+        return;
+    }
+    if (type === "meta") {
+        if (typeof msg.serverTime === "number") serverOffset = msg.serverTime - Date.now();
+        if (msg.meta) {
+            isHost = msg.meta.hostId === myUid;
+            handleMeta(msg.meta);
+        }
+        return;
+    }
+    if (type === "snap") {
+        if (typeof msg.ri === "number" && matchState.running && msg.ri !== matchState.roundIdx) return;
+        const packed = msg.p || {};
+        const snapT = Number(msg.t) || Date.now();
+        for (const uid of Object.keys(packed)) {
+            if (uid === myUid) continue;
+            const arr = packed[uid];
+            if (!Array.isArray(arr)) continue;
+            const cur = remotePlayersMeta[uid] || { uid };
+            cur.x = arr[0]; cur.y = arr[1]; cur.z = arr[2];
+            cur.vx = arr[3]; cur.vz = arr[4];
+            cur.alive = Boolean(arr[5]);
+            cur.qualified = Boolean(arr[6]);
+            cur.qt = arr[7]; cur.tp = arr[8]; cur.ba = arr[9];
+            cur.jw = arr[10]; cur.sc = arr[11]; cur.tr = arr[12];
+            cur.ri = msg.ri;
+            cur._rxAt = Date.now();
+            cur.updatedAt = snapT;
+            remotePlayersMeta[uid] = cur;
+        }
+        return;
+    }
+    if (type === "event") {
+        if (msg.roundIdx !== matchState.roundIdx || !matchState.running) return;
+        const a = matchState.actors.find(x => x.uid === msg.uid);
+        if (msg.event === "qualified") {
+            if (a && !a.qualified) {
+                a.qualified = true; a.qt = msg.qt || matchState.roundClock;
+                if (remotePlayersMeta[msg.uid]) remotePlayersMeta[msg.uid].qualified = true;
+                updateAliveHud();
+                if (!a.isMe) {
+                    RoyaleSFX.qualify();
+                    showBanner(msg.isFinal ? `👑 ${escapeHtml(msg.name)} 衝線奪冠！！` : `🏁 ${escapeHtml(msg.name)} 衝線晉級！`, 1500);
+                }
+            }
+            if (matchState.currentGame === "red_light" || matchState.currentGame === "obstacle_race") {
+                const qualCount = matchState.actors.filter(x => x.qualified).length;
+                if (qualCount >= matchState.targetQualify) onRoundEndCondition();
+            }
+        } else if (msg.event === "eliminated") {
+            if (a && a.alive && !a.isMe) {
+                a.alive = false; a.elimClock = matchState.roundClock; a.mesh.visible = false;
+                if (remotePlayersMeta[msg.uid]) remotePlayersMeta[msg.uid].alive = false;
+                updateAliveHud();
+            }
+        }
+        return;
+    }
+    if (type === "bumped") {
+        if (typeof msg.ri === "number" && msg.ri !== matchState.roundIdx) return;
+        applyIncomingBump(msg.fromName || "同學", Number(msg.ix) || 0, Number(msg.iz) || 0);
+        return;
+    }
+    if (type === "bump_fx") {
+        if (typeof msg.ri === "number" && msg.ri !== matchState.roundIdx) return;
+        if (msg.fromUid !== myUid && msg.targetUid !== myUid) {
+            spawnBumpRing(Number(msg.x) || 0, (Number(msg.y) || 0) + 0.6, Number(msg.z) || 0, 0xffd166);
+        }
+    }
+}
+
+function connectCfRoom(code, createIfMissing, color, gameOrder) {
+    return new Promise((resolve, reject) => {
+        const wsUrl = `${cfWsBaseUrl}/room/${encodeURIComponent(code)}?uid=${encodeURIComponent(myUid)}&name=${encodeURIComponent(PLAYER_NAME)}&color=${color}&create=${createIfMissing ? 1 : 0}${gameOrder ? "&gameOrder=" + encodeURIComponent(gameOrder.join(",")) : ""}`;
+        let settled = false;
+        const ws = new WebSocket(wsUrl);
+        cfWs = ws;
+        ws.onopen = () => {
+            clearInterval(cfPingTimer);
+            sendCfMsg({ type: "ping", c: Date.now() });
+            cfPingTimer = setInterval(() => sendCfMsg({ type: "ping", c: Date.now() }), 3000);
+            settled = true;
+            resolve(ws);
+        };
+        ws.onmessage = ev => handleCfMessage(ev.data);
+        ws.onerror = () => {
+            if (!settled) { settled = true; reject(new Error("ws_error")); }
+        };
+        ws.onclose = ev => {
+            clearInterval(cfPingTimer); cfPingTimer = null;
+            if (cfWs === ws) cfWs = null;
+            if (!settled) { settled = true; reject(new Error(ev.reason || "ws_closed")); return; }
+            if (isOnlineRoom && roomCode === code && ev.code !== 1000 && ev.code !== 1008) {
+                onRoomClosed();
+            }
+        };
+    });
+}
+
 function detachRoom() {
     clearTimeout(hostAdvanceTimer);
-    const wasHost = isHost, r = roomRef, p = playersRef, mr = metaRef;
+    stopRoundHeartbeat();
+    clearInterval(cfPingTimer); cfPingTimer = null;
+    if (cfWs) {
+        const w = cfWs; cfWs = null;
+        try { w.close(1000, "leave"); } catch (e) {}
+    }
+    const wasHost = isHost, r = roomRef, p = playersRef, mr = metaRef, hr = hitsRef;
     if (mr) mr.off();
     if (p) p.off();
+    if (hr) hr.off();
     if (r) {
         try { r.onDisconnect().cancel(); } catch (e) {}
         if (p) { try { p.child(myUid).onDisconnect().cancel(); } catch (e) {} }
         if (wasHost) r.remove().catch(() => {});
         else if (p) p.child(myUid).remove().catch(() => {});
     }
-    roomRef = metaRef = playersRef = null;
+    roomRef = metaRef = playersRef = hitsRef = null;
     roomCode = null; isHost = false; isOnlineRoom = false;
     remotePlayersMeta = {}; roomMeta = null; lastStartedMatchId = null;
 }
@@ -231,8 +452,8 @@ function detachRoom() {
 async function writeMyPlayer(color) {
     const ref = playersRef.child(myUid);
     await ref.set({
-        name: PLAYER_NAME, color, x: 0, y: 0, z: 0,
-        alive: true, qualified: false, qt: 0,
+        name: PLAYER_NAME, color, x: 0, y: 0, z: 0, vx: 0, vz: 0,
+        alive: true, qualified: false, qt: 0, ri: 0,
         updatedAt: firebase.database.ServerValue.TIMESTAMP
     });
     ref.onDisconnect().remove();
@@ -245,6 +466,21 @@ async function createPrivateRoom() {
     }
     RoyaleSFX.unlock();
     const hint = $("lobby-hint");
+    if (transportMode === "cf" && cfWsBaseUrl) {
+        detachRoom();
+        const code = String(Math.floor(1000 + Math.random() * 9000));
+        const gameOrder = pickThreeGames();
+        roomCode = code; isHost = true; isOnlineRoom = true;
+        hint.textContent = "⚡ 正在建立 Cloudflare 香港低延遲房間...";
+        try {
+            await connectCfRoom(code, true, 0xffd166, gameOrder);
+            return;
+        } catch (e) {
+            detachRoom();
+            hint.textContent = "⚠️ Cloudflare 連線失敗，自動切換 Firebase 備援...";
+            if (!fbDb) return;
+        }
+    }
     if (!fbDb) {
         hint.innerHTML = "💡 尚未設定 Firebase！請依 <code>royale/firebase-config.js</code> 註解步驟貼入 firebaseConfig，即可開啟 30 人真即時連線！現在請先按上方「⚡ 單機／快速開戰」試玩 3D 手感！";
         return;
@@ -262,6 +498,7 @@ async function createPrivateRoom() {
     roomRef = fbDb.ref("royale_rooms/" + code);
     metaRef = roomRef.child("meta");
     playersRef = roomRef.child("players");
+    hitsRef = roomRef.child("hits");
     const gameOrder = pickThreeGames();
     await metaRef.set({
         status: "lobby", hostId: myUid, gameOrder, matchId: 0, roundIdx: 0,
@@ -276,12 +513,24 @@ async function createPrivateRoom() {
 async function joinPrivateRoom() {
     RoyaleSFX.unlock();
     const hint = $("lobby-hint");
+    const code = ($("join-code-input").value || "").trim().replace(/[^0-9]/g, "");
+    if (code.length < 4) { hint.textContent = "⚠️ 請輸入 4 位數字房號！"; return; }
+    if (transportMode === "cf" && cfWsBaseUrl) {
+        detachRoom();
+        roomCode = code; isHost = false; isOnlineRoom = true;
+        hint.textContent = "⚡ 正在加入 Cloudflare 極速房間...";
+        try {
+            await connectCfRoom(code, false, BOT_COLORS[Math.floor(Math.random() * BOT_COLORS.length)], null);
+            return;
+        } catch (e) {
+            detachRoom();
+            if (!fbDb) { hint.textContent = "❌ 找不到該房間或連線失敗！"; return; }
+        }
+    }
     if (!fbDb) {
         hint.innerHTML = "💡 尚未設定 Firebase，暫時無法跨裝置加入房號；請先按「⚡ 單機／快速開戰」體驗 30 人 AI 場！";
         return;
     }
-    const code = ($("join-code-input").value || "").trim().replace(/[^0-9]/g, "");
-    if (code.length < 4) { hint.textContent = "⚠️ 請輸入 4 位數字房號！"; return; }
     await authReady;
     const metaSnap = await fbDb.ref("royale_rooms/" + code + "/meta").once("value");
     if (!metaSnap.exists()) { hint.textContent = "❌ 找不到該房間，請確認房號！"; return; }
@@ -293,6 +542,7 @@ async function joinPrivateRoom() {
     roomRef = fbDb.ref("royale_rooms/" + code);
     metaRef = roomRef.child("meta");
     playersRef = roomRef.child("players");
+    hitsRef = roomRef.child("hits");
     await writeMyPlayer(BOT_COLORS[Math.floor(Math.random() * BOT_COLORS.length)]);
     // 防 30 人同時湧入競態：寫入後再確認總人數，超過 30 名則自動退出
     const pAfter = await playersRef.once("value");
@@ -316,9 +566,19 @@ function attachRoomListeners() {
         if (!m) { onRoomClosed(); return; }
         handleMeta(m);
     });
-    playersRef.on("child_added",   s => { remotePlayersMeta[s.key] = s.val(); refreshLobbyList(); });
-    playersRef.on("child_changed", s => { remotePlayersMeta[s.key] = s.val(); });
+    playersRef.on("child_added",   s => { const v = s.val(); v._rxAt = Date.now(); remotePlayersMeta[s.key] = v; refreshLobbyList(); });
+    playersRef.on("child_changed", s => { const v = s.val(); v._rxAt = Date.now(); remotePlayersMeta[s.key] = v; });
     playersRef.on("child_removed", s => { delete remotePlayersMeta[s.key]; refreshLobbyList(); onRemoteLeft(s.key); });
+    if (hitsRef) {
+        hitsRef.child(myUid).on("child_added", s => {
+            const h = s.val();
+            s.ref.remove().catch(() => {});
+            if (!h || !matchState.running || matchState.phase !== "playing") return;
+            if (typeof h.ri === "number" && h.ri !== matchState.roundIdx) return;
+            if (Date.now() - (Number(h.at) || Date.now()) > 3500) return;
+            applyIncomingBump(h.fromName || "同學", Number(h.ix) || 0, Number(h.iz) || 0);
+        });
+    }
 }
 
 function onRoomClosed() {
@@ -356,7 +616,13 @@ function handleMeta(m) {
 }
 
 async function hostStartRoomMatch() {
-    if (!metaRef || !isHost) return;
+    if (!isHost) return;
+    if (cfWs && cfWs.readyState === WebSocket.OPEN) {
+        $("btn-host-start").disabled = true;
+        sendCfMsg({ type: "start_match", gameOrder: (roomMeta && roomMeta.gameOrder) || pickThreeGames(), roundSeed: randomSeed() });
+        return;
+    }
+    if (!metaRef) return;
     $("btn-host-start").disabled = true;
     const others = Object.keys(remotePlayersMeta).filter(u => u !== myUid).sort();
     const humanUids = [myUid].concat(others).slice(0, 30);
@@ -517,6 +783,7 @@ function clearGroup(grp) {
 const keys = {};
 let joyVec = { x: 0, z: 0 };
 let jumpQueued = false;
+let bumpQueued = false;
 
 window.addEventListener("keydown", e => {
     if (matchState && matchState.hsQuizActive) {
@@ -547,6 +814,9 @@ window.addEventListener("keydown", e => {
         // 問題13：只有比賽進行中才記錄跳躍，大廳／結算畫面按空白鍵不會累積
         if (matchState && matchState.running && matchState.phase === "playing" && !e.repeat) jumpQueued = true;
     }
+    if ((e.code === "ShiftLeft" || e.code === "ShiftRight" || e.code === "KeyE") && !e.repeat) {
+        if (matchState && matchState.running && matchState.phase === "playing") bumpQueued = true;
+    }
 });
 window.addEventListener("keyup", e => { keys[e.code] = false; });
 
@@ -555,6 +825,7 @@ window.addEventListener("keyup", e => { keys[e.code] = false; });
     const zone = $("joy-zone");
     const knob = $("joy-knob");
     const jbtn = $("jump-btn");
+    const bbtn = $("bump-btn");
     if (isTouch) $("touch-controls").classList.add("show");
 
     let activeId = null, origin = { x: 0, y: 0 };
@@ -583,6 +854,12 @@ window.addEventListener("keyup", e => { keys[e.code] = false; });
         e.preventDefault(); RoyaleSFX.unlock();
         if (matchState && matchState.running && matchState.phase === "playing") jumpQueued = true;
     });
+    if (bbtn) {
+        bbtn.addEventListener("pointerdown", e => {
+            e.preventDefault(); RoyaleSFX.unlock();
+            if (matchState && matchState.running && matchState.phase === "playing") bumpQueued = true;
+        });
+    }
 })();
 
 // ==================== 4. 比賽狀態與三回合關卡引擎 ====================
@@ -740,6 +1017,7 @@ const matchState = {
     hxTexCache: {},
     hxSharedGeo: null,
     hxHudKey: "",
+    bumpFxRings: [],
     lastTickSec: -1
 };
 
@@ -755,14 +1033,184 @@ function createActor(uid, name, color, isMe, isRemoteHuman) {
         isBot: !isMe && !isRemoteHuman,
         mesh,
         x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0,
+        lastDirX: 0, lastDirZ: -1,
         alive: true, qualified: false, qt: 0, eliminatedThisMatch: false,
         boostTimer: 0, stunTimer: 0,
+        bumpCd: 0, bumpDashTimer: 0, bumpHitShield: 0, botBumpCd: 4.5 + Math.random() * 5,
         jumpedDuringRed: false,
         rng: null, aiSkill: 0.7,
         aiTargetX: 0, aiTargetZ: 0, aiDecisionTile: 0,
         aiRedFail: false, gateOk: [], hammerMiss: [],
         redPenalized: false, aiDelay: 0, tCorrect: 0, tTime: 0, tileEnterT: null
     };
+}
+
+// ==================== 角色互相碰撞與主動衝撞推人（Stumble Guys 手感） ====================
+const BUMP_COOLDOWN_SEC = 3.5;
+const BUMP_PUSH_DIST = 1.15;
+const BUMP_REACH = 2.35;
+
+function isBumpEnabledGame(g) {
+    return g === "tile_fall" || g === "red_light" || g === "obstacle_race" ||
+           g === "hide_seek" || g === "laser_grid" || g === "mingle_spin" || g === "hex_collapse";
+}
+
+function spawnBumpRing(x, y, z, color) {
+    if (!arenaGroup || !THREE) return;
+    const geo = new THREE.RingGeometry(0.35, 0.72, 20);
+    const mat = new THREE.MeshBasicMaterial({ color: color || 0xffd166, side: THREE.DoubleSide, transparent: true, opacity: 0.92 });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(x, Math.max(0.15, y), z);
+    arenaGroup.add(mesh);
+    matchState.bumpFxRings.push({ mesh, t: 0, dur: 0.34 });
+}
+
+function applyBumpImpulseToActor(target, ix, iz) {
+    if (!target || !target.alive || target.qualified) return;
+    target.vx = ix;
+    target.vz = iz;
+    target.vy = Math.max(target.vy || 0, 4.2);
+    target.stunTimer = Math.max(target.stunTimer || 0, 0.45);
+    target.bumpHitShield = 0.75;
+    spawnBumpRing(target.x, target.y + 0.55, target.z, 0xff6b9d);
+}
+
+function applyIncomingBump(fromName, ix, iz) {
+    const me = matchState.myActor;
+    if (!me || !me.alive || me.qualified || !isBumpEnabledGame(matchState.currentGame)) return;
+    applyBumpImpulseToActor(me, ix, iz);
+    forceSync = true;
+    RoyaleSFX.bump();
+    showBanner(`💥 被 ${escapeHtml(fromName)} 撞飛！`, 850);
+}
+
+function sendBumpEvent(targetUid, ix, iz, fromName) {
+    if (!isOnlineRoom || !targetUid) return;
+    if (cfWs && cfWs.readyState === WebSocket.OPEN) {
+        sendCfMsg({ type: "bump", targetUid, ix: r1(ix), iz: r1(iz), ri: matchState.roundIdx });
+        return;
+    }
+    if (hitsRef) {
+        hitsRef.child(targetUid).push({
+            fromUid: myUid, fromName: fromName || PLAYER_NAME,
+            ix: r1(ix), iz: r1(iz), ri: matchState.roundIdx, at: Date.now()
+        }).catch(() => {});
+    }
+}
+
+function performBump(attacker) {
+    if (!attacker || !attacker.alive || attacker.qualified || attacker.hsTrapped) return false;
+    if (!isBumpEnabledGame(matchState.currentGame)) return false;
+    if ((attacker.bumpCd || 0) > 0 || (attacker.stunTimer || 0) > 0) return false;
+    const dx = attacker.lastDirX || 0;
+    const dz = attacker.lastDirZ || -1;
+    const dl = Math.hypot(dx, dz) || 1;
+    const ndx = dx / dl, ndz = dz / dl;
+
+    attacker.bumpCd = BUMP_COOLDOWN_SEC;
+    attacker.bumpDashTimer = 0.16;
+    attacker.vx = ndx * 14.5;
+    attacker.vz = ndz * 14.5;
+    spawnBumpRing(attacker.x + ndx * 0.65, attacker.y + 0.55, attacker.z + ndz * 0.65, 0xffd166);
+    if (attacker.isMe) {
+        RoyaleSFX.bump();
+        forceSync = true;
+    }
+
+    let hitCount = 0;
+    for (const target of matchState.actors) {
+        if (target === attacker || !target.alive || target.qualified || target.hsTrapped) continue;
+        if (Math.abs(target.y - attacker.y) > 1.55) continue;
+        const tx = target.x - attacker.x, tz = target.z - attacker.z;
+        const d = Math.hypot(tx, tz);
+        if (d > BUMP_REACH || d < 0.001) continue;
+        const nx = tx / d, nz = tz / d;
+        // 前方 200° 錐形或極近距離皆可撞飛
+        if (d > 1.1 && (nx * ndx + nz * ndz) < -0.15) continue;
+        const ix = nx * 13.8, iz = nz * 13.8;
+        hitCount++;
+        if (target.isRemoteHuman) {
+            if (attacker.isMe) {
+                sendBumpEvent(target.uid, ix, iz, attacker.name);
+                spawnBumpRing(target.x, target.y + 0.55, target.z, 0xff6b9d);
+                showBanner(`💥 撞飛了 ${escapeHtml(target.name)}！`, 800);
+            }
+        } else {
+            applyBumpImpulseToActor(target, ix, iz);
+            if (attacker.isMe && hitCount === 1) {
+                showBanner(`💥 撞飛了 ${escapeHtml(target.name)}！`, 750);
+            }
+        }
+    }
+    return true;
+}
+
+function resolveActorCollisions(dt) {
+    if (!isBumpEnabledGame(matchState.currentGame)) return;
+    const list = matchState.actors;
+    const minDist = BUMP_PUSH_DIST;
+    for (let i = 0; i < list.length; i++) {
+        const a = list[i];
+        if (!a.alive || a.qualified || a.hsTrapped) continue;
+        for (let j = i + 1; j < list.length; j++) {
+            const b = list[j];
+            if (!b.alive || b.qualified || b.hsTrapped) continue;
+            if (Math.abs(a.y - b.y) > 1.35) continue;
+            let dx = b.x - a.x, dz = b.z - a.z;
+            let d = Math.hypot(dx, dz);
+            if (d >= minDist) continue;
+            if (d < 0.001) { dx = 1; dz = 0; d = 1; }
+            const nx = dx / d, nz = dz / d;
+            const overlap = minDist - d;
+            const push = overlap * Math.min(1, 0.52 + dt * 4);
+            // 遠端真人不在此覆寫位置，改由本機／Bot 主動讓開，避免視覺抖動
+            if (!a.isRemoteHuman && !b.isRemoteHuman) {
+                a.x -= nx * push * 0.5; a.z -= nz * push * 0.5;
+                b.x += nx * push * 0.5; b.z += nz * push * 0.5;
+                a.x -= nx * 0.65 * dt; a.z -= nz * 0.65 * dt;
+                b.x += nx * 0.65 * dt; b.z += nz * 0.65 * dt;
+            } else if (!a.isRemoteHuman) {
+                a.x -= nx * push; a.z -= nz * push;
+            } else if (!b.isRemoteHuman) {
+                b.x += nx * push; b.z += nz * push;
+            }
+        }
+    }
+}
+
+function updateBumpFxAndUi(dt) {
+    for (let i = matchState.bumpFxRings.length - 1; i >= 0; i--) {
+        const fx = matchState.bumpFxRings[i];
+        fx.t += dt;
+        const p = fx.t / fx.dur;
+        if (p >= 1) {
+            if (fx.mesh.parent) fx.mesh.parent.remove(fx.mesh);
+            if (fx.mesh.geometry) fx.mesh.geometry.dispose();
+            if (fx.mesh.material) fx.mesh.material.dispose();
+            matchState.bumpFxRings.splice(i, 1);
+            continue;
+        }
+        const sc = 1 + p * 2.5;
+        fx.mesh.scale.set(sc, sc, 1);
+        fx.mesh.material.opacity = (1 - p) * 0.92;
+    }
+    const bbtn = $("bump-btn");
+    const me = matchState.myActor;
+    if (bbtn && me) {
+        const enabled = isBumpEnabledGame(matchState.currentGame) && me.alive && !me.qualified;
+        bbtn.style.display = enabled ? "block" : "none";
+        if (enabled) {
+            const cd = Math.ceil(me.bumpCd || 0);
+            if (cd > 0) {
+                bbtn.classList.add("cooling");
+                bbtn.textContent = `${cd}s`;
+            } else {
+                bbtn.classList.remove("cooling");
+                bbtn.textContent = "💥 撞";
+            }
+        }
+    }
 }
 
 function startSoloMatch() {
@@ -918,13 +1366,22 @@ function startRound(idx, seed, startAtServer) {
     matchState.hxRule = null;
     matchState.hxTiles = [];
     matchState.hxHudKey = "";
+    (matchState.bumpFxRings || []).forEach(fx => {
+        if (fx.mesh && fx.mesh.parent) fx.mesh.parent.remove(fx.mesh);
+        if (fx.mesh && fx.mesh.geometry) fx.mesh.geometry.dispose();
+        if (fx.mesh && fx.mesh.material) fx.mesh.material.dispose();
+    });
+    matchState.bumpFxRings = [];
     closeHideSeekQuiz();
 
     const active = matchState.actors.filter(a => !a.eliminatedThisMatch);
     active.forEach((a, i) => {
         a.alive = true; a.qualified = false; a.qt = 0;
         a.vx = 0; a.vy = 0; a.vz = 0;
+        a.lastDirX = 0; a.lastDirZ = -1;
         a.boostTimer = 0; a.stunTimer = 0;
+        a.bumpCd = 0; a.bumpDashTimer = 0; a.bumpHitShield = 0;
+        a.botBumpCd = 4 + Math.random() * 5;
         a.mesh.visible = true;
         const oldRing = a.mesh.getObjectByName && a.mesh.getObjectByName("tugRing");
         if (oldRing) a.mesh.remove(oldRing);
@@ -955,11 +1412,17 @@ function startRound(idx, seed, startAtServer) {
     else if (matchState.currentGame === "hex_collapse") buildHexCollapse();
     else buildObstacleRace();
 
-    // 回合開始時重設自己的線上狀態
+    // 回合開始時重設自己的線上狀態並啟動背景結算心跳
     const me = matchState.myActor;
-    if (isOnlineRoom && playersRef && me) {
-        playersRef.child(myUid).update({ alive: !me.eliminatedThisMatch, qualified: false, qt: 0, tp: 0, ba: "", jw: 0, sc: 0, tr: 0, x: r1(me.x), y: r1(me.y), z: r1(me.z) }).catch(() => {});
+    if (isOnlineRoom && me) {
+        const initState = { alive: !me.eliminatedThisMatch, qualified: false, qt: 0, tp: 0, ba: "", jw: 0, sc: 0, tr: 0, ri: idx, x: r1(me.x), y: r1(me.y), z: r1(me.z), vx: 0, vz: 0 };
+        if (cfWs && cfWs.readyState === WebSocket.OPEN) {
+            sendCfMsg({ type: "state", ...initState });
+        } else if (playersRef) {
+            playersRef.child(myUid).update(initState).catch(() => {});
+        }
     }
+    startRoundHeartbeat();
     updateAliveHud();
 
     // 已被淘汰的同學：自動切換觀戰視角
@@ -3232,21 +3695,33 @@ function computeQualifiers() {
     return quals.slice(0, target);
 }
 
-// 本機偵測到「本回合可以結束」
+// 本機偵測到「本回合可以結束」（Cloudflare 伺服器 1.8s 代為結算 / Firebase 2.4s 快速接手）
 function onRoundEndCondition() {
     if (matchState.phase !== "playing") return;
+    const quals = computeQualifiers().map(a => a.uid);
     if (isOnlineRoom && !isHost) {
-        // 其他同學不自己決定誰晉級，等房主結算（9 秒沒回應才用本機結果）
         matchState.phase = "waiting";
-        showBanner("⏳ 等待房主結算本回合...", 4000);
+        if (cfWs && cfWs.readyState === WebSocket.OPEN) {
+            sendCfMsg({ type: "round_done_hint", roundIdx: matchState.roundIdx, qualified: quals });
+        }
+        showBanner("⏳ 正在同步全場結算結果...", 2200);
         matchState.fallbackTimer = setTimeout(() => {
-            if (matchState.phase === "waiting") settleRound(computeQualifiers().map(a => a.uid));
-        }, 9000);
+            if (matchState.phase === "waiting") {
+                const fQuals = computeQualifiers().map(a => a.uid);
+                if (metaRef && matchState.roundIdx >= 2 && matchState.myActor && matchState.myActor.qualified) {
+                    metaRef.update({ result: { roundIdx: matchState.roundIdx, qualified: fQuals, at: Date.now() } }).catch(() => {});
+                }
+                settleRound(fQuals);
+            }
+        }, 2400);
         return;
     }
-    const quals = computeQualifiers().map(a => a.uid);
-    if (isOnlineRoom && isHost && metaRef) {
-        metaRef.update({ result: { roundIdx: matchState.roundIdx, qualified: quals, at: Date.now() } }).catch(() => {});
+    if (isOnlineRoom && isHost) {
+        if (cfWs && cfWs.readyState === WebSocket.OPEN) {
+            sendCfMsg({ type: "round_result", roundIdx: matchState.roundIdx, qualified: quals });
+        } else if (metaRef) {
+            metaRef.update({ result: { roundIdx: matchState.roundIdx, qualified: quals, at: Date.now() } }).catch(() => {});
+        }
     }
     settleRound(quals);
 }
@@ -3329,7 +3804,10 @@ function settleRound(qualUids) {
                <button type="button" class="btn btn-sky" onclick="backToLobby()">🏠 返回大廳</button>`;
         ro.classList.remove("hidden");
         matchState.running = false;
-        if (isOnlineRoom && isHost && metaRef) metaRef.update({ status: "finished" }).catch(() => {});
+        stopRoundHeartbeat();
+        if (isOnlineRoom && isHost && metaRef && !(cfWs && cfWs.readyState === WebSocket.OPEN)) {
+            metaRef.update({ status: "finished" }).catch(() => {});
+        }
         return;
     }
 
@@ -3343,11 +3821,15 @@ function settleRound(qualUids) {
 
     if (isOnlineRoom) {
         $("ro-btns").innerHTML = `<button type="button" class="btn" onclick="backToLobby()">🚪 離開比賽</button>`;
-        if (isHost && metaRef) {
+        if (isHost) {
             const nextIdx = matchState.roundIdx + 1;
             hostAdvanceTimer = setTimeout(() => {
-                metaRef.update({ roundIdx: nextIdx, roundSeed: randomSeed(), roundStartAt: serverNow() + 4500, result: null }).catch(() => {});
-            }, 6500);
+                if (cfWs && cfWs.readyState === WebSocket.OPEN) {
+                    sendCfMsg({ type: "next_round", roundIdx: nextIdx, roundSeed: randomSeed() });
+                } else if (metaRef) {
+                    metaRef.update({ roundIdx: nextIdx, roundSeed: randomSeed(), roundStartAt: serverNow() + 4500, result: null }).catch(() => {});
+                }
+            }, 6000);
         }
     } else {
         $("ro-btns").innerHTML = iSurvived
@@ -3372,6 +3854,7 @@ function showLobbyScreen() {
     matchState.running = false;
     matchState.phase = "idle";
     clearTimeout(matchState.fallbackTimer);
+    stopRoundHeartbeat();
     $("hud").classList.remove("show");
     $("round-overlay").classList.add("hidden");
     $("spectate-bar").classList.remove("show");
@@ -4074,6 +4557,9 @@ function stepPhysics(dt) {
         if (!a.alive) return;
         if (a.boostTimer > 0) a.boostTimer -= dt;
         if (a.stunTimer > 0) a.stunTimer -= dt;
+        if (a.bumpCd > 0) a.bumpCd -= dt;
+        if (a.bumpDashTimer > 0) a.bumpDashTimer -= dt;
+        if (a.bumpHitShield > 0) a.bumpHitShield -= dt;
         if (a.lgInvuln > 0) a.lgInvuln -= dt;
         if (a.hsInvuln > 0) a.hsInvuln -= dt;
         if (a.hsDebuffTimer > 0) {
@@ -4082,19 +4568,32 @@ function stepPhysics(dt) {
         }
         if (a.hsSlowBeamTimer > 0) a.hsSlowBeamTimer -= dt;
 
-        // 其他真人：只讀取他自己回報的位置與狀態（不在本機模擬他）
+        // 其他真人：速度預測插值＋嚴格回合過濾＋即時衝線播報！
         if (a.isRemoteHuman) {
             const rp = remotePlayersMeta[a.uid];
-            if (!rp) return; // 尚未收到遠端封包先原地等待（真正離線由 onRemoteLeft 處理）
+            if (!rp) return;
+            if (typeof rp.ri === "number" && rp.ri !== matchState.roundIdx) return;
             if (typeof rp.x === "number") {
-                const nx = a.x + (rp.x - a.x) * Math.min(1, dt * 10);
-                const nz = a.z + (rp.z - a.z) * Math.min(1, dt * 10);
+                const ageSec = rp._rxAt ? Math.min(0.14, Math.max(0, (Date.now() - rp._rxAt) / 1000)) : 0;
+                const leadX = Math.max(-2.2, Math.min(2.2, (Number(rp.vx) || 0) * ageSec));
+                const leadZ = Math.max(-2.2, Math.min(2.2, (Number(rp.vz) || 0) * ageSec));
+                const tx = rp.x + leadX;
+                const tz = rp.z + leadZ;
+                const blend = Math.min(1, dt * 14);
+                const nx = a.x + (tx - a.x) * blend;
+                const nz = a.z + (tz - a.z) * blend;
                 if (Math.hypot(nx - a.x, nz - a.z) > 0.01) a.mesh.rotation.y = Math.atan2(-(nx - a.x), -(nz - a.z));
                 a.x = nx; a.z = nz;
-                a.y += (rp.y - a.y) * Math.min(1, dt * 10);
+                a.y += ((Number(rp.y) || 0) - a.y) * blend;
             }
+            const prevQual = a.qualified;
             a.qualified = !!rp.qualified;
             a.qt = rp.qt || 0;
+            if (!prevQual && a.qualified) {
+                updateAliveHud();
+                RoyaleSFX.qualify();
+                showBanner(matchState.roundIdx >= 2 ? `👑 ${escapeHtml(a.name)} 衝線奪冠！！` : `🏁 ${escapeHtml(a.name)} 衝線晉級！`, 1500);
+            }
             if (typeof rp.sc === "number") a.remoteScore = rp.sc;
             a.hsTrapped = Boolean(rp.tr);
             if (matchState.currentGame === "jump_seven" && (rp.jw === matchState.jsWave || rp.y > 0.45)) {
@@ -4254,11 +4753,27 @@ function stepPhysics(dt) {
             }
         }
 
-        if (a.stunTimer <= 0) {
+        if (Math.hypot(mvX, mvZ) > 0.1) {
+            const ml = Math.hypot(mvX, mvZ);
+            a.lastDirX = mvX / ml; a.lastDirZ = mvZ / ml;
+        }
+        if (a.stunTimer <= 0 && (a.bumpDashTimer || 0) <= 0) {
             a.vx = mvX * speedBase;
             a.vz = mvZ * speedBase;
-        } else {
+        } else if ((a.bumpDashTimer || 0) <= 0) {
             a.vx *= 0.9; a.vz *= 0.9;
+        }
+
+        if (a.isMe && bumpQueued) {
+            bumpQueued = false;
+            performBump(a);
+        } else if (a.isBot && isBumpEnabledGame(matchState.currentGame) && matchState.currentGame !== "red_light") {
+            a.botBumpCd = (a.botBumpCd || 4) - dt;
+            if (a.botBumpCd <= 0 && !a.qualified) {
+                a.botBumpCd = 4.5 + Math.random() * 5.5;
+                const near = matchState.actors.find(t => t !== a && t.alive && !t.qualified && Math.hypot(t.x - a.x, t.z - a.z) < 2.0);
+                if (near && Math.random() < 0.35) performBump(a);
+            }
         }
 
         if (wantsJump && a.y <= 0.25) {
@@ -4275,9 +4790,9 @@ function stepPhysics(dt) {
             }
         }
 
-        // 紅燈全程偵測：不論題目「對」或「錯」，紅燈期間皆不可向前／左右偷跑（「錯」題只可原地起跳）
+        // 紅燈全程偵測：不論題目「對」或「錯」，紅燈期間皆不可向前／左右偷跑（被他人推撞會有 0.75s 免罰保護）
         if (a.isMe && matchState.currentGame === "red_light" && matchState.rlPhase === "red" && matchState.rlQuestion &&
-            !a.qualified && !a.redPenalized && (RED_LIGHT_RED_SEC - matchState.rlTimer) > 0.45) {
+            !a.qualified && !a.redPenalized && (a.bumpHitShield || 0) <= 0 && (RED_LIGHT_RED_SEC - matchState.rlTimer) > 0.45) {
             const hSpd = Math.hypot(a.vx, a.vz);
             if (matchState.rlQuestion.isTrue && (hSpd > 1.2 || a.y > 0.5)) {
                 a.redPenalized = true;
@@ -4428,6 +4943,8 @@ function stepPhysics(dt) {
         }
     });
 
+    resolveActorCollisions(dt);
+    updateBumpFxAndUi(dt);
     if (matchState.currentGame === "obstacle_race") updateRaceGateHud(false);
 
     // ---- 是否達成晉級人數／逾時（房主或單機才會真正結算） ----
@@ -4440,27 +4957,42 @@ function stepPhysics(dt) {
         }
     }
 
-    // ---- 同步自己的位置（人數 > 12 自動放寬節流至 240ms，大幅降低課室 Wi-Fi 負載） ----
-    if (isOnlineRoom && playersRef && me && me.alive) {
+    // ---- 極速同步自己位置與速度（Cloudflare WS 12.5Hz ／ Firebase RTDB 9Hz） ----
+    if (isOnlineRoom && me && me.alive) {
         const ts = Date.now();
-        const humanCnt = matchState.actors.filter(a => !a.isBot).length;
-        const syncGap = humanCnt > 12 ? 240 : 160;
+        const useCf = cfWs && cfWs.readyState === WebSocket.OPEN;
+        const syncGap = useCf ? 80 : 110;
         if (forceSync || ts - lastSyncMs > syncGap) {
             const baStr = (matchState.currentGame === "bullet_duel" && matchState.bdMyChoice) ? (matchState.bdWave + ":" + matchState.bdMyChoice) : "";
             const jwVal = (matchState.currentGame === "jump_seven" && me.jsJumpedThisWave) ? matchState.jsWave : 0;
             const scVal = Math.round(getActorSurvivalScore(me));
             const trVal = (matchState.currentGame === "hide_seek" && me.hsTrapped) ? 1 : 0;
-            const payload = { x: r1(me.x), y: r1(me.y), z: r1(me.z), alive: me.alive, qualified: me.qualified, qt: r1(me.qt || 0), tp: Math.round(me.tugPull || 0), ba: baStr, jw: jwVal, sc: scVal, tr: trVal };
-            const sig = payload.x + "|" + payload.y + "|" + payload.z + "|" + payload.alive + "|" + payload.qualified + "|" + payload.tp + "|" + payload.ba + "|" + jwVal + "|" + scVal + "|" + trVal;
-            if (forceSync || sig !== lastSyncSig || ts - lastSyncMs > 2500) {
+            const payload = {
+                x: r1(me.x), y: r1(me.y), z: r1(me.z),
+                vx: r1(me.vx), vz: r1(me.vz),
+                alive: me.alive, qualified: me.qualified, qt: r1(me.qt || 0),
+                tp: Math.round(me.tugPull || 0), ba: baStr, jw: jwVal, sc: scVal, tr: trVal,
+                ri: matchState.roundIdx
+            };
+            const sig = payload.x + "|" + payload.y + "|" + payload.z + "|" + payload.alive + "|" + payload.qualified + "|" + payload.tp + "|" + payload.ba + "|" + jwVal + "|" + scVal + "|" + trVal + "|" + payload.ri;
+            if (forceSync || sig !== lastSyncSig || ts - lastSyncMs > 1800) {
                 lastSyncSig = sig; lastSyncMs = ts; forceSync = false;
-                playersRef.child(myUid).update(payload).catch(() => {});
+                if (useCf) {
+                    sendCfMsg({ type: "state", ...payload });
+                } else if (playersRef) {
+                    playersRef.child(myUid).update(payload).catch(() => {});
+                }
             }
         }
-    } else if (forceSync && isOnlineRoom && playersRef && me) {
-        // 剛被淘汰：把「alive=false」與最後表現分立即告訴所有人
+    } else if (forceSync && isOnlineRoom && me) {
+        // 剛被淘汰或衝線：立即通知全場
         forceSync = false;
-        playersRef.child(myUid).update({ alive: false, qualified: me.qualified, qt: r1(me.qt || 0), sc: Math.round(getActorSurvivalScore(me)), tr: 0 }).catch(() => {});
+        const fin = { alive: me.alive, qualified: me.qualified, qt: r1(me.qt || 0), sc: Math.round(getActorSurvivalScore(me)), tr: 0, ri: matchState.roundIdx };
+        if (cfWs && cfWs.readyState === WebSocket.OPEN) {
+            sendCfMsg({ type: "state", ...fin });
+        } else if (playersRef) {
+            playersRef.child(myUid).update(fin).catch(() => {});
+        }
     }
 }
 
@@ -4551,7 +5083,7 @@ initFirebaseIfReady();
 applyInviteModeUI();
 if (window.ROYALE_INVITE_ROOM && window.ROYALE_INVITE_ROOM.length === 4) {
     $("join-code-input").value = window.ROYALE_INVITE_ROOM;
-    if (fbDb) {
+    if (fbDb || (transportMode === "cf" && cfWsBaseUrl)) {
         $("lobby-hint").textContent = "⏳ 正在自動加入老師房間（" + window.ROYALE_INVITE_ROOM + "）...";
         joinPrivateRoom();
     }

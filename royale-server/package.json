@@ -1,0 +1,15 @@
+{
+  "name": "mathsland-royale-ws",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "cf dev",
+    "deploy": "cf deploy",
+    "test": "node test/room-engine.test.mjs"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.0.0",
+    "cf": "^1.4.0",
+    "vite": ">=6.0.0"
+  }
+}

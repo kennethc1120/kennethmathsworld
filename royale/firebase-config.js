@@ -23,6 +23,22 @@ window.MATHSLAND_FIREBASE_CONFIG = {
     appId: "1:369185013958:web:215e4906adb7d4a6df57c7"
 };
 
+// ⚡ Cloudflare Workers + Durable Objects 極速 WebSocket 伺服器網址（香港 HKG 低延遲）
+// 部署 royale-server/ 後把網址改為 wss://... 貼到這裡（例："wss://mathsland-royale-ws.xxx.workers.dev"）
+// 留空時會自動改用下方的 Firebase Realtime Database 連線
+window.MATHSLAND_ROYALE_WS_URL = "wss://mathsland-royale-ws.kennethmathsland.workers.dev";
+
+window.getRoyaleWsUrl = function () {
+    try {
+        const qp = new URLSearchParams(window.location.search).get("ws");
+        if (qp && /^wss?:\/\//i.test(qp)) return qp.replace(/\/+$/, "");
+        const ls = localStorage.getItem("mathsland_royale_ws_url");
+        if (ls && /^wss?:\/\//i.test(ls)) return ls.replace(/\/+$/, "");
+    } catch (e) {}
+    const cfg = String(window.MATHSLAND_ROYALE_WS_URL || "").trim();
+    return /^wss?:\/\//i.test(cfg) ? cfg.replace(/\/+$/, "") : "";
+};
+
 window.isFirebaseConfigured = function () {
     const c = window.MATHSLAND_FIREBASE_CONFIG || {};
     return Boolean(c.apiKey && c.databaseURL && c.projectId);

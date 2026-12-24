@@ -257,6 +257,18 @@
             pointer-events: auto; touch-action: none;
         }
         #jump-btn:active { transform: scale(0.92); }
+        #bump-btn {
+            position: absolute; bottom: 44px; right: 136px;
+            width: 78px; height: 78px; border-radius: 50%;
+            background: radial-gradient(circle at 35% 35%, #ffe699, #f59e0b);
+            border: 3px solid #fff;
+            color: #111827; font-size: 14px; font-weight: 900;
+            box-shadow: 0 8px 22px rgba(245,158,11,0.55);
+            pointer-events: auto; touch-action: none;
+            transition: opacity 0.15s, filter 0.15s, transform 0.1s;
+        }
+        #bump-btn:active { transform: scale(0.92); }
+        #bump-btn.cooling { opacity: 0.48; filter: grayscale(0.65); }
         .controls-hint {
             position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
             z-index: 21; font-size: 12px; font-weight: 700; color: rgba(255,255,255,0.72);
@@ -445,9 +457,10 @@
 <!-- 手機／iPad 虛擬搖桿＋跳躍掣 -->
 <div id="touch-controls">
     <div id="joy-zone"><div id="joy-knob"></div></div>
+    <button type="button" id="bump-btn">💥 撞</button>
     <button type="button" id="jump-btn">⬆️ 跳</button>
 </div>
-<div class="controls-hint">鍵盤：WASD / 方向鍵移動 · 空白鍵 Space 跳躍</div>
+<div class="controls-hint">鍵盤：WASD / 方向鍵移動 · Space 跳躍 · Shift / E 衝撞推人</div>
 
 <script src="./game.js"></script>
 </body>
