@@ -97,6 +97,7 @@ function showBanner(text, ms) {
 // ==================== 1. 雙通道極速連線層（Cloudflare DO WebSocket 優先 ／ Firebase 備援） ====================
 let transportMode = "solo";           // "cf" | "firebase" | "solo"
 let cfWs = null, cfWsBaseUrl = "", cfPingMs = 0, cfPingTimer = null;
+let cfReconnectAttempts = 0, cfReconnectTimer = null, cfLastColor = 0xffd166, cfManualLeave = false;
 let fbDb = null;
 let serverOffset = 0;                 // 伺服器時間 - 本機時間
 let authReady = Promise.resolve();
@@ -236,6 +237,7 @@ function openRoomWaitUI() {
     $("room-wait-panel").style.display = "block";
     $("room-code-display").textContent = roomCode;
     $("btn-host-start").style.display = isHost ? "inline-flex" : "none";
+    if (isHost) $("btn-host-start").disabled = false;
     const inviteBox = $("host-invite-box");
     if (inviteBox) {
         inviteBox.style.display = isHost ? "block" : "none";
@@ -314,8 +316,17 @@ function handleCfMessage(raw) {
         roomMeta = msg.meta || null;
         isHost = Boolean(roomMeta && roomMeta.hostId === myUid);
         isOnlineRoom = true;
-        openRoomWaitUI();
-        if (roomMeta && roomMeta.status === "playing") handleMeta(roomMeta);
+        if (matchState.running && roomMeta && roomMeta.matchId === lastStartedMatchId) {
+            forceSync = true;
+            handleMeta(roomMeta);
+            showBanner("✅ 已自動重連回賽場！", 1400);
+            return;
+        }
+        if (!roomMeta || roomMeta.status === "lobby") {
+            openRoomWaitUI();
+        } else if (roomMeta.status === "playing") {
+            handleMeta(roomMeta);
+        }
         return;
     }
     if (type === "roster") {
@@ -392,19 +403,28 @@ function handleCfMessage(raw) {
     }
     if (type === "bump_fx") {
         if (typeof msg.ri === "number" && msg.ri !== matchState.roundIdx) return;
+        const isFreezeFx = Boolean(msg.freeze);
+        if (isFreezeFx && msg.targetUid && matchState.currentGame === "hide_seek") {
+            const target = matchState.actors.find(x => x.uid === msg.targetUid);
+            if (target && !target.isMe) applyFreezeToActor(target, 3.0);
+        }
         if (msg.fromUid !== myUid && msg.targetUid !== myUid) {
-            spawnBumpRing(Number(msg.x) || 0, (Number(msg.y) || 0) + 0.6, Number(msg.z) || 0, 0xffd166);
+            spawnBumpRing(Number(msg.x) || 0, (Number(msg.y) || 0) + 0.6, Number(msg.z) || 0, isFreezeFx ? 0x38bdf8 : 0xffd166);
         }
     }
 }
 
 function connectCfRoom(code, createIfMissing, color, gameOrder) {
     return new Promise((resolve, reject) => {
+        cfLastColor = color;
+        cfManualLeave = false;
         const wsUrl = `${cfWsBaseUrl}/room/${encodeURIComponent(code)}?uid=${encodeURIComponent(myUid)}&name=${encodeURIComponent(PLAYER_NAME)}&color=${color}&create=${createIfMissing ? 1 : 0}${gameOrder ? "&gameOrder=" + encodeURIComponent(gameOrder.join(",")) : ""}`;
         let settled = false;
         const ws = new WebSocket(wsUrl);
         cfWs = ws;
         ws.onopen = () => {
+            cfReconnectAttempts = 0;
+            clearTimeout(cfReconnectTimer); cfReconnectTimer = null;
             clearInterval(cfPingTimer);
             sendCfMsg({ type: "ping", c: Date.now() });
             cfPingTimer = setInterval(() => sendCfMsg({ type: "ping", c: Date.now() }), 3000);
@@ -419,14 +439,34 @@ function connectCfRoom(code, createIfMissing, color, gameOrder) {
             clearInterval(cfPingTimer); cfPingTimer = null;
             if (cfWs === ws) cfWs = null;
             if (!settled) { settled = true; reject(new Error(ev.reason || "ws_closed")); return; }
-            if (isOnlineRoom && roomCode === code && ev.code !== 1000 && ev.code !== 1008) {
-                onRoomClosed();
+            if (!cfManualLeave && isOnlineRoom && roomCode === code && ev.code !== 1000 && ev.code !== 1008) {
+                const backoffs = [600, 1400, 2600];
+                if (cfReconnectAttempts < backoffs.length) {
+                    const delay = backoffs[cfReconnectAttempts++];
+                    showBanner("🔄 網路微斷，自動重連中...", 1800);
+                    if (!matchState.running) $("lobby-hint").textContent = "🔄 網路微斷，正在自動重連...";
+                    clearTimeout(cfReconnectTimer);
+                    cfReconnectTimer = setTimeout(() => {
+                        cfReconnectTimer = null;
+                        if (cfManualLeave || !isOnlineRoom || roomCode !== code) return;
+                        connectCfRoom(code, false, cfLastColor, null).catch(() => {
+                            if (cfReconnectAttempts >= backoffs.length && !cfManualLeave && isOnlineRoom && roomCode === code) {
+                                onRoomClosed("⚠️ 連線已中斷，請重新加入房間。");
+                            }
+                        });
+                    }, delay);
+                } else {
+                    onRoomClosed("⚠️ 連線已中斷，請重新加入房間。");
+                }
             }
         };
     });
 }
 
 function detachRoom() {
+    cfManualLeave = true;
+    clearTimeout(cfReconnectTimer); cfReconnectTimer = null;
+    cfReconnectAttempts = 0;
     clearTimeout(hostAdvanceTimer);
     stopRoundHeartbeat();
     clearInterval(cfPingTimer); cfPingTimer = null;
@@ -468,10 +508,22 @@ async function createPrivateRoom() {
     const hint = $("lobby-hint");
     if (transportMode === "cf" && cfWsBaseUrl) {
         detachRoom();
-        const code = String(Math.floor(1000 + Math.random() * 9000));
+        hint.textContent = "⚡ 正在建立 Cloudflare 香港低延遲房間...";
+        const httpBase = cfWsBaseUrl.replace(/^wss:/i, "https:").replace(/^ws:/i, "http:");
+        let code = String(Math.floor(1000 + Math.random() * 9000));
+        for (let i = 0; i < 6; i++) {
+            const c = String(Math.floor(1000 + Math.random() * 9000));
+            try {
+                const resp = await fetch(`${httpBase}/room/${c}/info`);
+                const info = await resp.json();
+                if (info && info.ok && info.exists === false) { code = c; break; }
+            } catch (e) {
+                code = c;
+                break;
+            }
+        }
         const gameOrder = pickThreeGames();
         roomCode = code; isHost = true; isOnlineRoom = true;
-        hint.textContent = "⚡ 正在建立 Cloudflare 香港低延遲房間...";
         try {
             await connectCfRoom(code, true, 0xffd166, gameOrder);
             return;
@@ -581,11 +633,11 @@ function attachRoomListeners() {
     }
 }
 
-function onRoomClosed() {
+function onRoomClosed(customMsg) {
     const wasPlaying = matchState.running;
     detachRoom();
     if (wasPlaying) showLobbyScreen(); else resetLobbyUI();
-    $("lobby-hint").textContent = "⚠️ 房主已離開，房間已關閉。";
+    $("lobby-hint").textContent = customMsg || "⚠️ 房主已離開，房間已關閉。";
 }
 
 function onRemoteLeft(uid) {
@@ -596,17 +648,22 @@ function onRemoteLeft(uid) {
     }
 }
 
-// 房間 meta 變動：開局（每場只啟動一次）／下一回合／房主結算
+// 房間 meta 變動：大廳房主轉移／開局（每場只啟動一次）／下一回合／房主結算
 function handleMeta(m) {
     roomMeta = m;
-    if (m.status !== "playing") return;
-    if (m.matchId && m.matchId !== lastStartedMatchId) {
+    isHost = Boolean(m && m.hostId === myUid);
+    if (m.status === "lobby") {
+        if (!matchState.running && isOnlineRoom && roomCode) openRoomWaitUI();
+        return;
+    }
+    if (m.status !== "playing" && m.status !== "finished") return;
+    if (m.status === "playing" && m.matchId && m.matchId !== lastStartedMatchId) {
         lastStartedMatchId = m.matchId;
         startOnlineMatch(m);
         return;
     }
     if (!matchState.running || m.matchId !== lastStartedMatchId) return;
-    if (typeof m.roundIdx === "number" && m.roundIdx > matchState.roundIdx && m.roundSeed) {
+    if (m.status === "playing" && typeof m.roundIdx === "number" && m.roundIdx > matchState.roundIdx && m.roundSeed) {
         startRound(m.roundIdx, m.roundSeed, m.roundStartAt);
     }
     if (m.result && m.result.roundIdx === matchState.roundIdx &&
@@ -1116,18 +1173,25 @@ function applyIncomingBump(fromName, ix, iz, freeze) {
     showBanner(`💥 被 ${escapeHtml(fromName)} 撞飛！`, 850);
 }
 
-function sendBumpEvent(targetUid, ix, iz, fromName, freeze) {
-    if (!isOnlineRoom || !targetUid) return;
+function sendBumpEventBatch(targets, fromName, freeze) {
+    if (!isOnlineRoom || !targets || !targets.length) return;
     if (cfWs && cfWs.readyState === WebSocket.OPEN) {
-        sendCfMsg({ type: "bump", targetUid, ix: r1(ix), iz: r1(iz), freeze: freeze ? 1 : 0, ri: matchState.roundIdx });
+        sendCfMsg({ type: "bump", targets: targets.slice(0, 4), freeze: freeze ? 1 : 0, ri: matchState.roundIdx });
         return;
     }
     if (hitsRef) {
-        hitsRef.child(targetUid).push({
-            fromUid: myUid, fromName: fromName || PLAYER_NAME,
-            ix: r1(ix), iz: r1(iz), freeze: freeze ? 1 : 0, ri: matchState.roundIdx, at: Date.now()
-        }).catch(() => {});
+        targets.slice(0, 4).forEach(t => {
+            hitsRef.child(t.uid).push({
+                fromUid: myUid, fromName: fromName || PLAYER_NAME,
+                ix: r1(t.ix), iz: r1(t.iz), freeze: freeze ? 1 : 0, ri: matchState.roundIdx, at: Date.now()
+            }).catch(() => {});
+        });
     }
+}
+
+function sendBumpEvent(targetUid, ix, iz, fromName, freeze) {
+    if (!targetUid) return;
+    sendBumpEventBatch([{ uid: targetUid, ix: r1(ix), iz: r1(iz) }], fromName, freeze);
 }
 
 function performBump(attacker) {
@@ -1151,6 +1215,7 @@ function performBump(attacker) {
     }
 
     let hitCount = 0;
+    const remoteTargets = [];
     for (const target of matchState.actors) {
         if (target === attacker || !target.alive || target.qualified || target.hsTrapped) continue;
         if (Math.abs(target.y - attacker.y) > 1.7) continue;
@@ -1163,10 +1228,16 @@ function performBump(attacker) {
         const ix = nx * 21.0, iz = nz * 21.0;
         hitCount++;
         if (target.isRemoteHuman) {
-            if (attacker.isMe) {
-                sendBumpEvent(target.uid, ix, iz, attacker.name, isFreezeHit);
-                spawnBumpRing(target.x, target.y + 0.55, target.z, isFreezeHit ? 0x38bdf8 : 0xff6b9d);
-                showBanner(isFreezeHit ? `❄️ 冰封了 ${escapeHtml(target.name)} 3 秒！` : `💥 撞飛了 ${escapeHtml(target.name)}！`, 850);
+            if (attacker.isMe && remoteTargets.length < 4) {
+                remoteTargets.push({ uid: target.uid, ix: r1(ix), iz: r1(iz) });
+                if (isFreezeHit) {
+                    applyFreezeToActor(target, 3.0);
+                } else {
+                    spawnBumpRing(target.x, target.y + 0.55, target.z, 0xff6b9d);
+                }
+                if (hitCount === 1) {
+                    showBanner(isFreezeHit ? `❄️ 冰封了 ${escapeHtml(target.name)} 3 秒！` : `💥 撞飛了 ${escapeHtml(target.name)}！`, 850);
+                }
             }
         } else {
             if (isFreezeHit) {
@@ -1180,6 +1251,12 @@ function performBump(attacker) {
                     showBanner(`💥 撞飛了 ${escapeHtml(target.name)}！`, 800);
                 }
             }
+        }
+    }
+    if (attacker.isMe && remoteTargets.length > 0) {
+        sendBumpEventBatch(remoteTargets, attacker.name, isFreezeHit);
+        if (remoteTargets.length > 1) {
+            showBanner(isFreezeHit ? `❄️ 一口氣冰封了 ${remoteTargets.length} 位同學！` : `💥 一口氣撞飛了 ${remoteTargets.length} 位同學！`, 950);
         }
     }
     return true;
@@ -3164,6 +3241,17 @@ function bdSelectAction(act) {
     }
     matchState.bdMyChoice = act;
     forceSync = true;
+    if (isOnlineRoom && cfWs && cfWs.readyState === WebSocket.OPEN && me && me.alive) {
+        sendCfMsg({
+            type: "state",
+            x: r1(me.x), y: r1(me.y), z: r1(me.z),
+            vx: 0, vz: 0,
+            alive: true, qualified: false, qt: 0,
+            tp: 0, ba: matchState.bdWave + ":" + act, jw: 0,
+            sc: Math.round(getActorSurvivalScore(me)), tr: 0,
+            ri: matchState.roundIdx
+        });
+    }
     RoyaleSFX.tick();
     updateBulletHud(true);
 }
@@ -3284,15 +3372,16 @@ function resolveBulletWave() {
     alive.forEach(a => {
         const act = actMap[a.uid];
         if (act.kind !== "shoot" && act.kind !== "cannon") return;
-        const others = alive.filter(o => o.uid !== a.uid);
+        const others = alive.filter(o => o.uid !== a.uid).sort((u, v) => (u.uid < v.uid ? -1 : (u.uid > v.uid ? 1 : 0)));
         if (!others.length) return;
+        const sRng = ROYALE_Q.makeRng((matchState.roundSeed ^ hashStr(a.uid) ^ Math.imul(matchState.bdWave, 2654435761)) >>> 0);
         let target = null;
         if (others.length === 1) {
             target = others[0];
         } else {
             const unshielded = others.filter(o => actMap[o.uid].kind !== "block");
-            const pool = (unshielded.length && waveRng() < 0.65) ? unshielded : others;
-            target = pool[Math.floor(waveRng() * pool.length)];
+            const pool = (unshielded.length && sRng() < 0.65) ? unshielded : others;
+            target = pool[Math.floor(sRng() * pool.length)];
         }
         if (!target) return;
 
@@ -3315,12 +3404,17 @@ function resolveBulletWave() {
         }
     });
 
-    // 4) 扣除生命並處理淘汰飛離動畫
+    // 4) 扣除生命並處理淘汰飛離動畫（遠端真人由本人裝置權威淘汰，避免延遲誤殺）
     let meHit = false, meElim = false;
     alive.forEach(a => {
         const dmg = dmgPending[a.uid] || 0;
         if (dmg > 0) {
             a.bdLives = Math.max(0, (a.bdLives || 1) - 1); // 同拍最高扣 1 命，避免集體秒殺太慘烈
+            if (a.isRemoteHuman && isOnlineRoom) {
+                a.bdLives = Math.max(1, a.bdLives);
+                a.vy = 6.5;
+                return;
+            }
             if (a.isMe) meHit = true;
             if (a.bdLives <= 0) {
                 a.alive = false;
@@ -3692,10 +3786,11 @@ function nextSevenWave() {
         }
     });
 
-    // 方案 C：輪流聚光燈點名模式
+    // 方案 C：輪流聚光燈點名模式（依 uid 排序確保各裝置聚光燈同步一致）
     matchState.jsTargetUid = null;
     if (matchState.jsTurnMode && alive.length > 0) {
-        const target = alive[matchState.jsTurnIdx % alive.length];
+        const sortedAlive = alive.slice().sort((u, v) => (u.uid < v.uid ? -1 : (u.uid > v.uid ? 1 : 0)));
+        const target = sortedAlive[(matchState.jsWave - 1) % sortedAlive.length];
         matchState.jsTurnIdx++;
         matchState.jsTargetUid = target.uid;
         if (matchState.jsSpotMesh) {
@@ -4248,7 +4343,7 @@ function stepPhysics(dt) {
         if (matchState.jsTimer <= 0) {
             const q = matchState.jsQuestion;
             const judged = matchState.jsTurnMode
-                ? matchState.actors.filter(a => a.alive && a.uid === matchState.jsTargetUid)
+                ? matchState.actors.filter(a => a.alive && a.uid === matchState.jsTargetUid && !(isOnlineRoom && a.isRemoteHuman))
                 : matchState.actors.filter(a => a.alive && !a.isRemoteHuman);
 
             judged.forEach(a => {

@@ -360,7 +360,7 @@ export class RoomEngine {
           },
         });
       }
-      if (prevAlive && !p.alive) {
+      if (prevAlive && !p.alive && now >= (this.meta.roundStartAt || 0)) {
         actions.push({
           broadcast: {
             type: "event",
@@ -415,45 +415,75 @@ export class RoomEngine {
     if (typeof msg.ri === "number" && msg.ri !== this.meta.roundIdx) return actions;
 
     const attacker = this.players.get(fromUid);
-    const targetUid = clampStr(msg.targetUid, 48);
-    const target = this.players.get(targetUid);
-    if (!attacker || !target || targetUid === fromUid) return actions;
+    if (!attacker) return actions;
 
     const last = this.lastBumpMs.get(fromUid) || 0;
     if (now - last < BUMP_COOLDOWN_MS) return actions;
-    this.lastBumpMs.set(fromUid, now);
 
-    let ix = Number(msg.ix) || 0;
-    let iz = Number(msg.iz) || 0;
-    const mag = Math.hypot(ix, iz) || 1;
-    if (mag > MAX_BUMP_IMPULSE) {
-      ix = (ix / mag) * MAX_BUMP_IMPULSE;
-      iz = (iz / mag) * MAX_BUMP_IMPULSE;
+    const rawTargets: Array<{ uid: string; ix: number; iz: number }> = [];
+    if (Array.isArray(msg.targets)) {
+      for (const item of msg.targets) {
+        if (!item || typeof item !== "object") continue;
+        const rec = item as Record<string, unknown>;
+        const uid = clampStr(rec.uid ?? rec.targetUid, 48);
+        if (!uid) continue;
+        rawTargets.push({ uid, ix: Number(rec.ix) || 0, iz: Number(rec.iz) || 0 });
+      }
+    } else {
+      const targetUid = clampStr(msg.targetUid, 48);
+      if (targetUid) {
+        rawTargets.push({ uid: targetUid, ix: Number(msg.ix) || 0, iz: Number(msg.iz) || 0 });
+      }
     }
 
-    actions.push({
-      sendTo: targetUid,
-      broadcast: {
-        type: "bumped",
-        fromUid,
-        fromName: attacker.name,
-        ix: r1(ix),
-        iz: r1(iz),
-        freeze: msg.freeze ? 1 : 0,
-        ri: this.meta.roundIdx,
-      },
-    });
-    actions.push({
-      broadcast: {
-        type: "bump_fx",
-        x: target.x,
-        y: target.y,
-        z: target.z,
-        fromUid,
-        targetUid,
-        ri: this.meta.roundIdx,
-      },
-    });
+    const freezeFlag = msg.freeze ? 1 : 0;
+    const seen = new Set<string>();
+    const validTargets: Array<{ uid: string; target: RoomPlayer; ix: number; iz: number }> = [];
+    for (const entry of rawTargets) {
+      if (validTargets.length >= 4) break;
+      if (entry.uid === fromUid || seen.has(entry.uid)) continue;
+      const target = this.players.get(entry.uid);
+      if (!target) continue;
+      seen.add(entry.uid);
+      let ix = entry.ix;
+      let iz = entry.iz;
+      const mag = Math.hypot(ix, iz) || 1;
+      if (mag > MAX_BUMP_IMPULSE) {
+        ix = (ix / mag) * MAX_BUMP_IMPULSE;
+        iz = (iz / mag) * MAX_BUMP_IMPULSE;
+      }
+      validTargets.push({ uid: entry.uid, target, ix: r1(ix), iz: r1(iz) });
+    }
+
+    if (validTargets.length === 0) return actions;
+    this.lastBumpMs.set(fromUid, now);
+
+    for (const { uid: targetUid, target, ix, iz } of validTargets) {
+      actions.push({
+        sendTo: targetUid,
+        broadcast: {
+          type: "bumped",
+          fromUid,
+          fromName: attacker.name,
+          ix,
+          iz,
+          freeze: freezeFlag,
+          ri: this.meta.roundIdx,
+        },
+      });
+      actions.push({
+        broadcast: {
+          type: "bump_fx",
+          x: target.x,
+          y: target.y,
+          z: target.z,
+          fromUid,
+          targetUid,
+          freeze: freezeFlag,
+          ri: this.meta.roundIdx,
+        },
+      });
+    }
     return actions;
   }
 
@@ -537,6 +567,10 @@ export class RoomEngine {
     actions: OutboundAction[]
   ): void {
     if (!this.meta) return;
+    const prevQualified =
+      this.meta.result && Array.isArray(this.meta.result.qualified)
+        ? new Set(this.meta.result.qualified)
+        : null;
     this.meta.roundIdx = nextIdx;
     this.meta.roundSeed = Math.max(1, Math.floor(roundSeed || (now % 2147483000) + 1));
     this.meta.roundStartAt = now + 4500;
@@ -546,6 +580,9 @@ export class RoomEngine {
 
     for (const p of this.players.values()) {
       this.resetPlayerRoundFields(p, nextIdx);
+      if (prevQualified && prevQualified.size > 0 && !prevQualified.has(p.uid)) {
+        p.alive = false;
+      }
       p.updatedAt = now;
     }
 

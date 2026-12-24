@@ -92,4 +92,40 @@ const advanced = engine.checkPendingSettle(advAt);
 assert(advanced.length === 1 && engine.meta.roundIdx === 1 && engine.meta.result === null);
 console.log("✅ Auto next-round advancement (6.2s) verified");
 
+// 9) Spectators stay alive:false on Round 2 start → NO fake eliminated events!
+assert.equal(engine.players.get("u6").alive, false, "unqualified player must remain alive:false");
+const specState = engine.handleState("u6", { alive: false, qualified: false, ri: 1 }, advAt + 100);
+assert.equal(specState.some(a => a.broadcast?.type === "event" && a.broadcast?.event === "eliminated"), false, "no fake eliminated event for spectators");
+console.log("✅ Spectator alive:false & zero fake eliminated events verified");
+
+// 10) Batch multi-target bump delivers to up to 4 victims in one cooldown + includes freeze in bump_fx
+const batchRes = engine.handleBump("u3", {
+  targets: [
+    { uid: "u4", ix: 18, iz: 0 },
+    { uid: "u5", ix: 0, iz: 18 },
+    { uid: "u6", ix: -18, iz: 0 },
+    { uid: "u7", ix: 0, iz: -18 },
+    { uid: "u8", ix: 12, iz: 12 },
+  ],
+  freeze: 1,
+  ri: 1,
+}, advAt + 5000);
+const bumpedTargets = batchRes.filter(a => a.broadcast?.type === "bumped").map(a => a.sendTo);
+assert.deepEqual(bumpedTargets, ["u4", "u5", "u6", "u7"], "batch bump must hit up to 4 targets");
+const fxList = batchRes.filter(a => a.broadcast?.type === "bump_fx");
+assert.equal(fxList.length, 4);
+assert(fxList.every(a => a.broadcast.freeze === 1), "bump_fx must carry freeze flag");
+console.log("✅ Batch multi-target bump (max 4) & freeze flag in bump_fx verified");
+
+// 11) Round 3 commit sets status=finished and broadcasts official result
+const r2Settle = engine.handleRoundResult("u2", { roundIdx: 1, qualified: ["u3", "u4"] }, advAt + 6000, false);
+assert.equal(r2Settle.length, 1);
+const r3Start = engine.handleNextRound("u2", { roundIdx: 2, roundSeed: 555 }, advAt + 12500);
+assert.equal(r3Start.length, 1);
+const r3Fin = engine.handleRoundResult("u2", { roundIdx: 2, qualified: ["u3"] }, advAt + 18000, false);
+const r3Meta = r3Fin.find(a => a.broadcast?.type === "meta")?.broadcast?.meta;
+assert.equal(r3Meta?.status, "finished");
+assert.deepEqual(r3Meta?.result?.qualified, ["u3"]);
+console.log("✅ Round 3 finished status + official winner broadcast verified");
+
 console.log("\n🎉 ALL CLOUDFLARE ROOM ENGINE TESTS PASSED!");

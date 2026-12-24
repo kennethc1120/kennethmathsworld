@@ -38,6 +38,7 @@ function jsonResp(obj: unknown, status = 200): Response {
 
 export class RoyaleRoom extends DurableObject<Env> {
   private engine: RoomEngine;
+  private scheduledAlarmAt = 0;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -139,30 +140,29 @@ export class RoyaleRoom extends DurableObject<Env> {
   }
 
   private async scheduleNextAlarm(now: number): Promise<void> {
+    let target: number | null = null;
     if (this.engine.dirtyUids.size > 0) {
-      await this.ctx.storage.setAlarm(now + SNAP_INTERVAL_MS + 15);
-      return;
-    }
-    if (
+      target = now + SNAP_INTERVAL_MS + 15;
+    } else if (
       this.engine.pendingHint &&
       this.engine.meta &&
       !this.engine.meta.result &&
       this.engine.pendingHint.roundIdx === this.engine.meta.roundIdx
     ) {
-      const target = this.engine.pendingHint.at + HOST_SETTLE_FAILOVER_MS + 50;
-      await this.ctx.storage.setAlarm(Math.max(now + 100, target));
-      return;
-    }
-    if (
+      target = Math.max(now + 100, this.engine.pendingHint.at + HOST_SETTLE_FAILOVER_MS + 50);
+    } else if (
       this.engine.meta &&
       this.engine.meta.status === "playing" &&
       this.engine.meta.result &&
       this.engine.meta.result.roundIdx === this.engine.meta.roundIdx &&
       this.engine.meta.roundIdx < 2
     ) {
-      const target = this.engine.meta.result.at + AUTO_NEXT_ROUND_MS + 50;
-      await this.ctx.storage.setAlarm(Math.max(now + 200, target));
+      target = Math.max(now + 200, this.engine.meta.result.at + AUTO_NEXT_ROUND_MS + 50);
     }
+    if (target === null) return;
+    if (this.scheduledAlarmAt > now && this.scheduledAlarmAt <= target) return;
+    this.scheduledAlarmAt = target;
+    await this.ctx.storage.setAlarm(target);
   }
 
   async fetch(request: Request): Promise<Response> {
@@ -302,6 +302,7 @@ export class RoyaleRoom extends DurableObject<Env> {
   }
 
   async alarm(): Promise<void> {
+    this.scheduledAlarmAt = 0;
     const now = Date.now();
     const snap = this.engine.flushSnapshot(now, true);
     if (snap) this.broadcast(snap);
@@ -315,8 +316,11 @@ export class RoyaleRoom extends DurableObject<Env> {
   async webSocketClose(ws: WebSocket, code: number, reason: string): Promise<void> {
     const att = ws.deserializeAttachment() as SocketAttachment | null;
     if (att && att.uid) {
-      const actions = this.engine.handleLeave(att.uid, Date.now());
-      this.applyActions(actions);
+      const remaining = this.ctx.getWebSockets(att.uid).filter((s) => s !== ws);
+      if (remaining.length === 0) {
+        const actions = this.engine.handleLeave(att.uid, Date.now());
+        this.applyActions(actions);
+      }
     }
     try {
       ws.close(code, reason);
@@ -328,8 +332,11 @@ export class RoyaleRoom extends DurableObject<Env> {
   async webSocketError(ws: WebSocket): Promise<void> {
     const att = ws.deserializeAttachment() as SocketAttachment | null;
     if (att && att.uid) {
-      const actions = this.engine.handleLeave(att.uid, Date.now());
-      this.applyActions(actions);
+      const remaining = this.ctx.getWebSockets(att.uid).filter((s) => s !== ws);
+      if (remaining.length === 0) {
+        const actions = this.engine.handleLeave(att.uid, Date.now());
+        this.applyActions(actions);
+      }
     }
   }
 }
