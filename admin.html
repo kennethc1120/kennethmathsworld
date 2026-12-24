@@ -168,7 +168,7 @@
     <div id="admin-auth-box" style="display:none;margin-bottom:14px;padding:14px 16px;border-radius:14px;background:rgba(127,29,29,0.38);border:1.5px solid #f87171;color:#fecaca;font-size:13.5px;line-height:1.6;">
         <div style="font-weight:900;margin-bottom:8px;">🔒 伺服器需要管理員憑證驗證（Google 登入憑證已過期或尚未設定）</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-            <button type="button" class="btn btn-gold" onclick="MathslandAuth.logout('./login.html?redirect=/admin.html')">🔄 重新以 Google 登入刷新憑證</button>
+            <button type="button" class="btn btn-gold" onclick="MathslandAuth.logout('./login.html?redirect=' + encodeURIComponent(window.location.pathname))">🔄 重新以 Google 登入刷新憑證</button>
             <input id="admin-secret-input" type="password" class="field" placeholder="或輸入 GAS ADMIN_SECRET" style="width:220px;">
             <button type="button" class="btn btn-mint" onclick="unlockWithAdminSecret()">🔑 以管理密鑰解鎖</button>
         </div>

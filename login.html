@@ -614,8 +614,15 @@
 <script>
 function getRedirectTarget() {
     const params = new URLSearchParams(window.location.search);
-    const r = params.get("redirect");
-    if (r && r.startsWith("/") && !r.startsWith("//")) return r;
+    const r = (params.get("redirect") || "").trim();
+    if (r.startsWith("./") && !r.includes("..") && !r.includes("://")) return r;
+    if (r.startsWith("/") && !r.startsWith("//") && !r.includes("..")) {
+        const base = window.location.pathname.replace(/\/[^/]*$/, "/");
+        if (base !== "/" && !r.startsWith(base)) {
+            return base + r.slice(1);
+        }
+        return r;
+    }
     return "./index.html";
 }
 
