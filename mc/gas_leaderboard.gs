@@ -53,13 +53,22 @@ function logAdminAudit(ss, actor, desc) {
   } catch (err) {}
 }
 
+// 💡 首次啟用 Google 憑證驗證時，請在 Apps Script 編輯器上方下拉選單選本函式並按一次「▶ 執行」以授權 UrlFetchApp：
+function authorizeExternalFetch() {
+  var res = UrlFetchApp.fetch("https://oauth2.googleapis.com/tokeninfo?id_token=ping", { muteHttpExceptions: true });
+  Logger.log("UrlFetchApp 授權成功！HTTP=" + res.getResponseCode());
+}
+
 function verifyAdminRequest(idToken, adminKey, ss) {
+  var reason = "missing_credentials";
   try {
     var props = PropertiesService.getScriptProperties();
     var secret = String(props.getProperty("ADMIN_SECRET") || "").trim();
     var givenKey = String(adminKey || "").trim();
-    if (secret && givenKey && secret.length >= 8 && givenKey === secret) {
-      return { ok: true, actor: "admin_secret" };
+    if (givenKey) {
+      if (!secret) reason = "admin_secret_not_set";
+      else if (secret.length >= 4 && givenKey === secret) return { ok: true, actor: "admin_secret" };
+      else reason = "admin_secret_mismatch";
     }
   } catch (err) {}
 
@@ -78,12 +87,24 @@ function verifyAdminRequest(idToken, adminKey, ss) {
         var email = String(info.email || "").trim().toLowerCase();
         var verified = info.email_verified === true || String(info.email_verified) === "true";
         var expMs = Number(info.exp) * 1000;
-        if (info.aud === EXPECTED_GOOGLE_CLIENT_ID && verified && expMs > Date.now() && ADMIN_EMAIL_WHITELIST[email] === 1) {
+        if (info.aud !== EXPECTED_GOOGLE_CLIENT_ID) {
+          reason = "token_aud_mismatch";
+        } else if (!verified) {
+          reason = "email_unverified";
+        } else if (expMs <= Date.now()) {
+          reason = "token_expired";
+        } else if (ADMIN_EMAIL_WHITELIST[email] !== 1) {
+          reason = "not_admin_email";
+        } else {
           cache.put(cKey, email, 240);
           return { ok: true, actor: email };
         }
+      } else {
+        reason = "token_rejected_by_google";
       }
-    } catch (err) {}
+    } catch (err) {
+      reason = /permission|authorize|UrlFetchApp/i.test(String(err)) ? "urlfetch_permission_needed" : "urlfetch_error";
+    }
   }
 
   // 節流紀錄未授權嘗試（每分鐘最多記 1 筆，避免刷爆紀錄表）
@@ -91,10 +112,10 @@ function verifyAdminRequest(idToken, adminKey, ss) {
     var alertCache = CacheService.getScriptCache();
     if (!alertCache.get("ADM_FAIL_LOG")) {
       alertCache.put("ADM_FAIL_LOG", "1", 60);
-      if (ss) logAdminAudit(ss, "unknown", "攔截未授權管理請求");
+      if (ss) logAdminAudit(ss, "unknown", "攔截未授權管理請求(" + reason + ")");
     }
   } catch (err) {}
-  return { ok: false, error: "unauthorized_admin" };
+  return { ok: false, error: "unauthorized_admin", reason: reason };
 }
 
 function buildAdminSummary(ss) {

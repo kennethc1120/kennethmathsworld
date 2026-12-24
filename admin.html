@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>🛠️ 教師後台管理中心 · Kenneth Mathsland</title>
-    <script src="./shared/mathsland-auth.js"></script>
+    <script src="./shared/mathsland-auth.js?v=20261224"></script>
     <script src="./data/arena_heroes.js?v=20261220"></script>
     <script>MathslandAuth.requireAdmin("./index.html?locked=admin");</script>
     <style>
@@ -169,9 +169,10 @@
         <div style="font-weight:900;margin-bottom:8px;">🔒 伺服器需要管理員憑證驗證（Google 登入憑證已過期或尚未設定）</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
             <button type="button" class="btn btn-gold" onclick="MathslandAuth.logout('./login.html?redirect=' + encodeURIComponent(window.location.pathname))">🔄 重新以 Google 登入刷新憑證</button>
-            <input id="admin-secret-input" type="password" class="field" placeholder="或輸入 GAS ADMIN_SECRET" style="width:220px;">
+            <input id="admin-secret-input" type="password" autocomplete="new-password" class="field" placeholder="或輸入 GAS ADMIN_SECRET" style="width:220px;">
             <button type="button" class="btn btn-mint" onclick="unlockWithAdminSecret()">🔑 以管理密鑰解鎖</button>
         </div>
+        <div id="admin-auth-diag" style="font-size:12px;color:#fde68a;margin-top:8px;"></div>
     </div>
 
     <!-- KPI 總覽 -->
@@ -823,9 +824,26 @@ function getAdminAuthPayload() {
     return { idToken, adminKey };
 }
 
-function showAdminAuthBox(show) {
+function showAdminAuthBox(show, reason) {
     const el = document.getElementById("admin-auth-box");
     if (el) el.style.display = show ? "block" : "none";
+    const diag = document.getElementById("admin-auth-diag");
+    if (diag && show) {
+        const hasTok = Boolean(window.MathslandAuth && MathslandAuth.getIdToken && MathslandAuth.getIdToken());
+        const reasonMap = {
+            missing_credentials: "瀏覽器沒有帶出有效 Google idToken（請按一次上方「重新以 Google 登入」，或 Ctrl+F5 強制重整清除舊快取）。",
+            urlfetch_permission_needed: "Apps Script 尚未授權對外驗證 Google 憑證！請打開 Apps Script 編輯器，選取上方函式 authorizeExternalFetch 按一次「▶ 執行」並允許權限。",
+            urlfetch_error: "Apps Script 連線 Google 驗證伺服器失敗，請稍後重試。",
+            admin_secret_not_set: "Apps Script 指令碼屬性尚未設定 ADMIN_SECRET。",
+            admin_secret_mismatch: "輸入的 ADMIN_SECRET 與 Apps Script 指令碼屬性不符。",
+            token_expired: "Google 登入憑證已過期（超過 1 小時），請按上方重新登入。",
+            token_rejected_by_google: "Google 憑證無效，請重新登入。",
+            token_aud_mismatch: "Google Client ID 與後端設定不符。",
+            not_admin_email: "目前登入的 Google 帳號不在管理員名單內。"
+        };
+        const msg = reasonMap[reason] || (reason ? `原因代碼：${reason}` : "請確認 Apps Script 已重新部署最新版，並已執行過 authorizeExternalFetch。");
+        diag.textContent = `診斷：本機 idToken ${hasTok ? "✅ 已取得" : "❌ 未取得"} ｜ ${msg}`;
+    }
 }
 
 function unlockWithAdminSecret() {
@@ -851,8 +869,8 @@ async function adminResetArenaPlayer(email, name, mode) {
         });
         const j = await resp.json();
         if (j && String(j.error || "").startsWith("unauthorized_admin")) {
-            showAdminAuthBox(true);
-            throw new Error("管理員憑證未通過驗證，請重新登入或輸入 ADMIN_SECRET");
+            showAdminAuthBox(true, j.reason);
+            throw new Error("管理員憑證未通過驗證，請查看下方診斷提示");
         }
         if (!j || !j.ok) throw new Error((j && j.error) || "後端未支援 admin_reset_arena（請重新部署新版 GAS）");
         setStatus(`✅ 已完成${mode === "delete" ? "刪除" : "重置"}：${email}`, false);
@@ -1035,8 +1053,8 @@ async function adminWerewolfAction(opts) {
         });
         const j = await resp.json();
         if (j && String(j.error || "").startsWith("unauthorized_admin")) {
-            showAdminAuthBox(true);
-            throw new Error("管理員憑證未通過驗證，請重新登入或輸入 ADMIN_SECRET");
+            showAdminAuthBox(true, j.reason);
+            throw new Error("管理員憑證未通過驗證，請查看下方診斷提示");
         }
         if (j && j.ok) {
             adminData.werewolf = j.werewolf;
@@ -1075,8 +1093,8 @@ async function publishWorldBoss(active, resetHp) {
         });
         const j = await resp.json();
         if (j && String(j.error || "").startsWith("unauthorized_admin")) {
-            showAdminAuthBox(true);
-            throw new Error("管理員憑證未通過驗證，請重新登入或輸入 ADMIN_SECRET");
+            showAdminAuthBox(true, j.reason);
+            throw new Error("管理員憑證未通過驗證，請查看下方診斷提示");
         }
         if (!j || !j.ok) throw new Error((j && j.error) || "更新失敗");
         st.textContent = resetHp ? "✅ 已滿血開啟新世界王！" : (active ? "✅ 已更新世界王設定！" : "⏸️ 已暫停世界王！");
@@ -1167,8 +1185,8 @@ async function loadAdminData() {
         });
         const data = await res.json();
         if (data && String(data.error || "").startsWith("unauthorized_admin")) {
-            showAdminAuthBox(true);
-            throw new Error("管理員憑證已過期或未驗證，請按上方「重新以 Google 登入」或輸入 ADMIN_SECRET。");
+            showAdminAuthBox(true, data.reason);
+            throw new Error("管理員憑證已過期或未驗證，請查看下方診斷提示。");
         }
         if (!data || !data.ok) {
             throw new Error((data && data.error) || "請確認 Google Apps Script 已更新並部署新版本（含 POST admin_summary 驗證）。");
