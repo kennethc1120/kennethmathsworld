@@ -303,7 +303,20 @@
         let shrineBeam = null;
         let fireLight = null;
         let weatherPts = null;
+        let dynamicDisposables = [];
         let currentGrassCount = CFG.QUALITY_PRESETS[CFG.DEFAULT_QUALITY].grassCount;
+
+        function trackDyn(obj) {
+            if (!obj) return obj;
+            obj.traverse((o) => {
+                if (o.geometry && typeof o.geometry.dispose === "function") dynamicDisposables.push(o.geometry);
+                if (o.material) {
+                    const mats = Array.isArray(o.material) ? o.material : [o.material];
+                    mats.forEach((m) => { if (m && typeof m.dispose === "function") dynamicDisposables.push(m); });
+                }
+            });
+            return obj;
+        }
 
         function addCollider(x, z, r) {
             colliders.push({ x, z, r });
@@ -325,6 +338,15 @@
                 const c = zoneGroup.children.pop();
                 if (c === grassMesh) grassMesh = null;
             }
+            const seen = new Set();
+            for (let i = 0; i < dynamicDisposables.length; i++) {
+                const d = dynamicDisposables[i];
+                if (d && !seen.has(d)) {
+                    seen.add(d);
+                    try { d.dispose(); } catch (_) {}
+                }
+            }
+            dynamicDisposables = [];
             colliders = [];
             pointsOfInterest = [];
             animals = [];
@@ -427,7 +449,7 @@
             });
             weatherPts = new THREE.Points(geo, mat);
             weatherPts.userData = { kind };
-            zoneGroup.add(weatherPts);
+            zoneGroup.add(trackDyn(weatherPts));
         }
 
         function buildBridge(bz) {
@@ -519,7 +541,7 @@
                 new THREE.MeshBasicMaterial({ color: beamCol, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })
             );
             shrineBeam.position.set(0, 34, -2.2);
-            shrGroup.add(shrineBeam);
+            shrGroup.add(trackDyn(shrineBeam));
 
             const runeGeo = new THREE.RingGeometry(2.6, 3.18, 40).rotateX(-Math.PI / 2);
             shrineRune = new THREE.Mesh(
@@ -527,7 +549,7 @@
                 new THREE.MeshBasicMaterial({ color: beamCol, transparent: true, opacity: 0.82, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
             );
             shrineRune.position.set(0, 0.35, -2.2);
-            shrGroup.add(shrineRune);
+            shrGroup.add(trackDyn(shrineRune));
 
             const shrLight = new THREE.PointLight(beamCol, 2.4, 22, 1.3);
             shrLight.position.set(0, 4.4, -1.4);
@@ -595,7 +617,7 @@
             evilGlow.position.y = 58;
             castleGroup.add(evilGlow);
             castleGroup.position.set(-8, 12, -138);
-            zoneGroup.add(castleGroup);
+            zoneGroup.add(trackDyn(castleGroup));
         }
 
         function buildZoneGeometry(zoneId) {
@@ -611,7 +633,7 @@
                     new THREE.MeshBasicMaterial({ color: 0x0c061d })
                 );
                 abyss.position.y = -18;
-                zoneGroup.add(abyss);
+                zoneGroup.add(trackDyn(abyss));
 
                 // 空中石橋大道 + 終極魔龍王座圓陣
                 for (let iz = 6; iz >= -3; iz--) {
@@ -658,7 +680,7 @@
                     );
                     ring.rotation.x = Math.PI / 2 + (ri === 0 ? 0.1 : -0.12);
                     ring.position.set(0, 26 + ri * 6, -34);
-                    zoneGroup.add(ring);
+                    zoneGroup.add(trackDyn(ring));
                     castleRings.push(ring);
                 }
                 buildWeather(zCfg.weather);
@@ -737,7 +759,7 @@
                 })
             );
             terrain.receiveShadow = true;
-            zoneGroup.add(terrain);
+            zoneGroup.add(trackDyn(terrain));
 
             const waterMat = new THREE.MeshStandardMaterial({
                 color: zCfg.water.color,
@@ -762,24 +784,24 @@
                     wPos.setY(i, -0.32);
                 }
                 wGeo.computeVertexNormals();
-                zoneGroup.add(new THREE.Mesh(wGeo, waterMat));
+                zoneGroup.add(trackDyn(new THREE.Mesh(wGeo, waterMat)));
                 buildBridge(getStreamZ(0));
             } else if (activeZoneId === "zone2") {
                 // 西南綠洲圓池
                 const oasis = new THREE.Mesh(new THREE.CircleGeometry(10.5, 32).rotateX(-Math.PI / 2), waterMat);
                 oasis.position.set(-34, -0.25, 22);
-                zoneGroup.add(oasis);
+                zoneGroup.add(trackDyn(oasis));
             } else if (activeZoneId === "zone3") {
                 // 中央巨型冰晶結冰湖
                 const lake = new THREE.Mesh(new THREE.CircleGeometry(1.0, 40).rotateX(-Math.PI / 2), waterMat);
                 lake.scale.set(19, 1, 15);
                 lake.position.set(4, 0.22, 2);
-                zoneGroup.add(lake);
+                zoneGroup.add(trackDyn(lake));
             } else if (activeZoneId === "zone4") {
                 // 環形熾熱熔岩護城河
                 const lavaRing = new THREE.Mesh(new THREE.RingGeometry(18.0, 32.0, 48, 4).rotateX(-Math.PI / 2), waterMat);
                 lavaRing.position.set(0, -0.65, 4);
-                zoneGroup.add(lavaRing);
+                zoneGroup.add(trackDyn(lavaRing));
             }
 
             buildShrine(zCfg);
@@ -803,7 +825,7 @@
             }
             mRingGeo.setAttribute("color", new THREE.BufferAttribute(mrCols, 3));
             mRingGeo.computeVertexNormals();
-            zoneGroup.add(new THREE.Mesh(mRingGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96 })));
+            zoneGroup.add(trackDyn(new THREE.Mesh(mRingGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96 }))));
 
             // 生態物件
             const bz = getStreamZ(0);

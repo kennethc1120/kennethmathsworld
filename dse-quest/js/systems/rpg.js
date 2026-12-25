@@ -22,6 +22,7 @@
         let clearedCitadel = false;
         let currentZoneId = "zone1";
         let stats = { kills: 0, quizCorrect: 0, quizTotal: 0, linkTimeHits: 0 };
+        let topicStats = {};
 
         let npcs = [];
         let chests = [];
@@ -444,6 +445,12 @@
             stats.quizTotal++;
             if (res && res.correct) stats.quizCorrect++;
             if (res && res.linkTime) stats.linkTimeHits++;
+            if (res && res.q && res.q.topic) {
+                const tid = String(res.q.topic);
+                if (!topicStats[tid]) topicStats[tid] = { ok: 0, total: 0 };
+                topicStats[tid].total++;
+                if (res.correct) topicStats[tid].ok++;
+            }
             onSaveRequest(true);
         }
 
@@ -468,7 +475,8 @@
                 chestsOpened: chestsOpened.slice(),
                 npcGifts: npcGifts.slice(),
                 bossesDefeated: bossesDefeated.slice(),
-                stats: Object.assign({}, stats)
+                stats: Object.assign({}, stats),
+                topicStats: JSON.parse(JSON.stringify(topicStats))
             };
         }
 
@@ -487,6 +495,16 @@
                     quizTotal: Number(data.stats.quizTotal) || 0,
                     linkTimeHits: Number(data.stats.linkTimeHits) || 0
                 };
+            }
+            if (data.topicStats && typeof data.topicStats === "object") {
+                const clean = {};
+                Object.keys(data.topicStats).forEach((k) => {
+                    const e = data.topicStats[k];
+                    if (e && typeof e === "object") {
+                        clean[k] = { ok: Math.max(0, Number(e.ok) || 0), total: Math.max(0, Number(e.total) || 0) };
+                    }
+                });
+                topicStats = clean;
             }
             syncChestVisuals();
         }

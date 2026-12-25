@@ -250,6 +250,7 @@ function buildAdminSummary(ss) {
   var skipSheets = {
     LoginLogs: 1, ActivityLogs: 1, ArenaGyms: 1, ArenaBattles: 1,
     ArenaRaid: 1, ArenaRaidHits: 1, ArenaWerewolf: 1,
+    DSEQuestSaves: 1, DSEQuestSigns: 1, DSEQuestWorldBoss: 1,
     WorldBoss: 1, trigame: 1, trigameM2: 1, ffs4: 1, ffs4_3d: 1, locus_prelesson: 1
   };
   var sheets = ss.getSheets();
@@ -281,7 +282,90 @@ function buildAdminSummary(ss) {
     }
   }
 
-  return jsonOut({ ok: true, logs: logs, activities: activities, scores: scores, arenaGyms: arenaGyms, arenaBattles: arenaBattles, werewolf: werewolfAdmin });
+  // 🗡️ DSE 討伐戰（Legend of DSE）後台戰報資料
+  var dseQuestSaves = [];
+  var shDQS = ss.getSheetByName("DSEQuestSaves");
+  if (shDQS) {
+    var dqv = shDQS.getDataRange().getValues();
+    for (var qi = 1; qi < dqv.length; qi++) {
+      var qEm = cleanText(dqv[qi][0], 80);
+      if (!qEm) continue;
+      var qNameRaw = String(dqv[qi][1] || "柏霖");
+      var qCls = extractClassFromName(qNameRaw, dqv[qi][2]);
+      var qSaveObj = {};
+      try { qSaveObj = JSON.parse(String(dqv[qi][10] || "{}")); } catch (e) {}
+      var qBadges = Array.isArray(qSaveObj.badges) ? qSaveObj.badges : [];
+      var qStats = (qSaveObj.stats && typeof qSaveObj.stats === "object") ? qSaveObj.stats : {};
+      var qChests = Array.isArray(qSaveObj.chestsOpened) ? qSaveObj.chestsOpened.length : 0;
+      var qTopicStats = (qSaveObj.topicStats && typeof qSaveObj.topicStats === "object") ? qSaveObj.topicStats : {};
+      dseQuestSaves.push({
+        email: qEm,
+        name: cleanText(qNameRaw, 40),
+        cls: qCls,
+        level: Number(dqv[qi][3]) || 1,
+        gold: Number(dqv[qi][4]) || 0,
+        badgesCount: Math.max(Number(dqv[qi][5]) || 0, qBadges.length),
+        badges: qBadges,
+        clearedCitadel: Boolean(qSaveObj.clearedCitadel),
+        currentZone: cleanText(qSaveObj.currentZone || "zone1", 16),
+        totalScore: Number(dqv[qi][6]) || 0,
+        quizCorrect: Number(dqv[qi][7]) || Number(qStats.quizCorrect) || 0,
+        quizTotal: Number(dqv[qi][8]) || Number(qStats.quizTotal) || 0,
+        kills: Number(qStats.kills) || 0,
+        linkTimeHits: Number(qStats.linkTimeHits) || 0,
+        chestsCount: qChests,
+        topicStats: qTopicStats,
+        updatedAt: dqv[qi][9]
+      });
+    }
+    dseQuestSaves.sort(function (a, b) { return b.totalScore - a.totalScore; });
+  }
+
+  var dseQuestWorldBoss = { name: "期終考・微積分魔龍 Leviathan", hp: 10000, maxHp: 10000, hits: 0 };
+  var shDQWB = ss.getSheetByName("DSEQuestWorldBoss");
+  if (shDQWB && shDQWB.getLastRow() >= 2) {
+    var wbRow = shDQWB.getRange(2, 1, 1, 4).getValues()[0];
+    dseQuestWorldBoss = {
+      name: cleanText(wbRow[0] || "期終考・微積分魔龍 Leviathan", 60),
+      hp: Math.max(0, Number(wbRow[1]) || 0),
+      maxHp: Math.max(500, Number(wbRow[2]) || 10000),
+      hits: Math.max(0, Number(wbRow[3]) || 0)
+    };
+  }
+
+  var dseQuestSigns = [];
+  var dseQuestSignsCount = 0;
+  var shDQSG = ss.getSheetByName("DSEQuestSigns");
+  if (shDQSG && shDQSG.getLastRow() >= 2) {
+    var sgVals = shDQSG.getDataRange().getValues();
+    dseQuestSignsCount = sgVals.length - 1;
+    for (var si = sgVals.length - 1; si >= 1 && dseQuestSigns.length < 20; si--) {
+      dseQuestSigns.push({
+        time: sgVals[si][0],
+        zoneId: cleanText(sgVals[si][1], 16),
+        author: cleanText(sgVals[si][2], 40),
+        x: Number(sgVals[si][3]) || 0,
+        z: Number(sgVals[si][4]) || 0,
+        phraseIdx: Number(sgVals[si][5]) || 0
+      });
+    }
+  }
+
+  return jsonOut({
+    ok: true,
+    logs: logs,
+    activities: activities,
+    scores: scores,
+    arenaGyms: arenaGyms,
+    arenaBattles: arenaBattles,
+    werewolf: werewolfAdmin,
+    dseQuest: {
+      saves: dseQuestSaves,
+      worldBoss: dseQuestWorldBoss,
+      signsCount: dseQuestSignsCount,
+      signs: dseQuestSigns
+    }
+  });
 }
 
 // 從姓名尾端（如 "5D16"、"6A21"）自動解析班別（如 "5D"、"6A"）
@@ -1407,6 +1491,27 @@ function doPost(e) {
         });
       } finally {
         wLock.releaseLock();
+      }
+    }
+
+    // 分流 3G：教師後台重置／更新《DSE 討伐戰》全校世界王（須管理員授權）
+    if (data.action === "dse_quest_worldboss_reset") {
+      var authDQ = verifyAdminRequest(data.idToken, data.adminKey, ss);
+      if (!authDQ.ok) return jsonOut(authDQ);
+      var dqWbLock = LockService.getScriptLock();
+      dqWbLock.waitLock(5000);
+      try {
+        var wbName = cleanText(data.name, 60) || "期終考・微積分魔龍 Leviathan";
+        var wbMax = Math.max(500, Math.min(500000, Math.round(Number(data.maxHp) || 10000)));
+        var shWBR = ss.getSheetByName("DSEQuestWorldBoss") || ss.insertSheet("DSEQuestWorldBoss");
+        if (shWBR.getLastRow() === 0) {
+          shWBR.appendRow(["Name", "HP", "MaxHP", "Hits"]);
+        }
+        shWBR.getRange(2, 1, 1, 4).setValues([[wbName, wbMax, wbMax, 0]]);
+        logAdminAudit(ss, authDQ.actor, "重置討伐戰世界王：" + wbName + " (" + wbMax + " HP)");
+        return jsonOut({ ok: true, worldBoss: { name: wbName, hp: wbMax, maxHp: wbMax, hits: 0 } });
+      } finally {
+        dqWbLock.releaseLock();
       }
     }
 

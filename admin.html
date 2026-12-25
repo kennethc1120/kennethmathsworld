@@ -204,6 +204,7 @@
         <button class="tab-btn active" onclick="switchTab('topics', this)">🎯 13 課題強弱分析</button>
         <button class="tab-btn" onclick="switchTab('scores', this)">🏆 班別與學生成績查詢</button>
         <button class="tab-btn" onclick="switchTab('arena', this)">⚔️ 大亂鬥戰報</button>
+        <button class="tab-btn" onclick="switchTab('dsequest', this)">🗡️ DSE 討伐戰戰報</button>
         <button class="tab-btn" onclick="switchTab('activity', this)">⏱️ 遊玩項目與停留時間</button>
         <button class="tab-btn" onclick="switchTab('logins', this)">👥 登入紀錄 (LoginLogs)</button>
     </div>
@@ -368,6 +369,75 @@
         </div>
     </section>
 
+    <!-- 分頁 3.5：🗡️ DSE 討伐戰戰報 -->
+    <section id="pane-dsequest" class="tab-pane">
+        <div class="kpi-grid" style="margin-bottom:14px;">
+            <div class="kpi">
+                <div class="kpi-label">🛡️ 參與討伐學生數</div>
+                <div class="kpi-val sky" id="dq-kpi-players">0</div>
+                <div class="kpi-sub" id="dq-kpi-signs">安全路標留言：0 條</div>
+            </div>
+            <div class="kpi" style="border-color:rgba(255,209,102,0.55);">
+                <div class="kpi-label">👑 終極 5** 全破勇士</div>
+                <div class="kpi-val gold" id="dq-kpi-cleared">0 人</div>
+                <div class="kpi-sub" id="dq-kpi-cleared-sub">已擊敗三階段魔龍</div>
+            </div>
+            <div class="kpi" style="border-color:rgba(232,121,249,0.55);">
+                <div class="kpi-label">🔥 全校世界王剩餘血量</div>
+                <div class="kpi-val pink" id="dq-kpi-wb">100%</div>
+                <div class="kpi-sub" id="dq-kpi-wb-sub">期終考・微積分魔龍</div>
+            </div>
+            <div class="kpi">
+                <div class="kpi-label">⚡ 討伐戰平均正確率</div>
+                <div class="kpi-val mint" id="dq-kpi-acc">-</div>
+                <div class="kpi-sub" id="dq-kpi-link">林克時間暴擊：0 次</div>
+            </div>
+        </div>
+
+        <div class="panel" style="border-color:rgba(232,121,249,0.55);">
+            <div class="panel-head">
+                <h2>🔥 討伐戰全校世界王控制台 (DSEQuestWorldBoss)</h2>
+                <span id="dq-wb-status" style="font-size:12.5px;color:var(--mint);font-weight:800;"></span>
+            </div>
+            <div class="filter-row">
+                <input id="dq-wb-name" class="field" placeholder="世界王名稱" value="期終考・微積分魔龍 Leviathan" style="flex:1;min-width:220px;">
+                <input id="dq-wb-hp" type="number" class="field" placeholder="總血量 Max HP" value="10000" min="500" max="500000" style="width:140px;">
+                <button class="btn btn-gold" onclick="resetDseQuestWorldBoss()">🚀 重置／開啟新世界王</button>
+            </div>
+        </div>
+
+        <div class="panel">
+            <div class="panel-head"><h2>📊 13 個 HKDSE 課題討伐正確率（低於 60% 紅標警示）</h2></div>
+            <div id="dq-topic-bars" class="bar-list"></div>
+        </div>
+
+        <div class="panel">
+            <div class="panel-head">
+                <h2>🏆 學生討伐進度與排行榜 (DSEQuestSaves)</h2>
+                <div class="filter-row">
+                    <input id="dq-filter-class" class="field" placeholder="班別（例：5A）" style="width:110px;" oninput="renderDseQuestTable()">
+                    <input id="dq-filter-name" class="field" placeholder="搜尋學生姓名..." style="width:150px;" oninput="renderDseQuestTable()">
+                    <select id="dq-sort-by" class="field" onchange="renderDseQuestTable()">
+                        <option value="totalScore">排序：總討伐分數</option>
+                        <option value="badgesCount">排序：賢者徽章數</option>
+                        <option value="level">排序：角色等級</option>
+                        <option value="acc">排序：答題正確率</option>
+                    </select>
+                    <button class="btn btn-mint" onclick="exportDseQuestCsv()">📥 匯出 CSV</button>
+                </div>
+            </div>
+            <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">💡 點擊任意學生資料列，可展開查看該學生的 13 課題正確率明細、擊倒魔物數、林克時間暴擊與開啟寶箱數。</div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr><th>姓名</th><th>班別</th><th>等級</th><th>賢者徽章</th><th>目前王國</th><th>答題正確率</th><th>總討伐分數</th><th>最後同步</th></tr>
+                    </thead>
+                    <tbody id="dq-saves-body"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
     <!-- 分頁 4：遊玩項目與停留時間 -->
     <section id="pane-activity" class="tab-pane">
         <div class="panel">
@@ -429,7 +499,8 @@ const TOPIC_NAMES = {
 };
 
 const NON_MC_TOPICS = {
-    WorldBoss: 1, trigame: 1, trigameM2: 1, ffs4: 1, ffs4_3d: 1, locus_prelesson: 1
+    WorldBoss: 1, trigame: 1, trigameM2: 1, ffs4: 1, ffs4_3d: 1, locus_prelesson: 1,
+    DSEQuestSaves: 1, DSEQuestSigns: 1, DSEQuestWorldBoss: 1
 };
 
 let adminData = { logs: [], scores: [], rawCleanScores: [], scoreMeta: { filteredNoiseCount: 0, dedupedCount: 0, rapidSpamCount: 0 } };
@@ -1153,6 +1224,181 @@ function renderActivityTable() {
     }).join("") : '<tr><td colspan="6" style="text-align:center;color:var(--muted);">沒有符合條件的活動紀錄</td></tr>';
 }
 
+const DQ_ZONE_LABELS = {
+    zone1: "🌿 代數草原", zone2: "🏜️ 幾何遺跡", zone3: "❄️ 三角雪山", zone4: "🌋 概率火山", zone5: "🏰 5** 魔王城"
+};
+const DQ_BADGE_ICONS = { alg: "🌿", geo: "🏜️", trig: "❄️", prob: "🌋" };
+let dqExpandedEmail = "";
+
+function getDseQuestSavesFiltered() {
+    const dq = adminData.dseQuest || {};
+    const list = Array.isArray(dq.saves) ? dq.saves.slice() : [];
+    const clsQ = ((document.getElementById("dq-filter-class") || {}).value || "").trim().toLowerCase();
+    const nameQ = ((document.getElementById("dq-filter-name") || {}).value || "").trim().toLowerCase();
+    const sortBy = ((document.getElementById("dq-sort-by") || {}).value) || "totalScore";
+    const filtered = list.filter(s => {
+        if (clsQ && !String(s.cls || "").toLowerCase().includes(clsQ)) return false;
+        if (nameQ && !`${s.name} ${s.email}`.toLowerCase().includes(nameQ)) return false;
+        return true;
+    });
+    filtered.sort((a, b) => {
+        if (sortBy === "badgesCount") return (b.badgesCount - a.badgesCount) || (b.totalScore - a.totalScore);
+        if (sortBy === "level") return (b.level - a.level) || (b.totalScore - a.totalScore);
+        if (sortBy === "acc") {
+            const aa = a.quizTotal ? a.quizCorrect / a.quizTotal : 0;
+            const ab = b.quizTotal ? b.quizCorrect / b.quizTotal : 0;
+            return (ab - aa) || (b.quizTotal - a.quizTotal);
+        }
+        return (b.totalScore - a.totalScore);
+    });
+    return filtered;
+}
+
+function toggleDqDetail(email) {
+    dqExpandedEmail = dqExpandedEmail === email ? "" : email;
+    renderDseQuestTable();
+}
+
+function renderDseQuestTab() {
+    const dq = adminData.dseQuest || { saves: [], worldBoss: { name: "期終考・微積分魔龍 Leviathan", hp: 10000, maxHp: 10000, hits: 0 }, signsCount: 0 };
+    const saves = Array.isArray(dq.saves) ? dq.saves : [];
+    const wb = dq.worldBoss || { name: "期終考・微積分魔龍 Leviathan", hp: 10000, maxHp: 10000, hits: 0 };
+
+    const cleared = saves.filter(s => s.clearedCitadel).length;
+    const totQ = saves.reduce((a, b) => a + (Number(b.quizTotal) || 0), 0);
+    const totOk = saves.reduce((a, b) => a + (Number(b.quizCorrect) || 0), 0);
+    const totLink = saves.reduce((a, b) => a + (Number(b.linkTimeHits) || 0), 0);
+    const wbPct = Math.max(0, Math.round((Number(wb.hp) / Math.max(1, Number(wb.maxHp) || 10000)) * 100));
+
+    document.getElementById("dq-kpi-players").textContent = saves.length;
+    document.getElementById("dq-kpi-signs").textContent = `安全路標留言：${Number(dq.signsCount) || 0} 條`;
+    document.getElementById("dq-kpi-cleared").textContent = `${cleared} 人`;
+    document.getElementById("dq-kpi-wb").textContent = `${wbPct}%`;
+    document.getElementById("dq-kpi-wb-sub").textContent = `${wb.name} (${wb.hp}/${wb.maxHp})`;
+    document.getElementById("dq-kpi-acc").textContent = totQ ? `${Math.round((totOk / totQ) * 100)}%` : "-";
+    document.getElementById("dq-kpi-link").textContent = `林克時間暴擊：${totLink} 次（共 ${totQ} 題）`;
+
+    const wbNameIn = document.getElementById("dq-wb-name");
+    const wbHpIn = document.getElementById("dq-wb-hp");
+    if (wbNameIn && wb.name) wbNameIn.value = wb.name;
+    if (wbHpIn && wb.maxHp) wbHpIn.value = wb.maxHp;
+
+    // 聚合全班 13 課題正確率
+    const tAgg = {};
+    saves.forEach(s => {
+        const ts = s.topicStats && typeof s.topicStats === "object" ? s.topicStats : {};
+        Object.keys(ts).forEach(k => {
+            const e = ts[k] || {};
+            if (!tAgg[k]) tAgg[k] = { topic: k, ok: 0, total: 0 };
+            tAgg[k].ok += Number(e.ok) || 0;
+            tAgg[k].total += Number(e.total) || 0;
+        });
+    });
+    const tList = Object.values(tAgg).filter(x => x.total > 0).map(x => ({
+        ...x,
+        acc: Math.round((x.ok / x.total) * 100)
+    })).sort((a, b) => a.acc - b.acc);
+
+    const barsEl = document.getElementById("dq-topic-bars");
+    if (barsEl) {
+        barsEl.innerHTML = tList.length ? tList.map(item => {
+            const col = item.acc < 60 ? "#ff6b9d" : (item.acc < 80 ? "#ffd166" : "#4ecca3");
+            return `
+                <div class="bar-item">
+                    <div style="font-weight:700;">${escHtml(TOPIC_NAMES[item.topic] || item.topic)}</div>
+                    <div class="bar-track"><div class="bar-fill" style="width:${item.acc}%;background:${col};"></div></div>
+                    <div style="text-align:right;font-weight:800;color:${col};">${item.acc}% (${item.ok}/${item.total})</div>
+                </div>
+            `;
+        }).join("") : '<div style="color:var(--muted);text-align:center;padding:14px;">暫未有討伐戰分科作答紀錄（更新 Google Apps Script 並有學生遊玩後自動顯示）</div>';
+    }
+    renderDseQuestTable();
+}
+
+function renderDseQuestTable() {
+    const rows = getDseQuestSavesFiltered();
+    const tbody = document.getElementById("dq-saves-body");
+    if (!tbody) return;
+    if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--muted);">暫無符合條件的討伐戰紀錄</td></tr>';
+        return;
+    }
+    let html = "";
+    rows.forEach(s => {
+        const acc = s.quizTotal ? Math.round((s.quizCorrect / s.quizTotal) * 100) : null;
+        const accCol = acc === null ? "var(--muted)" : (acc < 60 ? "#ff6b9d" : (acc < 80 ? "#ffd166" : "#4ecca3"));
+        const badgeIcons = (Array.isArray(s.badges) ? s.badges : []).map(b => DQ_BADGE_ICONS[b] || "🏅").join("") || "—";
+        const badgeCell = `${badgeIcons} (${s.badgesCount}/4)${s.clearedCitadel ? ' <span class="pill" style="background:rgba(255,209,102,0.2);color:#ffd166;">👑 5**</span>' : ""}`;
+        const safeEmailAttr = escHtml(s.email).replace(/'/g, "\\'");
+        html += `
+            <tr style="cursor:pointer;" onclick="toggleDqDetail('${safeEmailAttr}')">
+                <td style="font-weight:700;">${escHtml(s.name)}</td>
+                <td>${escHtml(s.cls || "-")}</td>
+                <td>LV ${s.level}</td>
+                <td>${badgeCell}</td>
+                <td>${escHtml(DQ_ZONE_LABELS[s.currentZone] || s.currentZone)}</td>
+                <td style="font-weight:800;color:${accCol};">${acc === null ? "-" : acc + "% (" + s.quizCorrect + "/" + s.quizTotal + ")"}</td>
+                <td style="color:var(--gold);font-weight:900;">${s.totalScore}</td>
+                <td style="color:var(--muted);">${escHtml(fmtTime(s.updatedAt))}</td>
+            </tr>
+        `;
+        if (dqExpandedEmail === s.email) {
+            const ts = s.topicStats && typeof s.topicStats === "object" ? s.topicStats : {};
+            const chips = Object.keys(ts).filter(k => (ts[k] && ts[k].total > 0)).map(k => {
+                const a = Math.round((ts[k].ok / ts[k].total) * 100);
+                const bg = a < 60 ? "rgba(255,107,157,0.2)" : (a < 80 ? "rgba(255,209,102,0.16)" : "rgba(78,204,163,0.16)");
+                const fg = a < 60 ? "#ffb3c9" : (a < 80 ? "#ffe699" : "#b9f6e1");
+                return `<span style="display:inline-block;padding:3px 9px;margin:2px;border-radius:999px;font-size:12px;font-weight:700;background:${bg};color:${fg};">${escHtml(TOPIC_NAMES[k] || k)}: ${a}% (${ts[k].ok}/${ts[k].total})</span>`;
+            }).join("") || '<span style="color:var(--muted);">尚無分科題數明細</span>';
+            html += `
+                <tr style="background:rgba(9,14,34,0.65);">
+                    <td colspan="8" style="white-space:normal;padding:12px 14px;line-height:1.6;">
+                        <div style="margin-bottom:6px;font-size:12.5px;color:var(--sky);font-weight:700;">
+                            📧 ${escHtml(s.email)} ｜ 👹 擊倒魔物 ${s.kills} 隻 ｜ ⚡ 林克時間暴擊 ${s.linkTimeHits} 次 ｜ 🎁 開啟寶箱 ${s.chestsCount} 個 ｜ 🪙 ${s.gold} G
+                        </div>
+                        <div>${chips}</div>
+                    </td>
+                </tr>
+            `;
+        }
+    });
+    tbody.innerHTML = html;
+}
+
+async function resetDseQuestWorldBoss() {
+    const name = (document.getElementById("dq-wb-name").value || "").trim() || "期終考・微積分魔龍 Leviathan";
+    const maxHp = Math.max(500, Math.min(500000, Number(document.getElementById("dq-wb-hp").value) || 10000));
+    const st = document.getElementById("dq-wb-status");
+    if (st) st.textContent = "☁️ 正在重置討伐戰世界王...";
+    try {
+        const resp = await fetch(MATHSLAND_AUTH_CONFIG.logEndpoint, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain" },
+            body: JSON.stringify({ action: "dse_quest_worldboss_reset", name, maxHp, ...getAdminAuthPayload() })
+        });
+        const j = await resp.json();
+        if (j && String(j.error || "").startsWith("unauthorized_admin")) {
+            showAdminAuthBox(true, j.reason);
+            throw new Error("管理員憑證未通過驗證");
+        }
+        if (!j || !j.ok) throw new Error((j && j.error) || "後端未支援 dse_quest_worldboss_reset");
+        if (!adminData.dseQuest) adminData.dseQuest = { saves: [], signsCount: 0 };
+        adminData.dseQuest.worldBoss = j.worldBoss;
+        renderDseQuestTab();
+        if (st) st.textContent = "✅ 已滿血開啟新世界王！";
+    } catch (e) {
+        if (st) st.textContent = "⚠️ 更新失敗：" + e.message;
+    }
+}
+
+function exportDseQuestCsv() {
+    const rows = getDseQuestSavesFiltered().map(s => {
+        const acc = s.quizTotal ? Math.round((s.quizCorrect / s.quizTotal) * 100) + "%" : "";
+        return [s.name, s.cls, s.email, s.level, s.badgesCount, s.clearedCitadel ? "是" : "否", s.currentZone, s.quizCorrect, s.quizTotal, acc, s.kills, s.linkTimeHits, s.chestsCount, s.totalScore, fmtTime(s.updatedAt)];
+    });
+    downloadCsv("mathsland_dse_quest.csv", ["姓名", "班別", "電郵", "等級", "賢者徽章數", "5**全破", "目前王國", "答對", "總題數", "正確率", "擊倒數", "林克時間", "寶箱數", "總討伐分數", "最後同步"], rows);
+}
+
 function exportArenaCsv() {
     const rows = (adminData.arenaGyms || []).map(g => {
         const urNames = Array.isArray(g.urList) ? g.urList.map(id => UR_LABELS[id] || id).join(" / ") : (g.hasUR ? "Kenneth" : "");
@@ -1204,6 +1450,7 @@ async function loadAdminData() {
         renderTopicsAnalysis();
         renderScoresTable();
         renderArenaTab();
+        renderDseQuestTab();
         renderActivityTab();
         renderLoginsTable();
         setStatus("✅ 數據已更新（最後更新：" + new Date().toLocaleTimeString("zh-HK", { hour12: false }) + "）", false);

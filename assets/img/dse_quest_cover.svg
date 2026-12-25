@@ -1,0 +1,146 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0b1840"/>
+      <stop offset="42%" stop-color="#1e4e8c"/>
+      <stop offset="76%" stop-color="#60a5fa"/>
+      <stop offset="100%" stop-color="#fde68a"/>
+    </linearGradient>
+    <radialGradient id="sunGlow" cx="52%" cy="68%" r="42%">
+      <stop offset="0%" stop-color="#fff7cc" stop-opacity="0.95"/>
+      <stop offset="40%" stop-color="#fbbf24" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#fbbf24" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="beam" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#67e8f9" stop-opacity="0.05"/>
+      <stop offset="45%" stop-color="#38e8ff" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#a5f3fc" stop-opacity="0.95"/>
+    </linearGradient>
+    <linearGradient id="citadelGlow" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#d946ef" stop-opacity="0.0"/>
+      <stop offset="60%" stop-color="#c026d3" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#7e22ce" stop-opacity="0.6"/>
+    </linearGradient>
+    <linearGradient id="plainsFar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#3f8f47"/>
+      <stop offset="100%" stop-color="#1e4620"/>
+    </linearGradient>
+    <linearGradient id="plainsNear" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#52b74a"/>
+      <stop offset="55%" stop-color="#2c6e31"/>
+      <stop offset="100%" stop-color="#132e18"/>
+    </linearGradient>
+    <linearGradient id="snowPeak" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="55%" stop-color="#bae6fd"/>
+      <stop offset="100%" stop-color="#3b6e9c"/>
+    </linearGradient>
+    <linearGradient id="volcanoPeak" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#7c2d12"/>
+      <stop offset="45%" stop-color="#451a1a"/>
+      <stop offset="100%" stop-color="#1c1118"/>
+    </linearGradient>
+    <filter id="blurSoft" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="8"/>
+    </filter>
+    <filter id="blurGlow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="16"/>
+    </filter>
+  </defs>
+
+  <!-- Sky & Stars -->
+  <rect width="1280" height="720" fill="url(#sky)"/>
+  <circle cx="670" cy="490" r="360" fill="url(#sunGlow)"/>
+  <g fill="#fff" opacity="0.72">
+    <circle cx="140" cy="80" r="1.8"/><circle cx="290" cy="130" r="1.4"/><circle cx="460" cy="60" r="2"/>
+    <circle cx="610" cy="95" r="1.5"/><circle cx="790" cy="70" r="1.9"/><circle cx="960" cy="110" r="1.6"/>
+    <circle cx="1120" cy="75" r="2.1"/><circle cx="1210" cy="150" r="1.4"/><circle cx="88" cy="165" r="1.3"/>
+  </g>
+
+  <!-- Soft drifting clouds -->
+  <g fill="#fff7ed" opacity="0.32" filter="url(#blurSoft)">
+    <ellipse cx="280" cy="240" rx="140" ry="26"/>
+    <ellipse cx="980" cy="210" rx="160" ry="28"/>
+    <ellipse cx="640" cy="190" rx="110" ry="18"/>
+  </g>
+
+  <!-- Far Left: Snow Trigonometry Peaks -->
+  <path d="M -20 490 L 145 215 L 250 320 L 340 265 L 490 490 Z" fill="url(#snowPeak)"/>
+  <path d="M 145 215 L 185 288 L 160 278 L 138 302 L 118 282 Z" fill="#ffffff" opacity="0.95"/>
+  <path d="M 340 265 L 372 325 L 348 318 L 328 338 L 312 318 Z" fill="#ffffff" opacity="0.9"/>
+
+  <!-- Far Right: Probability Volcano with glowing magma -->
+  <path d="M 790 500 L 960 250 L 1030 248 L 1295 500 Z" fill="url(#volcanoPeak)"/>
+  <ellipse cx="995" cy="252" rx="48" ry="12" fill="#ff5a1f" filter="url(#blurSoft)"/>
+  <path d="M 985 256 Q 970 330 945 415 Q 960 350 998 280 Q 1020 340 1055 435 Q 1028 335 1008 256 Z" fill="#ff7b2e" opacity="0.88"/>
+  <path d="M 992 256 Q 982 318 960 390" stroke="#fde047" stroke-width="4" fill="none" opacity="0.9"/>
+
+  <!-- Center Horizon: Distant 5** Purple Citadel & Twin Calamity Rings -->
+  <g transform="translate(650,245)">
+    <rect x="-120" y="-120" width="240" height="290" fill="url(#citadelGlow)" filter="url(#blurGlow)"/>
+    <ellipse cx="0" cy="-35" rx="115" ry="22" fill="none" stroke="#e879f9" stroke-width="5" opacity="0.72" transform="rotate(-10)"/>
+    <ellipse cx="0" cy="-58" rx="145" ry="26" fill="none" stroke="#a855f7" stroke-width="3.5" opacity="0.52" transform="rotate(8)"/>
+    <path d="M -52 145 L -52 40 L -38 40 L -38 15 L -24 15 L -16 -38 L -8 15 L 8 15 L 16 -65 L 24 15 L 40 15 L 40 42 L 56 42 L 56 145 Z" fill="#231242"/>
+    <path d="M -32 145 L -32 62 L -20 62 L -20 145 Z M 22 145 L 22 58 L 36 58 L 36 145 Z" fill="#170a2e"/>
+    <rect x="-10" y="34" width="6" height="16" fill="#f0abfc" rx="2"/>
+    <rect x="4" y="34" width="6" height="16" fill="#f0abfc" rx="2"/>
+    <rect x="13" y="-10" width="6" height="14" fill="#e879f9" rx="2"/>
+    <circle cx="0" cy="-76" r="10" fill="#f5d0fe" opacity="0.8" filter="url(#blurSoft)"/>
+  </g>
+
+  <!-- Valley Plains & Desert Dune Ridge -->
+  <path d="M -20 480 Q 220 420 510 470 Q 790 500 1050 435 Q 1190 420 1300 470 L 1300 720 L -20 720 Z" fill="#c29552" opacity="0.72"/>
+  <path d="M -20 505 Q 320 430 620 495 Q 920 545 1300 485 L 1300 720 L -20 720 Z" fill="url(#plainsFar)"/>
+
+  <!-- River meandering through valley -->
+  <path d="M 380 510 Q 540 530 660 510 Q 820 488 940 560 Q 780 555 620 540 Q 470 532 340 545 Z" fill="#38bdf8" opacity="0.86"/>
+
+  <!-- Ancient Temple Light Beam -->
+  <rect x="495" y="0" width="38" height="495" fill="url(#beam)"/>
+  <ellipse cx="514" cy="492" rx="46" ry="12" fill="#38e8ff" opacity="0.75" filter="url(#blurSoft)"/>
+  <g transform="translate(514,474)" fill="#cbd5e1">
+    <rect x="-26" y="0" width="8" height="22"/>
+    <rect x="18" y="0" width="8" height="22"/>
+    <rect x="-32" y="-5" width="64" height="7" fill="#e2e8f0"/>
+    <polygon points="0,-24 -10,-5 10,-5" fill="#38e8ff"/>
+  </g>
+
+  <!-- Foreground Sunlit Cliff & Simon Hero Silhouette -->
+  <path d="M -20 720 L -20 565 Q 140 510 310 555 Q 410 580 485 675 L 540 720 Z" fill="url(#plainsNear)"/>
+  <path d="M 780 720 Q 980 615 1300 635 L 1300 720 Z" fill="#173a1e"/>
+
+  <!-- Simon (Hero Knight with Glowing Sword & Round Shield) -->
+  <g transform="translate(268,468)">
+    <!-- Sword glow -->
+    <line x1="34" y1="68" x2="76" y2="-28" stroke="#38e8ff" stroke-width="14" opacity="0.35" stroke-linecap="round" filter="url(#blurSoft)"/>
+    <line x1="34" y1="68" x2="76" y2="-28" stroke="#e0f2fe" stroke-width="5.5" stroke-linecap="round"/>
+    <line x1="25" y1="54" x2="50" y2="62" stroke="#fbbf24" stroke-width="6" stroke-linecap="round"/>
+    <!-- Cape flowing right -->
+    <path d="M -4 34 Q -52 52 -74 96 Q -42 98 -8 86 Z" fill="#dc2626"/>
+    <!-- Body & Helmet -->
+    <ellipse cx="4" cy="96" rx="18" ry="12" fill="#0f172a" opacity="0.5"/>
+    <rect x="-12" y="34" width="32" height="44" rx="10" fill="#cbd5e1"/>
+    <rect x="-10" y="76" width="11" height="22" rx="4" fill="#334155"/>
+    <rect x="6" y="76" width="11" height="22" rx="4" fill="#334155"/>
+    <circle cx="4" cy="18" r="17" fill="#e2e8f0"/>
+    <path d="M -12 18 L 20 18 L 16 28 L -8 28 Z" fill="#1e293b"/>
+    <path d="M 4 -6 Q -8 -16 -22 -4 Q -10 2 2 2 Z" fill="#fbbf24"/>
+    <!-- Round Shield -->
+    <circle cx="-18" cy="56" r="19" fill="#1e3a8a" stroke="#fbbf24" stroke-width="4.5"/>
+    <path d="M -18 42 L -18 70 M -32 56 L -4 56" stroke="#fbbf24" stroke-width="3.5"/>
+  </g>
+
+  <!-- Subtle floating golden motes -->
+  <g fill="#fef08a" opacity="0.75">
+    <circle cx="195" cy="495" r="3"/><circle cx="365" cy="470" r="2.6"/><circle cx="430" cy="530" r="2.2"/>
+    <circle cx="585" cy="420" r="2.5"/><circle cx="755" cy="390" r="2.2"/><circle cx="885" cy="465" r="3"/>
+  </g>
+
+  <!-- Soft vignette for banner readability -->
+  <rect width="1280" height="720" fill="none" stroke="#000" stroke-width="1" opacity="0"/>
+  <linearGradient id="botFade" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#0b1026" stop-opacity="0"/>
+    <stop offset="100%" stop-color="#0b1026" stop-opacity="0.48"/>
+  </linearGradient>
+  <rect y="560" width="1280" height="160" fill="url(#botFade)"/>
+</svg>
