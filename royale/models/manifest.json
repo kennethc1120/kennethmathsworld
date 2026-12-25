@@ -1,8 +1,11 @@
 {
-  "enabled": false,
+  "enabled": true,
   "models": {
     "character": { "url": "", "targetHeight": 1.65, "yOffset": 0, "rotY": 0 },
     "crown": { "url": "", "targetHeight": 2.4, "yOffset": 0, "rotY": 0 },
-    "mascot": { "url": "", "targetHeight": 3.6, "yOffset": 0, "rotY": 0 }
+    "mascot": { "url": "./models/monster/Fish.glb", "targetHeight": 2.1, "yOffset": 0, "rotY": -0.5, "clip": "Dance" },
+    "ghost_0": { "url": "./models/monster/Ghost%20Skull.glb", "targetHeight": 3.5, "yOffset": 0.35, "rotY": 3.14159, "clip": "Fast_Flying" },
+    "ghost_1": { "url": "./models/monster/Yeti.glb", "targetHeight": 3.8, "yOffset": 0, "rotY": 3.14159, "clip": "Walk" },
+    "ghost_2": { "url": "./models/monster/Dragon.glb", "targetHeight": 3.6, "yOffset": 0.35, "rotY": 3.14159, "clip": "Fast_Flying" }
   }
 }

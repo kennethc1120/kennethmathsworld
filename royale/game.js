@@ -544,7 +544,7 @@ async function createPrivateRoom() {
         const gameOrder = pickThreeGames();
         roomCode = code; isHost = true; isOnlineRoom = true;
         try {
-            await connectCfRoom(code, true, packSkin(mySkin.color, mySkin.hat), gameOrder);
+            await connectCfRoom(code, true, packSkin(mySkin.color, mySkin.hat, mySkin.char), gameOrder);
             return;
         } catch (e) {
             detachRoom();
@@ -576,7 +576,7 @@ async function createPrivateRoom() {
         createdAt: firebase.database.ServerValue.TIMESTAMP
     });
     roomRef.onDisconnect().remove();      // 房主離線 → 房間自動刪除
-    await writeMyPlayer(packSkin(mySkin.color, mySkin.hat));
+    await writeMyPlayer(packSkin(mySkin.color, mySkin.hat, mySkin.char));
     attachRoomListeners();
     openRoomWaitUI();
 }
@@ -591,7 +591,7 @@ async function joinPrivateRoom() {
         roomCode = code; isHost = false; isOnlineRoom = true;
         hint.textContent = "⚡ 正在加入 Cloudflare 極速房間...";
         try {
-            await connectCfRoom(code, false, packSkin(mySkin.color, mySkin.hat), null);
+            await connectCfRoom(code, false, packSkin(mySkin.color, mySkin.hat, mySkin.char), null);
             return;
         } catch (e) {
             detachRoom();
@@ -614,7 +614,7 @@ async function joinPrivateRoom() {
     metaRef = roomRef.child("meta");
     playersRef = roomRef.child("players");
     hitsRef = roomRef.child("hits");
-    await writeMyPlayer(packSkin(mySkin.color, mySkin.hat));
+    await writeMyPlayer(packSkin(mySkin.color, mySkin.hat, mySkin.char));
     // 防 30 人同時湧入競態：寫入後再確認總人數，超過 30 名則自動退出
     const pAfter = await playersRef.once("value");
     const afterMap = pAfter.val() || {};
@@ -826,27 +826,45 @@ const ROYALE_HATS = [
     { id: "ruler",   label: "📐 三角翼" },
     { id: "jetpack", label: "🚀 噴射包" }
 ];
-let mySkin = { color: 0xffd166, hat: "fish" };
+const ROYALE_CHARS = [
+    { id: "bean",     label: "🫧 Q豆",     url: null },
+    { id: "knight",   label: "🛡️ 騎士",   url: "./models/character/character-knight.glb" },
+    { id: "alien",    label: "👽 外星",   url: "./models/character/character-alien.glb" },
+    { id: "robot",    label: "🤖 機甲",   url: "./models/character/character-robot.glb" },
+    { id: "soldier",  label: "🪖 特戰",   url: "./models/character/character-soldier.glb" },
+    { id: "zombie",   label: "🧟 喪屍",   url: "./models/character/character-zombie.glb" },
+    { id: "worker",   label: "👷 工程",   url: "./models/character/character-worker.glb" },
+    { id: "raider",   label: "🏴‍☠️ 冒險", url: "./models/character/character-raider.glb" },
+    { id: "female_a", label: "👧 女生A",  url: "./models/character/character-female-a.glb" },
+    { id: "female_c", label: "👩 女生C",  url: "./models/character/character-female-c.glb" },
+    { id: "male_a",   label: "👦 男生A",  url: "./models/character/character-male-a.glb" },
+    { id: "male_c",   label: "🧑 男生C",  url: "./models/character/character-male-c.glb" }
+];
+let mySkin = { color: 0xffd166, hat: "fish", char: "knight" };
 try {
     const saved = JSON.parse(localStorage.getItem(SKIN_KEY) || "null");
     if (saved && typeof saved === "object") {
         if (Number.isFinite(Number(saved.color))) mySkin.color = Number(saved.color) & 0xFFFFFF;
         if (ROYALE_HATS.some(h => h.id === saved.hat)) mySkin.hat = saved.hat;
+        if (ROYALE_CHARS.some(c => c.id === saved.char)) mySkin.char = saved.char;
     }
 } catch (e) {}
 
-function packSkin(colorHex, hatId) {
-    const idx = Math.max(0, ROYALE_HATS.findIndex(h => h.id === hatId));
-    return (((idx & 0xFF) << 24) | (Number(colorHex) & 0xFFFFFF)) >>> 0;
+function packSkin(colorHex, hatId, charId) {
+    const hIdx = Math.max(0, ROYALE_HATS.findIndex(h => h.id === hatId)) & 0x0F;
+    const cIdx = Math.max(0, ROYALE_CHARS.findIndex(c => c.id === charId)) & 0x0F;
+    return ((cIdx << 28) | (hIdx << 24) | (Number(colorHex) & 0xFFFFFF)) >>> 0;
 }
 function unpackSkin(packed) {
     const n = Number(packed);
-    if (!Number.isFinite(n) || n < 0) return { color: 0x56ccf2, hat: "none" };
+    if (!Number.isFinite(n) || n < 0) return { color: 0x56ccf2, hat: "none", char: "bean" };
     const u = n >>> 0;
-    const hatIdx = (u >>> 24) & 0xFF;
+    const charIdx = (u >>> 28) & 0x0F;
+    const hatIdx = (u >>> 24) & 0x0F;
     const color = u & 0xFFFFFF;
     const hat = ROYALE_HATS[hatIdx] ? ROYALE_HATS[hatIdx].id : "none";
-    return { color: color || 0x56ccf2, hat };
+    const ch = ROYALE_CHARS[charIdx] ? ROYALE_CHARS[charIdx].id : "bean";
+    return { color: color || 0x56ccf2, hat, char: ch };
 }
 
 const vfxGroup = new THREE.Group();
@@ -917,16 +935,21 @@ function updateVfxParticles(dt) {
 // 外部 .glb 3D 模型自動載入器（預設關閉，將 .glb 放入 royale/models/ 並開啟 manifest.json 即可啟用）
 const RoyaleModelLoader = (function () {
     const templates = {};
+    const animations = {};
+    const configs = {};
+    const inFlight = {};
     let loaded = false;
 
     function normalizeTemplate(sceneObj, cfg) {
         const wrap = new THREE.Group();
+        if (typeof sceneObj.updateMatrixWorld === "function") sceneObj.updateMatrixWorld(true);
         if (typeof THREE.Box3 === "function" && typeof THREE.Vector3 === "function") {
             const box = new THREE.Box3().setFromObject(sceneObj);
             const size = new THREE.Vector3();
             box.getSize(size);
             const targetH = Number(cfg.targetHeight) || 1.65;
             if (size.y > 0.001) sceneObj.scale.setScalar(targetH / size.y);
+            if (typeof sceneObj.updateMatrixWorld === "function") sceneObj.updateMatrixWorld(true);
             box.setFromObject(sceneObj);
             const center = new THREE.Vector3();
             box.getCenter(center);
@@ -945,6 +968,31 @@ const RoyaleModelLoader = (function () {
         return wrap;
     }
 
+    function ensureLoaded(key, cfg) {
+        if (!key || !cfg || !cfg.url) return Promise.resolve(false);
+        if (templates[key]) return Promise.resolve(true);
+        if (inFlight[key]) return inFlight[key];
+        if (typeof THREE.GLTFLoader !== "function") return Promise.resolve(false);
+        const loader = new THREE.GLTFLoader();
+        inFlight[key] = new Promise(res => {
+            loader.load(cfg.url, gltf => {
+                delete inFlight[key];
+                if (gltf && gltf.scene) {
+                    templates[key] = normalizeTemplate(gltf.scene, cfg);
+                    animations[key] = gltf.animations || [];
+                    configs[key] = cfg;
+                    res(true);
+                } else {
+                    res(false);
+                }
+            }, undefined, () => {
+                delete inFlight[key];
+                res(false);
+            });
+        });
+        return inFlight[key];
+    }
+
     function init() {
         if (loaded || typeof fetch !== "function") return Promise.resolve(false);
         loaded = true;
@@ -952,17 +1000,7 @@ const RoyaleModelLoader = (function () {
             .then(r => (r && r.ok ? r.json() : null))
             .then(manifest => {
                 if (!manifest || !manifest.enabled || !manifest.models || typeof THREE.GLTFLoader !== "function") return false;
-                const loader = new THREE.GLTFLoader();
-                const jobs = Object.keys(manifest.models).map(key => {
-                    const cfg = manifest.models[key];
-                    if (!cfg || !cfg.url) return Promise.resolve();
-                    return new Promise(res => {
-                        loader.load(cfg.url, gltf => {
-                            if (gltf && gltf.scene) templates[key] = normalizeTemplate(gltf.scene, cfg);
-                            res();
-                        }, undefined, () => res());
-                    });
-                });
+                const jobs = Object.keys(manifest.models).map(key => ensureLoaded(key, manifest.models[key]));
                 return Promise.all(jobs).then(() => {
                     if (templates.mascot && !matchState.running) rebuildLobbyPreview();
                     return true;
@@ -980,8 +1018,93 @@ const RoyaleModelLoader = (function () {
         return tpl.clone(true);
     }
 
-    return { init, clone, has: k => Boolean(templates[k]) };
+    function cloneAnimated(key, preferredClips) {
+        const group = clone(key);
+        if (!group) return null;
+        let mixer = null;
+        const clips = animations[key];
+        if (clips && clips.length > 0 && typeof THREE.AnimationMixer === "function") {
+            const prefs = [];
+            if (Array.isArray(preferredClips)) preferredClips.forEach(p => { if (p) prefs.push(String(p).toLowerCase()); });
+            if (configs[key] && configs[key].clip) prefs.push(String(configs[key].clip).toLowerCase());
+            let chosen = null;
+            for (const pref of prefs) {
+                chosen = clips.find(c => c && c.name && c.name.toLowerCase().includes(pref));
+                if (chosen) break;
+            }
+            if (!chosen) chosen = clips[0];
+            if (chosen) {
+                mixer = new THREE.AnimationMixer(group);
+                const action = mixer.clipAction(chosen);
+                if (action && typeof action.play === "function") action.play();
+            }
+        }
+        return { group, mixer };
+    }
+
+    function cloneCharacterRig(key) {
+        const group = clone(key);
+        if (!group) return null;
+        const clips = animations[key] || [];
+        const actions = {};
+        let mixer = null;
+        let activeAction = null;
+        let animName = "";
+        if (clips.length > 0 && typeof THREE.AnimationMixer === "function") {
+            mixer = new THREE.AnimationMixer(group);
+            const stateMap = {
+                idle:   "idle",
+                walk:   "walk",
+                sprint: "sprint",
+                jump:   "jump",
+                fall:   "fall",
+                emote:  "emote-yes",
+                attack: "attack-melee-right"
+            };
+            Object.keys(stateMap).forEach(st => {
+                const target = stateMap[st].toLowerCase();
+                let clip = clips.find(c => c && c.name && c.name.toLowerCase() === target);
+                if (!clip) clip = clips.find(c => c && c.name && c.name.toLowerCase().includes(target));
+                if (clip) {
+                    const act = mixer.clipAction(clip);
+                    if (act) actions[st] = act;
+                }
+            });
+            if (!actions.idle && clips[0]) {
+                const act = mixer.clipAction(clips[0]);
+                if (act) actions.idle = act;
+            }
+            if (actions.idle) {
+                if (typeof actions.idle.play === "function") actions.idle.play();
+                activeAction = actions.idle;
+                animName = "idle";
+            }
+        }
+        return { group, mixer, actions, activeAction, animName };
+    }
+
+    return { init, ensureLoaded, clone, cloneAnimated, cloneCharacterRig, has: k => Boolean(templates[k]) };
 })();
+
+function ensureCharModel(charId) {
+    const cfg = ROYALE_CHARS.find(c => c.id === charId);
+    if (!cfg || !cfg.url) return Promise.resolve(false);
+    return RoyaleModelLoader.ensureLoaded("char_" + cfg.id, { url: cfg.url, targetHeight: 1.65, rotY: Math.PI });
+}
+
+function setGltfAnim(rig, name) {
+    if (!rig || !rig.actions) return;
+    const next = rig.actions[name] || rig.actions.idle || rig.actions.walk;
+    if (!next || next === rig.activeAction) return;
+    if (rig.activeAction && typeof rig.activeAction.fadeOut === "function") {
+        rig.activeAction.fadeOut(0.12);
+    }
+    if (typeof next.reset === "function") next.reset();
+    if (typeof next.fadeIn === "function") next.fadeIn(0.12);
+    if (typeof next.play === "function") next.play();
+    rig.activeAction = next;
+    rig.animName = name;
+}
 
 function buildHatMesh(hatId) {
     const h = new THREE.Group();
@@ -1066,15 +1189,33 @@ function buildHatMesh(hatId) {
     return h;
 }
 
-function createBeanMesh(colorHex, name, isMe, hatId) {
+function createBeanMesh(colorHex, name, isMe, hatId, charId) {
     const g = new THREE.Group();
     const rigRoot = new THREE.Group();
     g.add(rigRoot);
 
-    const extChar = RoyaleModelLoader.clone("character");
+    const reqChar = charId && charId !== "bean" ? charId : null;
+    const charRig = reqChar && RoyaleModelLoader.has("char_" + reqChar)
+        ? RoyaleModelLoader.cloneCharacterRig("char_" + reqChar)
+        : null;
+    const extChar = !charRig ? RoyaleModelLoader.clone("character") : null;
     let armL = null, armR = null, legL = null, legR = null, hatMesh = null;
+    let isGltf = false, mixer = null, actions = null, activeAction = null, animName = "", actualCharId = "bean";
 
-    if (extChar) {
+    if (charRig) {
+        isGltf = true;
+        actualCharId = reqChar;
+        mixer = charRig.mixer;
+        actions = charRig.actions;
+        activeAction = charRig.activeAction;
+        animName = charRig.animName;
+        rigRoot.add(charRig.group);
+        hatMesh = buildHatMesh(hatId);
+        if (hatId && hatId !== "none" && hatId !== "shades" && hatId !== "ruler" && hatId !== "jetpack") {
+            hatMesh.position.y = 0.10;
+        }
+        rigRoot.add(hatMesh);
+    } else if (extChar) {
         rigRoot.add(extChar);
         hatMesh = buildHatMesh(hatId);
         rigRoot.add(hatMesh);
@@ -1154,13 +1295,31 @@ function createBeanMesh(colorHex, name, isMe, hatId) {
     g.add(label);
 
     g.userData = g.userData || {};
-    g.userData.rig = { root: rigRoot, armL, armR, legL, legR, hat: hatMesh, phase: Math.random() * 6.28 };
+    g.userData.rig = {
+        root: rigRoot, isGltf, charId: actualCharId,
+        mixer, actions, activeAction, animName,
+        armL, armR, legL, legR, hat: hatMesh, phase: Math.random() * 6.28
+    };
     return g;
 }
 
 function animateActorRig(a, dt, hSpeed) {
     const rig = a && a.mesh && a.mesh.userData && a.mesh.userData.rig;
     if (!rig) return;
+    if (rig.isGltf) {
+        let want = "idle";
+        if (a.qualified) want = "emote";
+        else if ((a.bumpDashTimer || 0) > 0 || (a.stunTimer || 0) > 0) want = "attack";
+        else if (!a.onGround && (a.vy || 0) < -1.2) want = "fall";
+        else if (!a.onGround && (a.vy || 0) > 0.6) want = "jump";
+        else if (hSpeed > 0.5) {
+            want = "sprint";
+            if (a.isMe) spawnDustPuff(a.x, a.y + 0.08, a.z);
+        }
+        setGltfAnim(rig, want);
+        if (rig.mixer && typeof rig.mixer.update === "function") rig.mixer.update(dt);
+        return;
+    }
     if (a.qualified) {
         rig.phase += dt * 11;
         rig.root.position.y = Math.abs(Math.sin(rig.phase)) * 0.28;
@@ -1197,11 +1356,13 @@ function animateActorRig(a, dt, hSpeed) {
 }
 
 let lobbyPreviewChar = null;
+let lobbyMascotMixer = null;
 let lobbyPreviewActive = false;
 
 function rebuildLobbyPreview() {
     clearGroup(lobbyPreviewGroup);
     lobbyPreviewChar = null;
+    lobbyMascotMixer = null;
     // 霓虹展示圓台
     const base = new THREE.Mesh(
         new THREE.CylinderGeometry(2.4, 2.8, 0.55, 32),
@@ -1217,22 +1378,29 @@ function rebuildLobbyPreview() {
     rim.position.y = 0.02;
     lobbyPreviewGroup.add(rim);
 
-    lobbyPreviewChar = createBeanMesh(mySkin.color, PLAYER_NAME, true, mySkin.hat);
+    lobbyPreviewChar = createBeanMesh(mySkin.color, PLAYER_NAME, true, mySkin.hat, mySkin.char);
     lobbyPreviewChar.scale.setScalar(1.38);
     lobbyPreviewChar.position.set(0, 0, 0);
     lobbyPreviewGroup.add(lobbyPreviewChar);
 
-    const mascot = RoyaleModelLoader.clone("mascot");
-    if (mascot) {
-        mascot.position.set(4.2, -0.5, -2.5);
-        lobbyPreviewGroup.add(mascot);
+    const extM = RoyaleModelLoader.cloneAnimated("mascot", ["Dance", "Idle", "Walk"]);
+    if (extM && extM.group) {
+        extM.group.position.set(3.6, -0.35, -1.6);
+        lobbyPreviewGroup.add(extM.group);
+        lobbyMascotMixer = extM.mixer;
     }
     lobbyPreviewGroup.visible = !matchState.running;
 }
 
 function renderSkinUI() {
+    const charBox = $("skin-chars");
     const colBox = $("skin-colors");
     const hatBox = $("skin-hats");
+    if (charBox) {
+        charBox.innerHTML = ROYALE_CHARS.map(c =>
+            `<button type="button" class="hat-pill${mySkin.char === c.id ? " active" : ""}" onclick="selectSkinChar('${c.id}')">${c.label}</button>`
+        ).join("");
+    }
     if (colBox) {
         colBox.innerHTML = ROYALE_COLORS.map(c =>
             `<button type="button" class="skin-swatch${mySkin.color === c.hex ? " active" : ""}" style="background:${c.css};" title="${c.label}" onclick="selectSkinColor(${c.hex})"></button>`
@@ -1249,6 +1417,16 @@ function saveMySkin() {
     try { localStorage.setItem(SKIN_KEY, JSON.stringify(mySkin)); } catch (e) {}
     renderSkinUI();
     rebuildLobbyPreview();
+}
+function selectSkinChar(charId) {
+    if (!ROYALE_CHARS.some(c => c.id === charId)) return;
+    mySkin.char = charId;
+    saveMySkin();
+    if (charId !== "bean" && !RoyaleModelLoader.has("char_" + charId)) {
+        ensureCharModel(charId).then(ok => {
+            if (ok && mySkin.char === charId && !matchState.running) rebuildLobbyPreview();
+        });
+    }
 }
 function selectSkinColor(hex) {
     mySkin.color = Number(hex) & 0xFFFFFF;
@@ -1572,11 +1750,14 @@ function randomBotColorAndName(i) {
     return { name: BOT_NAMES[i % BOT_NAMES.length], color: BOT_COLORS[i % BOT_COLORS.length] };
 }
 
-function createActor(uid, name, color, isMe, isRemoteHuman, hatId) {
-    const mesh = createBeanMesh(color, name, isMe, hatId || "none");
+function createActor(uid, name, color, isMe, isRemoteHuman, hatId, charId) {
+    const reqChar = charId || "bean";
+    const mesh = createBeanMesh(color, name, isMe, hatId || "none", reqChar);
+    const actualChar = (mesh && mesh.userData && mesh.userData.rig && mesh.userData.rig.charId) || "bean";
     actorsGroup.add(mesh);
     return {
-        uid, name, color, isMe, isRemoteHuman,
+        uid, name, color, hatId: hatId || "none", charId: actualChar, desiredCharId: reqChar,
+        isMe, isRemoteHuman,
         isBot: !isMe && !isRemoteHuman,
         mesh,
         x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0,
@@ -1592,6 +1773,39 @@ function createActor(uid, name, color, isMe, isRemoteHuman, hatId) {
         aiRedFail: false, gateOk: [], hammerMiss: [],
         redPenalized: false, aiDelay: 0, tCorrect: 0, tTime: 0, tileEnterT: null
     };
+}
+
+function swapActorVisual(a, charId) {
+    if (!a || !a.mesh) return;
+    const oldMesh = a.mesh;
+    const px = oldMesh.position ? oldMesh.position.x : a.x;
+    const py = oldMesh.position ? oldMesh.position.y : a.y;
+    const pz = oldMesh.position ? oldMesh.position.z : a.z;
+    const rx = oldMesh.rotation ? oldMesh.rotation.x : 0;
+    const ry = oldMesh.rotation ? oldMesh.rotation.y : 0;
+    const rz = oldMesh.rotation ? oldMesh.rotation.z : 0;
+    const vis = oldMesh.visible !== false;
+
+    const iceMesh = a.iceMesh;
+    const bombMesh = a.bombMesh;
+    const tugRing = oldMesh.getObjectByName && oldMesh.getObjectByName("tugRing");
+    if (iceMesh && typeof oldMesh.remove === "function") oldMesh.remove(iceMesh);
+    if (bombMesh && typeof oldMesh.remove === "function") oldMesh.remove(bombMesh);
+    if (tugRing && typeof oldMesh.remove === "function") oldMesh.remove(tugRing);
+
+    const newMesh = createBeanMesh(a.color, a.name, a.isMe, a.hatId || "none", charId);
+    if (iceMesh) newMesh.add(iceMesh);
+    if (bombMesh) newMesh.add(bombMesh);
+    if (tugRing) newMesh.add(tugRing);
+    if (newMesh.position && newMesh.position.set) newMesh.position.set(px, py, pz);
+    if (newMesh.rotation && newMesh.rotation.set) newMesh.rotation.set(rx, ry, rz);
+    newMesh.visible = vis;
+
+    actorsGroup.remove(oldMesh);
+    disposeObject(oldMesh);
+    actorsGroup.add(newMesh);
+    a.mesh = newMesh;
+    a.charId = (newMesh.userData && newMesh.userData.rig && newMesh.userData.rig.charId) || "bean";
 }
 
 // ==================== 角色互相碰撞與主動衝撞推人（Stumble Guys 手感） ====================
@@ -1904,24 +2118,50 @@ function startMatchWithOrder(order, humanUids, seed, startAtServer) {
 
     lobbyPreviewGroup.visible = false;
     if (lobbyPreviewActive) toggleSkinPreview();
+    const neededChars = new Set();
+    const botCharPool = new Set(["bean"]);
+    ROYALE_CHARS.forEach(c => {
+        if (c.id !== "bean" && RoyaleModelLoader.has("char_" + c.id)) botCharPool.add(c.id);
+    });
     humanUids.forEach(uid => {
         if (uid === myUid) {
-            const me = createActor(uid, PLAYER_NAME, mySkin.color, true, false, mySkin.hat);
+            const cId = mySkin.char || "bean";
+            if (cId !== "bean") {
+                botCharPool.add(cId);
+                if (!RoyaleModelLoader.has("char_" + cId)) neededChars.add(cId);
+            }
+            const me = createActor(uid, PLAYER_NAME, mySkin.color, true, false, mySkin.hat, cId);
             matchState.actors.push(me);
             matchState.myActor = me;
         } else {
             const rp = remotePlayersMeta[uid] || {};
             const sk = unpackSkin(rp.color);
-            matchState.actors.push(createActor(uid, rp.name || "同學", sk.color, false, true, sk.hat));
+            if (sk.char !== "bean") {
+                botCharPool.add(sk.char);
+                if (!RoyaleModelLoader.has("char_" + sk.char)) neededChars.add(sk.char);
+            }
+            matchState.actors.push(createActor(uid, rp.name || "同學", sk.color, false, true, sk.hat, sk.char));
         }
     });
+    const botCharArr = Array.from(botCharPool);
     let bIdx = 0;
     while (matchState.actors.length < 30) {
         const b = randomBotColorAndName(bIdx);
-        const botHat = ROYALE_HATS[hashStr("bot_" + bIdx) % ROYALE_HATS.length].id;
-        matchState.actors.push(createActor("bot_" + bIdx, b.name, b.color, false, false, botHat));
+        const botHash = hashStr("bot_" + bIdx);
+        const botHat = ROYALE_HATS[botHash % ROYALE_HATS.length].id;
+        const botChar = botCharArr[(botHash >>> 3) % botCharArr.length] || "bean";
+        matchState.actors.push(createActor("bot_" + bIdx, b.name, b.color, false, false, botHat, botChar));
         bIdx++;
     }
+    const matchActorsRef = matchState.actors;
+    neededChars.forEach(cid => {
+        ensureCharModel(cid).then(ok => {
+            if (!ok || !matchState.running || matchState.actors !== matchActorsRef) return;
+            matchState.actors.forEach(a => {
+                if (a.desiredCharId === cid && a.charId !== cid) swapActorVisual(a, cid);
+            });
+        });
+    });
     startRound(0, seed, startAtServer);
 }
 
@@ -2937,14 +3177,28 @@ function buildHideSeek() {
         matchState.hsPortals.push({ x: pd.x, z: pd.z, toX: pd.toX, toZ: pd.toZ, r: 1.55, col: pd.col });
     });
 
-    // 3 隻巨型發光巡邏鬼（其中 2 號為「❄️ 冰霜光線鬼」，會定期發射減速光線！）
+    // 3 隻巨型發光巡邏怪（優先載入 Quaternius 動態 .glb 模型，離線自動退回內建鬼魂）
     const ghostDefs = [
-        { x: 0,   z: -22, col: 0xff4d6d, speed: 7.4, hasBeam: false },
-        { x: -21, z:  19, col: 0x38bdf8, speed: 6.9, hasBeam: true  },
-        { x:  21, z:  19, col: 0xf97316, speed: 7.1, hasBeam: false }
+        { x: 0,   z: -22, col: 0xff4d6d, speed: 7.4, hasBeam: false, modelKey: "ghost_0", clips: ["Fast_Flying", "Flying_Idle"], hover: true  },
+        { x: -21, z:  19, col: 0x38bdf8, speed: 6.9, hasBeam: true,  modelKey: "ghost_1", clips: ["Walk", "Idle"],               hover: false },
+        { x:  21, z:  19, col: 0xf97316, speed: 7.1, hasBeam: false, modelKey: "ghost_2", clips: ["Fast_Flying", "Flying_Idle"], hover: true  }
     ];
     ghostDefs.forEach((gd, i) => {
-        const mesh = createGhostMesh(gd.col);
+        const ext = RoyaleModelLoader.cloneAnimated(gd.modelKey, gd.clips);
+        let mesh;
+        if (ext && ext.group) {
+            mesh = new THREE.Group();
+            mesh.add(ext.group);
+            const aura = new THREE.Mesh(
+                new THREE.TorusGeometry(1.75, 0.14, 8, 28),
+                new THREE.MeshBasicMaterial({ color: gd.col, transparent: true, opacity: 0.72 })
+            );
+            aura.rotation.x = Math.PI / 2;
+            aura.position.y = 0.2;
+            mesh.add(aura);
+        } else {
+            mesh = createGhostMesh(gd.col);
+        }
         mesh.position.set(gd.x, 0, gd.z);
         let beamMesh = null;
         if (gd.hasBeam) {
@@ -2969,7 +3223,8 @@ function buildHideSeek() {
         }
         arenaGroup.add(mesh);
         matchState.hsGhosts.push({
-            idx: i, mesh, x: gd.x, z: gd.z, baseSpeed: gd.speed,
+            idx: i, mesh, mixer: ext ? ext.mixer : null, hover: Boolean(gd.hover),
+            x: gd.x, z: gd.z, baseSpeed: gd.speed,
             hasBeam: gd.hasBeam, beamMesh, beamState: "cool", beamTimer: 3.2,
             beamDirX: 0, beamDirZ: -1, beamLen: 20,
             wanderAng: i * 2.1, rng: ROYALE_Q.makeRng((matchState.roundSeed + 800 + i * 53) >>> 0)
@@ -5720,7 +5975,8 @@ function stepPhysics(dt) {
             g.x += gx * spd * (g.hasBeam && g.beamState === "fire" ? 0.35 : 1.0) * dt;
             g.z += gz * spd * (g.hasBeam && g.beamState === "fire" ? 0.35 : 1.0) * dt;
             resolveHsWalls(g, 1.35);
-            g.mesh.position.set(g.x, Math.sin(matchState.roundClock * 4 + g.idx) * 0.28, g.z);
+            g.mesh.position.set(g.x, g.hover ? Math.sin(matchState.roundClock * 4 + g.idx) * 0.28 : 0, g.z);
+            if (g.mixer) g.mixer.update(dt * (matchState.hsRaged ? 1.45 : 1.0));
             if (Math.hypot(gx, gz) > 0.1) g.mesh.rotation.y = Math.atan2(-gx, -gz);
 
             // ❄️ 冰霜光線鬼技能：蓄力預警 (0.85s) → 發射減速光線 (1.15s) → 冷卻
@@ -7334,13 +7590,21 @@ function animate(now) {
     const dt = Math.min(0.05, (now - lastFrame) / 1000);
     lastFrame = now;
     stepPhysics(dt);
+    if (!matchState.running && lobbyMascotMixer) {
+        lobbyMascotMixer.update(dt);
+    }
     if (!matchState.running && lobbyPreviewChar) {
         lobbyPreviewChar.rotation.y += dt * 0.55;
         const rig = lobbyPreviewChar.userData && lobbyPreviewChar.userData.rig;
         if (rig) {
-            rig.phase += dt * 3.8;
-            if (rig.armL && rig.armR) { rig.armL.rotation.x = Math.sin(rig.phase) * 0.22; rig.armR.rotation.x = -2.2 + Math.sin(rig.phase * 1.6) * 0.35; }
-            if (rig.hat) rig.hat.position.y = Math.sin(rig.phase) * 0.04;
+            if (rig.isGltf) {
+                setGltfAnim(rig, Math.floor(now / 4000) % 2 === 0 ? "idle" : "emote");
+                if (rig.mixer && typeof rig.mixer.update === "function") rig.mixer.update(dt);
+            } else {
+                rig.phase += dt * 3.8;
+                if (rig.armL && rig.armR) { rig.armL.rotation.x = Math.sin(rig.phase) * 0.22; rig.armR.rotation.x = -2.2 + Math.sin(rig.phase * 1.6) * 0.35; }
+                if (rig.hat) rig.hat.position.y = Math.sin(rig.phase) * 0.04;
+            }
         }
     }
     updateVfxParticles(dt);
@@ -7351,6 +7615,11 @@ function animate(now) {
 renderSkinUI();
 rebuildLobbyPreview();
 RoyaleModelLoader.init();
+if (mySkin.char && mySkin.char !== "bean") {
+    ensureCharModel(mySkin.char).then(ok => {
+        if (ok && !matchState.running) rebuildLobbyPreview();
+    });
+}
 initFirebaseIfReady();
 applyInviteModeUI();
 if (window.ROYALE_INVITE_ROOM && window.ROYALE_INVITE_ROOM.length === 4) {
