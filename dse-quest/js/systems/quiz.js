@@ -45,7 +45,13 @@
         let hintUsed = false;
 
         function getBank() {
+            if (typeof DSE_MC_BANK !== "undefined" && Array.isArray(DSE_MC_BANK)) return DSE_MC_BANK;
             return Array.isArray(window.DSE_MC_BANK) ? window.DSE_MC_BANK : [];
+        }
+
+        function getTopics() {
+            if (typeof DSE_MC_TOPICS !== "undefined" && DSE_MC_TOPICS) return DSE_MC_TOPICS;
+            return window.DSE_MC_TOPICS || null;
         }
 
         function pickQuestion(topics) {
@@ -102,7 +108,8 @@
 
         function renderCurrent() {
             if (!currentQ || !modal) return;
-            const tInfo = window.DSE_MC_TOPICS && window.DSE_MC_TOPICS[currentQ.topic];
+            const topicsMap = getTopics();
+            const tInfo = topicsMap && topicsMap[currentQ.topic];
             if (topicEl) topicEl.textContent = tInfo ? `${tInfo.icon} ${tInfo.name}` : currentQ.topic.toUpperCase();
             if (langBtn) langBtn.textContent = lang === "zh" ? "🌐 繁中" : "🌐 EN";
             if (svgEl) {

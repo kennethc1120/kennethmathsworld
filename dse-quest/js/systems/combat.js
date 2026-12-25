@@ -577,8 +577,8 @@
                             e.barEl.classList.remove("hidden");
                             e.barEl.style.left = (projVec.x * 0.5 + 0.5) * window.innerWidth + "px";
                             e.barEl.style.top = (-projVec.y * 0.5 + 0.5) * window.innerHeight + "px";
-                            hpFillEl.style.width = Math.max(0, Math.round((e.hp / e.maxHp) * 100)) + "%";
-                            if (shieldTagEl) shieldTagEl.textContent = e.shields > 0 ? `🛡️×${e.shields}` : e.state === "stunned" ? "💫" : "";
+                            if (e.hpFillEl) e.hpFillEl.style.width = Math.max(0, Math.round((e.hp / e.maxHp) * 100)) + "%";
+                            if (e.shieldTagEl) e.shieldTagEl.textContent = e.shields > 0 ? `🛡️×${e.shields}` : e.state === "stunned" ? "💫" : "";
                         }
                     }
                 }
