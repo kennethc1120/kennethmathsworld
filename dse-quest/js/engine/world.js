@@ -63,8 +63,8 @@
         }
 
         const r = Math.hypot(x, z);
-        if (r > 66) {
-            h += smoothstep(66, 90, r) * 15.0;
+        if (r > 70) {
+            h += smoothstep(70, 92, r) * 5.0;
         }
 
         return h;
@@ -210,8 +210,8 @@
         tGeo.rotateX(-Math.PI / 2);
         const pos = tGeo.attributes.position;
         const colors = new Float32Array(pos.count * 3);
-        const cGrass1 = new THREE.Color(0x46893a); // 深翠草綠
-        const cGrass2 = new THREE.Color(0x68ab46); // 日照嫩綠
+        const cGrass1 = new THREE.Color(0x4f9638); // 薩爾達暖翠綠
+        const cGrass2 = new THREE.Color(0x72b944); // 日照嫩綠
         const cPath   = new THREE.Color(0xb69564); // 溫潤土路
         const cCliff  = new THREE.Color(0x5f6b64); // 苔岩深灰
         const cBank   = new THREE.Color(0x9b8960); // 河岸濕沙
@@ -348,11 +348,16 @@
         }
 
         // ===== 5. 新手村（Quaternius Medieval Village 精準灰泥木石小屋＋藤蔓＋馬車） =====
-        // 廣場石磚地板圓陣
+        // 廣場石磚地板（使用原尺寸 2m×2m 鋪設，避免重疊 Z-fighting 條紋）
         for (let ix = -2; ix <= 2; ix++) {
             for (let iz = -2; iz <= 2; iz++) {
-                if (Math.hypot(ix, iz) > 2.3) continue;
-                placeProp(P.TOWN + "Floor_UnevenBrick.gltf", ix * 2.0, 14 + iz * 2.0, 0.16, 0, 0.02, 0, { castShadow: false });
+                if (Math.hypot(ix, iz) > 2.2) continue;
+                const tx = ix * 2.02;
+                const tz = 14 + iz * 2.02;
+                const tile = Assets.cloneStatic(P.TOWN + "Floor_UnevenBrick.gltf", { castShadow: false });
+                if (!tile) continue;
+                tile.position.set(tx, getTerrainHeight(tx, tz) + 0.03, tz);
+                scene.add(tile);
             }
         }
 
@@ -413,8 +418,9 @@
         placeProp(P.DUNGEON + "barrel_large_decorated.gltf", -7.2, 13.5, 1.05, 1.1, 0, 0.55);
         placeProp(P.DUNGEON + "crates_stacked.gltf", 7.6, 12.2, 1.65, 0.4, 0, 0.95);
         placeProp(P.TOWN + "Prop_Crate.gltf", -9.5, 17.0, 0.9, 0.8, 0, 0.55);
-        placeProp(P.DUNGEON + "sword_shield_gold.gltf", 0, 14.5, 2.25, 0, 0.5, 1.0);
-        placeProp(P.DUNGEON + "pillar_decorated.gltf", 0, 14.5, 0.85, 0, 0, 1.05);
+        // 移至廣場西北側，避免擋住開場鏡頭後的柏霖視線
+        placeProp(P.DUNGEON + "sword_shield_gold.gltf", -6.2, 16.2, 2.25, 0.55, 0.55, 0.95);
+        placeProp(P.DUNGEON + "pillar_decorated.gltf", -6.2, 16.2, 0.85, 0, 0, 1.0);
 
         // 村口營火（岩石圍圈＋柔光火燄精靈，不再使用幾何圓錐火！）
         campfirePos = new THREE.Vector3(-4.2, getTerrainHeight(-4.2, 6.4), 6.4);
@@ -477,9 +483,13 @@
         const sz = CFG.WORLD.SHRINE_POS.z;
         const sy = getTerrainHeight(sx, sz);
 
+        // 原尺寸 4m×4m 地城石台，避免重疊閃爍
         for (let ix = -1; ix <= 1; ix++) {
             for (let iz = -1; iz <= 1; iz++) {
-                placeProp(P.DUNGEON + "floor_tile_large.gltf", sx + ix * 4.4, sz + iz * 4.4, 0.45, 0, -0.18, 0);
+                const tile = Assets.cloneStatic(P.DUNGEON + "floor_tile_large.gltf", { castShadow: false });
+                if (!tile) continue;
+                tile.position.set(sx + ix * 4.02, sy - 0.02, sz + iz * 4.02);
+                scene.add(tile);
             }
         }
         placeProp(P.DUNGEON + "stairs_wide.gltf", sx, sz + 8.6, 2.35, 0, -1.25, 0);
@@ -598,30 +608,29 @@
             placeProp(url, x, z, 0.55 + rand() * 0.35, rand() * Math.PI * 2, 0, 0, { castShadow: false });
         }
 
-        // ===== 8. 連續雜訊雕刻環形遠山脈（取代幾何單顆圓錐！）＋ 遠方 5** 魔王城 =====
-        const mRingGeo = new THREE.RingGeometry(108, 175, 108, 12);
+        // ===== 8. 連續雜訊雕刻環形遠山脈（推遠並放緩高度，告別灰綠浴缸牆）＋ 遠方 5** 魔王城 =====
+        const mRingGeo = new THREE.RingGeometry(138, 215, 108, 12);
         mRingGeo.rotateX(-Math.PI / 2);
         const mrPos = mRingGeo.attributes.position;
         const mrCols = new Float32Array(mrPos.count * 3);
-        const cMtnBase = new THREE.Color(0x4c687a);
-        const cMtnMid = new THREE.Color(0x6c879c);
+        const cMtnBase = new THREE.Color(0x527591);
+        const cMtnMid = new THREE.Color(0x7696b0);
         const cMtnSnow = new THREE.Color(0xeef5fc);
         for (let i = 0; i < mrPos.count; i++) {
             const x = mrPos.getX(i);
             const z = mrPos.getZ(i);
             const r = Math.hypot(x, z);
             const ang = Math.atan2(z, x);
-            const profile = Math.sin(((r - 108) / 67) * Math.PI);
+            const profile = Math.sin(((r - 138) / 77) * Math.PI);
             const ridge =
-                Math.abs(Math.sin(ang * 3.0 + 0.4)) * 26 +
-                Math.abs(Math.cos(ang * 7.0 - 0.8)) * 16 +
-                Math.sin(ang * 13.0) * 6;
-            const y = Math.max(0, profile * (18 + ridge) - 4);
+                Math.abs(Math.sin(ang * 3.0 + 0.4)) * 14 +
+                Math.abs(Math.cos(ang * 7.0 - 0.8)) * 9 +
+                Math.sin(ang * 13.0) * 3.5;
+            const y = Math.max(0, profile * (10 + ridge) - 2);
             mrPos.setY(i, y);
 
-            // 東北方向較高覆雪
-            const snowStart = z < -40 && x > 20 ? 18 : 29;
-            tmp.copy(cMtnBase).lerp(cMtnMid, smoothstep(2, 18, y)).lerp(cMtnSnow, smoothstep(snowStart, snowStart + 14, y));
+            const snowStart = z < -50 && x > 25 ? 16 : 24;
+            tmp.copy(cMtnBase).lerp(cMtnMid, smoothstep(2, 14, y)).lerp(cMtnSnow, smoothstep(snowStart, snowStart + 10, y));
             mrCols[i * 3] = tmp.r;
             mrCols[i * 3 + 1] = tmp.g;
             mrCols[i * 3 + 2] = tmp.b;
@@ -801,7 +810,7 @@
         });
 
         pointsOfInterest.push(
-            { x: 0, z: 14.5, r: 4.5, title: "🗡️ 勇者廣場紀念碑", sub: "北上踏過石徑與木橋前往「代數試煉神廟」｜東側為柏霖的「揮劍訓練場」" },
+            { x: -6.2, z: 16.2, r: 4.5, title: "🗡️ 勇者廣場紀念碑", sub: "北上踏過石徑與木橋前往「代數試煉神廟」｜東側為柏霖的「揮劍訓練場」" },
             { x: campfirePos.x, z: campfirePos.z, r: 4.5, title: "🔥 旅人營火", sub: "溫暖的火光劈啪作響。未來 M3 可於此休息回血與切換日夜！" },
             { x: CFG.WORLD.TRAINING_POS.x, z: CFG.WORLD.TRAINING_POS.z, r: 8.0, title: "⚔️ 訓練場史萊姆", sub: "對準練習史萊姆揮出 3 連斬（J / 左鍵 / 斬），體驗刀光與定格打擊感！" },
             { x: sx, z: sz, r: 9.5, title: "🏛️ 代數試煉神廟", sub: "希卡藍光柱衝破雲霄！M2 將在此解鎖 DSE 題庫與「林克時間」破防戰！" }

@@ -14,7 +14,7 @@
 
     function getRequiredUrls() {
         return [
-            ...CFG.HERO_STYLE_ORDER.map((k) => P.HERO + CFG.HERO_STYLES[k].file),
+            P.HERO + CFG.HERO_STYLES.knight.file,
             P.CHAR + "weapon-sword.glb",
             P.CHAR + "weapon-spear.glb",
             P.CHAR + "weapon-bow.glb",
@@ -106,8 +106,7 @@
             return spec;
         }
 
-        function switchHeroStyle(id) {
-            const spec = CFG.HERO_STYLES[id] || CFG.HERO_STYLES.knight;
+        function applyHeroRig(spec) {
             heroStyleId = spec.id;
             if (visualModel) {
                 rigWrap.remove(visualModel);
@@ -147,7 +146,16 @@
             return spec;
         }
 
-        switchHeroStyle(heroStyleId);
+        async function switchHeroStyle(id) {
+            const spec = CFG.HERO_STYLES[id] || CFG.HERO_STYLES.knight;
+            const url = P.HERO + spec.file;
+            if (!Assets.has(url)) {
+                await Assets.loadModel(url);
+            }
+            return applyHeroRig(spec);
+        }
+
+        applyHeroRig(CFG.HERO_STYLES.knight);
 
         // ===== 專屬程序化骨骼動畫工具（讓無內建動畫的 KayKit 角色生動流暢！） =====
         const _euler = new THREE.Euler(0, 0, 0, "XYZ");

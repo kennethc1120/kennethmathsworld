@@ -6,7 +6,41 @@
     const texLoader = new THREE.TextureLoader();
     const cache = new Map();
     const inflight = new Map();
+    const sharedTexCache = new Map();
     let procTexCache = null;
+
+    const TEX_SLOTS = ["map", "normalMap", "roughnessMap", "metalnessMap", "aoMap", "emissiveMap"];
+
+    // 貼圖去重：多個 GLTF 參照同一張 PNG 時共用單一 GPU Texture，大幅減低 iPhone VRAM
+    function deduplicateTextures(root) {
+        if (!root) return;
+        root.traverse((obj) => {
+            if (!obj.isMesh) return;
+            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+            for (let i = 0; i < mats.length; i++) {
+                const m = mats[i];
+                if (!m) continue;
+                for (let s = 0; s < TEX_SLOTS.length; s++) {
+                    const slot = TEX_SLOTS[s];
+                    const t = m[slot];
+                    if (!t || !t.image) continue;
+                    const src = t.image.src || t.image.currentSrc || t.name || "";
+                    if (!src || src.startsWith("data:")) continue;
+                    const key = src + "|" + (t.flipY ? 1 : 0) + "|" + (t.encoding || 0);
+                    if (sharedTexCache.has(key)) {
+                        const existing = sharedTexCache.get(key);
+                        if (existing !== t) {
+                            m[slot] = existing;
+                            m.needsUpdate = true;
+                            try { t.dispose(); } catch (_) {}
+                        }
+                    } else {
+                        sharedTexCache.set(key, t);
+                    }
+                }
+            }
+        });
+    }
 
     // 偵測透空植物材質並自動套用 alphaTest，徹底解決樹葉／花草／藤蔓變黑框或排序破圖
     const FOLIAGE_NAME_RE = /leaf|leaves|vine|fern|flower|clover|petal/i;
@@ -77,6 +111,7 @@
             loader.load(
                 url,
                 (gltf) => {
+                    if (gltf && gltf.scene) deduplicateTextures(gltf.scene);
                     cache.set(url, gltf);
                     inflight.delete(url);
                     resolve(gltf);
@@ -110,15 +145,23 @@
     async function preloadList(urls, onProgress) {
         let done = 0;
         const total = Math.max(1, urls.length);
-        return Promise.all(
-            urls.map((u) =>
-                loadModel(u).then((res) => {
-                    done++;
-                    if (onProgress) onProgress(done / total, u, done, total);
-                    return res;
-                })
-            )
-        );
+        const concurrency = (DQ.CONFIG && DQ.CONFIG.IS_MOBILE) ? 4 : 8;
+        const results = new Array(urls.length);
+        let cursor = 0;
+
+        async function worker() {
+            while (cursor < urls.length) {
+                const idx = cursor++;
+                const u = urls[idx];
+                results[idx] = await loadModel(u);
+                done++;
+                if (onProgress) onProgress(done / total, u, done, total);
+            }
+        }
+        const workers = [];
+        for (let i = 0; i < Math.min(concurrency, urls.length); i++) workers.push(worker());
+        await Promise.all(workers);
+        return results;
     }
 
     function cloneStatic(url, opts) {
@@ -222,8 +265,8 @@
         gCanvas.height = gw;
         const gCtx = gCanvas.getContext("2d");
 
-        // 溫潤深翠底色（配合 vertexColors，不要過亮）
-        gCtx.fillStyle = "#b8cbb0";
+        // 溫潤暖翠底色（避免偏灰白）
+        gCtx.fillStyle = "#b5cf9f";
         gCtx.fillRect(0, 0, gw, gw);
 
         // 決定性隨機，保證無縫邊界平鋪 (wrap-around draw)

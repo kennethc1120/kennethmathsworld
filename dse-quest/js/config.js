@@ -50,20 +50,20 @@
                 pixelRatio: 2.0,
                 shadows: true,
                 shadowSize: 2048,
-                grassCount: 2200,
-                fogDensity: 0.0034,
+                grassCount: 1800,
+                fogDensity: 0.0031,
                 particleScale: 1.0,
-                far: 360
+                far: 380
             },
             medium: {
                 key: "medium",
                 label: "中",
-                pixelRatio: 1.5,
+                pixelRatio: 1.25,
                 shadows: true,
                 shadowSize: 1024,
-                grassCount: 1200,
-                fogDensity: 0.0038,
-                particleScale: 0.72,
+                grassCount: 700,
+                fogDensity: 0.0036,
+                particleScale: 0.65,
                 far: 290
             },
             low: {

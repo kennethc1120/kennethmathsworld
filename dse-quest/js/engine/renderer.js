@@ -67,8 +67,8 @@
         const skyDome = new THREE.Mesh(new THREE.SphereGeometry(280, 32, 20), skyMat);
         scene.add(skyDome);
 
-        // 生成輕量 PMREM 環境反射貼圖（令鎧甲、寶箱、水面有真實天光反射）
-        if (THREE.PMREMGenerator) {
+        // 生成輕量 PMREM 環境反射貼圖（僅非手機裝置啟用，避免 iOS WebGL VRAM 尖峰）
+        if (THREE.PMREMGenerator && !CFG.IS_MOBILE) {
             try {
                 const pmrem = new THREE.PMREMGenerator(renderer);
                 const envScene = new THREE.Scene();
