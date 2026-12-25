@@ -5,7 +5,6 @@
 
     if (CFG.IS_MOBILE) document.body.classList.add("is-touch");
 
-    // 若已登入 Mathsland，仍以遊戲設定主角「柏霖（Simon）」為主，僅於副標籤呼應
     const heroNameEl = document.getElementById("hero-title-name");
     const hudHeroEl = document.getElementById("hud-hero-name");
     if (heroNameEl) heroNameEl.textContent = CFG.HERO_NAME;
@@ -13,6 +12,7 @@
 
     const canvas = document.getElementById("gl");
     const rSys = DQ.createRenderer(canvas);
+    window.__dqCam = rSys.camera;
     const vfx = DQ.createVFX(rSys.scene, rSys.camera);
 
     const loadFill = document.getElementById("load-fill");
@@ -30,18 +30,22 @@
     const poiSub = document.getElementById("poi-sub");
     const comboBadge = document.getElementById("combo-badge");
     const zoneToast = document.getElementById("zone-toast");
-
-    // 心形 HP 條初始化
     const heartsRow = document.getElementById("hearts-row");
-    if (heartsRow) heartsRow.textContent = "❤️❤️❤️❤️❤️";
+    const hudLv = document.getElementById("hud-lv");
+    const invGold = document.getElementById("inv-gold");
+    const invPotion = document.getElementById("inv-potion");
+    const invHint = document.getElementById("inv-hint");
 
     let world = null;
     let player = null;
     let camCtrl = null;
     let input = null;
+    let quiz = null;
+    let combat = null;
     let started = false;
     let lastTime = performance.now();
     let comboHideTimer = 0;
+    let prevHitCount = 0;
 
     async function boot() {
         const urls = Array.from(new Set([
@@ -57,80 +61,48 @@
             }
         });
 
-        if (loadText) loadText.textContent = "組裝草原地形、神廟光柱與柏霖裝備…";
+        if (loadText) loadText.textContent = "組裝草原、石磚魔王城、怪物與 DSE 題庫…";
         world = DQ.World.createWorld(rSys.scene, vfx);
         world.buildGrass(CFG.QUALITY_PRESETS[rSys.getQuality()].grassCount);
         player = DQ.Player.createPlayer(rSys.scene, world, vfx);
         camCtrl = DQ.createCameraController(rSys.camera, world, vfx);
         input = DQ.createInput(canvas, camCtrl);
 
-        // 練習史萊姆打擊判定（讓老師 M1 即時感受 3 連揮劍與 Hit-stop）
-        player.setAttackCallback((pPos, pYaw, step, weaponSpec) => {
-            const reach = weaponSpec.reach + (step === 3 ? 0.9 : 0);
-            const fwdX = Math.sin(pYaw);
-            const fwdZ = Math.cos(pYaw);
-            let hitAny = false;
-
-            for (let i = 0; i < world.slimes.length; i++) {
-                const s = world.slimes[i];
-                if (!s.alive) continue;
-                const dx = s.x - pPos.x;
-                const dz = s.z - pPos.z;
-                const dist = Math.hypot(dx, dz);
-                if (dist > reach + s.radius) continue;
-
-                // 迴旋斬 360° 全方向判定，普通斬檢查前方錐角
-                if (step < 3 && dist > 0.2) {
-                    const dot = (dx / dist) * fwdX + (dz / dist) * fwdZ;
-                    if (dot < 0.08) continue;
-                }
-
-                hitAny = true;
-                const dmg = Math.round(weaponSpec.dmg * (step === 3 ? 1.85 : step === 2 ? 1.15 : 1.0));
-                s.hp -= dmg;
-                s.flash = 0.22;
-                const push = step === 3 ? 11.5 : 6.4;
-                const ang = Math.atan2(dx, dz);
-                s.vx += Math.sin(ang) * push;
-                s.vz += Math.cos(ang) * push;
-
-                const hitPos = new THREE.Vector3(s.x, world.getTerrainHeight(s.x, s.z) + 1.05, s.z);
-                vfx.spawnBurst(hitPos, { color: step === 3 ? 0x38e8ff : 0xffe47a, count: step === 3 ? 18 : 10, speed: step === 3 ? 7.2 : 5.2 });
-                vfx.spawnFloatText(hitPos, step === 3 ? `💥 ${dmg}!` : `${dmg}`, step === 3 ? "crit" : "");
-
-                const combo = player.registerHit();
-                if (comboBadge) {
-                    comboBadge.textContent = `連擊 ×${combo}`;
-                    comboBadge.classList.remove("hidden");
-                    comboHideTimer = 1.6;
-                }
-
-                if (s.hp <= 0) {
-                    s.alive = false;
-                    s.respawn = 3.2;
-                    s.root.visible = false;
-                    DQ.SFX.slimePop();
-                    vfx.spawnBurst(hitPos, { color: 0x5df28b, count: 22, speed: 6.8, size: 0.2 });
-                    vfx.spawnFloatText(new THREE.Vector3(s.x, hitPos.y + 0.5, s.z), "擊破！3秒重生", "info");
-                }
+        quiz = DQ.createQuizSystem({
+            getHints: () => player.getStats().hints,
+            consumeHint: () => player.consumeHint(),
+            onOpen: () => {
+                input.setEnabled(false);
+            },
+            onClose: () => {
+                if (started) input.setEnabled(true);
             }
+        });
 
-            if (hitAny) {
-                DQ.SFX.hit(step === 3);
-                vfx.triggerHitStop(step === 3 ? 0.068 : 0.042, step === 3 ? 0.28 : 0.14);
+        combat = DQ.createCombatSystem(rSys.scene, world, player, vfx, quiz);
+        player.setAttackCallback((pPos, pYaw, step, weaponSpec) => {
+            combat.handlePlayerAttack(pPos, pYaw, step, weaponSpec);
+            const hc = player.getStats().hitCount;
+            if (hc > prevHitCount && comboBadge) {
+                prevHitCount = hc;
+                comboBadge.textContent = `連擊 ×${hc}`;
+                comboBadge.classList.remove("hidden");
+                comboHideTimer = 1.6;
+            } else if (hc === 0) {
+                prevHitCount = 0;
             }
         });
 
         bindToolbar();
+        const qCount = quiz.getCount();
         if (loadFill) loadFill.style.width = "100%";
-        if (loadText) loadText.textContent = "準備就緒！柏霖（Simon）隨時出發！";
+        if (loadText) loadText.textContent = `準備就緒！已載入 ${qCount} 條雙語 DSE 題庫`;
         if (startBtn) {
             startBtn.disabled = false;
             startBtn.textContent = "⚔️ 踏上討伐之旅";
             startBtn.addEventListener("click", startGame);
         }
 
-        // 開場標題背景緩慢繞行草原展示 3D 質感
         requestAnimationFrame(loop);
     }
 
@@ -150,7 +122,6 @@
     }
 
     function bindToolbar() {
-        // 武器外觀即時試換
         const weaponBtns = document.querySelectorAll("[data-weapon]");
         weaponBtns.forEach((btn) => {
             btn.addEventListener("click", () => {
@@ -160,16 +131,11 @@
                 const spec = player.attachWeapon(id);
                 weaponBtns.forEach((b) => b.classList.toggle("active", b === btn));
                 if (spec) {
-                    vfx.spawnFloatText(
-                        new THREE.Vector3(player.pos.x, player.pos.y + 2.4, player.pos.z),
-                        `裝備：${spec.name}`,
-                        "info"
-                    );
+                    vfx.spawnFloatText(new THREE.Vector3(player.pos.x, player.pos.y + 2.4, player.pos.z), `裝備：${spec.name}`, "info");
                 }
             });
         });
 
-        // 柏霖造型快捷切換（按需懶載入 Knight / Ranger / Mage / Rogue）
         const styleBtn = document.getElementById("hero-style-btn");
         if (styleBtn) {
             let switchingStyle = false;
@@ -185,16 +151,11 @@
                 styleBtn.textContent = `⏳ ${nextSpec.name}`;
                 const spec = await player.switchHeroStyle(nextId);
                 styleBtn.textContent = `🎭 ${spec.name}`;
-                vfx.spawnFloatText(
-                    new THREE.Vector3(player.pos.x, player.pos.y + 2.55, player.pos.z),
-                    `造型：${spec.name}`,
-                    "info"
-                );
+                vfx.spawnFloatText(new THREE.Vector3(player.pos.x, player.pos.y + 2.55, player.pos.z), `造型：${spec.name}`, "info");
                 switchingStyle = false;
             });
         }
 
-        // 盾牌切換
         const shieldBtn = document.getElementById("shield-toggle-btn");
         if (shieldBtn) {
             shieldBtn.addEventListener("click", () => {
@@ -206,7 +167,6 @@
             });
         }
 
-        // 畫質切換
         const qBtn = document.getElementById("quality-btn");
         if (qBtn) {
             qBtn.textContent = `畫質：${CFG.QUALITY_PRESETS[rSys.getQuality()].label}`;
@@ -220,7 +180,6 @@
             });
         }
 
-        // 靜音切換
         const mBtn = document.getElementById("mute-btn");
         if (mBtn) {
             mBtn.addEventListener("click", () => {
@@ -237,7 +196,7 @@
         const H = minimapCanvas.height;
         const cx = W / 2;
         const cy = H / 2;
-        const scale = 0.72; // 1m = 0.72px
+        const scale = 0.72;
 
         minimapCtx.clearRect(0, 0, W, H);
         minimapCtx.save();
@@ -245,14 +204,12 @@
         minimapCtx.arc(cx, cy, cx - 2, 0, Math.PI * 2);
         minimapCtx.clip();
 
-        // 草原底色
         minimapCtx.fillStyle = "#2b5e36";
         minimapCtx.fillRect(0, 0, W, H);
 
         const toMapX = (wx) => cx + (wx - player.pos.x) * scale;
         const toMapY = (wz) => cy + (wz - player.pos.z) * scale;
 
-        // 小溪
         minimapCtx.strokeStyle = "#38bfe8";
         minimapCtx.lineWidth = 6;
         minimapCtx.beginPath();
@@ -264,7 +221,6 @@
         }
         minimapCtx.stroke();
 
-        // 主要道路與木橋
         minimapCtx.strokeStyle = "#d9c28c";
         minimapCtx.lineWidth = 4;
         minimapCtx.beginPath();
@@ -272,28 +228,29 @@
         minimapCtx.lineTo(toMapX(0), toMapY(-56));
         minimapCtx.stroke();
 
-        // 神廟光點
+        // 神廟青點 & 村莊黃點
         minimapCtx.fillStyle = "#38e8ff";
         minimapCtx.beginPath();
         minimapCtx.arc(toMapX(CFG.WORLD.SHRINE_POS.x), toMapY(CFG.WORLD.SHRINE_POS.z), 4.5, 0, Math.PI * 2);
         minimapCtx.fill();
 
-        // 村莊黃點
         minimapCtx.fillStyle = "#f5d061";
         minimapCtx.beginPath();
         minimapCtx.arc(toMapX(CFG.WORLD.VILLAGE_POS.x), toMapY(CFG.WORLD.VILLAGE_POS.z), 3.5, 0, Math.PI * 2);
         minimapCtx.fill();
 
-        // 練習史萊姆綠點
-        minimapCtx.fillStyle = "#62ff9b";
-        world.slimes.forEach((s) => {
-            if (!s.alive) return;
-            minimapCtx.beginPath();
-            minimapCtx.arc(toMapX(s.x), toMapY(s.z), 2.8, 0, Math.PI * 2);
-            minimapCtx.fill();
-        });
+        // 怪物生態雷達點
+        if (combat) {
+            combat.enemies.forEach((e) => {
+                if (!e.alive) return;
+                minimapCtx.fillStyle = e.tpl.mapColor || "#ff6b6b";
+                const r = e.tpl.kind === "boss" ? 5 : e.tpl.kind === "elite" ? 3.8 : 2.6;
+                minimapCtx.beginPath();
+                minimapCtx.arc(toMapX(e.x), toMapY(e.z), r, 0, Math.PI * 2);
+                minimapCtx.fill();
+            });
+        }
 
-        // 主角朝向箭頭
         minimapCtx.translate(cx, cy);
         minimapCtx.rotate(-player.getYaw() + Math.PI);
         minimapCtx.fillStyle = "#fff";
@@ -321,9 +278,19 @@
                 stamInner.classList.toggle("low", st.exhausted || st.value < 25);
             }
         }
+
         const stats = player.getStats();
         const spFill = document.getElementById("sp-fill");
         if (spFill) spFill.style.width = `${Math.round(stats.sp)}%`;
+        if (hudLv) hudLv.textContent = `LV ${stats.level}`;
+        if (invGold) invGold.textContent = `🪙 ${stats.gold}`;
+        if (invPotion) invPotion.textContent = `🧪 ${stats.potions}`;
+        if (invHint) invHint.textContent = `💡 ${stats.hints}`;
+        if (heartsRow) {
+            const totalHearts = Math.max(5, Math.ceil(stats.maxHp / 20));
+            const filled = Math.max(0, Math.ceil(stats.hp / 20));
+            heartsRow.textContent = "❤️".repeat(Math.min(filled, totalHearts)) + "🖤".repeat(Math.max(0, totalHearts - filled));
+        }
 
         if (comboHideTimer > 0) {
             comboHideTimer -= dt;
@@ -331,7 +298,7 @@
         }
 
         const poi = world.findNearestPOI(player.pos);
-        if (poi && poiBanner) {
+        if (poi && poiBanner && (!quiz || !quiz.isOpen())) {
             poiBanner.classList.remove("hidden");
             if (poi.title !== lastPoiTitle) {
                 lastPoiTitle = poi.title;
@@ -356,7 +323,8 @@
         if (!world || !player) return;
 
         vfx.update(rawDt);
-        const dt = rawDt * vfx.getTimeScale();
+        const timeScale = vfx.getTimeScale() * (combat ? combat.getTimeScale() : 1.0);
+        const dt = rawDt * timeScale;
 
         if (!started) {
             titleOrbit += rawDt * 0.14;
@@ -370,11 +338,21 @@
         }
 
         const inp = input.sample();
-        player.update(dt, inp, camCtrl.getYaw());
-        const moving = Math.hypot(inp.moveX, inp.moveY) > 0.1;
-        camCtrl.update(rawDt, player.pos, player.getYaw(), moving, inp.keyTurn);
+        if (inp.mathJustPressed && combat) combat.triggerMathSkill();
+        if (inp.lockJustPressed && combat) combat.toggleLock();
+        if (inp.potionJustPressed) player.usePotion();
+
+        const locked = combat ? combat.getLocked() : null;
+        player.setLockTarget(locked && locked.alive ? { x: locked.x, z: locked.z } : null);
+
+        if (!quiz || !quiz.isOpen()) {
+            player.update(dt, inp, camCtrl.getYaw());
+            const moving = Math.hypot(inp.moveX, inp.moveY) > 0.1;
+            camCtrl.update(rawDt, player.pos, player.getYaw(), moving, inp.keyTurn, locked && locked.alive ? { x: locked.x, z: locked.z } : null);
+        }
         input.clearEdges();
 
+        if (combat) combat.update(dt, rawDt, player.pos);
         world.update(dt, player.pos);
         rSys.updateAtmosphere(rawDt, player.pos);
         updateHUD(rawDt);

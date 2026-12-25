@@ -20,12 +20,19 @@
             distance = Math.max(5.0, Math.min(14.5, distance + delta));
         }
 
-        function update(dt, playerPos, playerYaw, isMoving, keyTurn) {
+        function update(dt, playerPos, playerYaw, isMoving, keyTurn, lockTarget) {
             if (keyTurn) {
                 yaw += keyTurn * dt * 2.1;
                 manualGrace = 1.6;
             }
-            if (manualGrace > 0) {
+            if (lockTarget) {
+                // Z-Targeting：溫和面向鎖定目標後方構圖
+                const toTargetYaw = Math.atan2(playerPos.x - lockTarget.x, playerPos.z - lockTarget.z);
+                let diff = toTargetYaw - yaw;
+                while (diff > Math.PI) diff -= Math.PI * 2;
+                while (diff < -Math.PI) diff += Math.PI * 2;
+                yaw += diff * Math.min(1, dt * 4.2);
+            } else if (manualGrace > 0) {
                 manualGrace -= dt;
             } else if (isMoving) {
                 // 沒手動拖曳時非常溫和地跟回主角身後

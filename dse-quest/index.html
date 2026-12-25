@@ -4,7 +4,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>⚔️ DSE 討伐戰 · Legend of DSE</title>
-    <link rel="stylesheet" href="./styles.css?v=20261225m1v3">
+    <link rel="stylesheet" href="./styles.css?v=20261225m2">
+    <script>
+        window.MathJax = {
+            tex: { inlineMath: [["\\(", "\\)"]] },
+            startup: { typeset: false }
+        };
+    </script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
     <script src="../shared/mathsland-auth.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
@@ -12,12 +19,15 @@
 </head>
 <body>
     <canvas id="gl"></canvas>
+    <div id="enemy-hud-layer"></div>
+    <div id="lock-marker" class="lock-marker hidden">◆</div>
+    <div id="link-time-vignette" class="link-vignette hidden"></div>
     <div id="floating-layer"></div>
 
     <!-- 開場標題畫面 -->
     <div id="title-overlay" class="overlay">
         <div class="title-card">
-            <div class="title-badge">M1 垂直切片 · ZONE 1 試玩版</div>
+            <div class="title-badge">M2 核心戰鬥版 · ZONE 1</div>
             <h1 class="game-title">DSE 討伐戰</h1>
             <div class="game-subtitle">LEGEND OF DSE</div>
             <div class="hero-pill">
@@ -26,23 +36,23 @@
             </div>
 
             <div class="zone-preview">
-                <div class="zone-tag">🌿 代數翠綠草原 · EMERALD PLAINS</div>
-                <p class="zone-desc">自由探索新手村、木橋小溪、風吹草海與代數試煉神廟，體驗 3 連揮劍、翻滾閃避與舉盾格擋！</p>
+                <div class="zone-tag">🌿 代數翠綠草原 · 360+ 條 DSE 雙語題庫已接駁</div>
+                <p class="zone-desc">自由揮劍斬小怪、翻滾觸發「林克時間」、攻破藍色數學護盾精英與代數巨獸酋長！答錯即時顯示「解題筆記」並自動寫入錯題本。</p>
             </div>
 
             <div class="controls-grid">
                 <div class="ctrl-box">
                     <div class="ctrl-head">💻 電腦操作</div>
-                    <div class="ctrl-line"><kbd>WASD</kbd> 移動 · <kbd>Shift</kbd> 衝刺</div>
-                    <div class="ctrl-line"><kbd>拖拽</kbd> 轉視角 · <kbd>滾輪</kbd> 縮放</div>
-                    <div class="ctrl-line"><kbd>左鍵/J</kbd> 3連斬 · <kbd>Space</kbd> 跳</div>
-                    <div class="ctrl-line"><kbd>K</kbd> 翻滾 · <kbd>右鍵/L</kbd> 舉盾</div>
+                    <div class="ctrl-line"><kbd>WASD</kbd> 移 · <kbd>Shift</kbd> 衝 · <kbd>Space</kbd> 跳</div>
+                    <div class="ctrl-line"><kbd>左鍵/J</kbd> 3連斬 · <kbd>K</kbd> 閃避 · <kbd>右鍵/L</kbd> 盾</div>
+                    <div class="ctrl-line"><kbd>F</kbd> 數學破防/神廟 · <kbd>Tab</kbd> 鎖定</div>
+                    <div class="ctrl-line"><kbd>R</kbd> 回血藥水 · <kbd>Q/E</kbd> 視角</div>
                 </div>
                 <div class="ctrl-box">
                     <div class="ctrl-head">📱 手機／平板</div>
                     <div class="ctrl-line">左搖桿移動（推到底衝刺）</div>
                     <div class="ctrl-line">滑動空白處自由轉視角</div>
-                    <div class="ctrl-line">右下按鈕：斬 / 閃 / 盾 / 跳</div>
+                    <div class="ctrl-line">右下：斬 / 閃 / 盾 / 跳 / ✨破防 / 🎯鎖 / 🧪</div>
                     <div class="ctrl-line">支援雙拇指同時操作</div>
                 </div>
             </div>
@@ -61,16 +71,30 @@
 
     <!-- 遊戲內 HUD -->
     <div id="hud" class="hidden">
+        <!-- 頂部中央 Boss 血條 -->
+        <div id="boss-bar" class="boss-bar hidden">
+            <div class="boss-head">
+                <span id="boss-name">👹 代數巨獸酋長</span>
+                <span id="boss-shields" class="boss-shields"></span>
+            </div>
+            <div class="boss-track"><div class="boss-fill" id="boss-hp-fill"></div></div>
+        </div>
+
         <!-- 左上：主角狀態 -->
         <div class="hud-left">
             <div class="status-panel">
                 <div class="status-top">
                     <span class="hero-name" id="hud-hero-name">柏霖 Simon</span>
-                    <span class="hero-lv">LV 1</span>
+                    <span class="hero-lv" id="hud-lv">LV 1</span>
                 </div>
                 <div class="hearts-row" id="hearts-row" aria-label="HP"></div>
                 <div class="bar-wrap sp-wrap" title="數學能量 SP">
                     <div class="bar-fill sp-fill" id="sp-fill" style="width: 100%"></div>
+                </div>
+                <div class="inv-row">
+                    <span id="inv-gold">🪙 0</span>
+                    <span id="inv-potion">🧪 3</span>
+                    <span id="inv-hint">💡 3</span>
                 </div>
             </div>
             <div class="zone-chip">🌿 代數翠綠草原</div>
@@ -114,7 +138,7 @@
             <div class="poi-sub" id="poi-sub"></div>
         </div>
 
-        <!-- 地區登場橫幅（短暫浮現） -->
+        <!-- 地區登場橫幅 -->
         <div id="zone-toast" class="zone-toast hidden">
             <div class="zt-sub">ZONE 1 · EMERALD PLAINS</div>
             <div class="zt-title">🌿 代數翠綠草原</div>
@@ -123,12 +147,12 @@
         <!-- 右下桌面提示 -->
         <div class="desktop-bar">
             <span><kbd>WASD</kbd> 移</span>
-            <span><kbd>Shift</kbd> 跑</span>
             <span><kbd>J/左鍵</kbd> 斬</span>
             <span><kbd>K</kbd> 閃</span>
             <span><kbd>L/右鍵</kbd> 盾</span>
-            <span><kbd>Space</kbd> 跳</span>
-            <span><kbd>Q/E</kbd> 視角</span>
+            <span><kbd>F</kbd> ✨破防</span>
+            <span><kbd>Tab</kbd> 🎯鎖</span>
+            <span><kbd>R</kbd> 🧪藥</span>
         </div>
     </div>
 
@@ -139,6 +163,9 @@
             <div id="joy-knob"></div>
         </div>
         <div id="action-pad">
+            <button id="btn-potion" class="act-btn act-potion" aria-label="回血藥水">🧪<span>藥</span></button>
+            <button id="btn-lock" class="act-btn act-lock" aria-label="鎖定目標">🎯<span>鎖</span></button>
+            <button id="btn-math" class="act-btn act-math" aria-label="數學破防">✨<span>破防</span></button>
             <button id="btn-shield" class="act-btn act-shield" aria-label="舉盾">🛡️<span>盾</span></button>
             <button id="btn-jump" class="act-btn act-jump" aria-label="跳躍">⬆️<span>跳</span></button>
             <button id="btn-roll" class="act-btn act-roll" aria-label="翻滾">💨<span>閃</span></button>
@@ -146,15 +173,76 @@
         </div>
     </div>
 
-    <!-- 依序載入模組 -->
-    <script src="./js/config.js?v=20261225m1v3"></script>
-    <script src="./js/engine/assets.js?v=20261225m1v3"></script>
-    <script src="./js/engine/renderer.js?v=20261225m1v3"></script>
-    <script src="./js/engine/vfx.js?v=20261225m1v3"></script>
-    <script src="./js/engine/world.js?v=20261225m1v3"></script>
-    <script src="./js/engine/player.js?v=20261225m1v3"></script>
-    <script src="./js/engine/camera.js?v=20261225m1v3"></script>
-    <script src="./js/engine/input.js?v=20261225m1v3"></script>
-    <script src="./js/main.js?v=20261225m1v3"></script>
+    <!-- DSE 數學破防答題彈窗（林克時間＋解題筆記） -->
+    <div id="quiz-modal" class="overlay qz-overlay hidden">
+        <div class="qz-card">
+            <div class="qz-header">
+                <div>
+                    <div class="qz-title" id="qz-title">✨ DSE 數學破防挑戰</div>
+                    <div class="qz-topic" id="qz-topic">📐 代數與公式</div>
+                </div>
+                <div class="qz-tools">
+                    <button type="button" id="qz-hint-btn" class="qz-tool-btn">💡 50/50 (3)</button>
+                    <button type="button" id="qz-lang-btn" class="qz-tool-btn">🌐 繁中</button>
+                </div>
+            </div>
+
+            <div class="qz-timer-wrap">
+                <div class="qz-timer-track"><div class="qz-timer-fill" id="qz-timer-fill"></div></div>
+                <div class="qz-timer-text" id="qz-timer-text">⚡ 林克時間暴擊倒數：20.0s</div>
+            </div>
+
+            <div id="qz-svg" class="qz-svg hidden"></div>
+            <div id="qz-question" class="qz-question">題目載入中…</div>
+            <div id="qz-options" class="qz-options"></div>
+
+            <div id="qz-explain" class="qz-explain hidden">
+                <div class="qz-exp-head">📘 解題筆記（已自動寫入專屬錯題本）</div>
+                <div class="qz-exp-ans" id="qz-exp-ans"></div>
+                <div class="qz-exp-trick" id="qz-exp-trick"></div>
+                <div class="qz-exp-body" id="qz-exp-body"></div>
+                <button type="button" id="qz-continue-btn" class="qz-continue-btn">▶ 明白，繼續戰鬥</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 載入 Zone 1 雙語 DSE MC 題庫（alg / vary / poly，共 360+ 題） -->
+    <script src="../data/dse_mc/bank.js"></script>
+    <script src="../data/dse_mc/alg.js"></script>
+    <script src="../data/dse_mc/alg_ext.js"></script>
+    <script src="../data/dse_mc/alg_ext2.js"></script>
+    <script src="../data/dse_mc/alg_ext3.js"></script>
+    <script src="../data/dse_mc/vary.js"></script>
+    <script src="../data/dse_mc/vary_ext.js"></script>
+    <script src="../data/dse_mc/vary_ext2.js"></script>
+    <script src="../data/dse_mc/vary_ext3.js"></script>
+    <script src="../data/dse_mc/poly.js"></script>
+    <script src="../data/dse_mc/poly_ext.js"></script>
+    <script src="../data/dse_mc/poly_ext2.js"></script>
+    <script src="../data/dse_mc/poly_ext3.js"></script>
+    <script>window.DSE_MC_ZH = window.DSE_MC_ZH || {};</script>
+    <script src="../data/dse_mc/zh/alg_zh.js"></script>
+    <script src="../data/dse_mc/zh/alg_zh2.js"></script>
+    <script src="../data/dse_mc/zh/alg_zh3.js"></script>
+    <script src="../data/dse_mc/zh/vary_zh.js"></script>
+    <script src="../data/dse_mc/zh/vary_zh2.js"></script>
+    <script src="../data/dse_mc/zh/vary_zh3.js"></script>
+    <script src="../data/dse_mc/zh/poly_zh.js"></script>
+    <script src="../data/dse_mc/zh/poly_zh2.js"></script>
+    <script src="../data/dse_mc/zh/poly_zh3.js"></script>
+
+    <!-- 依序載入引擎與系統模組 -->
+    <script src="./js/config.js?v=20261225m2"></script>
+    <script src="./js/data/monsters.js?v=20261225m2"></script>
+    <script src="./js/engine/assets.js?v=20261225m2"></script>
+    <script src="./js/engine/renderer.js?v=20261225m2"></script>
+    <script src="./js/engine/vfx.js?v=20261225m2"></script>
+    <script src="./js/engine/world.js?v=20261225m2"></script>
+    <script src="./js/engine/player.js?v=20261225m2"></script>
+    <script src="./js/engine/camera.js?v=20261225m2"></script>
+    <script src="./js/engine/input.js?v=20261225m2"></script>
+    <script src="./js/systems/quiz.js?v=20261225m2"></script>
+    <script src="./js/systems/combat.js?v=20261225m2"></script>
+    <script src="./js/main.js?v=20261225m2"></script>
 </body>
 </html>

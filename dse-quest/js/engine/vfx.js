@@ -181,6 +181,7 @@
         }
 
         return {
+            camera,
             spawnBurst,
             spawnDust,
             spawnEmber,

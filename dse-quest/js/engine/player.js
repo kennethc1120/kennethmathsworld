@@ -181,7 +181,15 @@
         let hp = 100;
         let maxHp = 100;
         let sp = 100;
+        let level = 1;
+        let exp = 0;
+        let gold = 0;
+        let potions = 3;
+        let hints = 3;
+        let invulnTimer = 0;
+        let hurtFlash = 0;
         let animTime = 0;
+        let lockPosRef = null;
 
         let rollTimer = 0;
         let rollDir = new THREE.Vector3();
@@ -215,6 +223,9 @@
             attackHitDone = false;
             comboQueued = false;
             comboResetTimer = 0.85;
+            if (lockPosRef) {
+                yaw = Math.atan2(lockPosRef.x - pos.x, lockPosRef.z - pos.z);
+            }
             SFX.swing(step);
             const spec = CFG.WEAPONS[weaponId];
             vfx.spawnSlash(pos, yaw, step, spec.arcColor);
@@ -468,9 +479,102 @@
                 grounded = true;
             }
 
+            if (invulnTimer > 0) invulnTimer = Math.max(0, invulnTimer - dt);
+            if (hurtFlash > 0) hurtFlash = Math.max(0, hurtFlash - dt);
+
             root.position.copy(pos);
             root.rotation.y = yaw;
+            root.visible = invulnTimer <= 0 || Math.floor(invulnTimer * 18) % 2 === 0;
             updateProceduralPose(dt, stateName);
+        }
+
+        function setLockTarget(t) {
+            lockPosRef = t || null;
+        }
+
+        function takeDamage(dmg, fromDir) {
+            if (rollTimer > 0) {
+                sp = Math.min(100, sp + 20);
+                vfx.spawnBurst(new THREE.Vector3(pos.x, pos.y + 1.1, pos.z), { color: 0xffe47a, count: 14, speed: 6 });
+                vfx.spawnFloatText(new THREE.Vector3(pos.x, pos.y + 2.4, pos.z), "💨 完美閃避！SP+20", "crit");
+                return "dodge";
+            }
+            if (invulnTimer > 0) return "invuln";
+            if (shielding) {
+                const blocked = Math.max(1, Math.round(dmg * 0.2));
+                hp = Math.max(1, hp - blocked);
+                invulnTimer = 0.45;
+                SFX.shieldUp();
+                vfx.addShake(0.14);
+                vfx.spawnBurst(new THREE.Vector3(pos.x, pos.y + 1.1, pos.z), { color: 0x38c8ff, count: 14, speed: 6.2 });
+                vfx.spawnFloatText(new THREE.Vector3(pos.x, pos.y + 2.3, pos.z), `🛡️ 格擋 -${blocked}`, "info");
+                return "block";
+            }
+            hp = Math.max(0, hp - dmg);
+            invulnTimer = 0.72;
+            hurtFlash = 0.25;
+            SFX.hurt();
+            vfx.addShake(0.24);
+            vfx.spawnBurst(new THREE.Vector3(pos.x, pos.y + 1.0, pos.z), { color: 0xff4d6d, count: 12, speed: 5.5 });
+            vfx.spawnFloatText(new THREE.Vector3(pos.x, pos.y + 2.2, pos.z), `-${dmg}`, "info");
+            if (fromDir) {
+                const l = Math.hypot(fromDir.x, fromDir.z) || 1;
+                pos.x += (fromDir.x / l) * 0.9;
+                pos.z += (fromDir.z / l) * 0.9;
+            }
+            if (hp <= 0) {
+                hp = maxHp;
+                sp = 100;
+                pos.set(-1.5, world.getWalkableHeight(-1.5, 9.5), 9.5);
+                vfx.spawnFloatText(new THREE.Vector3(pos.x, pos.y + 2.5, pos.z), "🔥 於營火安全復活！", "crit");
+            }
+            return "hit";
+        }
+
+        function takeGentleQuizDamage(dmg) {
+            hp = Math.max(10, hp - dmg);
+            SFX.hurt();
+        }
+
+        function usePotion() {
+            if (potions <= 0 || hp >= maxHp) return false;
+            potions--;
+            const heal = Math.round(maxHp * 0.5);
+            hp = Math.min(maxHp, hp + heal);
+            SFX.heal();
+            vfx.spawnBurst(new THREE.Vector3(pos.x, pos.y + 1.1, pos.z), { color: 0x4dff9e, count: 16, speed: 5.2 });
+            vfx.spawnFloatText(new THREE.Vector3(pos.x, pos.y + 2.4, pos.z), `🧪 +${heal} HP`, "crit");
+            return true;
+        }
+
+        function healFull() {
+            hp = maxHp;
+            sp = 100;
+            SFX.heal();
+        }
+
+        function addRewards(eAdd, gAdd, hAdd) {
+            exp += eAdd || 0;
+            gold += gAdd || 0;
+            hints += hAdd || 0;
+            const need = level * 90;
+            if (exp >= need) {
+                exp -= need;
+                level++;
+                maxHp += 20;
+                hp = maxHp;
+                sp = 100;
+                potions += 1;
+                SFX.chime();
+                vfx.spawnBurst(new THREE.Vector3(pos.x, pos.y + 1.4, pos.z), { color: 0xffe47a, count: 28, speed: 7.5 });
+                vfx.spawnFloatText(new THREE.Vector3(pos.x, pos.y + 2.8, pos.z), `🎉 升級 LV ${level}！HP+20`, "crit");
+            }
+        }
+
+        function consumeHint() {
+            if (hints <= 0) return false;
+            hints--;
+            return true;
         }
 
         function registerHit() {
@@ -487,10 +591,17 @@
             attachShield,
             switchHeroStyle,
             setAttackCallback,
+            setLockTarget,
+            takeDamage,
+            takeGentleQuizDamage,
+            usePotion,
+            healFull,
+            addRewards,
+            consumeHint,
             registerHit,
             getYaw: () => yaw,
             getStamina: () => ({ value: stamina, max: CFG.PLAYER.MAX_STAMINA, exhausted }),
-            getStats: () => ({ hp, maxHp, sp, hitCount, weaponId, shieldId, heroStyleId })
+            getStats: () => ({ hp, maxHp, sp, level, exp, gold, potions, hints, hitCount, weaponId, shieldId, heroStyleId })
         };
     }
 

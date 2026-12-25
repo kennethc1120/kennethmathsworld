@@ -744,3 +744,408 @@ body.is-touch .poi-banner {
         top: 52%;
     }
 }
+
+/* ===== M2 戰鬥 HUD / Boss 血條 / 林克時間 / 數學答題彈窗 ===== */
+.inv-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 5px;
+    font-size: 11px;
+    font-weight: 800;
+    color: #e8eef7;
+}
+
+#enemy-hud-layer {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 12;
+}
+
+.enemy-bar {
+    position: absolute;
+    transform: translate(-50%, -100%);
+    width: 86px;
+    text-align: center;
+    pointer-events: none;
+}
+
+.enemy-bar.elite {
+    width: 108px;
+}
+
+.eb-name {
+    font-size: 10.5px;
+    font-weight: 800;
+    color: #fff;
+    text-shadow: 0 1px 4px #000;
+    white-space: nowrap;
+}
+
+.enemy-bar.elite .eb-name {
+    color: var(--sheikah);
+}
+
+.eb-track {
+    height: 6px;
+    margin-top: 2px;
+    border-radius: 999px;
+    background: rgba(8, 14, 24, 0.8);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    overflow: hidden;
+}
+
+.eb-fill {
+    height: 100%;
+    width: 100%;
+    background: linear-gradient(90deg, #ff5d73, #ff9f43);
+    transition: width 0.12s;
+}
+
+.enemy-bar.elite .eb-fill {
+    background: linear-gradient(90deg, #38e8ff, #6366f1);
+}
+
+.eb-shield {
+    font-size: 11px;
+    font-weight: 900;
+    color: var(--sheikah);
+    text-shadow: 0 1px 4px #000;
+}
+
+.boss-bar {
+    position: absolute;
+    top: calc(10px + env(safe-area-inset-top));
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(74vw, 440px);
+    padding: 8px 14px;
+    border-radius: 14px;
+    background: rgba(16, 12, 32, 0.86);
+    border: 1.5px solid rgba(217, 70, 239, 0.72);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55), 0 0 18px rgba(192, 38, 211, 0.3);
+    pointer-events: none;
+}
+
+.boss-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 13px;
+    font-weight: 900;
+    color: #f5d0fe;
+    margin-bottom: 5px;
+}
+
+.boss-shields {
+    font-size: 11.5px;
+    color: var(--sheikah);
+}
+
+.boss-track {
+    height: 10px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.boss-fill {
+    height: 100%;
+    width: 100%;
+    background: linear-gradient(90deg, #a21caf, #ec4899, #fb7185);
+    transition: width 0.18s ease;
+}
+
+.lock-marker {
+    position: fixed;
+    z-index: 14;
+    pointer-events: none;
+    transform: translate(-50%, -50%);
+    font-size: 24px;
+    color: var(--gold);
+    text-shadow: 0 0 12px rgba(245, 208, 97, 0.95);
+    animation: lockPulse 0.8s ease-in-out infinite alternate;
+}
+
+@keyframes lockPulse {
+    from { transform: translate(-50%, -50%) scale(0.92); opacity: 0.75; }
+    to   { transform: translate(-50%, -50%) scale(1.18); opacity: 1; }
+}
+
+.link-vignette {
+    position: fixed;
+    inset: 0;
+    z-index: 11;
+    pointer-events: none;
+    box-shadow: inset 0 0 90px rgba(245, 208, 97, 0.6), inset 0 0 32px rgba(56, 232, 255, 0.45);
+    animation: linkGlow 0.5s ease-in-out infinite alternate;
+}
+
+@keyframes linkGlow {
+    from { opacity: 0.72; }
+    to   { opacity: 1; }
+}
+
+/* 手機新增觸控按鈕（破防 / 鎖定 / 藥水） */
+#action-pad {
+    width: 214px;
+    height: 196px;
+}
+
+.act-math {
+    width: 60px;
+    height: 60px;
+    right: 152px;
+    bottom: 12px;
+    background: linear-gradient(135deg, rgba(56, 232, 255, 0.86), rgba(99, 102, 241, 0.9));
+    border-color: #d8f8ff;
+    color: #fff;
+}
+
+.act-lock {
+    width: 48px;
+    height: 48px;
+    right: 148px;
+    bottom: 86px;
+    background: rgba(245, 208, 97, 0.75);
+    border-color: #fff1b8;
+    color: #161d2e;
+    font-size: 16px;
+}
+
+.act-potion {
+    width: 48px;
+    height: 48px;
+    right: 84px;
+    bottom: 142px;
+    background: rgba(46, 204, 113, 0.82);
+    border-color: #c8ffdd;
+    color: #0b1e14;
+    font-size: 16px;
+}
+
+/* DSE 數學破防答題彈窗 */
+.qz-overlay {
+    z-index: 80;
+    background: rgba(8, 16, 30, 0.78);
+    backdrop-filter: blur(8px);
+}
+
+.qz-card {
+    margin: auto;
+    width: 100%;
+    max-width: 640px;
+    padding: 18px 18px 20px;
+    border-radius: 20px;
+    background: linear-gradient(180deg, rgba(16, 29, 52, 0.97), rgba(10, 18, 34, 0.98));
+    border: 1.5px solid rgba(56, 232, 255, 0.65);
+    box-shadow: 0 22px 60px rgba(0, 0, 0, 0.65), 0 0 28px rgba(56, 232, 255, 0.2);
+}
+
+.qz-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+}
+
+.qz-title {
+    font-size: 17px;
+    font-weight: 900;
+    color: var(--gold);
+}
+
+.qz-topic {
+    font-size: 12px;
+    color: var(--sheikah);
+    font-weight: 700;
+    margin-top: 2px;
+}
+
+.qz-tools {
+    display: flex;
+    gap: 6px;
+}
+
+.qz-tool-btn {
+    padding: 6px 10px;
+    border-radius: 9px;
+    border: 1px solid rgba(245, 208, 97, 0.48);
+    background: rgba(245, 208, 97, 0.14);
+    color: var(--gold);
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.qz-tool-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.qz-timer-wrap {
+    margin-bottom: 12px;
+}
+
+.qz-timer-track {
+    height: 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+    overflow: hidden;
+}
+
+.qz-timer-fill {
+    height: 100%;
+    width: 100%;
+    background: linear-gradient(90deg, #4dff9e, #f5d061);
+    transition: width 0.08s linear;
+}
+
+.qz-timer-fill.warn {
+    background: linear-gradient(90deg, #ff9f43, #ff4d6d);
+}
+
+.qz-timer-fill.over {
+    width: 0 !important;
+}
+
+.qz-timer-text {
+    margin-top: 4px;
+    font-size: 12px;
+    font-weight: 800;
+    color: #ffe08a;
+}
+
+.qz-timer-text.over {
+    color: #8ee5ff;
+}
+
+.qz-svg {
+    text-align: center;
+    margin-bottom: 10px;
+}
+
+.qz-question {
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: rgba(6, 12, 24, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    font-size: 15.5px;
+    line-height: 1.65;
+    color: #f4f7ff;
+    margin-bottom: 12px;
+}
+
+.qz-options {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+@media (max-width: 520px) {
+    .qz-options {
+        grid-template-columns: 1fr;
+    }
+}
+
+.qz-opt {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-align: left;
+    padding: 12px 12px;
+    border-radius: 12px;
+    border: 1.5px solid rgba(56, 232, 255, 0.42);
+    background: rgba(18, 38, 70, 0.85);
+    color: #fff;
+    font-size: 14.5px;
+    cursor: pointer;
+    transition: transform 0.1s, background 0.15s;
+}
+
+.qz-opt:hover:not(:disabled) {
+    background: rgba(56, 232, 255, 0.2);
+    transform: translateY(-1px);
+}
+
+.qz-opt:disabled {
+    cursor: default;
+}
+
+.qz-opt.eliminated {
+    opacity: 0.24;
+    text-decoration: line-through;
+    border-color: rgba(255, 255, 255, 0.18);
+}
+
+.qz-opt.correct {
+    background: rgba(34, 197, 94, 0.35);
+    border-color: #4ade80;
+}
+
+.qz-opt.wrong {
+    background: rgba(239, 68, 68, 0.34);
+    border-color: #f87171;
+}
+
+.qz-letter {
+    flex-shrink: 0;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(245, 208, 97, 0.22);
+    color: var(--gold);
+    font-weight: 900;
+    font-size: 13px;
+}
+
+.qz-explain {
+    margin-top: 14px;
+    padding: 13px 14px;
+    border-radius: 14px;
+    background: rgba(12, 28, 52, 0.94);
+    border: 1.5px solid var(--gold);
+    font-size: 13.5px;
+    line-height: 1.6;
+}
+
+.qz-exp-head {
+    font-weight: 900;
+    color: var(--gold);
+    margin-bottom: 6px;
+}
+
+.qz-exp-ans {
+    color: #4ade80;
+    font-weight: 800;
+    margin-bottom: 5px;
+}
+
+.qz-exp-trick {
+    color: #ffe08a;
+    margin-bottom: 5px;
+}
+
+.qz-exp-body {
+    color: #e4effa;
+}
+
+.qz-continue-btn {
+    margin-top: 12px;
+    width: 100%;
+    padding: 11px;
+    border-radius: 11px;
+    border: none;
+    background: linear-gradient(90deg, #f5d061, #ff9f43);
+    color: #161d2e;
+    font-size: 15px;
+    font-weight: 900;
+    cursor: pointer;
+}

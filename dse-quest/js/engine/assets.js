@@ -521,6 +521,27 @@
         chime() {
             const notes = [523.25, 659.25, 783.99, 1046.5];
             notes.forEach((f, idx) => setTimeout(() => this._tone(f, f, 0.28, "sine", 0.065), idx * 70));
+        },
+        warn() {
+            this._tone(660, 440, 0.14, "sawtooth", 0.06);
+        },
+        shieldBreak() {
+            this._tone(880, 1480, 0.16, "triangle", 0.1);
+            this._noise(0.22, 1800, 0.09);
+        },
+        linkTime() {
+            this._tone(523.25, 1046.5, 0.22, "triangle", 0.11);
+            setTimeout(() => this._tone(783.99, 1567.98, 0.34, "sine", 0.09), 90);
+        },
+        hurt() {
+            this._tone(180, 72, 0.18, "sawtooth", 0.1);
+        },
+        wrong() {
+            this._tone(240, 175, 0.2, "sawtooth", 0.08);
+            setTimeout(() => this._tone(175, 125, 0.26, "sawtooth", 0.07), 130);
+        },
+        heal() {
+            [523.25, 659.25, 987.77].forEach((f, i) => setTimeout(() => this._tone(f, f * 1.05, 0.22, "sine", 0.08), i * 65));
         }
     };
 

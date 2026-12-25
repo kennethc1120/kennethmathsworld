@@ -12,6 +12,9 @@
             attackJustPressed: false,
             jumpJustPressed: false,
             rollJustPressed: false,
+            mathJustPressed: false,
+            lockJustPressed: false,
+            potionJustPressed: false,
             keyTurn: 0
         };
 
@@ -40,13 +43,16 @@
         window.addEventListener("keydown", (e) => {
             if (!enabled) return;
             const code = e.code;
-            if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(code)) {
+            if (["Space", "Tab", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(code)) {
                 e.preventDefault();
             }
             if (!keys.has(code)) {
                 if (code === "Space") state.jumpJustPressed = true;
                 if (code === "KeyJ") state.attackJustPressed = true;
                 if (code === "KeyK") state.rollJustPressed = true;
+                if (code === "KeyF") state.mathJustPressed = true;
+                if (code === "KeyR") state.potionJustPressed = true;
+                if (code === "Tab") state.lockJustPressed = true;
             }
             keys.add(code);
         });
@@ -202,6 +208,9 @@
         bindTapBtn("btn-jump", () => { state.jumpJustPressed = true; });
         bindTapBtn("btn-roll", () => { state.rollJustPressed = true; });
         bindTapBtn("btn-shield", () => { btnShield = true; }, () => { btnShield = false; });
+        bindTapBtn("btn-math", () => { state.mathJustPressed = true; });
+        bindTapBtn("btn-lock", () => { state.lockJustPressed = true; });
+        bindTapBtn("btn-potion", () => { state.potionJustPressed = true; });
 
         function sample() {
             let kx = 0;
@@ -224,6 +233,9 @@
             state.attackJustPressed = false;
             state.jumpJustPressed = false;
             state.rollJustPressed = false;
+            state.mathJustPressed = false;
+            state.lockJustPressed = false;
+            state.potionJustPressed = false;
         }
 
         return {

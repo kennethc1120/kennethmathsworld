@@ -128,11 +128,15 @@
             P.DUNGEON + "barrel_large_decorated.gltf",
             P.DUNGEON + "crates_stacked.gltf",
             P.DUNGEON + "sword_shield_gold.gltf",
-            // 野生動物 & 訓練史萊姆
+            // 野生動物 & Zone 1 怪物生態
             P.CHAR + "animal-deer.glb",
             P.CHAR + "animal-fox.glb",
             P.CHAR + "animal-bunny.glb",
-            P.MON + "Green Blob.glb"
+            P.MON + "Green Blob.glb",
+            P.MON + "Pink Blob.glb",
+            P.MON + "Mushnub.glb",
+            P.MON + "Mushnub Evolved.glb",
+            P.MON + "Orc Enemy.glb"
         ];
     }
 
@@ -180,9 +184,9 @@
         const colliders = [];
         const pointsOfInterest = [];
         const animals = [];
-        const slimes = [];
         const fireSprites = [];
         const lanterns = [];
+        const castleRings = [];
         let campfirePos = null;
         let grassUniforms = null;
         let grassMesh = null;
@@ -644,23 +648,90 @@
             )
         );
 
-        // 正北遠方 5** 魔王城剪影
+        // 正北遠方 5** 魔王城（套用真實石磚 PBR 貼圖＋法線凹凸＋城垛＋發光拱窗＋雙層災厄光環）
         const castleGroup = new THREE.Group();
-        const cMat = new THREE.MeshStandardMaterial({ color: 0x312e4b, roughness: 0.88, emissive: 0x1b1136, emissiveIntensity: 0.35 });
+        const cMat = new THREE.MeshStandardMaterial({
+            color: 0x4b446d,
+            roughness: 0.86,
+            metalness: 0.08,
+            emissive: 0x1a1033,
+            emissiveIntensity: 0.3
+        });
+        const roofDarkMat = new THREE.MeshStandardMaterial({ color: 0x5c245e, roughness: 0.72, metalness: 0.15 });
+        const winGlowMat = new THREE.MeshBasicMaterial({ color: 0xe879f9 });
+
+        // 非同步載入現成 512px 石磚 PBR 貼圖與法線凹凸（零阻塞）
+        Promise.all([
+            Assets.loadTexture(P.TOWN + "T_UnevenBrick_BaseColor.png", true),
+            Assets.loadTexture(P.TOWN + "T_UnevenBrick_Normal.png", false)
+        ]).then(([bTex, nTex]) => {
+            if (bTex) {
+                bTex.wrapS = bTex.wrapT = THREE.RepeatWrapping;
+                bTex.repeat.set(3, 5);
+                cMat.map = bTex;
+                cMat.color.setHex(0x8879ad);
+            }
+            if (nTex) {
+                nTex.wrapS = nTex.wrapT = THREE.RepeatWrapping;
+                nTex.repeat.set(3, 5);
+                cMat.normalMap = nTex;
+                cMat.normalScale = new THREE.Vector2(0.85, 0.85);
+            }
+            cMat.needsUpdate = true;
+        });
+
         const keep = new THREE.Mesh(new THREE.BoxGeometry(16, 26, 14), cMat);
         keep.position.y = 13;
         castleGroup.add(keep);
+        // 主堡城垛齒牆
+        for (let bx = -7; bx <= 7; bx += 2.8) {
+            for (const bzSide of [-7.1, 7.1]) {
+                const merlon = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.2, 1.2), cMat);
+                merlon.position.set(bx, 27.1, bzSide);
+                castleGroup.add(merlon);
+            }
+        }
+        // 主堡發光紫金尖拱窗
+        for (const wx of [-4.2, 0, 4.2]) {
+            const win = new THREE.Mesh(new THREE.BoxGeometry(1.5, 4.2, 0.35), winGlowMat);
+            win.position.set(wx, 18.5, 7.05);
+            castleGroup.add(win);
+        }
+        // 5 座高低石磚塔樓＋窗光
         for (const [tx, tz, th] of [[-10, -4, 34], [10, -4, 32], [-8, 6, 22], [8, 6, 22], [0, -2, 46]]) {
-            const tower = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 3.0, th, 8), cMat);
+            const tower = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 3.1, th, 10), cMat);
             tower.position.set(tx, th / 2, tz);
             castleGroup.add(tower);
-            const spire = new THREE.Mesh(new THREE.ConeGeometry(3.1, 12, 8), new THREE.MeshStandardMaterial({ color: 0x4d2552, roughness: 0.82 }));
-            spire.position.set(tx, th + 5.8, tz);
+            const band = new THREE.Mesh(new THREE.CylinderGeometry(2.7, 2.5, 1.8, 10), cMat);
+            band.position.set(tx, th - 0.9, tz);
+            castleGroup.add(band);
+            const spire = new THREE.Mesh(new THREE.ConeGeometry(3.2, 12.5, 10), roofDarkMat);
+            spire.position.set(tx, th + 6.1, tz);
             castleGroup.add(spire);
+            const tw = new THREE.Mesh(new THREE.BoxGeometry(1.0, 2.8, 0.4), winGlowMat);
+            tw.position.set(tx, th * 0.72, tz + 2.55);
+            castleGroup.add(tw);
+        }
+        // 雙層反向旋轉災厄暗紫雲霧光環
+        for (let ri = 0; ri < 2; ri++) {
+            const ring = new THREE.Mesh(
+                new THREE.TorusGeometry(9.5 + ri * 4.5, 0.75 + ri * 0.35, 8, 32),
+                new THREE.MeshBasicMaterial({
+                    color: ri === 0 ? 0xc026d3 : 0x7e22ce,
+                    transparent: true,
+                    opacity: 0.34 - ri * 0.08,
+                    blending: THREE.AdditiveBlending,
+                    depthWrite: false
+                })
+            );
+            ring.rotation.x = Math.PI / 2 + (ri === 0 ? 0.16 : -0.18);
+            ring.position.y = 42 + ri * 7;
+            castleGroup.add(ring);
+            castleRings.push(ring);
         }
         const evilGlow = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.8, 1.8, 72, 12, 1, true),
-            new THREE.MeshBasicMaterial({ color: 0xc026d3, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+            new THREE.CylinderGeometry(0.9, 2.1, 74, 12, 1, true),
+            new THREE.MeshBasicMaterial({ color: 0xc026d3, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
         );
         evilGlow.position.y = 58;
         castleGroup.add(evilGlow);
@@ -769,51 +840,11 @@
             });
         });
 
-        // ===== 11. 訓練場練習史萊姆 =====
-        [[17.5, 2.2], [22.2, 1.8], [19.8, 6.4]].forEach(([mx, mz], idx) => {
-            const rig = Assets.cloneSkinned(P.MON + "Green Blob.glb");
-            let root = null;
-            let mixer = null;
-            if (rig) {
-                root = Assets.normalizeToGround(rig.scene, 1.48, Math.PI);
-                if (rig.animations.length) {
-                    mixer = new THREE.AnimationMixer(rig.scene);
-                    const idle = rig.animations.find((a) => /idle|bounce/i.test(a.name)) || rig.animations[0];
-                    if (idle) mixer.clipAction(idle).play();
-                }
-            } else {
-                const m = new THREE.Mesh(
-                    new THREE.SphereGeometry(0.7, 14, 10),
-                    new THREE.MeshStandardMaterial({ color: 0x52e078, roughness: 0.4 })
-                );
-                m.position.y = 0.65;
-                root = new THREE.Group();
-                root.add(m);
-            }
-            root.position.set(mx, getTerrainHeight(mx, mz), mz);
-            scene.add(root);
-
-            const mats = [];
-            root.traverse((o) => {
-                if (!o.isMesh) return;
-                o.material = Array.isArray(o.material) ? o.material.map((mm) => mm.clone()) : o.material.clone();
-                const arr = Array.isArray(o.material) ? o.material : [o.material];
-                arr.forEach((mm) => mats.push({ mat: mm, origEmissive: mm.emissive ? mm.emissive.getHex() : 0 }));
-            });
-
-            slimes.push({
-                id: idx, root, mixer, mats,
-                homeX: mx, homeZ: mz, x: mx, z: mz, vx: 0, vz: 0,
-                hp: 60, maxHp: 60, radius: 0.85, flash: 0, respawn: 0,
-                alive: true, bobPhase: idx * 2.1
-            });
-        });
-
         pointsOfInterest.push(
             { x: -6.2, z: 16.2, r: 4.5, title: "🗡️ 勇者廣場紀念碑", sub: "北上踏過石徑與木橋前往「代數試煉神廟」｜東側為柏霖的「揮劍訓練場」" },
             { x: campfirePos.x, z: campfirePos.z, r: 4.5, title: "🔥 旅人營火", sub: "溫暖的火光劈啪作響。未來 M3 可於此休息回血與切換日夜！" },
-            { x: CFG.WORLD.TRAINING_POS.x, z: CFG.WORLD.TRAINING_POS.z, r: 8.0, title: "⚔️ 訓練場史萊姆", sub: "對準練習史萊姆揮出 3 連斬（J / 左鍵 / 斬），體驗刀光與定格打擊感！" },
-            { x: sx, z: sz, r: 9.5, title: "🏛️ 代數試煉神廟", sub: "希卡藍光柱衝破雲霄！M2 將在此解鎖 DSE 題庫與「林克時間」破防戰！" }
+            { x: CFG.WORLD.TRAINING_POS.x, z: CFG.WORLD.TRAINING_POS.z, r: 8.0, title: "⚔️ 訓練場史萊姆", sub: "對準怪物揮出 3 連斬（J / 左鍵 / 斬），或按 Tab / 🎯 鎖定目標！" },
+            { x: sx, z: sz, r: 9.5, title: "🏛️ 代數試煉神廟", sub: "按 F / ✨ 開啟「神廟 DSE 試煉」，答對可全滿回復 HP/SP ＋ 送 50/50 提示卡！" }
         );
 
         buildGrass(CFG.QUALITY_PRESETS[CFG.DEFAULT_QUALITY].grassCount);
@@ -854,6 +885,9 @@
             }
             if (shrineBeam) {
                 shrineBeam.material.opacity = 0.2 + Math.sin(worldTime * 1.9) * 0.06;
+            }
+            for (let i = 0; i < castleRings.length; i++) {
+                castleRings[i].rotation.z += dt * (i === 0 ? 0.35 : -0.22);
             }
 
             for (let i = 0; i < animals.length; i++) {
@@ -896,48 +930,6 @@
                 a.root.rotation.y = a.yaw;
             }
 
-            for (let i = 0; i < slimes.length; i++) {
-                const s = slimes[i];
-                if (!s.alive) {
-                    s.respawn -= dt;
-                    if (s.respawn <= 0) {
-                        s.alive = true;
-                        s.hp = s.maxHp;
-                        s.x = s.homeX;
-                        s.z = s.homeZ;
-                        s.vx = 0;
-                        s.vz = 0;
-                        s.root.visible = true;
-                        s.root.scale.setScalar(1);
-                        vfx.spawnBurst(new THREE.Vector3(s.x, getTerrainHeight(s.x, s.z) + 0.8, s.z), { color: 0x62ff9b, count: 10, speed: 3.6 });
-                    }
-                    continue;
-                }
-                if (s.mixer) s.mixer.update(dt);
-                s.x += s.vx * dt;
-                s.z += s.vz * dt;
-                s.vx *= Math.pow(0.015, dt);
-                s.vz *= Math.pow(0.015, dt);
-                s.x += (s.homeX - s.x) * Math.min(1, dt * 1.4);
-                s.z += (s.homeZ - s.z) * Math.min(1, dt * 1.4);
-
-                const gy = getTerrainHeight(s.x, s.z);
-                const bounce = Math.abs(Math.sin(worldTime * 3.1 + s.bobPhase)) * 0.14;
-                s.root.position.set(s.x, gy + bounce, s.z);
-                s.root.rotation.y = Math.atan2(playerPos.x - s.x, playerPos.z - s.z);
-
-                if (s.flash > 0) {
-                    s.flash -= dt;
-                    const pulse = s.flash > 0 ? 1 : 0;
-                    s.mats.forEach(({ mat, origEmissive }) => {
-                        if (mat.emissive) mat.emissive.setHex(pulse ? 0xffffff : origEmissive);
-                        if (mat.emissiveIntensity !== undefined) mat.emissiveIntensity = pulse ? 0.85 : 0;
-                    });
-                    s.root.scale.set(1 + s.flash * 0.6, 1 - s.flash * 0.45, 1 + s.flash * 0.6);
-                } else {
-                    s.root.scale.setScalar(1);
-                }
-            }
         }
 
         function resolveColliders(pos, radius) {
@@ -984,7 +976,6 @@
             findNearestPOI,
             buildGrass,
             update,
-            slimes,
             colliders,
             pointsOfInterest
         };
