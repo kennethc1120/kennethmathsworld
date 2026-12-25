@@ -263,6 +263,17 @@ export class RoyaleRoom extends DurableObject<Env> {
       return;
     }
 
+    if (type === "update_skin") {
+      const actions = this.engine.handleUpdateSkin(att.uid, msg.color, now);
+      const updated = this.engine.players.get(att.uid);
+      if (updated) {
+        att.color = updated.color;
+        ws.serializeAttachment(att);
+      }
+      this.applyActions(actions);
+      return;
+    }
+
     if (type === "state") {
       const actions = this.engine.handleState(att.uid, msg, now);
       this.applyActions(actions);

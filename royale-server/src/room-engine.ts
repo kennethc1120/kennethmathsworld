@@ -72,6 +72,14 @@ function r1(n: unknown): number {
   return Number.isFinite(v) ? Math.round(v * 10) / 10 : 0;
 }
 
+function clampNum(v: unknown, min: number, max: number, fallback = 0): number {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, n));
+}
+
+const VALID_BA_RE = /^\d{1,3}:(reload_t|reload_f|block|fire)$/;
+
 function clampStr(v: unknown, maxLen: number): string {
   return String(v || "").replace(/[<>]/g, "").trim().slice(0, maxLen);
 }
@@ -274,6 +282,17 @@ export class RoomEngine {
     return actions;
   }
 
+  handleUpdateSkin(uid: string, color: unknown, now: number): OutboundAction[] {
+    if (!this.meta || this.meta.status !== "lobby") return [];
+    const p = this.players.get(uid);
+    if (!p) return [];
+    const safeColor = Number.isFinite(Number(color)) ? Number(color) >>> 0 : p.color;
+    if (safeColor === p.color) return [];
+    p.color = safeColor;
+    p.updatedAt = now;
+    return [{ broadcast: { type: "roster", players: this.rosterPayload() } }];
+  }
+
   handleStartMatch(
     uid: string,
     gameOrder: unknown,
@@ -328,18 +347,21 @@ export class RoomEngine {
     const prevQualified = p.qualified;
     const prevAlive = p.alive;
 
-    if (typeof msg.x === "number") p.x = r1(msg.x);
-    if (typeof msg.y === "number") p.y = r1(msg.y);
-    if (typeof msg.z === "number") p.z = r1(msg.z);
-    if (typeof msg.vx === "number") p.vx = r1(msg.vx);
-    if (typeof msg.vz === "number") p.vz = r1(msg.vz);
+    if (typeof msg.x === "number") p.x = r1(clampNum(msg.x, -260, 260, p.x));
+    if (typeof msg.y === "number") p.y = r1(clampNum(msg.y, -80, 120, p.y));
+    if (typeof msg.z === "number") p.z = r1(clampNum(msg.z, -260, 260, p.z));
+    if (typeof msg.vx === "number") p.vx = r1(clampNum(msg.vx, -60, 60, 0));
+    if (typeof msg.vz === "number") p.vz = r1(clampNum(msg.vz, -60, 60, 0));
     if (typeof msg.alive === "boolean") p.alive = msg.alive;
     if (typeof msg.qualified === "boolean") p.qualified = msg.qualified;
-    if (typeof msg.qt === "number") p.qt = r1(msg.qt);
-    if (typeof msg.tp === "number") p.tp = Math.round(msg.tp);
-    if (typeof msg.ba === "string") p.ba = msg.ba.slice(0, 24);
-    if (typeof msg.jw === "number") p.jw = Math.round(msg.jw);
-    if (typeof msg.sc === "number") p.sc = Math.round(msg.sc);
+    if (typeof msg.qt === "number") p.qt = r1(clampNum(msg.qt, 0, 300, 0));
+    if (typeof msg.tp === "number") p.tp = Math.round(clampNum(msg.tp, 0, 100000, 0));
+    if (typeof msg.ba === "string") {
+      const ba = msg.ba.trim();
+      if (ba === "" || VALID_BA_RE.test(ba)) p.ba = ba;
+    }
+    if (typeof msg.jw === "number") p.jw = Math.round(clampNum(msg.jw, 0, 999, 0));
+    if (typeof msg.sc === "number") p.sc = Math.round(clampNum(msg.sc, 0, 1000000, 0));
     if (typeof msg.tr === "number") p.tr = msg.tr ? 1 : 0;
     p.ri = this.meta.roundIdx;
     p.updatedAt = now;

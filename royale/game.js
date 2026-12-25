@@ -712,7 +712,11 @@ function startOnlineMatch(m) {
     // 完整保留房主廣播的 humanUids 順序，避免某位同學手機未收齊 child_added 就被換成 Bot 造成分隊／座位不同步
     const humans = (m.humanUids || []).slice(0, 30);
     if (!humans.includes(myUid)) { $("lobby-hint").textContent = "⚠️ 本場已開戰，請等下一場！"; return; }
-    startMatchWithOrder(m.gameOrder || ["tile_fall", "red_light", "obstacle_race"], humans, m.roundSeed, m.roundStartAt);
+    const initRound = Math.max(0, Math.min(2, Number(m.roundIdx) || 0));
+    startMatchWithOrder(m.gameOrder || ["tile_fall", "red_light", "obstacle_race"], humans, m.roundSeed, m.roundStartAt, initRound);
+    if (m.result && m.result.roundIdx === initRound) {
+        settleRound(m.result.qualified);
+    }
 }
 
 // ==================== 2. Three.js 場景與糖豆人 ====================
@@ -1428,6 +1432,16 @@ function saveMySkin() {
     try { localStorage.setItem(SKIN_KEY, JSON.stringify(mySkin)); } catch (e) {}
     renderSkinUI();
     rebuildLobbyPreview();
+    if (isOnlineRoom && (!roomMeta || roomMeta.status === "lobby")) {
+        const packed = packSkin(mySkin.color, mySkin.hat, mySkin.char);
+        cfLastColor = packed;
+        if (remotePlayersMeta[myUid]) remotePlayersMeta[myUid].color = packed;
+        if (cfWs && cfWs.readyState === WebSocket.OPEN) {
+            sendCfMsg({ type: "update_skin", color: packed });
+        } else if (playersRef) {
+            playersRef.child(myUid).update({ color: packed }).catch(() => {});
+        }
+    }
 }
 function selectSkinChar(charId) {
     if (!ROYALE_CHARS.some(c => c.id === charId)) return;
@@ -1449,6 +1463,7 @@ function selectSkinHat(hatId) {
     saveMySkin();
 }
 function toggleSkinPreview() {
+    if (!lobbyPreviewActive && matchState.running) return;
     lobbyPreviewActive = !lobbyPreviewActive;
     const ov = $("lobby-overlay");
     const btn = $("btn-exit-preview");
@@ -2162,19 +2177,20 @@ function startSoloMatch() {
 }
 
 // humanUids 的順序由房主決定，所有裝置用同一順序建立角色 → 起跑位置與 Bot 完全一致
-function startMatchWithOrder(order, humanUids, seed, startAtServer) {
+function startMatchWithOrder(order, humanUids, seed, startAtServer, initialRoundIdx) {
     $("lobby-overlay").classList.add("hidden");
     $("round-overlay").classList.add("hidden");
     $("hud").classList.add("show");
     $("spectate-bar").classList.remove("show");
 
+    const initR = Math.max(0, Math.min(2, Number(initialRoundIdx) || 0));
     clearGroup(actorsGroup);
     matchState.actors = [];
     matchState.myActor = null;
     matchState.spectateActor = null;
     matchState.running = true;
     matchState.gameOrder = order;
-    matchState.roundIdx = 0;
+    matchState.roundIdx = initR;
 
     lobbyPreviewGroup.visible = false;
     if (lobbyPreviewActive) toggleSkinPreview();
@@ -2184,6 +2200,7 @@ function startMatchWithOrder(order, humanUids, seed, startAtServer) {
         if (c.id !== "bean" && RoyaleModelLoader.has("char_" + c.id)) botCharPool.add(c.id);
     });
     humanUids.forEach(uid => {
+        const rp = remotePlayersMeta[uid] || {};
         if (uid === myUid) {
             const cId = mySkin.char || "bean";
             if (cId !== "bean") {
@@ -2191,26 +2208,31 @@ function startMatchWithOrder(order, humanUids, seed, startAtServer) {
                 if (!RoyaleModelLoader.has("char_" + cId)) neededChars.add(cId);
             }
             const me = createActor(uid, PLAYER_NAME, mySkin.color, true, false, mySkin.hat, cId);
+            if (initR > 0 && rp.alive === false) { me.alive = false; me.eliminatedThisMatch = true; }
             matchState.actors.push(me);
             matchState.myActor = me;
         } else {
-            const rp = remotePlayersMeta[uid] || {};
             const sk = unpackSkin(rp.color);
             if (sk.char !== "bean") {
                 botCharPool.add(sk.char);
                 if (!RoyaleModelLoader.has("char_" + sk.char)) neededChars.add(sk.char);
             }
-            matchState.actors.push(createActor(uid, rp.name || "同學", sk.color, false, true, sk.hat, sk.char));
+            const rem = createActor(uid, rp.name || "同學", sk.color, false, true, sk.hat, sk.char);
+            if (initR > 0 && rp.alive === false) { rem.alive = false; rem.eliminatedThisMatch = true; }
+            matchState.actors.push(rem);
         }
     });
     const botCharArr = Array.from(botCharPool);
     let bIdx = 0;
+    const prevTarget = initR > 0 ? (ROUND_TARGETS[initR - 1] || 30) : 30;
     while (matchState.actors.length < 30) {
         const b = randomBotColorAndName(bIdx);
         const botHash = hashStr("bot_" + bIdx);
         const botHat = ROYALE_HATS[botHash % ROYALE_HATS.length].id;
         const botChar = botCharArr[(botHash >>> 3) % botCharArr.length] || "bean";
-        matchState.actors.push(createActor("bot_" + bIdx, b.name, b.color, false, false, botHat, botChar));
+        const bot = createActor("bot_" + bIdx, b.name, b.color, false, false, botHat, botChar);
+        if (initR > 0 && matchState.actors.length >= prevTarget) { bot.alive = false; bot.eliminatedThisMatch = true; }
+        matchState.actors.push(bot);
         bIdx++;
     }
     const matchActorsRef = matchState.actors;
@@ -2222,7 +2244,11 @@ function startMatchWithOrder(order, humanUids, seed, startAtServer) {
             });
         });
     });
-    startRound(0, seed, startAtServer);
+    startRound(initR, seed, startAtServer);
+    if (initR > 0 && matchState.myActor && matchState.myActor.eliminatedThisMatch) {
+        switchSpectateTarget();
+        $("spectate-bar").classList.add("show");
+    }
 }
 
 function startRound(idx, seed, startAtServer) {
@@ -4156,6 +4182,7 @@ function nextBulletWave() {
 }
 
 function bdSelectAction(act) {
+    if (!["reload_t", "reload_f", "block", "fire"].includes(act)) return;
     if (!matchState.running || matchState.phase !== "playing" || matchState.currentGame !== "bullet_duel") return;
     if (matchState.bdPhase !== "choose") return;
     const me = matchState.myActor;
@@ -7382,6 +7409,7 @@ function stepPhysics(dt) {
             }
         } else {
             a.x = Math.max(-9.4, Math.min(9.4, a.x));
+            if (a.z > 12) a.z = 12;
             if (a.y <= 0 && a.vy <= 0) { a.y = 0; a.vy = 0; a.onGround = true; }
             if (matchState.currentGame === "red_light" && !a.qualified) {
                 // 經過檢查點自動存檔（45m / 90m）

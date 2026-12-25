@@ -128,4 +128,36 @@ assert.equal(r3Meta?.status, "finished");
 assert.deepEqual(r3Meta?.result?.qualified, ["u3"]);
 console.log("✅ Round 3 finished status + official winner broadcast verified");
 
+// 12) Lobby update_skin updates 32-bit packed skin & broadcasts roster; ignored during playing
+const skinEng = new RoomEngine("9999", null);
+skinEng.handleJoin("s1", "A", 0x56ccf2, true, ["tile_fall", "red_light", "obstacle_race"], t + 1);
+skinEng.handleJoin("s2", "B", 0xffd166, false, null, t + 2);
+const packedNewSkin = 0xb5ffd166 >>> 0;
+const skActs = skinEng.handleUpdateSkin("s1", packedNewSkin, t + 3);
+assert.equal(skActs.length, 1);
+assert.equal(skActs[0].broadcast?.type, "roster");
+assert.equal(skActs[0].broadcast?.players?.s1?.color, packedNewSkin);
+skinEng.handleStartMatch("s1", null, 42, t + 4);
+const skIgnored = skinEng.handleUpdateSkin("s1", 0x11223344, t + 5);
+assert.equal(skIgnored.length, 0);
+assert.equal(skinEng.players.get("s1").color, packedNewSkin);
+console.log("✅ Lobby update_skin broadcast & playing-state lock verified");
+
+// 13) handleState clamps extreme coordinates / negative qt & filters invalid bullet_duel ba
+skinEng.handleState("s2", { x: 1e9, y: -1e9, z: NaN, vx: 9999, vz: -9999, qt: -999, tp: -50, jw: 9999, sc: 9e9, ba: "1:invalid", ri: 0 }, t + 6);
+const pS2 = skinEng.players.get("s2");
+assert.equal(pS2.x, 260);
+assert.equal(pS2.y, -80);
+assert.equal(pS2.z, 0);
+assert.equal(pS2.vx, 60);
+assert.equal(pS2.vz, -60);
+assert.equal(pS2.qt, 0);
+assert.equal(pS2.tp, 0);
+assert.equal(pS2.jw, 999);
+assert.equal(pS2.sc, 1000000);
+assert.equal(pS2.ba, "");
+skinEng.handleState("s2", { ba: "2:fire", ri: 0 }, t + 7);
+assert.equal(skinEng.players.get("s2").ba, "2:fire");
+console.log("✅ handleState bounds clamping & ba whitelist verified");
+
 console.log("\n🎉 ALL CLOUDFLARE ROOM ENGINE TESTS PASSED!");
