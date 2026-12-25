@@ -6,9 +6,15 @@
     const Assets = DQ.Assets;
     const SFX = DQ.SFX;
 
+    const BONE_NAMES = [
+        "hips", "spine", "chest", "head",
+        "upperarm.l", "lowerarm.l", "upperarm.r", "lowerarm.r",
+        "upperleg.l", "lowerleg.l", "upperleg.r", "lowerleg.r"
+    ];
+
     function getRequiredUrls() {
         return [
-            P.CHAR + "character-knight.glb",
+            ...CFG.HERO_STYLE_ORDER.map((k) => P.HERO + CFG.HERO_STYLES[k].file),
             P.CHAR + "weapon-sword.glb",
             P.CHAR + "weapon-spear.glb",
             P.CHAR + "weapon-bow.glb",
@@ -26,19 +32,22 @@
         root.position.copy(pos);
         scene.add(root);
 
-        let mixer = null;
-        const clips = {};
-        let currentAction = null;
-        let currentAnimName = "";
         let visualModel = null;
         let rightHandBone = null;
         let leftHandBone = null;
         let weaponObj = null;
         let shieldObj = null;
+        let bones = {};
+        let restQuats = {};
+        let restHipsY = 0;
+
+        let heroStyleId = "knight";
+        let weaponId = "sword";
+        let shieldId = "round";
 
         // 藍色能量盾光罩（舉盾時顯現）
         const shieldDome = new THREE.Mesh(
-            new THREE.SphereGeometry(1.18, 18, 14),
+            new THREE.SphereGeometry(1.22, 18, 14),
             new THREE.MeshBasicMaterial({
                 color: 0x38c8ff,
                 transparent: true,
@@ -47,58 +56,31 @@
                 depthWrite: false
             })
         );
-        shieldDome.position.y = 0.98;
+        shieldDome.position.y = 1.05;
         shieldDome.visible = false;
         root.add(shieldDome);
-
-        // 載入主角 柏霖（Simon）騎士模型
-        const rig = Assets.cloneSkinned(P.CHAR + "character-knight.glb");
-        if (rig) {
-            visualModel = Assets.normalizeToGround(rig.scene, CFG.PLAYER.HEIGHT, 0);
-            rigWrap.add(visualModel);
-            rig.scene.traverse((o) => {
-                if (o.isBone || o.type === "Bone" || o.name === "arm-right" || o.name === "arm-left") {
-                    if (o.name === "arm-right") rightHandBone = o;
-                    if (o.name === "arm-left") leftHandBone = o;
-                }
-            });
-            if (rig.animations.length) {
-                mixer = new THREE.AnimationMixer(rig.scene);
-                rig.animations.forEach((c) => { clips[c.name] = c; });
-            }
-        } else {
-            const fallback = new THREE.Mesh(
-                new THREE.CapsuleGeometry(0.45, 0.9, 6, 12),
-                new THREE.MeshStandardMaterial({ color: 0x3b82f6 })
-            );
-            fallback.position.y = 0.95;
-            rigWrap.add(fallback);
-        }
-
-        let weaponId = "sword";
-        let shieldId = "round";
 
         function attachWeapon(id) {
             const spec = CFG.WEAPONS[id] || CFG.WEAPONS.sword;
             weaponId = spec.id;
             if (weaponObj && weaponObj.parent) weaponObj.parent.remove(weaponObj);
             const raw = Assets.cloneStatic(P.CHAR + spec.file);
-            if (!raw) return;
+            if (!raw) return spec;
             raw.scale.setScalar(spec.scale);
             if (rightHandBone) {
                 if (id === "bow") {
-                    raw.position.set(0.06, -0.02, 0.16);
-                    raw.rotation.set(Math.PI * 0.5, 0, Math.PI * 0.5);
+                    raw.position.set(0.05, 0.08, 0.08);
+                    raw.rotation.set(0, Math.PI * 0.5, Math.PI * 0.5);
                 } else if (id === "spear") {
-                    raw.position.set(0.06, -0.04, 0.22);
-                    raw.rotation.set(Math.PI * 0.42, 0, 0);
+                    raw.position.set(0.0, 0.14, 0.04);
+                    raw.rotation.set(Math.PI * 0.12, 0, -Math.PI * 0.5);
                 } else {
-                    raw.position.set(0.05, -0.04, 0.17);
-                    raw.rotation.set(Math.PI * 0.44, 0, 0);
+                    raw.position.set(0.02, 0.1, 0.04);
+                    raw.rotation.set(Math.PI * 0.08, 0, -Math.PI * 0.5);
                 }
                 rightHandBone.add(raw);
             } else {
-                raw.position.set(0.55, 0.95, 0.35);
+                raw.position.set(0.65, 1.05, 0.35);
                 rigWrap.add(raw);
             }
             weaponObj = raw;
@@ -110,46 +92,77 @@
             shieldId = spec.id;
             if (shieldObj && shieldObj.parent) shieldObj.parent.remove(shieldObj);
             const raw = Assets.cloneStatic(P.CHAR + spec.file);
-            if (!raw) return;
+            if (!raw) return spec;
             raw.scale.setScalar(spec.scale);
             if (leftHandBone) {
-                raw.position.set(-0.09, -0.02, 0.14);
-                raw.rotation.set(0, Math.PI * 0.08, 0);
+                raw.position.set(-0.04, 0.12, 0.16);
+                raw.rotation.set(0, Math.PI * 0.5, Math.PI * 0.5);
                 leftHandBone.add(raw);
             } else {
-                raw.position.set(-0.55, 0.95, 0.28);
+                raw.position.set(-0.62, 1.05, 0.3);
                 rigWrap.add(raw);
             }
             shieldObj = raw;
             return spec;
         }
 
-        attachWeapon(weaponId);
-        attachShield(shieldId);
+        function switchHeroStyle(id) {
+            const spec = CFG.HERO_STYLES[id] || CFG.HERO_STYLES.knight;
+            heroStyleId = spec.id;
+            if (visualModel) {
+                rigWrap.remove(visualModel);
+                visualModel = null;
+            }
+            rightHandBone = null;
+            leftHandBone = null;
+            bones = {};
+            restQuats = {};
 
-        function playAnim(name, speed, loopOnce) {
-            if (!mixer) return;
-            const clip = clips[name] || clips.idle;
-            if (!clip) return;
-            if (currentAnimName === name && !loopOnce) {
-                if (currentAction && speed !== undefined) currentAction.timeScale = speed;
-                return;
-            }
-            const next = mixer.clipAction(clip);
-            next.reset();
-            next.timeScale = speed !== undefined ? speed : 1.0;
-            if (loopOnce) {
-                next.setLoop(THREE.LoopOnce, 1);
-                next.clampWhenFinished = true;
+            const rig = Assets.cloneSkinned(P.HERO + spec.file);
+            if (rig) {
+                visualModel = Assets.normalizeToGround(rig.scene, CFG.PLAYER.HEIGHT, 0);
+                rigWrap.add(visualModel);
+                rig.scene.traverse((o) => {
+                    if (o.name === "handslot.r") rightHandBone = o;
+                    if (o.name === "handslot.l") leftHandBone = o;
+                    if (BONE_NAMES.includes(o.name)) {
+                        bones[o.name] = o;
+                        restQuats[o.name] = o.quaternion.clone();
+                        if (o.name === "hips") restHipsY = o.position.y;
+                    }
+                });
             } else {
-                next.setLoop(THREE.LoopRepeat, Infinity);
+                const fallback = new THREE.Mesh(
+                    new THREE.CapsuleGeometry(0.45, 1.0, 6, 12),
+                    new THREE.MeshStandardMaterial({ color: 0x3b82f6 })
+                );
+                fallback.position.y = 1.05;
+                visualModel = new THREE.Group();
+                visualModel.add(fallback);
+                rigWrap.add(visualModel);
             }
-            next.fadeIn(0.11).play();
-            if (currentAction) currentAction.fadeOut(0.11);
-            currentAction = next;
-            currentAnimName = name;
+
+            attachWeapon(weaponId);
+            attachShield(shieldId);
+            return spec;
         }
-        playAnim("idle", 1.0, false);
+
+        switchHeroStyle(heroStyleId);
+
+        // ===== 專屬程序化骨骼動畫工具（讓無內建動畫的 KayKit 角色生動流暢！） =====
+        const _euler = new THREE.Euler(0, 0, 0, "XYZ");
+        const _deltaQ = new THREE.Quaternion();
+        const _targetQ = new THREE.Quaternion();
+
+        function poseBone(name, rx, ry, rz, lerpAlpha) {
+            const b = bones[name];
+            const rq = restQuats[name];
+            if (!b || !rq) return;
+            _euler.set(rx, ry, rz);
+            _deltaQ.setFromEuler(_euler);
+            _targetQ.copy(rq).multiply(_deltaQ);
+            b.quaternion.slerp(_targetQ, lerpAlpha);
+        }
 
         // 動作狀態
         let yaw = Math.PI; // 開場面向北邊神廟光柱！
@@ -160,6 +173,7 @@
         let hp = 100;
         let maxHp = 100;
         let sp = 100;
+        let animTime = 0;
 
         let rollTimer = 0;
         let rollDir = new THREE.Vector3();
@@ -193,12 +207,9 @@
             attackHitDone = false;
             comboQueued = false;
             comboResetTimer = 0.85;
-            const animName = step === 2 ? "attack-melee-left" : "attack-melee-right";
-            playAnim(animName, step === 3 ? 1.5 : 1.75, true);
             SFX.swing(step);
             const spec = CFG.WEAPONS[weaponId];
             vfx.spawnSlash(pos, yaw, step, spec.arcColor);
-            // 輕微前踏增加打擊感
             pos.x += Math.sin(yaw) * (step === 3 ? 0.52 : 0.3);
             pos.z += Math.cos(yaw) * (step === 3 ? 0.52 : 0.3);
         }
@@ -207,7 +218,6 @@
             if (!grounded || rollTimer > 0) return;
             velY = CFG.PLAYER.JUMP_VEL;
             grounded = false;
-            playAnim("jump", 1.15, true);
             SFX.jump();
             vfx.spawnDust(pos, 6);
         }
@@ -229,8 +239,107 @@
             vfx.spawnBurst(new THREE.Vector3(pos.x, pos.y + 0.5, pos.z), { color: 0x9ef0ff, count: 8, speed: 3.4, size: 0.14 });
         }
 
+        function updateProceduralPose(dt, stateName) {
+            animTime += dt * (stateName === "sprint" ? 13.5 : stateName === "walk" ? 8.5 : 2.6);
+            const a = Math.min(1, dt * 15);
+            const s = Math.sin(animTime);
+            const c = Math.cos(animTime);
+
+            // 臀部輕微起伏
+            if (bones.hips) {
+                let targetY = restHipsY;
+                if (stateName === "walk" || stateName === "sprint") targetY += Math.abs(s) * (stateName === "sprint" ? 0.065 : 0.035);
+                else if (stateName === "idle") targetY += Math.sin(animTime * 0.9) * 0.015;
+                bones.hips.position.y += (targetY - bones.hips.position.y) * a;
+            }
+
+            if (stateName === "attack1" || stateName === "attack2" || stateName === "attack3") {
+                const dur = stateName === "attack3" ? 0.44 : 0.30;
+                const p = 1 - Math.max(0, attackTimer) / dur;
+                const swing = Math.sin(p * Math.PI);
+                if (stateName === "attack1") {
+                    poseBone("chest", 0.12, -0.55 + p * 1.15, 0, a);
+                    poseBone("upperarm.r", -0.85, 0.35 - p * 1.5, -0.45, a);
+                    poseBone("lowerarm.r", -0.45, 0, 0, a);
+                    poseBone("upperarm.l", 0.25, -0.35, 0.65, a);
+                } else if (stateName === "attack2") {
+                    poseBone("chest", 0.14, 0.6 - p * 1.25, 0, a);
+                    poseBone("upperarm.r", -0.9, -1.1 + p * 1.75, -0.3, a);
+                    poseBone("lowerarm.r", -0.35, 0, 0, a);
+                    poseBone("upperarm.l", 0.25, -0.4, 0.6, a);
+                } else {
+                    poseBone("chest", 0.22, p * Math.PI * 2, 0, Math.min(1, dt * 22));
+                    poseBone("upperarm.r", -0.3, -0.5, -1.2, a);
+                    poseBone("lowerarm.r", -0.25, 0, 0, a);
+                    poseBone("upperarm.l", -0.1, 0.3, 1.1, a);
+                }
+                poseBone("upperleg.l", -0.25 * swing, 0, 0, a);
+                poseBone("upperleg.r", 0.28 * swing, 0, 0, a);
+                poseBone("lowerleg.l", 0.25, 0, 0, a);
+                poseBone("lowerleg.r", 0.18, 0, 0, a);
+                return;
+            }
+
+            if (stateName === "shield") {
+                poseBone("spine", 0.08, 0.18, 0, a);
+                poseBone("chest", 0.05, 0.15, 0, a);
+                poseBone("head", -0.05, -0.18, 0, a);
+                poseBone("upperarm.l", -0.95, 0.55, 0.45, a);
+                poseBone("lowerarm.l", -0.75, 0, 0, a);
+                poseBone("upperarm.r", 0.18, -0.15, -0.68, a);
+                poseBone("lowerarm.r", -0.45, 0, 0, a);
+                poseBone("upperleg.l", s * 0.25, 0, 0, a);
+                poseBone("upperleg.r", -s * 0.25, 0, 0, a);
+                poseBone("lowerleg.l", 0.2, 0, 0, a);
+                poseBone("lowerleg.r", 0.2, 0, 0, a);
+                return;
+            }
+
+            if (stateName === "jump" || stateName === "fall") {
+                poseBone("spine", -0.08, 0, 0, a);
+                poseBone("chest", -0.06, 0, 0, a);
+                poseBone("upperarm.l", -0.6, 0, 0.65, a);
+                poseBone("upperarm.r", -0.65, 0, -0.65, a);
+                poseBone("upperleg.l", 0.45, 0, 0, a);
+                poseBone("lowerleg.l", 0.72, 0, 0, a);
+                poseBone("upperleg.r", -0.35, 0, 0, a);
+                poseBone("lowerleg.r", 0.5, 0, 0, a);
+                return;
+            }
+
+            if (stateName === "walk" || stateName === "sprint") {
+                const amp = stateName === "sprint" ? 0.78 : 0.46;
+                const lean = stateName === "sprint" ? 0.22 : 0.08;
+                poseBone("spine", lean, s * 0.08, 0, a);
+                poseBone("chest", 0.04, -s * 0.12, 0, a);
+                poseBone("head", -lean * 0.7, 0, 0, a);
+                poseBone("upperleg.l", s * amp, 0, 0, a);
+                poseBone("upperleg.r", -s * amp, 0, 0, a);
+                poseBone("lowerleg.l", Math.max(0.08, -c * amp * 0.75 + 0.15), 0, 0, a);
+                poseBone("lowerleg.r", Math.max(0.08, c * amp * 0.75 + 0.15), 0, 0, a);
+                poseBone("upperarm.l", -s * amp * 0.55 - 0.15, 0, 0.68, a);
+                poseBone("lowerarm.l", -0.35, 0, 0, a);
+                poseBone("upperarm.r", s * amp * 0.5 + 0.12, 0, -0.72, a);
+                poseBone("lowerarm.r", -0.35, 0, 0, a);
+                return;
+            }
+
+            // 待機英挺英雄站姿（絕非 T-pose！）
+            const breath = Math.sin(animTime * 0.9);
+            poseBone("spine", 0.03 + breath * 0.015, 0, 0, a);
+            poseBone("chest", 0.02 + breath * 0.02, -0.1, 0, a);
+            poseBone("head", -0.02, 0.08, 0, a);
+            poseBone("upperarm.l", -0.16, 0.12, 0.95 + breath * 0.03, a);
+            poseBone("lowerarm.l", -0.42, 0, 0, a);
+            poseBone("upperarm.r", 0.08, -0.12, -0.95 - breath * 0.03, a);
+            poseBone("lowerarm.r", -0.38, 0, 0, a);
+            poseBone("upperleg.l", 0.04, 0, 0.05, a);
+            poseBone("upperleg.r", -0.04, 0, -0.05, a);
+            poseBone("lowerleg.l", 0.06, 0, 0, a);
+            poseBone("lowerleg.r", 0.06, 0, 0, a);
+        }
+
         function update(dt, inputState, camYaw) {
-            // 相機相對水平移動向量
             const fwdX = -Math.sin(camYaw);
             const fwdZ = -Math.cos(camYaw);
             const rightX = Math.cos(camYaw);
@@ -256,7 +365,6 @@
                 shieldDome.material.opacity = 0.2 + Math.sin(performance.now() * 0.008) * 0.06;
             }
 
-            // 耐力計算
             const sprinting = moving && inputState.sprint && !shielding && !exhausted && rollTimer <= 0 && attackTimer <= 0;
             if (sprinting) {
                 stamina = Math.max(0, stamina - CFG.PLAYER.SPRINT_DRAIN * dt);
@@ -266,8 +374,10 @@
                 if (exhausted && stamina >= 32) exhausted = false;
             }
 
-            // 翻滾狀態
+            let stateName = "idle";
+
             if (rollTimer > 0) {
+                stateName = "jump";
                 rollTimer -= dt;
                 pos.x += rollDir.x * CFG.PLAYER.ROLL_SPEED * dt;
                 pos.z += rollDir.z * CFG.PLAYER.ROLL_SPEED * dt;
@@ -281,6 +391,7 @@
             } else {
                 rigWrap.rotation.x *= Math.pow(0.001, dt);
                 if (attackTimer > 0) {
+                    stateName = "attack" + attackStep;
                     attackTimer -= dt;
                     if (!attackHitDone && attackTimer < (attackStep === 3 ? 0.30 : 0.19)) {
                         attackHitDone = true;
@@ -289,12 +400,8 @@
                         }
                     }
                     if (attackTimer <= 0) {
-                        if (comboQueued && attackStep < 3) {
-                            startAttackStep(attackStep + 1);
-                        } else {
-                            attackTimer = 0;
-                            comboQueued = false;
-                        }
+                        if (comboQueued && attackStep < 3) startAttackStep(attackStep + 1);
+                        else { attackTimer = 0; comboQueued = false; }
                     }
                 } else if (moving) {
                     const spd = shielding ? CFG.PLAYER.SHIELD_SPEED : sprinting ? CFG.PLAYER.SPRINT_SPEED : CFG.PLAYER.WALK_SPEED;
@@ -307,27 +414,21 @@
                     while (diff < -Math.PI) diff += Math.PI * 2;
                     yaw += diff * Math.min(1, dt * 13);
 
-                    if (grounded) {
-                        playAnim(shielding ? "holding-left" : sprinting ? "sprint" : "walk", sprinting ? 1.25 : 1.0, false);
-                        if (sprinting) {
-                            dustTimer += dt;
-                            if (dustTimer > 0.12) {
-                                dustTimer = 0;
-                                vfx.spawnDust(pos, 2);
-                            }
+                    stateName = shielding ? "shield" : sprinting ? "sprint" : "walk";
+                    if (grounded && sprinting) {
+                        dustTimer += dt;
+                        if (dustTimer > 0.12) {
+                            dustTimer = 0;
+                            vfx.spawnDust(pos, 2);
                         }
                     }
-                } else {
-                    if (shielding) {
-                        const targetYaw = camYaw + Math.PI;
-                        let diff = targetYaw - yaw;
-                        while (diff > Math.PI) diff -= Math.PI * 2;
-                        while (diff < -Math.PI) diff += Math.PI * 2;
-                        yaw += diff * Math.min(1, dt * 10);
-                        playAnim("holding-left", 1.0, false);
-                    } else if (grounded) {
-                        playAnim("idle", 1.0, false);
-                    }
+                } else if (shielding) {
+                    stateName = "shield";
+                    const targetYaw = camYaw + Math.PI;
+                    let diff = targetYaw - yaw;
+                    while (diff > Math.PI) diff -= Math.PI * 2;
+                    while (diff < -Math.PI) diff += Math.PI * 2;
+                    yaw += diff * Math.min(1, dt * 10);
                 }
             }
 
@@ -339,10 +440,8 @@
                 }
             }
 
-            // 碰撞推出
             world.resolveColliders(pos, CFG.PLAYER.RADIUS);
 
-            // 垂直重力與地面貼合
             const groundY = world.getWalkableHeight(pos.x, pos.z);
             velY -= CFG.PLAYER.GRAVITY * dt;
             pos.y += velY * dt;
@@ -351,11 +450,10 @@
                 pos.y = groundY;
                 velY = 0;
                 grounded = true;
-            } else if (velY < -1.5 && attackTimer <= 0 && rollTimer <= 0) {
-                playAnim("fall", 1.0, false);
+            } else if (attackTimer <= 0 && rollTimer <= 0) {
+                stateName = velY >= 0 ? "jump" : "fall";
             }
 
-            // 防止跌進深水（輕柔托起涉水效果）
             if (pos.y < -0.55) {
                 pos.y = -0.55;
                 velY = 0;
@@ -364,7 +462,7 @@
 
             root.position.copy(pos);
             root.rotation.y = yaw;
-            if (mixer) mixer.update(dt);
+            updateProceduralPose(dt, stateName);
         }
 
         function registerHit() {
@@ -379,11 +477,12 @@
             update,
             attachWeapon,
             attachShield,
+            switchHeroStyle,
             setAttackCallback,
             registerHit,
             getYaw: () => yaw,
             getStamina: () => ({ value: stamina, max: CFG.PLAYER.MAX_STAMINA, exhausted }),
-            getStats: () => ({ hp, maxHp, sp, hitCount, weaponId, shieldId })
+            getStats: () => ({ hp, maxHp, sp, hitCount, weaponId, shieldId, heroStyleId })
         };
     }
 

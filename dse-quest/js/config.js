@@ -15,6 +15,7 @@
         IS_MOBILE: isMobileLike,
 
         PATHS: {
+            HERO: "./models/hero/",
             CHAR: "../royale/models/character/",
             MON: "../royale/models/monster/",
             NATURE: "./models/env/nature/",
@@ -22,15 +23,23 @@
             DUNGEON: "./models/env/dungeon/"
         },
 
+        HERO_STYLE_ORDER: ["knight", "ranger", "mage", "rogue"],
+        HERO_STYLES: {
+            knight: { id: "knight", name: "騎士", file: "Knight.glb" },
+            ranger: { id: "ranger", name: "遊俠", file: "Ranger.glb" },
+            mage:   { id: "mage",   name: "法師", file: "Mage.glb" },
+            rogue:  { id: "rogue",  name: "刺客", file: "Rogue_Hooded.glb" }
+        },
+
         WEAPONS: {
-            sword: { id: "sword", name: "賢者鐵劍", file: "weapon-sword.glb", scale: 1.55, reach: 3.1, arcColor: 0xffe47a, dmg: 18 },
-            spear: { id: "spear", name: "草原長矛", file: "weapon-spear.glb", scale: 1.65, reach: 4.1, arcColor: 0x62f2ff, dmg: 20 },
-            bow:   { id: "bow",   name: "精靈長弓", file: "weapon-bow.glb",   scale: 1.45, reach: 10.5, arcColor: 0x7dffb3, dmg: 15 }
+            sword: { id: "sword", name: "賢者鐵劍", file: "weapon-sword.glb", scale: 2.55, reach: 3.3, arcColor: 0xffe47a, dmg: 18 },
+            spear: { id: "spear", name: "草原長矛", file: "weapon-spear.glb", scale: 2.8,  reach: 4.3, arcColor: 0x62f2ff, dmg: 20 },
+            bow:   { id: "bow",   name: "精靈長弓", file: "weapon-bow.glb",   scale: 2.4,  reach: 10.5, arcColor: 0x7dffb3, dmg: 15 }
         },
 
         SHIELDS: {
-            round: { id: "round", name: "圓", file: "shield-round.glb", scale: 1.25 },
-            rect:  { id: "rect",  name: "方", file: "shield-rectangle.glb", scale: 1.2 }
+            round: { id: "round", name: "圓", file: "shield-round.glb", scale: 2.1 },
+            rect:  { id: "rect",  name: "方", file: "shield-rectangle.glb", scale: 2.0 }
         },
 
         QUALITY_ORDER: ["high", "medium", "low"],
@@ -41,10 +50,10 @@
                 pixelRatio: 2.0,
                 shadows: true,
                 shadowSize: 2048,
-                grassCount: 2000,
-                fogDensity: 0.0052,
+                grassCount: 2200,
+                fogDensity: 0.0034,
                 particleScale: 1.0,
-                far: 320
+                far: 360
             },
             medium: {
                 key: "medium",
@@ -52,10 +61,10 @@
                 pixelRatio: 1.5,
                 shadows: true,
                 shadowSize: 1024,
-                grassCount: 1100,
-                fogDensity: 0.0058,
-                particleScale: 0.7,
-                far: 260
+                grassCount: 1200,
+                fogDensity: 0.0038,
+                particleScale: 0.72,
+                far: 290
             },
             low: {
                 key: "low",
@@ -63,18 +72,18 @@
                 pixelRatio: 1.0,
                 shadows: false,
                 shadowSize: 512,
-                grassCount: 500,
-                fogDensity: 0.0068,
+                grassCount: 550,
+                fogDensity: 0.0046,
                 particleScale: 0.45,
-                far: 210
+                far: 230
             }
         },
 
         DEFAULT_QUALITY: isMobileLike ? "medium" : "high",
 
         WORLD: {
-            SIZE: 180,
-            HALF: 90,
+            SIZE: 184,
+            HALF: 92,
             PLAY_RADIUS: 74,
             STREAM_Z: -24,
             BRIDGE_X: 0,
@@ -91,8 +100,8 @@
             ROLL_DURATION: 0.36,
             JUMP_VEL: 10.6,
             GRAVITY: 26.0,
-            RADIUS: 0.55,
-            HEIGHT: 1.85,
+            RADIUS: 0.58,
+            HEIGHT: 2.05,
             MAX_STAMINA: 100,
             SPRINT_DRAIN: 22,
             ROLL_COST: 24,

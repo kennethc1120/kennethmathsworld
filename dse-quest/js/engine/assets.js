@@ -3,32 +3,33 @@
     const DQ = window.DSEQuest;
 
     const loader = new THREE.GLTFLoader();
+    const texLoader = new THREE.TextureLoader();
     const cache = new Map();
     const inflight = new Map();
+    let procTexCache = null;
 
-    // 生成輕量 3 階賽璐璐漸層貼圖（供需要 Toon 感的材質使用）
-    function createToonRamp() {
-        const c = document.createElement("canvas");
-        c.width = 4;
-        c.height = 1;
-        const ctx = c.getContext("2d");
-        const grad = ["#6b7280", "#b8bec8", "#e5e7eb", "#ffffff"];
-        for (let i = 0; i < 4; i++) {
-            ctx.fillStyle = grad[i];
-            ctx.fillRect(i, 0, 1, 1);
-        }
-        const tex = new THREE.CanvasTexture(c);
-        tex.minFilter = THREE.NearestFilter;
-        tex.magFilter = THREE.NearestFilter;
-        tex.generateMipmaps = false;
-        return tex;
+    // 偵測透空植物材質並自動套用 alphaTest，徹底解決樹葉／花草／藤蔓變黑框或排序破圖
+    const FOLIAGE_NAME_RE = /leaf|leaves|vine|fern|flower|clover|petal/i;
+
+    function isFoliageMaterial(mat) {
+        if (!mat) return false;
+        const n = mat.name || "";
+        const mapName = (mat.map && mat.map.name) || "";
+        const imgSrc = (mat.map && mat.map.image && mat.map.image.src) || "";
+        return (
+            !!mat.alphaMap ||
+            mat.alphaTest > 0 ||
+            FOLIAGE_NAME_RE.test(n) ||
+            FOLIAGE_NAME_RE.test(mapName) ||
+            FOLIAGE_NAME_RE.test(imgSrc)
+        );
     }
-
-    const toonRamp = createToonRamp();
 
     function stylizeObject(root, opts) {
         const castShadow = opts && opts.castShadow !== undefined ? opts.castShadow : true;
         const receiveShadow = opts && opts.receiveShadow !== undefined ? opts.receiveShadow : true;
+        const keepTransparent = !!(opts && opts.keepTransparent);
+
         root.traverse((obj) => {
             if (!obj.isMesh) return;
             obj.castShadow = castShadow;
@@ -40,11 +41,29 @@
                 if (m.map && THREE.sRGBEncoding) {
                     m.map.encoding = THREE.sRGBEncoding;
                 }
-                if (m.isMeshStandardMaterial) {
-                    m.roughness = Math.max(0.58, Math.min(0.92, m.roughness !== undefined ? m.roughness : 0.78));
-                    m.metalness = Math.min(0.25, m.metalness !== undefined ? m.metalness : 0.05);
+                if (m.emissiveMap && THREE.sRGBEncoding) {
+                    m.emissiveMap.encoding = THREE.sRGBEncoding;
                 }
-                m.side = m.transparent ? THREE.DoubleSide : m.side;
+                if (m.isMeshStandardMaterial) {
+                    // 保留 Quaternius/KayKit 原裝 PBR 法線與粗糙度貼圖質感，不再硬拉高 roughness
+                    m.envMapIntensity = 0.78;
+                    if (!m.roughnessMap) {
+                        m.roughness = Math.max(0.35, Math.min(0.9, m.roughness !== undefined ? m.roughness : 0.72));
+                    }
+                    if (!m.metalnessMap && m.metalness !== undefined) {
+                        m.metalness = Math.min(0.65, m.metalness);
+                    }
+                }
+                const foliage = !keepTransparent && (isFoliageMaterial(m) || FOLIAGE_NAME_RE.test(obj.name || ""));
+                if (foliage && m.map) {
+                    m.alphaTest = 0.42;
+                    m.transparent = false;
+                    m.depthWrite = true;
+                    m.side = THREE.DoubleSide;
+                    m.needsUpdate = true;
+                } else if (m.transparent) {
+                    m.side = THREE.DoubleSide;
+                }
             }
         });
         return root;
@@ -74,10 +93,24 @@
         return p;
     }
 
+    function loadTexture(url, srgb) {
+        return new Promise((resolve) => {
+            texLoader.load(
+                url,
+                (tex) => {
+                    if (srgb && THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
+                    resolve(tex);
+                },
+                undefined,
+                () => resolve(null)
+            );
+        });
+    }
+
     async function preloadList(urls, onProgress) {
         let done = 0;
         const total = Math.max(1, urls.length);
-        const results = await Promise.all(
+        return Promise.all(
             urls.map((u) =>
                 loadModel(u).then((res) => {
                     done++;
@@ -86,7 +119,6 @@
                 })
             )
         );
-        return results;
     }
 
     function cloneStatic(url, opts) {
@@ -125,6 +157,244 @@
         obj.position.z -= center.z;
         obj.position.y -= box.min.y;
         return wrap;
+    }
+
+    // ===== 高解析程式化 PBR 貼圖（無縫草地 / Sobel 法線 / 流動水面法線 / 柔雲 / 柔光火燄） =====
+    function heightCanvasToNormalTexture(srcCanvas, strength) {
+        const w = srcCanvas.width;
+        const h = srcCanvas.height;
+        const sCtx = srcCanvas.getContext("2d");
+        const src = sCtx.getImageData(0, 0, w, h).data;
+
+        const outC = document.createElement("canvas");
+        outC.width = w;
+        outC.height = h;
+        const oCtx = outC.getContext("2d");
+        const out = oCtx.createImageData(w, h);
+        const dst = out.data;
+
+        const lum = (x, y) => {
+            const wx = (x + w) % w;
+            const wy = (y + h) % h;
+            const i = (wy * w + wx) * 4;
+            return (src[i] * 0.299 + src[i + 1] * 0.587 + src[i + 2] * 0.114) / 255;
+        };
+
+        for (let y = 0; y < h; y++) {
+            for (let x = 0; x < w; x++) {
+                const tl = lum(x - 1, y - 1);
+                const t  = lum(x,     y - 1);
+                const tr = lum(x + 1, y - 1);
+                const l  = lum(x - 1, y);
+                const r  = lum(x + 1, y);
+                const bl = lum(x - 1, y + 1);
+                const b  = lum(x,     y + 1);
+                const br = lum(x + 1, y + 1);
+
+                const dX = (tr + 2 * r + br) - (tl + 2 * l + bl);
+                const dY = (bl + 2 * b + br) - (tl + 2 * t + tr);
+                let nx = -dX * strength;
+                let ny = -dY * strength;
+                let nz = 1.0;
+                const inv = 1.0 / Math.hypot(nx, ny, nz);
+                nx *= inv; ny *= inv; nz *= inv;
+
+                const idx = (y * w + x) * 4;
+                dst[idx]     = Math.round((nx * 0.5 + 0.5) * 255);
+                dst[idx + 1] = Math.round((ny * 0.5 + 0.5) * 255);
+                dst[idx + 2] = Math.round((nz * 0.5 + 0.5) * 255);
+                dst[idx + 3] = 255;
+            }
+        }
+        oCtx.putImageData(out, 0, 0);
+        const tex = new THREE.CanvasTexture(outC);
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        return tex;
+    }
+
+    function createProceduralTextures() {
+        if (procTexCache) return procTexCache;
+
+        // 1. 512x512 無縫手繪吉卜力草原貼圖 + 法線凹凸圖
+        const gw = 512;
+        const gCanvas = document.createElement("canvas");
+        gCanvas.width = gw;
+        gCanvas.height = gw;
+        const gCtx = gCanvas.getContext("2d");
+
+        // 溫潤深翠底色（配合 vertexColors，不要過亮）
+        gCtx.fillStyle = "#b8cbb0";
+        gCtx.fillRect(0, 0, gw, gw);
+
+        // 決定性隨機，保證無縫邊界平鋪 (wrap-around draw)
+        let seed = 4201;
+        const rnd = () => {
+            seed = (seed * 1664525 + 1013904223) >>> 0;
+            return seed / 4294967296;
+        };
+
+        // 柔和苔蘚／土壤斑塊
+        for (let i = 0; i < 160; i++) {
+            const x = rnd() * gw;
+            const y = rnd() * gw;
+            const r = 18 + rnd() * 44;
+            const bright = rnd() > 0.48;
+            const col = bright ? "rgba(218, 236, 198, 0.14)" : "rgba(116, 146, 108, 0.16)";
+            for (const ox of [-gw, 0, gw]) {
+                for (const oy of [-gw, 0, gw]) {
+                    if (x + ox < -r || x + ox > gw + r || y + oy < -r || y + oy > gw + r) continue;
+                    const grad = gCtx.createRadialGradient(x + ox, y + oy, 2, x + ox, y + oy, r);
+                    grad.addColorStop(0, col);
+                    grad.addColorStop(1, "rgba(0,0,0,0)");
+                    gCtx.fillStyle = grad;
+                    gCtx.beginPath();
+                    gCtx.arc(x + ox, y + oy, r, 0, Math.PI * 2);
+                    gCtx.fill();
+                }
+            }
+        }
+
+        // 數千筆分層草葉細節
+        for (let i = 0; i < 3400; i++) {
+            const x = rnd() * gw;
+            const y = rnd() * gw;
+            const len = 6 + rnd() * 14;
+            const ang = -Math.PI / 2 + (rnd() - 0.5) * 0.9;
+            const shade = Math.floor(150 + rnd() * 90);
+            const green = Math.min(255, shade + 14);
+            const blue = Math.max(90, shade - 22);
+            gCtx.strokeStyle = `rgba(${shade - 8}, ${green}, ${blue}, ${0.32 + rnd() * 0.34})`;
+            gCtx.lineWidth = 1.2 + rnd() * 1.4;
+            gCtx.lineCap = "round";
+            const dx = Math.cos(ang) * len;
+            const dy = Math.sin(ang) * len;
+            for (const ox of [-gw, 0, gw]) {
+                for (const oy of [-gw, 0, gw]) {
+                    if (x + ox < -20 || x + ox > gw + 20 || y + oy < -20 || y + oy > gw + 20) continue;
+                    gCtx.beginPath();
+                    gCtx.moveTo(x + ox, y + oy);
+                    gCtx.lineTo(x + ox + dx, y + oy + dy);
+                    gCtx.stroke();
+                }
+            }
+        }
+
+        // 少量小碎石點綴增加真實感
+        for (let i = 0; i < 110; i++) {
+            const x = rnd() * gw;
+            const y = rnd() * gw;
+            const r = 1.3 + rnd() * 2.4;
+            gCtx.fillStyle = rnd() > 0.5 ? "rgba(182, 174, 152, 0.36)" : "rgba(130, 128, 114, 0.32)";
+            gCtx.beginPath();
+            gCtx.arc(x, y, r, 0, Math.PI * 2);
+            gCtx.fill();
+        }
+
+        const grassMap = new THREE.CanvasTexture(gCanvas);
+        grassMap.wrapS = grassMap.wrapT = THREE.RepeatWrapping;
+        grassMap.repeat.set(22, 22);
+        if (THREE.sRGBEncoding) grassMap.encoding = THREE.sRGBEncoding;
+
+        const grassNormal = heightCanvasToNormalTexture(gCanvas, 1.8);
+        grassNormal.repeat.set(22, 22);
+
+        // 2. 256x256 水面波紋高度圖 → 法線貼圖（無縫週期三角函數疊加）
+        const ww = 256;
+        const wCanvas = document.createElement("canvas");
+        wCanvas.width = ww;
+        wCanvas.height = ww;
+        const wCtx = wCanvas.getContext("2d");
+        const wImg = wCtx.createImageData(ww, ww);
+        for (let y = 0; y < ww; y++) {
+            for (let x = 0; x < ww; x++) {
+                const u = (x / ww) * Math.PI * 2;
+                const v = (y / ww) * Math.PI * 2;
+                const hVal =
+                    Math.sin(u * 2 + v * 1) * 0.28 +
+                    Math.cos(u * 3 - v * 2) * 0.22 +
+                    Math.sin(u * 5 + v * 4) * 0.14 +
+                    Math.cos(u * 7 - v * 6) * 0.08;
+                const lum = Math.round((hVal * 0.55 + 0.5) * 255);
+                const idx = (y * ww + x) * 4;
+                wImg.data[idx] = lum;
+                wImg.data[idx + 1] = lum;
+                wImg.data[idx + 2] = lum;
+                wImg.data[idx + 3] = 255;
+            }
+        }
+        wCtx.putImageData(wImg, 0, 0);
+        const waterNormal = heightCanvasToNormalTexture(wCanvas, 2.4);
+        waterNormal.repeat.set(14, 3);
+
+        // 3. 256x128 柔邊手繪雲彩精靈
+        const cCanvas = document.createElement("canvas");
+        cCanvas.width = 256;
+        cCanvas.height = 128;
+        const cCtx = cCanvas.getContext("2d");
+        const puffs = [
+            [72, 76, 42], [116, 58, 52], [158, 66, 46], [190, 80, 34], [104, 84, 36]
+        ];
+        puffs.forEach(([px, py, pr]) => {
+            const grad = cCtx.createRadialGradient(px, py - 6, pr * 0.12, px, py, pr);
+            grad.addColorStop(0, "rgba(255, 252, 244, 0.92)");
+            grad.addColorStop(0.55, "rgba(244, 248, 255, 0.58)");
+            grad.addColorStop(1, "rgba(220, 236, 255, 0)");
+            cCtx.fillStyle = grad;
+            cCtx.beginPath();
+            cCtx.arc(px, py, pr, 0, Math.PI * 2);
+            cCtx.fill();
+        });
+        const cloudMap = new THREE.CanvasTexture(cCanvas);
+        if (THREE.sRGBEncoding) cloudMap.encoding = THREE.sRGBEncoding;
+
+        // 4. 128x128 柔和發光火燄精靈（取代幾何圓錐火燄）
+        const fCanvas = document.createElement("canvas");
+        fCanvas.width = 128;
+        fCanvas.height = 128;
+        const fCtx = fCanvas.getContext("2d");
+        const fg = fCtx.createRadialGradient(64, 78, 4, 64, 68, 54);
+        fg.addColorStop(0, "rgba(255, 252, 200, 1)");
+        fg.addColorStop(0.32, "rgba(255, 190, 70, 0.92)");
+        fg.addColorStop(0.68, "rgba(255, 92, 24, 0.42)");
+        fg.addColorStop(1, "rgba(255, 60, 0, 0)");
+        fCtx.fillStyle = fg;
+        fCtx.beginPath();
+        fCtx.arc(64, 70, 56, 0, Math.PI * 2);
+        fCtx.fill();
+        const glowSprite = new THREE.CanvasTexture(fCanvas);
+        if (THREE.sRGBEncoding) glowSprite.encoding = THREE.sRGBEncoding;
+
+        // 5. 128x128 透空吉卜力手繪草叢簇貼圖（供風吹草海 InstancedMesh 使用）
+        const tCanvas = document.createElement("canvas");
+        tCanvas.width = 128;
+        tCanvas.height = 128;
+        const tCtx = tCanvas.getContext("2d");
+        const blades = [
+            { x: 22, h: 78, lean: -18, w: 12 },
+            { x: 38, h: 102, lean: -11, w: 13 },
+            { x: 54, h: 118, lean: -3, w: 14 },
+            { x: 68, h: 112, lean: 6, w: 13 },
+            { x: 84, h: 98, lean: 14, w: 13 },
+            { x: 102, h: 74, lean: 20, w: 11 }
+        ];
+        blades.forEach((b) => {
+            const bg = tCtx.createLinearGradient(b.x, 128, b.x + b.lean, 128 - b.h);
+            bg.addColorStop(0, "#1f5425");
+            bg.addColorStop(0.45, "#3f8d35");
+            bg.addColorStop(1, "#90cf4c");
+            tCtx.fillStyle = bg;
+            tCtx.beginPath();
+            tCtx.moveTo(b.x - b.w * 0.5, 128);
+            tCtx.quadraticCurveTo(b.x + b.lean * 0.35 - b.w * 0.3, 128 - b.h * 0.55, b.x + b.lean, 128 - b.h);
+            tCtx.quadraticCurveTo(b.x + b.lean * 0.35 + b.w * 0.3, 128 - b.h * 0.55, b.x + b.w * 0.5, 128);
+            tCtx.closePath();
+            tCtx.fill();
+        });
+        const grassTuftMap = new THREE.CanvasTexture(tCanvas);
+        if (THREE.sRGBEncoding) grassTuftMap.encoding = THREE.sRGBEncoding;
+
+        procTexCache = { grassMap, grassNormal, waterNormal, cloudMap, glowSprite, grassTuftMap };
+        return procTexCache;
     }
 
     // 輕量 WebAudio 合成音效（零外部音檔依賴）
@@ -195,36 +465,31 @@
             this._tone(260, 620, 0.16, "sine", 0.12);
             this._tone(520, 880, 0.18, "triangle", 0.08);
         },
-        jump() {
-            this._tone(220, 440, 0.14, "sine", 0.07);
-        },
+        jump() { this._tone(220, 440, 0.14, "sine", 0.07); },
         roll() {
             this._noise(0.22, 520, 0.07);
             this._tone(160, 95, 0.18, "triangle", 0.04);
         },
-        shieldUp() {
-            this._tone(420, 560, 0.09, "triangle", 0.06);
-        },
+        shieldUp() { this._tone(420, 560, 0.09, "triangle", 0.06); },
         equip() {
             this._tone(520, 780, 0.08, "triangle", 0.08);
             setTimeout(() => this._tone(780, 1040, 0.11, "sine", 0.07), 55);
         },
         chime() {
             const notes = [523.25, 659.25, 783.99, 1046.5];
-            notes.forEach((f, idx) => {
-                setTimeout(() => this._tone(f, f, 0.28, "sine", 0.065), idx * 70);
-            });
+            notes.forEach((f, idx) => setTimeout(() => this._tone(f, f, 0.28, "sine", 0.065), idx * 70));
         }
     };
 
     DQ.Assets = {
         loadModel,
+        loadTexture,
         preloadList,
         cloneStatic,
         cloneSkinned,
         stylizeObject,
         normalizeToGround,
-        toonRamp,
+        createProceduralTextures,
         has: (url) => cache.has(url)
     };
     DQ.SFX = SFX;

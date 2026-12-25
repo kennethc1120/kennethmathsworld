@@ -169,6 +169,25 @@
             });
         });
 
+        // 柏霖造型快捷切換（Knight / Ranger / Mage / Rogue）
+        const styleBtn = document.getElementById("hero-style-btn");
+        if (styleBtn) {
+            styleBtn.addEventListener("click", () => {
+                DQ.SFX.unlock();
+                DQ.SFX.equip();
+                const order = CFG.HERO_STYLE_ORDER;
+                const cur = player.getStats().heroStyleId;
+                const nextId = order[(order.indexOf(cur) + 1) % order.length];
+                const spec = player.switchHeroStyle(nextId);
+                styleBtn.textContent = `🎭 ${spec.name}`;
+                vfx.spawnFloatText(
+                    new THREE.Vector3(player.pos.x, player.pos.y + 2.55, player.pos.z),
+                    `造型：${spec.name}`,
+                    "info"
+                );
+            });
+        }
+
         // 盾牌切換
         const shieldBtn = document.getElementById("shield-toggle-btn");
         if (shieldBtn) {
