@@ -949,6 +949,7 @@ const RoyaleModelLoader = (function () {
             box.getSize(size);
             const targetH = Number(cfg.targetHeight) || 1.65;
             if (size.y > 0.001) sceneObj.scale.setScalar(targetH / size.y);
+            sceneObj.rotation.y += Number(cfg.rotY) || 0;
             if (typeof sceneObj.updateMatrixWorld === "function") sceneObj.updateMatrixWorld(true);
             box.setFromObject(sceneObj);
             const center = new THREE.Vector3();
@@ -956,9 +957,10 @@ const RoyaleModelLoader = (function () {
             sceneObj.position.x -= center.x;
             sceneObj.position.z -= center.z;
             sceneObj.position.y -= box.min.y;
+        } else {
+            sceneObj.rotation.y += Number(cfg.rotY) || 0;
         }
         sceneObj.position.y += Number(cfg.yOffset) || 0;
-        sceneObj.rotation.y += Number(cfg.rotY) || 0;
         sceneObj.traverse(o => {
             o.userData = o.userData || {};
             o.userData.sharedAsset = true;
@@ -985,8 +987,9 @@ const RoyaleModelLoader = (function () {
                 } else {
                     res(false);
                 }
-            }, undefined, () => {
+            }, undefined, err => {
                 delete inFlight[key];
+                if (typeof console !== "undefined" && console.warn) console.warn("[RoyaleModelLoader] failed:", key, cfg.url, err);
                 res(false);
             });
         });
@@ -1519,13 +1522,17 @@ window.addEventListener("keyup", e => { keys[e.code] = false; });
 
     let activeId = null, origin = { x: 0, y: 0 };
     zone.addEventListener("pointerdown", e => {
+        if (e.preventDefault) e.preventDefault();
+        if (activeId !== null) return;
+        RoyaleSFX.unlock();
         activeId = e.pointerId;
         const r = zone.getBoundingClientRect();
         origin = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-        zone.setPointerCapture(e.pointerId);
+        if (zone.setPointerCapture) zone.setPointerCapture(e.pointerId);
     });
     zone.addEventListener("pointermove", e => {
         if (e.pointerId !== activeId) return;
+        if (e.preventDefault) e.preventDefault();
         let dx = e.clientX - origin.x, dy = e.clientY - origin.y;
         const max = 42, len = Math.hypot(dx, dy) || 1;
         if (len > max) { dx = dx / len * max; dy = dy / len * max; }
@@ -1539,6 +1546,7 @@ window.addEventListener("keyup", e => { keys[e.code] = false; });
     };
     zone.addEventListener("pointerup", endJoy);
     zone.addEventListener("pointercancel", endJoy);
+    zone.addEventListener("lostpointercapture", endJoy);
     jbtn.addEventListener("pointerdown", e => {
         e.preventDefault(); RoyaleSFX.unlock();
         if (matchState && matchState.running && matchState.phase === "playing") jumpQueued = true;
@@ -1548,6 +1556,50 @@ window.addEventListener("keyup", e => { keys[e.code] = false; });
             e.preventDefault(); RoyaleSFX.unlock();
             if (matchState && matchState.running && matchState.phase === "playing") bumpQueued = true;
         });
+    }
+
+    // 手機／iPad 徹底防雙指縮放與雙擊放大（保留大廳彈窗垂直捲動與雙手同時操作搖桿＋按鈕）
+    const matchesSel = (el, sel) => Boolean(el && typeof el.closest === "function" && el.closest(sel));
+    if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+        const stopGesture = e => { if (e && e.preventDefault) e.preventDefault(); };
+        document.addEventListener("gesturestart", stopGesture, { passive: false });
+        document.addEventListener("gesturechange", stopGesture, { passive: false });
+        document.addEventListener("gestureend", stopGesture, { passive: false });
+
+        document.addEventListener("touchmove", e => {
+            if (e.touches && e.touches.length > 1) {
+                e.preventDefault();
+                return;
+            }
+            if (matchState && matchState.running && !matchesSel(e.target, ".overlay:not(.hidden)")) {
+                e.preventDefault();
+            }
+        }, { passive: false });
+
+        document.addEventListener("touchstart", e => {
+            if (e.touches && e.touches.length > 1 && !matchesSel(e.target, "#joy-zone, #jump-btn, #bump-btn, .hud-opt.tug-btn, .nq-key, .nq-submit")) {
+                e.preventDefault();
+            }
+        }, { passive: false });
+
+        let lastTouchEnd = 0;
+        document.addEventListener("touchend", e => {
+            const now = Date.now();
+            if (now - lastTouchEnd < 320 && !matchesSel(e.target, "button, a, input, select, label, .hud-opt, .nq-key")) {
+                e.preventDefault();
+            }
+            lastTouchEnd = now;
+        }, { passive: false });
+
+        document.addEventListener("dblclick", e => {
+            if (matchState && matchState.running) e.preventDefault();
+        }, { passive: false });
+    }
+    const glCanvas = $("gl");
+    if (glCanvas && typeof glCanvas.addEventListener === "function") {
+        glCanvas.addEventListener("touchstart", e => {
+            if (matchState && matchState.running) e.preventDefault();
+        }, { passive: false });
     }
 })();
 

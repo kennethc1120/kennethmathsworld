@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>🐟 咸魚遊戲 · 30 人 3D 數學大逃走</title>
     <script src="../shared/mathsland-auth.js"></script>
     <script>
@@ -20,9 +20,9 @@
             }
         })();
     </script>
-    <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/examples/js/loaders/GLTFLoader.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/examples/js/utils/SkeletonUtils.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/utils/SkeletonUtils.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -38,14 +38,14 @@
             --violet: #a78bfa;
             --bg: #0b1026;
         }
-        * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+        * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
         html, body {
             margin: 0; padding: 0; width: 100vw; height: 100dvh;
             overflow: hidden; background: var(--bg); color: #fff;
             font-family: "Segoe UI", "Microsoft JhengHei", "PingFang HK", sans-serif;
-            touch-action: none;
+            touch-action: none; overscroll-behavior: none; position: fixed; inset: 0;
         }
-        #gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+        #gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 
         /* ===== 大廳 / 彈窗覆蓋層 ===== */
         .overlay {
@@ -55,6 +55,7 @@
             background: radial-gradient(circle at 50% 25%, rgba(64, 30, 128, 0.88), rgba(7, 10, 26, 0.94));
             backdrop-filter: blur(8px);
             overflow-y: auto;
+            touch-action: pan-y; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
         }
         .overlay.hidden { display: none; }
         .card {
@@ -84,6 +85,7 @@
             background: rgba(255,255,255,0.09); color: #fff; font-weight: 900; font-size: 14px;
             cursor: pointer; transition: transform 0.12s, filter 0.15s; text-decoration: none;
             display: inline-flex; align-items: center; gap: 6px; justify-content: center;
+            touch-action: manipulation;
         }
         .btn:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.1); }
         .btn:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -131,7 +133,7 @@
         /* ===== 遊戲中 HUD ===== */
         #hud {
             position: fixed; inset: 0; z-index: 20; pointer-events: none;
-            display: none;
+            display: none; touch-action: none;
         }
         #hud.show { display: block; }
         .hud-top {
@@ -171,7 +173,7 @@
         .hud-opt.c3 { background: rgba(16, 185, 129, 0.85); }
         .hud-opt.win { box-shadow: 0 0 0 3px #fff, 0 0 16px #4ade80; }
         .hud-opt.tug-btn {
-            pointer-events: auto; cursor: pointer; touch-action: manipulation;
+            pointer-events: auto; cursor: pointer; touch-action: none;
             border: 2px solid rgba(255,255,255,0.28); transition: transform 0.1s, opacity 0.15s;
             padding: 9px 8px;
         }
@@ -222,7 +224,7 @@
         #banner-flash.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 
         #spectate-bar {
-            position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+            position: fixed; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%);
             z-index: 25; display: none; gap: 10px; align-items: center;
             padding: 10px 16px; border-radius: 999px;
             background: rgba(11,16,38,0.88); border: 1.5px solid var(--pink);
@@ -233,11 +235,12 @@
         /* ===== 手機虛擬搖桿與跳躍鍵 ===== */
         #touch-controls {
             position: fixed; inset: 0; z-index: 22; pointer-events: none; display: none;
+            touch-action: none;
         }
         #touch-controls.show { display: block; }
         #joy-zone {
-            position: absolute; bottom: 24px; left: 22px;
-            width: 124px; height: 124px; border-radius: 50%;
+            position: absolute; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); left: 22px;
+            width: 136px; height: 136px; border-radius: 50%;
             background: rgba(255,255,255,0.12);
             border: 2px solid rgba(255,255,255,0.35);
             pointer-events: auto; touch-action: none;
@@ -248,9 +251,10 @@
             border-radius: 50%;
             background: radial-gradient(circle at 35% 35%, #fff6cc, #ffd166);
             box-shadow: 0 4px 12px rgba(0,0,0,0.45);
+            pointer-events: none; touch-action: none;
         }
         #jump-btn {
-            position: absolute; bottom: 32px; right: 26px;
+            position: absolute; bottom: calc(32px + env(safe-area-inset-bottom, 0px)); right: 26px;
             width: 96px; height: 96px; border-radius: 50%;
             background: radial-gradient(circle at 35% 35%, #ff9ebb, #ff4d6d);
             border: 3px solid #fff;
@@ -260,7 +264,7 @@
         }
         #jump-btn:active { transform: scale(0.92); }
         #bump-btn {
-            position: absolute; bottom: 44px; right: 136px;
+            position: absolute; bottom: calc(44px + env(safe-area-inset-bottom, 0px)); right: 136px;
             width: 78px; height: 78px; border-radius: 50%;
             background: radial-gradient(circle at 35% 35%, #ffe699, #f59e0b);
             border: 3px solid #fff;
@@ -305,13 +309,13 @@
         .nq-key {
             padding: 12px 0; border-radius: 12px; border: 1px solid rgba(255,255,255,0.2);
             background: rgba(255,255,255,0.1); color: #fff; font-size: 20px; font-weight: 900;
-            cursor: pointer; touch-action: manipulation;
+            cursor: pointer; touch-action: none;
         }
         .nq-key:active { transform: scale(0.94); background: rgba(86,204,242,0.3); }
         .nq-submit {
             margin-top: 8px; width: 100%; padding: 12px; border-radius: 13px; border: none;
             background: linear-gradient(135deg, #4ecca3, #2dd4bf); color: #091326;
-            font-size: 16px; font-weight: 900; cursor: pointer; touch-action: manipulation;
+            font-size: 16px; font-weight: 900; cursor: pointer; touch-action: none;
         }
         /* ===== 3D 造型換裝列與全螢幕 360° 預覽 ===== */
         .skin-bar {
@@ -328,7 +332,7 @@
         .skin-swatch {
             width: 28px; height: 28px; border-radius: 50%; border: 2.5px solid rgba(255,255,255,0.35);
             cursor: pointer; transition: transform 0.12s, border-color 0.12s, box-shadow 0.12s;
-            padding: 0;
+            padding: 0; touch-action: manipulation;
         }
         .skin-swatch:hover { transform: scale(1.1); }
         .skin-swatch.active { border-color: #fff; box-shadow: 0 0 0 3px rgba(255,209,102,0.85); transform: scale(1.12); }
@@ -336,6 +340,7 @@
             padding: 5px 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.22);
             background: rgba(9,13,30,0.55); color: #e2e8f0; font-size: 12px; font-weight: 800;
             cursor: pointer; transition: background 0.12s, border-color 0.12s, transform 0.12s;
+            touch-action: manipulation;
         }
         .hat-pill:hover { background: rgba(86,204,242,0.2); transform: translateY(-1px); }
         .hat-pill.active {
@@ -523,6 +528,6 @@
 
 <button type="button" id="btn-exit-preview" class="btn btn-gold" onclick="toggleSkinPreview()">🔙 返回大廳換裝</button>
 
-<script src="./game.js?v=20261225c"></script>
+<script src="./game.js?v=20261225d"></script>
 </body>
 </html>
