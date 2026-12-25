@@ -44,6 +44,10 @@
         let heroStyleId = "knight";
         let weaponId = "sword";
         let shieldId = "round";
+        let unlockedWeapons = ["sword"];
+        let unlockedShields = ["round"];
+        let weaponLevels = { sword: 0, spear: 0, bow: 0 };
+        let shieldLevels = { round: 0, rect: 0 };
 
         // 藍色能量盾光罩（舉盾時顯現）
         const shieldDome = new THREE.Mesh(
@@ -60,6 +64,26 @@
         shieldDome.visible = false;
         root.add(shieldDome);
 
+        function applyWeaponGlow(obj, lv) {
+            const ITEMS = DQ.ITEMS;
+            if (!obj || !ITEMS || !ITEMS.UPGRADE_GLOW) return;
+            const glow = ITEMS.UPGRADE_GLOW[Math.min(ITEMS.MAX_UPGRADE, lv || 0)] || ITEMS.UPGRADE_GLOW[0];
+            obj.traverse((o) => {
+                if (!o.isMesh || !o.material) return;
+                const cloned = Array.isArray(o.material) ? o.material.map((m) => m.clone()) : o.material.clone();
+                o.material = cloned;
+                const arr = Array.isArray(cloned) ? cloned : [cloned];
+                arr.forEach((m) => {
+                    if (m.emissive && typeof m.emissive.setHex === "function") {
+                        m.emissive.setHex(glow.color);
+                    }
+                    if (m.emissiveIntensity !== undefined) {
+                        m.emissiveIntensity = glow.intensity;
+                    }
+                });
+            });
+        }
+
         function attachWeapon(id) {
             const spec = CFG.WEAPONS[id] || CFG.WEAPONS.sword;
             weaponId = spec.id;
@@ -67,6 +91,7 @@
             const raw = Assets.cloneStatic(P.CHAR + spec.file);
             if (!raw) return spec;
             raw.scale.setScalar(spec.scale);
+            applyWeaponGlow(raw, weaponLevels[weaponId] || 0);
             if (rightHandBone) {
                 if (id === "bow") {
                     raw.position.set(0.05, 0.08, 0.08);
@@ -186,6 +211,7 @@
         let gold = 0;
         let potions = 3;
         let hints = 3;
+        let elixirs = 1;
         let invulnTimer = 0;
         let hurtFlash = 0;
         let animTime = 0;
@@ -501,7 +527,10 @@
             }
             if (invulnTimer > 0) return "invuln";
             if (shielding) {
-                const blocked = Math.max(1, Math.round(dmg * 0.2));
+                const blockRate = DQ.ITEMS && DQ.ITEMS.getShieldBlockRate
+                    ? DQ.ITEMS.getShieldBlockRate(shieldId, shieldLevels[shieldId] || 0)
+                    : 0.8;
+                const blocked = Math.max(1, Math.round(dmg * (1 - blockRate)));
                 hp = Math.max(1, hp - blocked);
                 invulnTimer = 0.45;
                 SFX.shieldUp();
@@ -577,6 +606,127 @@
             return true;
         }
 
+        function spendGold(cost) {
+            const c = Math.max(0, Math.round(cost || 0));
+            if (gold < c) return false;
+            gold -= c;
+            return true;
+        }
+
+        function addConsumable(type, n) {
+            const amt = Math.max(1, Math.round(n || 1));
+            if (type === "potion") potions += amt;
+            else if (type === "hint") hints += amt;
+            else if (type === "elixir") elixirs += amt;
+        }
+
+        function useElixir() {
+            if (elixirs <= 0 || sp >= 100) return false;
+            elixirs--;
+            sp = 100;
+            SFX.heal();
+            vfx.spawnBurst(new THREE.Vector3(pos.x, pos.y + 1.1, pos.z), { color: 0x38e8ff, count: 14, speed: 5.5 });
+            vfx.spawnFloatText(new THREE.Vector3(pos.x, pos.y + 2.4, pos.z), "⚡ SP 全滿!", "crit");
+            return true;
+        }
+
+        function unlockWeapon(id) {
+            const spec = DQ.ITEMS && DQ.ITEMS.WEAPONS[id];
+            if (!spec || unlockedWeapons.includes(id)) return false;
+            if (!spendGold(spec.unlockCost)) return false;
+            unlockedWeapons.push(id);
+            return true;
+        }
+
+        function unlockShield(id) {
+            const spec = DQ.ITEMS && DQ.ITEMS.SHIELDS[id];
+            if (!spec || unlockedShields.includes(id)) return false;
+            if (!spendGold(spec.unlockCost)) return false;
+            unlockedShields.push(id);
+            return true;
+        }
+
+        function upgradeWeapon(id) {
+            const ITEMS = DQ.ITEMS;
+            if (!ITEMS || !unlockedWeapons.includes(id)) return false;
+            const cur = weaponLevels[id] || 0;
+            const cost = ITEMS.getWeaponUpgradeCost(id, cur);
+            if (cost === null || !spendGold(cost)) return false;
+            weaponLevels[id] = cur + 1;
+            if (weaponId === id) attachWeapon(id);
+            const glow = ITEMS.UPGRADE_GLOW[weaponLevels[id]] || ITEMS.UPGRADE_GLOW[0];
+            vfx.spawnBurst(new THREE.Vector3(pos.x, pos.y + 1.4, pos.z), { color: glow.color || 0xffd166, count: 22, speed: 6.5 });
+            vfx.spawnFloatText(new THREE.Vector3(pos.x, pos.y + 2.6, pos.z), `🔨 ${ITEMS.WEAPONS[id].name} +${weaponLevels[id]}!`, "crit");
+            return true;
+        }
+
+        function upgradeShield(id) {
+            const ITEMS = DQ.ITEMS;
+            if (!ITEMS || !unlockedShields.includes(id)) return false;
+            const cur = shieldLevels[id] || 0;
+            const cost = ITEMS.getShieldUpgradeCost(id, cur);
+            if (cost === null || !spendGold(cost)) return false;
+            shieldLevels[id] = cur + 1;
+            vfx.spawnBurst(new THREE.Vector3(pos.x, pos.y + 1.2, pos.z), { color: 0x38e8ff, count: 18, speed: 5.8 });
+            vfx.spawnFloatText(new THREE.Vector3(pos.x, pos.y + 2.5, pos.z), `🛡️ ${ITEMS.SHIELDS[id].name} +${shieldLevels[id]}!`, "crit");
+            return true;
+        }
+
+        function getWeaponDamage(id) {
+            const wid = id || weaponId;
+            if (DQ.ITEMS && DQ.ITEMS.getWeaponDamage) {
+                return DQ.ITEMS.getWeaponDamage(wid, weaponLevels[wid] || 0, level);
+            }
+            return (CFG.WEAPONS[wid] && CFG.WEAPONS[wid].dmg) || 18;
+        }
+
+        function getSaveData() {
+            return {
+                level, exp, hp, maxHp, sp, gold, potions, hints, elixirs,
+                heroStyleId, weaponId, shieldId,
+                unlockedWeapons: unlockedWeapons.slice(),
+                unlockedShields: unlockedShields.slice(),
+                weaponLevels: Object.assign({}, weaponLevels),
+                shieldLevels: Object.assign({}, shieldLevels)
+            };
+        }
+
+        function applySaveData(data) {
+            if (!data || typeof data !== "object") return;
+            level = Math.max(1, Math.min(99, Number(data.level) || 1));
+            exp = Math.max(0, Number(data.exp) || 0);
+            maxHp = Math.max(100, Number(data.maxHp) || 100);
+            hp = Math.max(20, Math.min(maxHp, Number(data.hp) || maxHp));
+            sp = Math.max(0, Math.min(100, Number(data.sp) || 100));
+            gold = Math.max(0, Number(data.gold) || 0);
+            potions = Math.max(0, Number(data.potions) || 0);
+            hints = Math.max(0, Number(data.hints) || 0);
+            elixirs = Math.max(0, Number(data.elixirs) || 0);
+            if (Array.isArray(data.unlockedWeapons) && data.unlockedWeapons.length) {
+                unlockedWeapons = Array.from(new Set(["sword", ...data.unlockedWeapons]));
+            }
+            if (Array.isArray(data.unlockedShields) && data.unlockedShields.length) {
+                unlockedShields = Array.from(new Set(["round", ...data.unlockedShields]));
+            }
+            if (data.weaponLevels && typeof data.weaponLevels === "object") {
+                Object.keys(weaponLevels).forEach((k) => {
+                    weaponLevels[k] = Math.max(0, Math.min(5, Number(data.weaponLevels[k]) || 0));
+                });
+            }
+            if (data.shieldLevels && typeof data.shieldLevels === "object") {
+                Object.keys(shieldLevels).forEach((k) => {
+                    shieldLevels[k] = Math.max(0, Math.min(5, Number(data.shieldLevels[k]) || 0));
+                });
+            }
+            if (data.weaponId && unlockedWeapons.includes(data.weaponId)) weaponId = data.weaponId;
+            if (data.shieldId && unlockedShields.includes(data.shieldId)) shieldId = data.shieldId;
+            attachWeapon(weaponId);
+            attachShield(shieldId);
+            if (data.heroStyleId && CFG.HERO_STYLES[data.heroStyleId] && data.heroStyleId !== heroStyleId) {
+                switchHeroStyle(data.heroStyleId);
+            }
+        }
+
         function registerHit() {
             hitCount++;
             sp = Math.min(100, sp + 6);
@@ -595,13 +745,30 @@
             takeDamage,
             takeGentleQuizDamage,
             usePotion,
+            useElixir,
             healFull,
             addRewards,
+            spendGold,
+            addConsumable,
             consumeHint,
+            unlockWeapon,
+            unlockShield,
+            upgradeWeapon,
+            upgradeShield,
+            getWeaponDamage,
+            getSaveData,
+            applySaveData,
             registerHit,
             getYaw: () => yaw,
             getStamina: () => ({ value: stamina, max: CFG.PLAYER.MAX_STAMINA, exhausted }),
-            getStats: () => ({ hp, maxHp, sp, level, exp, gold, potions, hints, hitCount, weaponId, shieldId, heroStyleId })
+            getStats: () => ({
+                hp, maxHp, sp, level, exp, gold, potions, hints, elixirs, hitCount,
+                weaponId, shieldId, heroStyleId,
+                unlockedWeapons: unlockedWeapons.slice(),
+                unlockedShields: unlockedShields.slice(),
+                weaponLevels: Object.assign({}, weaponLevels),
+                shieldLevels: Object.assign({}, shieldLevels)
+            })
         };
     }
 

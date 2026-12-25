@@ -657,6 +657,24 @@ function doGet(e) {
     return jsonOut({ ok: true, save: foundSave, serverDate: hkToday, forceCloud: forceCloud, werewolf: werewolfPayload });
   }
 
+  // 2.5) DSE 討伐戰：讀取跨裝置雲端存檔
+  if (action === "dse_quest_load") {
+    var dqEmail = String((e && e.parameter && e.parameter.email) || "").trim().toLowerCase();
+    var dqSs = SpreadsheetApp.getActiveSpreadsheet();
+    var dqSh = dqSs.getSheetByName("DSEQuestSaves");
+    var dqSave = null;
+    if (dqSh && dqEmail) {
+      var dqVals = dqSh.getDataRange().getValues();
+      for (var dqi = 1; dqi < dqVals.length; dqi++) {
+        if (String(dqVals[dqi][0] || "").trim().toLowerCase() === dqEmail && dqVals[dqi][10]) {
+          try { dqSave = JSON.parse(String(dqVals[dqi][10])); } catch (err) {}
+          break;
+        }
+      }
+    }
+    return jsonOut({ ok: true, save: dqSave });
+  }
+
   // 2) 數學家大亂鬥：讀取全班同學道館陣容
   if (action === "arena_gyms") {
     var ssGym = SpreadsheetApp.getActiveSpreadsheet();
@@ -985,6 +1003,52 @@ function doPost(e) {
         cleanText(data.page || "", 80),
         Math.max(1, Math.round(Number(data.durationSec) || 0))
       ]);
+      return jsonOut({ ok: true });
+    }
+
+    // 分流 2.5：DSE 討伐戰 — 跨裝置雲端存檔（寫入 DSEQuestSaves）
+    if (data.action === "dse_quest_save") {
+      var dqEmail = String(data.email || "").trim().toLowerCase();
+      if (!dqEmail || dqEmail.indexOf("@tcss.edu.hk") === -1) {
+        return jsonOut({ ok: false, error: "invalid_email" });
+      }
+      var dqSaveStr = String(data.saveJson || "");
+      if (!dqSaveStr || dqSaveStr.length > 20000) {
+        return jsonOut({ ok: false, error: "invalid_save_size" });
+      }
+      try { JSON.parse(dqSaveStr); } catch (err) {
+        return jsonOut({ ok: false, error: "invalid_save_json" });
+      }
+      var dqLv = Math.max(1, Math.min(99, Math.round(Number(data.level) || 1)));
+      var dqGold = Math.max(0, Math.min(999999, Math.round(Number(data.gold) || 0)));
+      var dqBadges = Math.max(0, Math.min(10, Math.round(Number(data.badgesCount) || 0)));
+      var dqScore = Math.max(0, Math.min(9999999, Math.round(Number(data.totalScore) || 0)));
+      var dqOk = Math.max(0, Math.min(99999, Math.round(Number(data.quizCorrect) || 0)));
+      var dqTot = Math.max(0, Math.min(99999, Math.round(Number(data.quizTotal) || 0)));
+      var dqLock = LockService.getScriptLock();
+      dqLock.waitLock(10000);
+      try {
+        var dqSh = ss.getSheetByName("DSEQuestSaves") || ss.insertSheet("DSEQuestSaves");
+        if (dqSh.getLastRow() === 0) {
+          dqSh.appendRow(["Email", "Name", "Class", "Level", "Gold", "BadgesCount", "TotalScore", "QuizCorrect", "QuizTotal", "UpdatedAt", "SaveJSON"]);
+        }
+        var dqVals = dqSh.getDataRange().getValues();
+        var dqRow = -1;
+        for (var dkr = 1; dkr < dqVals.length; dkr++) {
+          if (String(dqVals[dkr][0] || "").trim().toLowerCase() === dqEmail) {
+            dqRow = dkr + 1;
+            break;
+          }
+        }
+        var rowData = [
+          dqEmail, cleanText(data.name, 40), cleanText(data.cls, 20),
+          dqLv, dqGold, dqBadges, dqScore, dqOk, dqTot, new Date(), dqSaveStr
+        ];
+        if (dqRow > 0) dqSh.getRange(dqRow, 1, 1, rowData.length).setValues([rowData]);
+        else dqSh.appendRow(rowData);
+      } finally {
+        dqLock.releaseLock();
+      }
       return jsonOut({ ok: true });
     }
 

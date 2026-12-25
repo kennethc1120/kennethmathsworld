@@ -128,7 +128,10 @@
             P.DUNGEON + "barrel_large_decorated.gltf",
             P.DUNGEON + "crates_stacked.gltf",
             P.DUNGEON + "sword_shield_gold.gltf",
-            // 野生動物 & Zone 1 怪物生態
+            // 野生動物 & Zone 1 怪物生態 & 3 位村莊 NPC
+            P.HERO + "Barbarian.glb",
+            P.HERO + "Mage.glb",
+            P.HERO + "Ranger.glb",
             P.CHAR + "animal-deer.glb",
             P.CHAR + "animal-fox.glb",
             P.CHAR + "animal-bunny.glb",
@@ -507,7 +510,6 @@
                 placeProp(P.DUNGEON + "banner_patternA_blue.gltf", px * 0.82, pz - 1.1, 3.6, 0, 0, 0);
             }
         }
-        placeProp(P.DUNGEON + "chest_gold.gltf", sx + 3.8, sz - 1.8, 1.4, -0.5, 0, 0.85);
         placeProp(P.DUNGEON + "sword_shield_gold.gltf", sx, sz - 2.2, 4.2, 0, 0.4, 1.15);
 
         shrineBeam = new THREE.Mesh(

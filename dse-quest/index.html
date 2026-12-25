@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>⚔️ DSE 討伐戰 · Legend of DSE</title>
-    <link rel="stylesheet" href="./styles.css?v=20261225m2b">
+    <link rel="stylesheet" href="./styles.css?v=20261225m3">
     <script>
         window.MathJax = {
             tex: { inlineMath: [["\\(", "\\)"]] },
@@ -27,7 +27,7 @@
     <!-- 開場標題畫面 -->
     <div id="title-overlay" class="overlay">
         <div class="title-card">
-            <div class="title-badge">M2 核心戰鬥版 · ZONE 1</div>
+            <div class="title-badge">M3 完整 RPG 閉環版 · ZONE 1</div>
             <h1 class="game-title">DSE 討伐戰</h1>
             <div class="game-subtitle">LEGEND OF DSE</div>
             <div class="hero-pill">
@@ -36,8 +36,8 @@
             </div>
 
             <div class="zone-preview">
-                <div class="zone-tag">🌿 代數翠綠草原 · 360+ 條 DSE 雙語題庫已接駁</div>
-                <p class="zone-desc">自由揮劍斬小怪、翻滾觸發「林克時間」、攻破藍色數學護盾精英與代數巨獸酋長！答錯即時顯示「解題筆記」並自動寫入錯題本。</p>
+                <div class="zone-tag">🌿 代數翠綠草原 · 鐵匠強化 × 賢者徽章 × 雲端存檔</div>
+                <p class="zone-desc">探索村莊 3 位 NPC 與隱藏寶箱、搵鐵匠巴克強化武器發光、攻破代數巨獸酋長開啟神廟黃金寶箱奪取「代數賢者徽章」！Google 帳號跨裝置自動同步。</p>
             </div>
 
             <div class="controls-grid">
@@ -45,8 +45,8 @@
                     <div class="ctrl-head">💻 電腦操作</div>
                     <div class="ctrl-line"><kbd>WASD</kbd> 移 · <kbd>Shift</kbd> 衝 · <kbd>Space</kbd> 跳</div>
                     <div class="ctrl-line"><kbd>左鍵/J</kbd> 3連斬 · <kbd>K</kbd> 閃避 · <kbd>右鍵/L</kbd> 盾</div>
-                    <div class="ctrl-line"><kbd>F</kbd> 數學破防/神廟 · <kbd>Tab</kbd> 鎖定</div>
-                    <div class="ctrl-line"><kbd>R</kbd> 回血藥水 · <kbd>Q/E</kbd> 視角</div>
+                    <div class="ctrl-line"><kbd>F</kbd> 數學破防/神廟 · <kbd>E</kbd> 對話/寶箱</div>
+                    <div class="ctrl-line"><kbd>R</kbd> 藥水 · <kbd>Tab</kbd> 鎖定 · <kbd>Q/C</kbd> 視角</div>
                 </div>
                 <div class="ctrl-box">
                     <div class="ctrl-head">📱 手機／平板</div>
@@ -96,8 +96,12 @@
                     <span id="inv-potion">🧪 3</span>
                     <span id="inv-hint">💡 3</span>
                 </div>
+                <div class="badges-row" id="badges-row" title="四大賢者徽章"></div>
             </div>
-            <div class="zone-chip">🌿 代數翠綠草原</div>
+            <div class="chip-row">
+                <div class="zone-chip">🌿 代數翠綠草原</div>
+                <div class="cloud-chip" id="cloud-status">💾 本機</div>
+            </div>
             <div class="combo-badge hidden" id="combo-badge">連擊 ×1</div>
         </div>
 
@@ -115,6 +119,8 @@
                     <button class="tool-btn" id="shield-toggle-btn" title="切換圓盾 / 方盾">🛡️ 圓</button>
                 </div>
                 <div class="tool-group">
+                    <button class="tool-btn gold-btn" id="shop-open-btn" title="開啟鐵匠舖與裝備強化">🔨 鐵匠</button>
+                    <button class="tool-btn" id="save-now-btn" title="立即儲存並同步雲端">☁️ 存檔</button>
                     <button class="tool-btn" id="hero-style-btn" title="切換柏霖造型">🎭 騎士</button>
                     <button class="tool-btn" id="quality-btn">畫質：高</button>
                     <button class="tool-btn" id="mute-btn" title="開關音效">🔊</button>
@@ -132,10 +138,18 @@
             </svg>
         </div>
 
-        <!-- 情境互動提示 -->
+        <!-- 情境互動提示（可點擊 / 電腦按 E） -->
         <div id="poi-banner" class="poi-banner hidden">
             <div class="poi-title" id="poi-title"></div>
             <div class="poi-sub" id="poi-sub"></div>
+            <button type="button" id="poi-action-btn" class="poi-action-btn hidden">E · 互動</button>
+        </div>
+
+        <!-- 獲得徽章 / 解封慶祝橫幅 -->
+        <div id="badge-toast" class="badge-toast hidden">
+            <div class="bt-sub">LEGEND OF DSE · 里程碑達成</div>
+            <div class="bt-title" id="bt-title"></div>
+            <div class="bt-desc" id="bt-sub"></div>
         </div>
 
         <!-- 地區登場橫幅 -->
@@ -151,6 +165,7 @@
             <span><kbd>K</kbd> 閃</span>
             <span><kbd>L/右鍵</kbd> 盾</span>
             <span><kbd>F</kbd> ✨破防</span>
+            <span><kbd>E</kbd> 互動</span>
             <span><kbd>Tab</kbd> 🎯鎖</span>
             <span><kbd>R</kbd> 🧪藥</span>
         </div>
@@ -231,18 +246,58 @@
     <script src="../data/dse_mc/zh/poly_zh2.js"></script>
     <script src="../data/dse_mc/zh/poly_zh3.js"></script>
 
+    <!-- 村莊 NPC 對話視窗 -->
+    <div id="dialog-modal" class="overlay qz-overlay hidden">
+        <div class="dlg-card">
+            <div class="dlg-head">
+                <div class="dlg-avatar" id="dlg-avatar">🧙</div>
+                <div>
+                    <div class="dlg-name" id="dlg-name">村長歐幾里得</div>
+                    <div class="dlg-role" id="dlg-role">草原長老</div>
+                </div>
+            </div>
+            <div class="dlg-text" id="dlg-text"></div>
+            <div class="dlg-actions" id="dlg-actions"></div>
+            <button type="button" id="dlg-close-btn" class="dlg-close-btn">關閉</button>
+        </div>
+    </div>
+
+    <!-- 鐵匠舖與裝備強化彈窗 -->
+    <div id="shop-modal" class="overlay qz-overlay hidden">
+        <div class="shop-card">
+            <div class="shop-head">
+                <div>
+                    <div class="shop-title">🔨 鐵匠巴克 · 裝備強化舖</div>
+                    <div class="shop-sub">強化 3D 武器發出銀輝／翡翠／希卡藍／聖金光！</div>
+                </div>
+                <div class="shop-gold" id="shop-gold">🪙 0 G</div>
+            </div>
+            <div class="shop-tabs">
+                <button type="button" class="shop-tab active" data-shop-tab="weapons">⚔️ 武器</button>
+                <button type="button" class="shop-tab" data-shop-tab="shields">🛡️ 盾牌</button>
+                <button type="button" class="shop-tab" data-shop-tab="items">🧪 道具</button>
+                <button type="button" class="shop-tab" data-shop-tab="badges">🏅 徽章</button>
+            </div>
+            <div class="shop-body" id="shop-body"></div>
+            <button type="button" id="shop-close-btn" class="dlg-close-btn">完成離開</button>
+        </div>
+    </div>
+
     <!-- 依序載入引擎與系統模組 -->
-    <script src="./js/config.js?v=20261225m2b"></script>
-    <script src="./js/data/monsters.js?v=20261225m2b"></script>
-    <script src="./js/engine/assets.js?v=20261225m2b"></script>
-    <script src="./js/engine/renderer.js?v=20261225m2b"></script>
-    <script src="./js/engine/vfx.js?v=20261225m2b"></script>
-    <script src="./js/engine/world.js?v=20261225m2b"></script>
-    <script src="./js/engine/player.js?v=20261225m2b"></script>
-    <script src="./js/engine/camera.js?v=20261225m2b"></script>
-    <script src="./js/engine/input.js?v=20261225m2b"></script>
-    <script src="./js/systems/quiz.js?v=20261225m2b"></script>
-    <script src="./js/systems/combat.js?v=20261225m2b"></script>
-    <script src="./js/main.js?v=20261225m2b"></script>
+    <script src="./js/config.js?v=20261225m3"></script>
+    <script src="./js/data/monsters.js?v=20261225m3"></script>
+    <script src="./js/data/items.js?v=20261225m3"></script>
+    <script src="./js/engine/assets.js?v=20261225m3"></script>
+    <script src="./js/engine/renderer.js?v=20261225m3"></script>
+    <script src="./js/engine/vfx.js?v=20261225m3"></script>
+    <script src="./js/engine/world.js?v=20261225m3"></script>
+    <script src="./js/engine/player.js?v=20261225m3"></script>
+    <script src="./js/engine/camera.js?v=20261225m3"></script>
+    <script src="./js/engine/input.js?v=20261225m3"></script>
+    <script src="./js/systems/save.js?v=20261225m3"></script>
+    <script src="./js/systems/quiz.js?v=20261225m3"></script>
+    <script src="./js/systems/combat.js?v=20261225m3"></script>
+    <script src="./js/systems/rpg.js?v=20261225m3"></script>
+    <script src="./js/main.js?v=20261225m3"></script>
 </body>
 </html>

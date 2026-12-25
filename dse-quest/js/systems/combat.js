@@ -228,6 +228,7 @@
                 vfx.spawnFloatText(new THREE.Vector3(e.x, p.y + 0.65, e.z), "💡 獲得 50/50 提示卡 +1!", "info");
             }
             if (cb.onKill) cb.onKill(e);
+            if (e.tpl.kind === "boss" && cb.onBossDefeated) cb.onBossDefeated(e.tpl.id);
         }
 
         function triggerLinkTime(target, dur) {
@@ -252,6 +253,7 @@
 
             const topics = target ? target.tpl.topics : ["alg", "vary", "poly"];
             return quiz.openQuiz({ title, topics }, (res) => {
+                if (cb.onQuizDone) cb.onQuizDone(res);
                 if (mode === "shrine") {
                     if (res.correct) {
                         player.healFull();
@@ -274,7 +276,8 @@
                         setShieldVisual(target);
                         vfx.spawnBurst(tp, { color: 0x38e8ff, count: 24, speed: 8.5, size: 0.22 });
                     }
-                    const baseDmg = Math.round((CFG.WEAPONS[player.getStats().weaponId].dmg || 18) * 2.2);
+                    const curWepDmg = player.getWeaponDamage ? player.getWeaponDamage() : (CFG.WEAPONS[player.getStats().weaponId].dmg || 18);
+                    const baseDmg = Math.round(curWepDmg * 2.2);
                     const dmg = res.linkTime ? Math.round(baseDmg * 2.5) : baseDmg;
                     target.hp = Math.max(0, target.hp - dmg);
                     target.flash = 0.35;
@@ -332,7 +335,8 @@
 
                 hitAny = true;
                 const hpPos = new THREE.Vector3(e.x, world.getTerrainHeight(e.x, e.z) + e.tpl.height * 0.65, e.z);
-                const rawDmg = Math.round(weaponSpec.dmg * (step === 3 ? 1.85 : step === 2 ? 1.15 : 1.0));
+                const baseWepDmg = player.getWeaponDamage ? player.getWeaponDamage(weaponSpec.id) : weaponSpec.dmg;
+                const rawDmg = Math.round(baseWepDmg * (step === 3 ? 1.85 : step === 2 ? 1.15 : 1.0));
 
                 if (e.shields > 0) {
                     const chip = Math.max(2, Math.round(rawDmg * 0.15));

@@ -15,6 +15,7 @@
             mathJustPressed: false,
             lockJustPressed: false,
             potionJustPressed: false,
+            interactJustPressed: false,
             keyTurn: 0
         };
 
@@ -52,6 +53,7 @@
                 if (code === "KeyK") state.rollJustPressed = true;
                 if (code === "KeyF") state.mathJustPressed = true;
                 if (code === "KeyR") state.potionJustPressed = true;
+                if (code === "KeyE") state.interactJustPressed = true;
                 if (code === "Tab") state.lockJustPressed = true;
             }
             keys.add(code);
@@ -225,7 +227,7 @@
             state.moveY = usingJoy ? joyVecY : ky;
             state.sprint = joySprint || keys.has("ShiftLeft") || keys.has("ShiftRight");
             state.shield = btnShield || rightDown || keys.has("KeyL");
-            state.keyTurn = (keys.has("KeyQ") ? 1 : 0) - (keys.has("KeyE") ? 1 : 0);
+            state.keyTurn = (keys.has("KeyQ") ? 1 : 0) - (keys.has("KeyC") ? 1 : 0);
             return state;
         }
 
@@ -236,6 +238,7 @@
             state.mathJustPressed = false;
             state.lockJustPressed = false;
             state.potionJustPressed = false;
+            state.interactJustPressed = false;
         }
 
         return {

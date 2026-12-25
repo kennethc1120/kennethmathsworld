@@ -28,6 +28,7 @@
     const poiBanner = document.getElementById("poi-banner");
     const poiTitle = document.getElementById("poi-title");
     const poiSub = document.getElementById("poi-sub");
+    const poiActionBtn = document.getElementById("poi-action-btn");
     const comboBadge = document.getElementById("combo-badge");
     const zoneToast = document.getElementById("zone-toast");
     const heartsRow = document.getElementById("hearts-row");
@@ -35,19 +36,59 @@
     const invGold = document.getElementById("inv-gold");
     const invPotion = document.getElementById("inv-potion");
     const invHint = document.getElementById("inv-hint");
+    const badgesRow = document.getElementById("badges-row");
+    const cloudStatus = document.getElementById("cloud-status");
 
     let world = null;
     let player = null;
     let camCtrl = null;
     let input = null;
+    let saveSys = null;
     let quiz = null;
     let combat = null;
+    let rpg = null;
     let started = false;
     let lastTime = performance.now();
     let comboHideTimer = 0;
     let prevHitCount = 0;
+    let currentInteract = null;
+
+    function triggerSave(immediateCloud) {
+        if (!saveSys || !player || !rpg) return;
+        const snap = saveSys.buildSnapshot(player, rpg.exportState());
+        return saveSys.saveNow(snap, !!immediateCloud);
+    }
+
+    function updateInputLock() {
+        if (!input || !started) return;
+        const blocked = (quiz && quiz.isOpen()) || (rpg && rpg.isModalOpen());
+        input.setEnabled(!blocked);
+    }
+
+    function renderBadgesHUD() {
+        if (!badgesRow || !rpg || !DQ.ITEMS) return;
+        const got = rpg.getBadges();
+        badgesRow.innerHTML = "";
+        DQ.ITEMS.BADGES.forEach((b) => {
+            const sp = document.createElement("span");
+            const earned = got.includes(b.id);
+            sp.className = "badge-slot" + (earned ? " earned" : "");
+            sp.title = b.name + (earned ? "（已獲得）" : "（未獲得）");
+            sp.textContent = earned ? b.icon : "◇";
+            badgesRow.appendChild(sp);
+        });
+    }
 
     async function boot() {
+        saveSys = DQ.createSaveSystem({
+            onStatus: (state, label) => {
+                if (!cloudStatus) return;
+                cloudStatus.textContent = label;
+                cloudStatus.classList.toggle("synced", state === "synced");
+                cloudStatus.classList.toggle("syncing", state === "syncing");
+            }
+        });
+
         const urls = Array.from(new Set([
             ...DQ.World.getRequiredUrls(),
             ...DQ.Player.getRequiredUrls()
@@ -61,7 +102,7 @@
             }
         });
 
-        if (loadText) loadText.textContent = "組裝草原、石磚魔王城、怪物與 DSE 題庫…";
+        if (loadText) loadText.textContent = "組裝草原、村莊 NPC、寶箱與讀取雲端存檔…";
         world = DQ.World.createWorld(rSys.scene, vfx);
         world.buildGrass(CFG.QUALITY_PRESETS[rSys.getQuality()].grassCount);
         player = DQ.Player.createPlayer(rSys.scene, world, vfx);
@@ -71,15 +112,31 @@
         quiz = DQ.createQuizSystem({
             getHints: () => player.getStats().hints,
             consumeHint: () => player.consumeHint(),
-            onOpen: () => {
-                input.setEnabled(false);
-            },
-            onClose: () => {
-                if (started) input.setEnabled(true);
+            onOpen: () => updateInputLock(),
+            onClose: () => updateInputLock()
+        });
+
+        rpg = DQ.createRPGSystem(rSys.scene, world, player, vfx, {
+            onModalChange: () => updateInputLock(),
+            onSaveRequest: (imm) => {
+                renderBadgesHUD();
+                syncWeaponToolbar();
+                triggerSave(imm);
             }
         });
 
-        combat = DQ.createCombatSystem(rSys.scene, world, player, vfx, quiz);
+        combat = DQ.createCombatSystem(rSys.scene, world, player, vfx, quiz, {
+            onKill: () => {
+                if (rpg) rpg.recordKill();
+            },
+            onBossDefeated: (bossId) => {
+                if (rpg) rpg.markBossDefeated(bossId);
+            },
+            onQuizDone: (res) => {
+                if (rpg) rpg.recordQuizResult(res);
+            }
+        });
+
         player.setAttackCallback((pPos, pYaw, step, weaponSpec) => {
             combat.handlePlayerAttack(pPos, pYaw, step, weaponSpec);
             const hc = player.getStats().hitCount;
@@ -93,13 +150,36 @@
             }
         });
 
+        // 讀取本機／Google 帳號雲端存檔並還原
+        const loaded = await saveSys.loadInitial();
+        if (loaded && loaded.save) {
+            player.applySaveData(loaded.save);
+            rpg.importState(loaded.save);
+            if (loaded.session && loaded.session.name && loaded.session.type === "tcss" && hudHeroEl) {
+                hudHeroEl.textContent = `柏霖 (${loaded.session.name.slice(0, 8)})`;
+            }
+        }
+
+        if (poiActionBtn) {
+            poiActionBtn.addEventListener("click", (e) => {
+                e.stopPropagation();
+                if (currentInteract && rpg) {
+                    rpg.interactWith(currentInteract, () => combat.triggerMathSkill());
+                }
+            });
+        }
+
         bindToolbar();
+        syncWeaponToolbar();
+        renderBadgesHUD();
+
         const qCount = quiz.getCount();
+        const srcTag = loaded && loaded.source === "cloud" ? "已同步雲端存檔" : loaded && loaded.source === "local" ? "已載入本機進度" : "全新冒險";
         if (loadFill) loadFill.style.width = "100%";
-        if (loadText) loadText.textContent = `準備就緒！已載入 ${qCount} 條雙語 DSE 題庫`;
+        if (loadText) loadText.textContent = `準備就緒！${srcTag} · ${qCount} 條雙語 DSE 題庫`;
         if (startBtn) {
             startBtn.disabled = false;
-            startBtn.textContent = "⚔️ 踏上討伐之旅";
+            startBtn.textContent = loaded && loaded.save ? "⚔️ 繼續柏霖的冒險" : "⚔️ 踏上討伐之旅";
             startBtn.addEventListener("click", startGame);
         }
 
@@ -114,10 +194,29 @@
         titleOverlay.classList.add("hidden");
         hud.classList.remove("hidden");
         if (CFG.IS_MOBILE) touchControls.classList.remove("hidden");
-        input.setEnabled(true);
+        updateInputLock();
         if (zoneToast) {
             zoneToast.classList.remove("hidden");
             setTimeout(() => zoneToast.classList.add("hidden"), 3500);
+        }
+    }
+
+    function syncWeaponToolbar() {
+        if (!player) return;
+        const st = player.getStats();
+        document.querySelectorAll("[data-weapon]").forEach((btn) => {
+            const id = btn.getAttribute("data-weapon");
+            const unlocked = st.unlockedWeapons.includes(id);
+            btn.classList.toggle("active", st.weaponId === id);
+            btn.style.opacity = unlocked ? "1" : "0.55";
+        });
+        const shieldBtn = document.getElementById("shield-toggle-btn");
+        if (shieldBtn && DQ.ITEMS && DQ.ITEMS.SHIELDS[st.shieldId]) {
+            shieldBtn.textContent = `🛡️ ${st.shieldId === "rect" ? "方" : "圓"}`;
+        }
+        const styleBtn = document.getElementById("hero-style-btn");
+        if (styleBtn && CFG.HERO_STYLES[st.heroStyleId]) {
+            styleBtn.textContent = `🎭 ${CFG.HERO_STYLES[st.heroStyleId].name}`;
         }
     }
 
@@ -126,15 +225,45 @@
         weaponBtns.forEach((btn) => {
             btn.addEventListener("click", () => {
                 DQ.SFX.unlock();
-                DQ.SFX.equip();
                 const id = btn.getAttribute("data-weapon");
+                const st = player.getStats();
+                if (!st.unlockedWeapons.includes(id)) {
+                    vfx.spawnFloatText(new THREE.Vector3(player.pos.x, player.pos.y + 2.4, player.pos.z), "請到「🔨 鐵匠舖」鍛造解鎖！", "info");
+                    if (rpg) rpg.openShop("weapons");
+                    return;
+                }
+                DQ.SFX.equip();
                 const spec = player.attachWeapon(id);
-                weaponBtns.forEach((b) => b.classList.toggle("active", b === btn));
+                syncWeaponToolbar();
+                triggerSave(false);
                 if (spec) {
-                    vfx.spawnFloatText(new THREE.Vector3(player.pos.x, player.pos.y + 2.4, player.pos.z), `裝備：${spec.name}`, "info");
+                    const lv = st.weaponLevels[id] || 0;
+                    vfx.spawnFloatText(new THREE.Vector3(player.pos.x, player.pos.y + 2.4, player.pos.z), `裝備：${spec.name}${lv ? " +" + lv : ""}`, "info");
                 }
             });
         });
+
+        const shopBtn = document.getElementById("shop-open-btn");
+        if (shopBtn) {
+            shopBtn.addEventListener("click", () => {
+                DQ.SFX.unlock();
+                if (rpg) rpg.openShop("weapons");
+            });
+        }
+
+        const saveBtn = document.getElementById("save-now-btn");
+        if (saveBtn) {
+            saveBtn.addEventListener("click", async () => {
+                DQ.SFX.unlock();
+                DQ.SFX.equip();
+                const res = await triggerSave(true);
+                vfx.spawnFloatText(
+                    new THREE.Vector3(player.pos.x, player.pos.y + 2.4, player.pos.z),
+                    res && res.ok ? "☁️ 已儲存至雲端！" : "💾 已儲存於本機！",
+                    "info"
+                );
+            });
+        }
 
         const styleBtn = document.getElementById("hero-style-btn");
         if (styleBtn) {
@@ -151,6 +280,7 @@
                 styleBtn.textContent = `⏳ ${nextSpec.name}`;
                 const spec = await player.switchHeroStyle(nextId);
                 styleBtn.textContent = `🎭 ${spec.name}`;
+                triggerSave(false);
                 vfx.spawnFloatText(new THREE.Vector3(player.pos.x, player.pos.y + 2.55, player.pos.z), `造型：${spec.name}`, "info");
                 switchingStyle = false;
             });
@@ -160,10 +290,17 @@
         if (shieldBtn) {
             shieldBtn.addEventListener("click", () => {
                 DQ.SFX.unlock();
+                const st = player.getStats();
+                const next = st.shieldId === "round" ? "rect" : "round";
+                if (!st.unlockedShields.includes(next)) {
+                    vfx.spawnFloatText(new THREE.Vector3(player.pos.x, player.pos.y + 2.4, player.pos.z), "請到「🔨 鐵匠舖」鍛造堅壁方盾！", "info");
+                    if (rpg) rpg.openShop("shields");
+                    return;
+                }
                 DQ.SFX.equip();
-                const next = player.getStats().shieldId === "round" ? "rect" : "round";
-                const spec = player.attachShield(next);
-                shieldBtn.textContent = `🛡️ ${spec.name}`;
+                player.attachShield(next);
+                syncWeaponToolbar();
+                triggerSave(false);
             });
         }
 
@@ -228,18 +365,29 @@
         minimapCtx.lineTo(toMapX(0), toMapY(-56));
         minimapCtx.stroke();
 
-        // 神廟青點 & 村莊黃點
+        // 神廟青點
         minimapCtx.fillStyle = "#38e8ff";
         minimapCtx.beginPath();
         minimapCtx.arc(toMapX(CFG.WORLD.SHRINE_POS.x), toMapY(CFG.WORLD.SHRINE_POS.z), 4.5, 0, Math.PI * 2);
         minimapCtx.fill();
 
-        minimapCtx.fillStyle = "#f5d061";
-        minimapCtx.beginPath();
-        minimapCtx.arc(toMapX(CFG.WORLD.VILLAGE_POS.x), toMapY(CFG.WORLD.VILLAGE_POS.z), 3.5, 0, Math.PI * 2);
-        minimapCtx.fill();
+        // NPC 黃點 & 未開寶箱金方塊
+        if (rpg) {
+            rpg.npcs.forEach((n) => {
+                minimapCtx.fillStyle = n.id === "blacksmith" ? "#ff9f43" : "#fde047";
+                minimapCtx.beginPath();
+                minimapCtx.arc(toMapX(n.x), toMapY(n.z), 3.0, 0, Math.PI * 2);
+                minimapCtx.fill();
+            });
+            const opened = rpg.exportState().chestsOpened || [];
+            rpg.chests.forEach((c) => {
+                if (opened.includes(c.id)) return;
+                minimapCtx.fillStyle = "#ffd166";
+                minimapCtx.fillRect(toMapX(c.x) - 3, toMapY(c.z) - 3, 6, 6);
+            });
+        }
 
-        // 怪物生態雷達點
+        // 怪物雷達點
         if (combat) {
             combat.enemies.forEach((e) => {
                 if (!e.alive) return;
@@ -297,17 +445,34 @@
             if (comboHideTimer <= 0 && comboBadge) comboBadge.classList.add("hidden");
         }
 
-        const poi = world.findNearestPOI(player.pos);
-        if (poi && poiBanner && (!quiz || !quiz.isOpen())) {
+        const modalBusy = (quiz && quiz.isOpen()) || (rpg && rpg.isModalOpen());
+        const inter = rpg ? rpg.findNearestInteractable(player.pos) : null;
+        currentInteract = inter;
+        if (inter && poiBanner && !modalBusy) {
             poiBanner.classList.remove("hidden");
-            if (poi.title !== lastPoiTitle) {
-                lastPoiTitle = poi.title;
-                poiTitle.textContent = poi.title;
-                poiSub.textContent = poi.sub;
+            if (inter.title !== lastPoiTitle) {
+                lastPoiTitle = inter.title;
+                poiTitle.textContent = inter.title;
+                poiSub.textContent = inter.sub;
             }
-        } else if (poiBanner) {
-            poiBanner.classList.add("hidden");
-            lastPoiTitle = "";
+            if (poiActionBtn) {
+                poiActionBtn.classList.remove("hidden");
+                poiActionBtn.textContent = CFG.IS_MOBILE ? `👆 ${inter.btnLabel}` : `E · ${inter.btnLabel}`;
+            }
+        } else {
+            const poi = world.findNearestPOI(player.pos);
+            if (poi && poiBanner && !modalBusy) {
+                poiBanner.classList.remove("hidden");
+                if (poi.title !== lastPoiTitle) {
+                    lastPoiTitle = poi.title;
+                    poiTitle.textContent = poi.title;
+                    poiSub.textContent = poi.sub;
+                }
+                if (poiActionBtn) poiActionBtn.classList.add("hidden");
+            } else if (poiBanner) {
+                poiBanner.classList.add("hidden");
+                lastPoiTitle = "";
+            }
         }
 
         drawMinimap();
@@ -323,7 +488,8 @@
         if (!world || !player) return;
 
         vfx.update(rawDt);
-        const timeScale = vfx.getTimeScale() * (combat ? combat.getTimeScale() : 1.0);
+        const pausedByModal = (rpg && rpg.isModalOpen()) ? 0.0 : 1.0;
+        const timeScale = vfx.getTimeScale() * (combat ? combat.getTimeScale() : 1.0) * pausedByModal;
         const dt = rawDt * timeScale;
 
         if (!started) {
@@ -331,6 +497,7 @@
             const r = 24;
             rSys.camera.position.set(Math.sin(titleOrbit) * r, 9.5 + Math.sin(titleOrbit * 1.3) * 1.6, 8 + Math.cos(titleOrbit) * r);
             rSys.camera.lookAt(0, 2.2, -16);
+            if (rpg) rpg.update(rawDt);
             world.update(dt, player.pos);
             rSys.updateAtmosphere(rawDt, player.pos);
             rSys.renderer.render(rSys.scene, rSys.camera);
@@ -338,20 +505,26 @@
         }
 
         const inp = input.sample();
-        if (inp.mathJustPressed && combat) combat.triggerMathSkill();
-        if (inp.lockJustPressed && combat) combat.toggleLock();
-        if (inp.potionJustPressed) player.usePotion();
+        const modalBusy = (quiz && quiz.isOpen()) || (rpg && rpg.isModalOpen());
+        if (!modalBusy) {
+            if (inp.interactJustPressed && currentInteract && rpg) {
+                rpg.interactWith(currentInteract, () => combat.triggerMathSkill());
+            } else if (inp.mathJustPressed && combat) {
+                combat.triggerMathSkill();
+            }
+            if (inp.lockJustPressed && combat) combat.toggleLock();
+            if (inp.potionJustPressed) player.usePotion();
 
-        const locked = combat ? combat.getLocked() : null;
-        player.setLockTarget(locked && locked.alive ? { x: locked.x, z: locked.z } : null);
+            const locked = combat ? combat.getLocked() : null;
+            player.setLockTarget(locked && locked.alive ? { x: locked.x, z: locked.z } : null);
 
-        if (!quiz || !quiz.isOpen()) {
             player.update(dt, inp, camCtrl.getYaw());
             const moving = Math.hypot(inp.moveX, inp.moveY) > 0.1;
             camCtrl.update(rawDt, player.pos, player.getYaw(), moving, inp.keyTurn, locked && locked.alive ? { x: locked.x, z: locked.z } : null);
         }
         input.clearEdges();
 
+        if (rpg) rpg.update(rawDt);
         if (combat) combat.update(dt, rawDt, player.pos);
         world.update(dt, player.pos);
         rSys.updateAtmosphere(rawDt, player.pos);
