@@ -1,0 +1,102 @@
+(function () {
+    "use strict";
+    window.DSEQuest = window.DSEQuest || {};
+
+    const isMobileLike = (function () {
+        const ua = (typeof navigator !== "undefined" && navigator.userAgent) || "";
+        const coarse = typeof window !== "undefined" && window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+        return /iPhone|iPad|iPod|Android|Mobile/i.test(ua) || (coarse && Math.min(window.innerWidth, window.innerHeight) < 900);
+    })();
+
+    window.DSEQuest.CONFIG = {
+        GAME_TITLE: "DSE 討伐戰",
+        HERO_NAME: "柏霖（Simon）",
+        HERO_SHORT: "柏霖 Simon",
+        IS_MOBILE: isMobileLike,
+
+        PATHS: {
+            CHAR: "../royale/models/character/",
+            MON: "../royale/models/monster/",
+            NATURE: "./models/env/nature/",
+            TOWN: "./models/env/town/",
+            DUNGEON: "./models/env/dungeon/"
+        },
+
+        WEAPONS: {
+            sword: { id: "sword", name: "賢者鐵劍", file: "weapon-sword.glb", scale: 1.55, reach: 3.1, arcColor: 0xffe47a, dmg: 18 },
+            spear: { id: "spear", name: "草原長矛", file: "weapon-spear.glb", scale: 1.65, reach: 4.1, arcColor: 0x62f2ff, dmg: 20 },
+            bow:   { id: "bow",   name: "精靈長弓", file: "weapon-bow.glb",   scale: 1.45, reach: 10.5, arcColor: 0x7dffb3, dmg: 15 }
+        },
+
+        SHIELDS: {
+            round: { id: "round", name: "圓", file: "shield-round.glb", scale: 1.25 },
+            rect:  { id: "rect",  name: "方", file: "shield-rectangle.glb", scale: 1.2 }
+        },
+
+        QUALITY_ORDER: ["high", "medium", "low"],
+        QUALITY_PRESETS: {
+            high: {
+                key: "high",
+                label: "高",
+                pixelRatio: 2.0,
+                shadows: true,
+                shadowSize: 2048,
+                grassCount: 2000,
+                fogDensity: 0.0052,
+                particleScale: 1.0,
+                far: 320
+            },
+            medium: {
+                key: "medium",
+                label: "中",
+                pixelRatio: 1.5,
+                shadows: true,
+                shadowSize: 1024,
+                grassCount: 1100,
+                fogDensity: 0.0058,
+                particleScale: 0.7,
+                far: 260
+            },
+            low: {
+                key: "low",
+                label: "流暢",
+                pixelRatio: 1.0,
+                shadows: false,
+                shadowSize: 512,
+                grassCount: 500,
+                fogDensity: 0.0068,
+                particleScale: 0.45,
+                far: 210
+            }
+        },
+
+        DEFAULT_QUALITY: isMobileLike ? "medium" : "high",
+
+        WORLD: {
+            SIZE: 180,
+            HALF: 90,
+            PLAY_RADIUS: 74,
+            STREAM_Z: -24,
+            BRIDGE_X: 0,
+            SHRINE_POS: { x: 0, z: -56 },
+            VILLAGE_POS: { x: 0, z: 14 },
+            TRAINING_POS: { x: 20, z: 4 }
+        },
+
+        PLAYER: {
+            WALK_SPEED: 7.4,
+            SPRINT_SPEED: 12.2,
+            SHIELD_SPEED: 4.1,
+            ROLL_SPEED: 15.8,
+            ROLL_DURATION: 0.36,
+            JUMP_VEL: 10.6,
+            GRAVITY: 26.0,
+            RADIUS: 0.55,
+            HEIGHT: 1.85,
+            MAX_STAMINA: 100,
+            SPRINT_DRAIN: 22,
+            ROLL_COST: 24,
+            STAMINA_REGEN: 30
+        }
+    };
+})();

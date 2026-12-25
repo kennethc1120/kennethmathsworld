@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>⚔️ DSE 討伐戰 · Legend of DSE</title>
+    <link rel="stylesheet" href="./styles.css?v=20261225m1">
+    <script src="../shared/mathsland-auth.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/utils/SkeletonUtils.js"></script>
+</head>
+<body>
+    <canvas id="gl"></canvas>
+    <div id="floating-layer"></div>
+
+    <!-- 開場標題畫面 -->
+    <div id="title-overlay" class="overlay">
+        <div class="title-card">
+            <div class="title-badge">M1 垂直切片 · ZONE 1 試玩版</div>
+            <h1 class="game-title">DSE 討伐戰</h1>
+            <div class="game-subtitle">LEGEND OF DSE</div>
+            <div class="hero-pill">
+                <span class="hero-icon">🛡️</span>
+                <span>主角：<strong id="hero-title-name">柏霖（Simon）</strong></span>
+            </div>
+
+            <div class="zone-preview">
+                <div class="zone-tag">🌿 代數翠綠草原 · EMERALD PLAINS</div>
+                <p class="zone-desc">自由探索新手村、木橋小溪、風吹草海與代數試煉神廟，體驗 3 連揮劍、翻滾閃避與舉盾格擋！</p>
+            </div>
+
+            <div class="controls-grid">
+                <div class="ctrl-box">
+                    <div class="ctrl-head">💻 電腦操作</div>
+                    <div class="ctrl-line"><kbd>WASD</kbd> 移動 · <kbd>Shift</kbd> 衝刺</div>
+                    <div class="ctrl-line"><kbd>拖拽</kbd> 轉視角 · <kbd>滾輪</kbd> 縮放</div>
+                    <div class="ctrl-line"><kbd>左鍵/J</kbd> 3連斬 · <kbd>Space</kbd> 跳</div>
+                    <div class="ctrl-line"><kbd>K</kbd> 翻滾 · <kbd>右鍵/L</kbd> 舉盾</div>
+                </div>
+                <div class="ctrl-box">
+                    <div class="ctrl-head">📱 手機／平板</div>
+                    <div class="ctrl-line">左搖桿移動（推到底衝刺）</div>
+                    <div class="ctrl-line">滑動空白處自由轉視角</div>
+                    <div class="ctrl-line">右下按鈕：斬 / 閃 / 盾 / 跳</div>
+                    <div class="ctrl-line">支援雙拇指同時操作</div>
+                </div>
+            </div>
+
+            <div class="load-area" id="load-area">
+                <div class="load-bar"><div class="load-fill" id="load-fill"></div></div>
+                <div class="load-text" id="load-text">正在喚醒海拉魯數學草原…</div>
+            </div>
+
+            <button id="start-btn" class="start-btn" disabled>載入 3D 世界中…</button>
+            <div class="title-links">
+                <a href="../index.html" class="back-link">← 返回 Kenneth Mathsland</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- 遊戲內 HUD -->
+    <div id="hud" class="hidden">
+        <!-- 左上：主角狀態 -->
+        <div class="hud-left">
+            <div class="status-panel">
+                <div class="status-top">
+                    <span class="hero-name" id="hud-hero-name">柏霖 Simon</span>
+                    <span class="hero-lv">LV 1</span>
+                </div>
+                <div class="hearts-row" id="hearts-row" aria-label="HP"></div>
+                <div class="bar-wrap sp-wrap" title="數學能量 SP">
+                    <div class="bar-fill sp-fill" id="sp-fill" style="width: 100%"></div>
+                </div>
+            </div>
+            <div class="zone-chip">🌿 代數翠綠草原</div>
+            <div class="combo-badge hidden" id="combo-badge">連擊 ×1</div>
+        </div>
+
+        <!-- 右上：小地圖與快捷工具 -->
+        <div class="hud-right">
+            <div class="minimap-wrap">
+                <canvas id="minimap" width="116" height="116"></canvas>
+                <div class="minimap-north">N</div>
+            </div>
+            <div class="toolbar">
+                <div class="tool-group" title="武器外觀試換">
+                    <button class="tool-btn active" data-weapon="sword">⚔️ 劍</button>
+                    <button class="tool-btn" data-weapon="spear">🔱 矛</button>
+                    <button class="tool-btn" data-weapon="bow">🏹 弓</button>
+                    <button class="tool-btn" id="shield-toggle-btn" title="切換圓盾 / 方盾">🛡️ 圓</button>
+                </div>
+                <div class="tool-group">
+                    <button class="tool-btn" id="quality-btn">畫質：高</button>
+                    <button class="tool-btn" id="mute-btn" title="開關音效">🔊</button>
+                    <a class="tool-btn tool-link" href="../index.html" title="返回樂園">🏠</a>
+                </div>
+            </div>
+            <div class="cam-hint-mobile">滑動空白處轉視角</div>
+        </div>
+
+        <!-- 薩爾達風格耐力圓環 -->
+        <div id="stamina-ring" class="stamina-ring hidden">
+            <svg viewBox="0 0 64 64" width="60" height="60">
+                <circle class="stam-bg" cx="32" cy="32" r="24"></circle>
+                <circle class="stam-inner" id="stam-inner" cx="32" cy="32" r="24"></circle>
+            </svg>
+        </div>
+
+        <!-- 情境互動提示 -->
+        <div id="poi-banner" class="poi-banner hidden">
+            <div class="poi-title" id="poi-title"></div>
+            <div class="poi-sub" id="poi-sub"></div>
+        </div>
+
+        <!-- 地區登場橫幅（短暫浮現） -->
+        <div id="zone-toast" class="zone-toast hidden">
+            <div class="zt-sub">ZONE 1 · EMERALD PLAINS</div>
+            <div class="zt-title">🌿 代數翠綠草原</div>
+        </div>
+
+        <!-- 右下桌面提示 -->
+        <div class="desktop-bar">
+            <span><kbd>WASD</kbd> 移</span>
+            <span><kbd>Shift</kbd> 跑</span>
+            <span><kbd>J/左鍵</kbd> 斬</span>
+            <span><kbd>K</kbd> 閃</span>
+            <span><kbd>L/右鍵</kbd> 盾</span>
+            <span><kbd>Space</kbd> 跳</span>
+            <span><kbd>Q/E</kbd> 視角</span>
+        </div>
+    </div>
+
+    <!-- 手機／平板觸控層 -->
+    <div id="touch-controls" class="hidden">
+        <div id="joy-zone">
+            <div id="joy-base"></div>
+            <div id="joy-knob"></div>
+        </div>
+        <div id="action-pad">
+            <button id="btn-shield" class="act-btn act-shield" aria-label="舉盾">🛡️<span>盾</span></button>
+            <button id="btn-jump" class="act-btn act-jump" aria-label="跳躍">⬆️<span>跳</span></button>
+            <button id="btn-roll" class="act-btn act-roll" aria-label="翻滾">💨<span>閃</span></button>
+            <button id="btn-attack" class="act-btn act-attack" aria-label="揮劍">⚔️<span>斬</span></button>
+        </div>
+    </div>
+
+    <!-- 依序載入模組 -->
+    <script src="./js/config.js?v=20261225m1"></script>
+    <script src="./js/engine/assets.js?v=20261225m1"></script>
+    <script src="./js/engine/renderer.js?v=20261225m1"></script>
+    <script src="./js/engine/vfx.js?v=20261225m1"></script>
+    <script src="./js/engine/world.js?v=20261225m1"></script>
+    <script src="./js/engine/player.js?v=20261225m1"></script>
+    <script src="./js/engine/camera.js?v=20261225m1"></script>
+    <script src="./js/engine/input.js?v=20261225m1"></script>
+    <script src="./js/main.js?v=20261225m1"></script>
+</body>
+</html>
