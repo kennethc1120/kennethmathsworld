@@ -180,21 +180,269 @@
         .hero {
             position: relative;
             border-radius: 28px;
-            padding: 44px 24px 30px;
+            padding: 0;
             text-align: center;
             overflow: hidden;
+            min-height: 356px;
+            background: #0d1230;
+            border: 2.5px solid rgba(255, 209, 102, 0.72);
+            box-shadow: 0 22px 58px rgba(0, 0, 0, 0.6), 0 0 38px rgba(255, 209, 102, 0.22), inset 0 0 60px rgba(255, 209, 102, 0.14);
+            margin-bottom: 24px;
+            touch-action: pan-y;
+        }
+        .hero-slides {
+            position: relative;
+            width: 100%;
+            min-height: 356px;
+            display: grid;
+        }
+        .hero-slide {
+            grid-area: 1 / 1;
+            position: relative;
+            width: 100%;
+            min-height: 356px;
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transition: opacity 0.65s ease, visibility 0.65s ease;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+        .hero-slide.active {
+            opacity: 1;
+            visibility: visible;
+            pointer-events: auto;
+            z-index: 2;
+        }
+        .hero-slide-castle {
+            padding: 44px 52px 46px;
             background:
                 linear-gradient(180deg, rgba(13, 12, 42, 0.42) 0%, rgba(16, 18, 52, 0.56) 55%, rgba(11, 15, 38, 0.92) 100%),
                 url("./assets/img/mathsland_castle_hero.jpg") center 35% / cover no-repeat,
                 radial-gradient(circle at 50% 0%, rgba(124, 77, 255, 0.52), rgba(22, 33, 62, 0.95) 70%);
-            border: 2.5px solid rgba(255, 209, 102, 0.72);
-            box-shadow: 0 22px 58px rgba(0, 0, 0, 0.6), 0 0 38px rgba(255, 209, 102, 0.22), inset 0 0 60px rgba(255, 209, 102, 0.14);
-            margin-bottom: 24px;
             cursor: pointer;
+        }
+        .hero-slide-promo {
+            align-items: flex-start;
+            text-align: left;
+            padding: 34px 66px 52px;
+        }
+        .hero-slide-bg {
+            position: absolute;
+            inset: 0;
+            background-position: center;
+            background-size: cover;
+            background-repeat: no-repeat;
+            transform: scale(1.0);
+            transition: transform 6.8s ease-out;
+            z-index: 0;
+        }
+        .hero-slide.active .hero-slide-bg {
+            transform: scale(1.07);
+        }
+        .hero-slide-scrim {
+            position: absolute;
+            inset: 0;
+            z-index: 1;
+            background:
+                linear-gradient(96deg, rgba(8, 12, 32, 0.94) 0%, rgba(10, 16, 40, 0.80) 44%, rgba(10, 14, 34, 0.28) 78%, rgba(8, 12, 28, 0.45) 100%),
+                linear-gradient(180deg, rgba(8, 12, 28, 0.28) 0%, rgba(8, 12, 28, 0.08) 55%, rgba(8, 12, 28, 0.72) 100%);
+        }
+        .hero-promo-inner {
+            position: relative;
+            z-index: 3;
+            max-width: 600px;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 10px;
+        }
+        .promo-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 14px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 900;
+            letter-spacing: 0.9px;
+            color: #fff;
+            background: linear-gradient(90deg, #ff4d6d, #ff9f43);
+            box-shadow: 0 4px 16px rgba(255, 77, 109, 0.4);
+        }
+        .promo-badge.soon {
+            background: linear-gradient(90deg, #6366f1, #38bdf8);
+            box-shadow: 0 4px 16px rgba(56, 189, 248, 0.42);
+        }
+        .promo-badge.gold {
+            background: linear-gradient(90deg, #ffd166, #ff9f43);
+            color: #1a1230;
+            box-shadow: 0 4px 16px rgba(255, 209, 102, 0.45);
+        }
+        .promo-title {
+            margin: 0;
+            font-size: clamp(26px, 4.4vw, 44px);
+            font-weight: 900;
+            line-height: 1.15;
+            letter-spacing: 0.5px;
+            color: #fffdf5;
+            text-shadow: 0 4px 20px rgba(0, 0, 0, 0.78), 0 0 24px var(--slide-glow, rgba(255, 209, 102, 0.35));
+        }
+        .promo-sub {
+            margin: 0;
+            font-size: clamp(14px, 2vw, 16px);
+            line-height: 1.55;
+            color: #e6eefc;
+            font-weight: 600;
+            text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
+            max-width: 540px;
+        }
+        .promo-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin: 2px 0 4px;
+        }
+        .promo-chip {
+            padding: 5px 12px;
+            border-radius: 999px;
+            font-size: 12.5px;
+            font-weight: 800;
+            color: #fff8dc;
+            background: rgba(12, 18, 44, 0.76);
+            border: 1px solid rgba(255, 209, 102, 0.45);
+            backdrop-filter: blur(6px);
+        }
+        .promo-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 4px;
+        }
+        .promo-cta {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 11px 22px;
+            border-radius: 14px;
+            border: 1.5px solid rgba(255, 240, 179, 0.75);
+            background: linear-gradient(135deg, #ffd166, #ff9f43);
+            color: #16132b;
+            font-size: 14.5px;
+            font-weight: 900;
+            text-decoration: none;
+            cursor: pointer;
+            box-shadow: 0 8px 22px rgba(255, 169, 64, 0.36);
+            transition: transform 0.14s, filter 0.14s;
+        }
+        .promo-cta:hover {
+            transform: translateY(-2px);
+            filter: brightness(1.07);
+        }
+        .promo-cta.secondary {
+            background: rgba(14, 24, 54, 0.82);
+            border-color: rgba(86, 204, 242, 0.72);
+            color: #d9f6ff;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+        }
+        .promo-cta.soon-btn {
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.86), rgba(56, 189, 248, 0.86));
+            border-color: rgba(186, 230, 253, 0.8);
+            color: #fff;
+            box-shadow: 0 8px 22px rgba(56, 189, 248, 0.32);
+        }
+        .hero-nav-btn {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            z-index: 8;
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            border: 1.5px solid rgba(255, 230, 153, 0.55);
+            background: rgba(10, 16, 38, 0.62);
+            color: #fff6cc;
+            font-size: 24px;
+            line-height: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            backdrop-filter: blur(6px);
+            transition: background 0.16s, transform 0.16s;
+        }
+        .hero-nav-btn:hover {
+            background: rgba(255, 209, 102, 0.28);
+            transform: translateY(-50%) scale(1.06);
+        }
+        .hero-nav-prev { left: 12px; }
+        .hero-nav-next { right: 12px; }
+        .hero-dots {
+            position: absolute;
+            left: 50%;
+            bottom: 14px;
+            transform: translateX(-50%);
+            z-index: 8;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 5px 10px;
+            border-radius: 999px;
+            background: rgba(10, 16, 38, 0.56);
+            backdrop-filter: blur(6px);
+        }
+        .hero-dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 999px;
+            border: none;
+            padding: 0;
+            background: rgba(255, 255, 255, 0.4);
+            cursor: pointer;
+            transition: width 0.25s ease, background 0.25s ease;
+        }
+        .hero-dot.active {
+            width: 28px;
+            background: linear-gradient(90deg, #ffd166, #56ccf2);
+        }
+        .hero-progress {
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            height: 3.5px;
+            z-index: 9;
+            background: rgba(255, 255, 255, 0.1);
+            pointer-events: none;
+        }
+        .hero-progress-bar {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #ffd166, #ff6b9d, #56ccf2);
+            box-shadow: 0 0 10px rgba(255, 209, 102, 0.7);
+        }
+        @media (max-width: 720px) {
+            .hero, .hero-slides, .hero-slide { min-height: 320px; }
+            .hero-slide-castle { padding: 38px 20px 52px; }
+            .hero-slide-promo {
+                padding: 28px 20px 56px;
+                justify-content: flex-end;
+            }
+            .hero-slide-scrim {
+                background:
+                    linear-gradient(180deg, rgba(8, 12, 32, 0.18) 0%, rgba(8, 12, 32, 0.62) 48%, rgba(8, 12, 32, 0.94) 100%);
+            }
+            .hero-nav-btn { width: 34px; height: 34px; font-size: 20px; }
+            .hero-nav-prev { left: 8px; }
+            .hero-nav-next { right: 8px; }
+            .promo-cta { padding: 9px 16px; font-size: 13.5px; }
         }
         #hero-fireworks {
             position: absolute; inset: 0; width: 100%; height: 100%;
-            pointer-events: none; z-index: 1;
+            pointer-events: none; z-index: 6;
         }
         /* 嘉年華七彩三角彩旗 */
         .bunting-row {
@@ -728,66 +976,75 @@
         </div>
     </header>
 
-    <!-- 🏰 迪士尼風格奇幻城堡招牌橫幅（點擊夜空放煙火！） -->
-    <section class="hero" id="park-hero" title="點擊城堡夜空施放慶祝煙火！">
+    <!-- 🏰 流動廣告輪播看板（第 1 頁保留魔法城堡＋煙火，第 2–6 頁輪播主打遊戲與題庫） -->
+    <section class="hero" id="park-hero" aria-label="Kenneth Mathsland 主打遊戲流動廣告看板">
         <canvas id="hero-fireworks" aria-hidden="true"></canvas>
 
-        <!-- 嘉年華七彩三角彩旗 -->
-        <div class="bunting-row" aria-hidden="true">
-            <span class="bunting-flag" style="--fcol:#ff6b9d;animation-delay:0.0s"></span>
-            <span class="bunting-flag" style="--fcol:#ffd166;animation-delay:0.2s"></span>
-            <span class="bunting-flag" style="--fcol:#4ecca3;animation-delay:0.4s"></span>
-            <span class="bunting-flag" style="--fcol:#56ccf2;animation-delay:0.6s"></span>
-            <span class="bunting-flag" style="--fcol:#c084fc;animation-delay:0.8s"></span>
-            <span class="bunting-flag" style="--fcol:#ff9f43;animation-delay:1.0s"></span>
-            <span class="bunting-flag" style="--fcol:#ff6b9d;animation-delay:1.2s"></span>
-            <span class="bunting-flag" style="--fcol:#ffd166;animation-delay:1.4s"></span>
-            <span class="bunting-flag" style="--fcol:#4ecca3;animation-delay:1.6s"></span>
-            <span class="bunting-flag" style="--fcol:#56ccf2;animation-delay:1.8s"></span>
-            <span class="bunting-flag" style="--fcol:#c084fc;animation-delay:2.0s"></span>
-            <span class="bunting-flag" style="--fcol:#ff9f43;animation-delay:2.2s"></span>
+        <div class="hero-slides" id="hero-slides">
+            <!-- Slide 0：經典 Kenneth Mathsland 魔法城堡 -->
+            <div class="hero-slide hero-slide-castle active" data-slide="0" title="點擊城堡夜空施放慶祝煙火！">
+                <!-- 嘉年華七彩三角彩旗 -->
+                <div class="bunting-row" aria-hidden="true">
+                    <span class="bunting-flag" style="--fcol:#ff6b9d;animation-delay:0.0s"></span>
+                    <span class="bunting-flag" style="--fcol:#ffd166;animation-delay:0.2s"></span>
+                    <span class="bunting-flag" style="--fcol:#4ecca3;animation-delay:0.4s"></span>
+                    <span class="bunting-flag" style="--fcol:#56ccf2;animation-delay:0.6s"></span>
+                    <span class="bunting-flag" style="--fcol:#c084fc;animation-delay:0.8s"></span>
+                    <span class="bunting-flag" style="--fcol:#ff9f43;animation-delay:1.0s"></span>
+                    <span class="bunting-flag" style="--fcol:#ff6b9d;animation-delay:1.2s"></span>
+                    <span class="bunting-flag" style="--fcol:#ffd166;animation-delay:1.4s"></span>
+                    <span class="bunting-flag" style="--fcol:#4ecca3;animation-delay:1.6s"></span>
+                    <span class="bunting-flag" style="--fcol:#56ccf2;animation-delay:1.8s"></span>
+                    <span class="bunting-flag" style="--fcol:#c084fc;animation-delay:2.0s"></span>
+                    <span class="bunting-flag" style="--fcol:#ff9f43;animation-delay:2.2s"></span>
+                </div>
+
+                <!-- 漂浮歡樂數學氣球 -->
+                <div class="park-balloon" aria-hidden="true" style="left:28px;top:72px;background:radial-gradient(circle at 30% 30%,#ff9ebb,#ff4d6d);">π</div>
+                <div class="park-balloon" aria-hidden="true" style="left:82px;top:140px;background:radial-gradient(circle at 30% 30%,#ffe699,#ff9f43);animation-delay:0.8s;">∑</div>
+                <div class="park-balloon" aria-hidden="true" style="right:28px;top:76px;background:radial-gradient(circle at 30% 30%,#7dd3fc,#3b82f6);animation-delay:0.4s;">∞</div>
+                <div class="park-balloon" aria-hidden="true" style="right:84px;top:144px;background:radial-gradient(circle at 30% 30%,#6ee7b7,#10b981);animation-delay:1.2s;">★</div>
+
+                <div class="hero-badge">🏰 THE HAPPIEST MATHS PARK · 歡迎光臨魔法數學樂園 🎆</div>
+
+                <div class="disney-marquee">
+                    <svg class="disney-arc-svg" viewBox="0 0 560 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                        <defs>
+                            <linearGradient id="disneyArcGrad" x1="20" y1="54" x2="540" y2="20" gradientUnits="userSpaceOnUse">
+                                <stop offset="0%" stop-color="#ffd166" stop-opacity="0"/>
+                                <stop offset="30%" stop-color="#ffe699" stop-opacity="0.9"/>
+                                <stop offset="75%" stop-color="#ffffff" stop-opacity="1"/>
+                                <stop offset="100%" stop-color="#ff6b9d" stop-opacity="0.95"/>
+                            </linearGradient>
+                        </defs>
+                        <path d="M 35 56 Q 280 -14 520 34" stroke="url(#disneyArcGrad)" stroke-width="4" stroke-linecap="round" fill="none"/>
+                        <path d="M 55 58 Q 280 -4 505 38" stroke="rgba(255,209,102,0.45)" stroke-width="1.5" stroke-dasharray="5 6" fill="none"/>
+                        <polygon class="arc-star-dot" points="520,21 524,31 534,34 524,37 520,47 516,37 506,34 516,31" fill="#fff6cc"/>
+                        <circle cx="145" cy="22" r="3" fill="#ffe699"/>
+                        <circle cx="385" cy="14" r="2.5" fill="#7dd3fc"/>
+                        <circle cx="452" cy="20" r="3.5" fill="#ff9ebb"/>
+                    </svg>
+                    <h1 class="disney-title-text">Kenneth Mathsland</h1>
+                </div>
+
+                <p>✨ 踏入充滿魔法、煙火與驚喜的香港中學數學主題樂園！闖關打怪、每日抽卡收集數學家、挑戰 1,560 題雙語 DSE MC、翻閱 S6 五色魔法筆記，讓溫習變得像去主題樂園一樣好玩！</p>
+
+                <div class="joy-ribbon">
+                    <span class="joy-chip">🎢 趣味 RPG 闖關</span>
+                    <span class="joy-chip">🏆 1,560 題 DSE 競技場</span>
+                    <span class="joy-chip">📖 S6 五色魔法筆記</span>
+                    <span class="joy-chip">🌌 M2 308 題武器庫</span>
+                    <span class="joy-chip" style="border-color:#ff6b9d;color:#ffe699;">🎆 點擊城堡夜空放煙火！</span>
+                </div>
+
+                <div class="hero-stats" id="hero-stats"></div>
+            </div>
         </div>
 
-        <!-- 漂浮歡樂數學氣球 -->
-        <div class="park-balloon" aria-hidden="true" style="left:28px;top:72px;background:radial-gradient(circle at 30% 30%,#ff9ebb,#ff4d6d);">π</div>
-        <div class="park-balloon" aria-hidden="true" style="left:82px;top:140px;background:radial-gradient(circle at 30% 30%,#ffe699,#ff9f43);animation-delay:0.8s;">∑</div>
-        <div class="park-balloon" aria-hidden="true" style="right:28px;top:76px;background:radial-gradient(circle at 30% 30%,#7dd3fc,#3b82f6);animation-delay:0.4s;">∞</div>
-        <div class="park-balloon" aria-hidden="true" style="right:84px;top:144px;background:radial-gradient(circle at 30% 30%,#6ee7b7,#10b981);animation-delay:1.2s;">★</div>
-
-        <div class="hero-badge">🏰 THE HAPPIEST MATHS PARK · 歡迎光臨魔法數學樂園 🎆</div>
-
-        <!-- 迪士尼經典流星弧光 + 夢幻手寫體大招牌 -->
-        <div class="disney-marquee">
-            <svg class="disney-arc-svg" viewBox="0 0 560 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                <defs>
-                    <linearGradient id="disneyArcGrad" x1="20" y1="54" x2="540" y2="20" gradientUnits="userSpaceOnUse">
-                        <stop offset="0%" stop-color="#ffd166" stop-opacity="0"/>
-                        <stop offset="30%" stop-color="#ffe699" stop-opacity="0.9"/>
-                        <stop offset="75%" stop-color="#ffffff" stop-opacity="1"/>
-                        <stop offset="100%" stop-color="#ff6b9d" stop-opacity="0.95"/>
-                    </linearGradient>
-                </defs>
-                <path d="M 35 56 Q 280 -14 520 34" stroke="url(#disneyArcGrad)" stroke-width="4" stroke-linecap="round" fill="none"/>
-                <path d="M 55 58 Q 280 -4 505 38" stroke="rgba(255,209,102,0.45)" stroke-width="1.5" stroke-dasharray="5 6" fill="none"/>
-                <polygon class="arc-star-dot" points="520,21 524,31 534,34 524,37 520,47 516,37 506,34 516,31" fill="#fff6cc"/>
-                <circle cx="145" cy="22" r="3" fill="#ffe699"/>
-                <circle cx="385" cy="14" r="2.5" fill="#7dd3fc"/>
-                <circle cx="452" cy="20" r="3.5" fill="#ff9ebb"/>
-            </svg>
-            <h1 class="disney-title-text">Kenneth Mathsland</h1>
-        </div>
-
-        <p>✨ 踏入充滿魔法、煙火與驚喜的香港中學數學主題樂園！闖關打怪、每日抽卡收集數學家、挑戰 1,560 題雙語 DSE MC、翻閱 S6 五色魔法筆記，讓溫習變得像去主題樂園一樣好玩！</p>
-
-        <div class="joy-ribbon">
-            <span class="joy-chip">🎢 趣味 RPG 闖關</span>
-            <span class="joy-chip">🏆 1,560 題 DSE 競技場</span>
-            <span class="joy-chip">📖 S6 五色魔法筆記</span>
-            <span class="joy-chip">🌌 M2 308 題武器庫</span>
-            <span class="joy-chip" style="border-color:#ff6b9d;color:#ffe699;">🎆 點擊城堡夜空放煙火！</span>
-        </div>
-
-        <div class="hero-stats" id="hero-stats"></div>
+        <button type="button" class="hero-nav-btn hero-nav-prev" id="hero-prev" aria-label="上一張橫額">‹</button>
+        <button type="button" class="hero-nav-btn hero-nav-next" id="hero-next" aria-label="下一張橫額">›</button>
+        <div class="hero-dots" id="hero-dots" role="tablist" aria-label="輪播頁面切換"></div>
+        <div class="hero-progress"><div class="hero-progress-bar" id="hero-progress-bar"></div></div>
     </section>
 
     <!-- 📢 全校即時歡樂跑馬燈 -->
@@ -872,7 +1129,7 @@ const ATTRACTIONS = [
     },
     {
         title: "🐟 咸魚遊戲（30 人 3D 數學大逃走）",
-        desc: "咸魚翻身 × Stumble Guys 3D 派對！支援 30 人即時連線（自動 AI 補位），進行三回合淘汰賽（30→15→7→1 皇冠），內建 10 款 3D 數學關卡：真相玻璃橋、123 木頭人、公式障礙賽、數學捉迷藏、拍 7 跳大繩、函數雷射陣、高空拔河賽、123 入子彈、數學大風吹與蜂巢大崩塌！",
+        desc: "咸魚翻身 × Stumble Guys 3D 派對！支援 30 人即時連線（自動 AI 補位），進行三回合淘汰賽（30→15→7→1 皇冠），內建 16 款 3D 數學關卡大亂鬥：真相玻璃橋、123 木頭人、公式障礙賽、數學捉迷藏、拍 7 跳大繩、函數雷射陣、高空拔河賽、123 入子彈、數學大風吹、蜂巢大崩塌等！",
         url: "./royale/index.html",
         category: "game",
         grades: ["Junior", "S4", "S5", "DSE"],
@@ -1530,15 +1787,18 @@ renderLands();
     }
 
     hero.addEventListener("click", (e) => {
+        if (e.target.closest(".hero-nav-btn, .hero-dots, .promo-cta, .hero-slide-promo")) return;
         const rect = hero.getBoundingClientRect();
         burst(e.clientX - rect.left, e.clientY - rect.top, 42);
     });
 
-    // 開場雙連發歡迎煙火 + 每 2.8 秒柔和慶典煙火
+    // 開場雙連發歡迎煙火 + 在城堡頁時每 2.8 秒柔和慶典煙火
     setTimeout(() => burst(canvas.width * 0.22, canvas.height * 0.28, 34), 350);
     setTimeout(() => burst(canvas.width * 0.78, canvas.height * 0.26, 34), 750);
     setInterval(() => {
         if (document.hidden) return;
+        const castle = hero.querySelector(".hero-slide-castle");
+        if (castle && !castle.classList.contains("active")) return;
         burst(canvas.width * (0.14 + Math.random() * 0.72), canvas.height * (0.16 + Math.random() * 0.36), 28);
     }, 2800);
 
@@ -1560,6 +1820,223 @@ renderLands();
         requestAnimationFrame(loop);
     }
     requestAnimationFrame(loop);
+})();
+
+// 🎬 主頁流動廣告輪播看板設定（日後新增遊戲例如《DSE 討伐戰》，只需在此陣列加 1 個物件！）
+const HERO_PROMO_SLIDES = [
+    {
+        badge: "🔥 全校熱玩主打",
+        badgeClass: "",
+        title: "⚔️ 數學家大亂鬥",
+        sub: "32 位數學家抽卡 × 3v3 道館搶卡 × 每日 07:00 狼人降臨！挑戰同學道館奪取勳章與限定 UR 傳說卡！",
+        chips: ["🎴 32 位數學家 + 限定 UR", "⚔️ 3v3 道館即時搶卡", "🐺 每日 07:00 狼人降臨"],
+        img: "./assets/img/arena_cover.jpg",
+        bgPos: "center 28%",
+        glow: "rgba(255, 159, 67, 0.55)",
+        actions: [{ label: "⚔️ 立即進入大亂鬥", url: "./arena/index.html", cls: "" }]
+    },
+    {
+        badge: "⏳ COMING SOON · 即將開幕",
+        badgeClass: "soon",
+        title: "🐟 咸魚遊戲 · 30 人 3D 數學大逃走",
+        sub: "16 款 3D 數學關卡大亂鬥 · 三回合 30 人即時淘汰奪皇冠！咸魚翻身派對即將震撼登場！",
+        chips: ["🏃 30 人即時 3D 派對", "🎮 16 款 3D 數學關卡", "👑 三回合爭奪皇冠"],
+        img: "./assets/img/royale_cover.jpg",
+        bgPos: "center 40%",
+        glow: "rgba(56, 189, 248, 0.58)",
+        comingSoon: true,
+        adminUrl: "./royale/index.html"
+    },
+    {
+        badge: "⭐ 3D 奇幻 RPG 冒險",
+        badgeClass: "gold",
+        title: "🧙 Final Exam Fantasy 3D (S.4)",
+        sub: "3D 奇幻 RPG × 升級道具 × 解題筆記！探索森林、遺跡、海島三大關卡，輕鬆擊破中四期終考！",
+        chips: ["🗺️ 3D 森林／遺跡／海島", "🧪 升級＋藥水＋50/50 卡", "📘 答錯即睇解題筆記"],
+        img: "./assets/img/ff/heading.jpg",
+        bgPos: "center 32%",
+        glow: "rgba(78, 204, 163, 0.55)",
+        actions: [{ label: "🧙 立即展開 3D 冒險", url: "./games/ffs4_3d.html", cls: "" }]
+    },
+    {
+        badge: "🎵 100 秒極速節奏",
+        badgeClass: "",
+        title: "🎵 Trig-Beat 三角節奏挑戰",
+        sub: "DSE 角度版 & M2 弧度版雙模式！100 秒極速連擊化簡三角函數，配搭斯巴達錯題特訓！",
+        chips: ["📐 正負睇象限・單變雙唔變", "⚡ 100 秒極速節奏", "🔥 斯巴達錯題特訓"],
+        img: "./assets/img/trigame_bg.jpg",
+        bgPos: "center 50%",
+        glow: "rgba(236, 72, 153, 0.55)",
+        actions: [
+            { label: "🎵 DSE 角度版", url: "./games/trigame.html", cls: "" },
+            { label: "🚀 M2 弧度版", url: "./games/trigameM2.html", cls: "secondary" }
+        ]
+    },
+    {
+        badge: "🏆 核心備戰武器庫",
+        badgeClass: "gold",
+        title: "🎯 1,560 題 DSE MC / M2 308 題武器庫",
+        sub: "13 個 DSE 必修課題雙語變體題 × M2 歷屆微積分矩陣精選，作答自動同步錯題本與能力雷達圖！",
+        chips: ["🎯 13 課題 × 120 題雙語", "🌌 M2 308 題武器庫", "🧠 自動同步錯題本雷達"],
+        img: "./assets/img/m2_arsenal.jpg",
+        bgPos: "center 46%",
+        glow: "rgba(255, 209, 102, 0.55)",
+        actions: [
+            { label: "🎯 DSE MC 競技場", url: "./mc/index.html", cls: "" },
+            { label: "🌌 M2 武器庫", url: "./m2/index.html", cls: "secondary" }
+        ]
+    }
+];
+
+(function initHeroCarousel() {
+    const hero = document.getElementById("park-hero");
+    const slidesWrap = document.getElementById("hero-slides");
+    const dotsWrap = document.getElementById("hero-dots");
+    const prevBtn = document.getElementById("hero-prev");
+    const nextBtn = document.getElementById("hero-next");
+    const progressBar = document.getElementById("hero-progress-bar");
+    if (!hero || !slidesWrap || !dotsWrap) return;
+
+    const isAdminUser = !!(window.MathslandAuth && MathslandAuth.isAdmin());
+
+    // 動態建立第 2–6 頁宣傳橫額
+    HERO_PROMO_SLIDES.forEach((s, idx) => {
+        const el = document.createElement("div");
+        el.className = "hero-slide hero-slide-promo";
+        el.dataset.slide = String(idx + 1);
+        el.style.setProperty("--slide-glow", s.glow || "rgba(255,209,102,0.4)");
+
+        const bg = document.createElement("div");
+        bg.className = "hero-slide-bg";
+        bg.style.backgroundImage = `url("${s.img}")`;
+        bg.style.backgroundPosition = s.bgPos || "center";
+
+        const scrim = document.createElement("div");
+        scrim.className = "hero-slide-scrim";
+
+        const inner = document.createElement("div");
+        inner.className = "hero-promo-inner";
+
+        const badge = document.createElement("span");
+        badge.className = "promo-badge" + (s.badgeClass ? " " + s.badgeClass : "");
+        badge.textContent = s.badge;
+
+        const h2 = document.createElement("h2");
+        h2.className = "promo-title";
+        h2.textContent = s.title;
+
+        const p = document.createElement("p");
+        p.className = "promo-sub";
+        p.textContent = s.sub;
+
+        const chips = document.createElement("div");
+        chips.className = "promo-chips";
+        (s.chips || []).forEach(txt => {
+            const sp = document.createElement("span");
+            sp.className = "promo-chip";
+            sp.textContent = txt;
+            chips.appendChild(sp);
+        });
+
+        const actions = document.createElement("div");
+        actions.className = "promo-actions";
+        if (s.comingSoon) {
+            const soonBtn = document.createElement("button");
+            soonBtn.type = "button";
+            soonBtn.className = "promo-cta soon-btn";
+            soonBtn.textContent = "⏳ Coming Soon · 敬請期待";
+            soonBtn.addEventListener("click", (e) => {
+                e.stopPropagation();
+                showToast("🚧「🐟 咸魚遊戲」16 款 3D 數學關卡即將盛大開幕，敬請期待！");
+            });
+            actions.appendChild(soonBtn);
+            if (isAdminUser && s.adminUrl) {
+                const adminA = document.createElement("a");
+                adminA.className = "promo-cta";
+                adminA.href = s.adminUrl;
+                adminA.textContent = "🔑 管理員搶先封測 →";
+                actions.appendChild(adminA);
+            }
+        } else {
+            (s.actions || []).forEach(act => {
+                const a = document.createElement("a");
+                a.className = "promo-cta" + (act.cls ? " " + act.cls : "");
+                a.href = act.url;
+                a.textContent = act.label;
+                actions.appendChild(a);
+            });
+        }
+
+        inner.append(badge, h2, p, chips, actions);
+        el.append(bg, scrim, inner);
+        slidesWrap.appendChild(el);
+    });
+
+    const slides = Array.from(slidesWrap.querySelectorAll(".hero-slide"));
+    const DURATION_MS = 6000;
+    let current = 0;
+    let paused = false;
+    let elapsed = 0;
+    let lastTs = performance.now();
+
+    // 建立底部導覽圓點
+    const dots = slides.map((_, i) => {
+        const d = document.createElement("button");
+        d.type = "button";
+        d.className = "hero-dot" + (i === 0 ? " active" : "");
+        d.setAttribute("aria-label", `切換至第 ${i + 1} 頁廣告`);
+        d.addEventListener("click", (e) => {
+            e.stopPropagation();
+            goTo(i);
+        });
+        dotsWrap.appendChild(d);
+        return d;
+    });
+
+    function goTo(index) {
+        current = (index + slides.length) % slides.length;
+        slides.forEach((sl, i) => sl.classList.toggle("active", i === current));
+        dots.forEach((dt, i) => dt.classList.toggle("active", i === current));
+        elapsed = 0;
+        if (progressBar) progressBar.style.width = "0%";
+    }
+
+    if (prevBtn) prevBtn.addEventListener("click", (e) => { e.stopPropagation(); goTo(current - 1); });
+    if (nextBtn) nextBtn.addEventListener("click", (e) => { e.stopPropagation(); goTo(current + 1); });
+
+    hero.addEventListener("mouseenter", () => { paused = true; });
+    hero.addEventListener("mouseleave", () => { paused = false; });
+
+    // 手機水平滑動切換（保留垂直捲動頁面）
+    let touchStartX = 0;
+    let touchStartY = 0;
+    hero.addEventListener("touchstart", (e) => {
+        if (!e.touches || e.touches.length !== 1) return;
+        touchStartX = e.touches[0].clientX;
+        touchStartY = e.touches[0].clientY;
+        paused = true;
+    }, { passive: true });
+    hero.addEventListener("touchend", (e) => {
+        paused = false;
+        if (!e.changedTouches || !e.changedTouches.length) return;
+        const dx = e.changedTouches[0].clientX - touchStartX;
+        const dy = e.changedTouches[0].clientY - touchStartY;
+        if (Math.abs(dx) >= 36 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+            goTo(dx < 0 ? current + 1 : current - 1);
+        }
+    }, { passive: true });
+
+    function tick(now) {
+        const dt = Math.min(100, Math.max(0, now - lastTs));
+        lastTs = now;
+        if (!paused && !document.hidden) {
+            elapsed += dt;
+            if (progressBar) progressBar.style.width = Math.min(100, (elapsed / DURATION_MS) * 100) + "%";
+            if (elapsed >= DURATION_MS) goTo(current + 1);
+        }
+        requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
 })();
 // 📢 載入全校即時歡樂跑馬燈（從公開排行榜、道館與世界王 API 組合最新喜訊）
 (async function loadHallOfFameTicker() {
