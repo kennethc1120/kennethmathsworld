@@ -1106,17 +1106,6 @@ const LAND_META = {
 const ATTRACTIONS = [
     // ==================== 🎮 遊戲樂園（已開幕） ====================
     {
-        title: "⚔️ DSE 討伐戰 · Legend of DSE",
-        desc: "薩爾達風格 3D 開放世界 RPG！扮演主角柏霖（Simon）橫跨「代數草原・幾何遺跡・三角雪山・概率火山」四大王國與「終極 5** 魔王城」，挑戰 1,560 題雙語 DSE MC、20 秒「林克時間」暴擊破盾、武器發光強化與全校世界王共鬥！",
-        url: "./dse-quest/index.html",
-        category: "game",
-        grades: ["S4", "S5", "DSE"],
-        tags: ["3D 開放世界", "五大王國 1,560題", "林克時間破防"],
-        badge: { text: "🆕 3D 開放世界", type: "hot" },
-        img: "./assets/img/dse_quest_cover.svg",
-        status: "open"
-    },
-    {
         title: "⚔️ 數學家大亂鬥（抽卡 × Pokémon 對戰）",
         desc: "每日登入抽卡收集 32 位數學家與科學家（含祖沖之、馮·諾伊曼、特斯拉、艾達，以及限定 UR 🎅 聖誕老人、🧧 新年寶寶與超級魔王 Kenneth Chan）！組建 3v3 戰隊挑戰全班道館、跨裝置即時連線 1v1 搶卡與全校共鬥世界王！",
         url: "./arena/index.html",
@@ -1147,6 +1136,18 @@ const ATTRACTIONS = [
         tags: ["3D 跑酷", "30 人咸魚遊戲", "S1–S6 全校"],
         badge: { text: "🔒 搶先封測 (管理員)", type: "hot" },
         img: "./assets/img/royale_cover.jpg",
+        adminOnly: true,
+        status: "open"
+    },
+    {
+        title: "⚔️ DSE 討伐戰 · Legend of DSE",
+        desc: "薩爾達風格 3D 開放世界 RPG！扮演主角柏霖（Simon）橫跨「代數草原・幾何遺跡・三角雪山・概率火山」四大王國與「終極 5** 魔王城」，挑戰 1,560 題雙語 DSE MC、20 秒「林克時間」暴擊破盾、武器發光強化與全校世界王共鬥！",
+        url: "./dse-quest/index.html",
+        category: "game",
+        grades: ["S4", "S5", "DSE"],
+        tags: ["3D 開放世界", "五大王國 1,560題", "林克時間破防"],
+        badge: { text: "🔒 搶先封測 (管理員)", type: "hot" },
+        img: "./assets/img/dse_quest_cover.svg",
         adminOnly: true,
         status: "open"
     },
@@ -1836,17 +1837,6 @@ renderLands();
 // 🎬 主頁流動廣告輪播看板設定（日後新增遊戲例如《DSE 討伐戰》，只需在此陣列加 1 個物件！）
 const HERO_PROMO_SLIDES = [
     {
-        badge: "🆕 3D 開放世界 RPG 旗艦登場",
-        badgeClass: "gold",
-        title: "⚔️ DSE 討伐戰 · Legend of DSE",
-        sub: "扮演柏霖（Simon）探索五大元素王國與終極 5** 魔王城！1,560 題雙語 DSE MC × 20 秒林克時間暴擊破盾 × 鐵匠發光強化 × 雲端存檔！",
-        chips: ["🗺️ 五大王國 + 22 種 3D 怪", "⚡ 20 秒林克時間暴擊", "📚 1,560 題雙語 DSE MC"],
-        img: "./assets/img/dse_quest_cover.svg",
-        bgPos: "center center",
-        glow: "rgba(56, 232, 255, 0.58)",
-        actions: [{ label: "⚔️ 立即踏上討伐之旅", url: "./dse-quest/index.html", cls: "" }]
-    },
-    {
         badge: "🔥 全校熱玩主打",
         badgeClass: "",
         title: "⚔️ 數學家大亂鬥",
@@ -1867,7 +1857,21 @@ const HERO_PROMO_SLIDES = [
         bgPos: "center 40%",
         glow: "rgba(56, 189, 248, 0.58)",
         comingSoon: true,
-        adminUrl: "./royale/index.html"
+        adminUrl: "./royale/index.html",
+        soonToast: "🚧「🐟 咸魚遊戲」16 款 3D 數學關卡即將盛大開幕，敬請期待！"
+    },
+    {
+        badge: "⏳ COMING SOON · 即將開幕",
+        badgeClass: "soon",
+        title: "⚔️ DSE 討伐戰 · Legend of DSE",
+        sub: "薩爾達風格 3D 開放世界 RPG！扮演柏霖（Simon）探索五大元素王國與終極 5** 魔王城，1,560 題雙語 DSE MC × 林克時間暴擊破盾！",
+        chips: ["🗺️ 五大王國 + 22 種 3D 怪", "⚡ 20 秒林克時間暴擊", "📚 1,560 題雙語 DSE MC"],
+        img: "./assets/img/dse_quest_cover.svg",
+        bgPos: "center center",
+        glow: "rgba(56, 232, 255, 0.58)",
+        comingSoon: true,
+        adminUrl: "./dse-quest/index.html",
+        soonToast: "🚧「⚔️ DSE 討伐戰」五大元素王國 3D RPG 即將盛大開幕，敬請期待！"
     },
     {
         badge: "⭐ 3D 奇幻 RPG 冒險",
@@ -1969,7 +1973,7 @@ const HERO_PROMO_SLIDES = [
             soonBtn.textContent = "⏳ Coming Soon · 敬請期待";
             soonBtn.addEventListener("click", (e) => {
                 e.stopPropagation();
-                showToast("🚧「🐟 咸魚遊戲」16 款 3D 數學關卡即將盛大開幕，敬請期待！");
+                showToast(s.soonToast || `🚧「${s.title}」即將盛大開幕，敬請期待！`);
             });
             actions.appendChild(soonBtn);
             if (isAdminUser && s.adminUrl) {
@@ -2197,6 +2201,8 @@ if (lockedParam === "notes") {
     showToast("🚧「數學家大亂鬥」正在籌備中，敬請期待開幕！");
 } else if (lockedParam === "royale") {
     showToast("🚧「🐟 咸魚遊戲」將於下月盛大開幕，敬請期待！");
+} else if (lockedParam === "dsequest") {
+    showToast("🚧「⚔️ DSE 討伐戰」五大元素王國 3D RPG 搶先封測中，敬請期待開幕！");
 }
 </script>
 
