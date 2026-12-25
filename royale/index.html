@@ -40,18 +40,18 @@
         }
         * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
         html, body {
-            margin: 0; padding: 0; width: 100vw; height: 100dvh;
+            margin: 0; padding: 0; width: 100%; height: 100dvh;
             overflow: hidden; background: var(--bg); color: #fff;
             font-family: "Segoe UI", "Microsoft JhengHei", "PingFang HK", sans-serif;
-            touch-action: none; overscroll-behavior: none; position: fixed; inset: 0;
+            touch-action: pan-y; overscroll-behavior: none;
         }
         #gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 
         /* ===== 大廳 / 彈窗覆蓋層 ===== */
         .overlay {
             position: fixed; inset: 0; z-index: 50;
-            display: flex; align-items: center; justify-content: center;
-            padding: 16px;
+            display: flex; align-items: flex-start; justify-content: center;
+            padding: 14px 12px calc(36px + env(safe-area-inset-bottom, 0px));
             background: radial-gradient(circle at 50% 25%, rgba(64, 30, 128, 0.88), rgba(7, 10, 26, 0.94));
             backdrop-filter: blur(8px);
             overflow-y: auto;
@@ -59,7 +59,7 @@
         }
         .overlay.hidden { display: none; }
         .card {
-            width: 100%; max-width: 680px;
+            width: 100%; max-width: 680px; margin: auto;
             background: rgba(18, 24, 56, 0.95);
             border: 2px solid rgba(255, 209, 102, 0.55);
             border-radius: 24px; padding: 24px 22px;
@@ -528,6 +528,6 @@
 
 <button type="button" id="btn-exit-preview" class="btn btn-gold" onclick="toggleSkinPreview()">🔙 返回大廳換裝</button>
 
-<script src="./game.js?v=20261225d"></script>
+<script src="./game.js?v=20261225e"></script>
 </body>
 </html>

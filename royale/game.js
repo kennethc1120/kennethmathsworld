@@ -730,6 +730,17 @@ scene.fog = new THREE.Fog(0x13193b, 32, 130);
 const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.2, 220);
 camera.position.set(0, 12, 20);
 
+function updateCameraProjection() {
+    const w = Math.max(1, window.innerWidth || 1);
+    const h = Math.max(1, window.innerHeight || 1);
+    const aspect = w / h;
+    camera.aspect = aspect;
+    camera.fov = aspect < 1 ? Math.min(76, 58 + (1 - aspect) * 32) : 58;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h);
+}
+updateCameraProjection();
+
 scene.add(new THREE.HemisphereLight(0xdbeafe, 0x2e1f4f, 1.05));
 const dirLight = new THREE.DirectionalLight(0xfff3d6, 1.05);
 dirLight.position.set(18, 36, 22);
@@ -757,11 +768,8 @@ scene.add(actorsGroup);
     scene.add(new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffe699, size: 0.7 })));
 })();
 
-window.addEventListener("resize", () => {
-    camera.aspect = window.innerWidth / window.innerHeight;
-    camera.updateProjectionMatrix();
-    renderer.setSize(window.innerWidth, window.innerHeight);
-});
+window.addEventListener("resize", updateCameraProjection);
+window.addEventListener("orientationchange", () => setTimeout(updateCameraProjection, 120));
 
 const BOT_COLORS = [
     0xff6b9d, 0x56ccf2, 0x4ecca3, 0xa78bfa, 0xff9f43,
@@ -5858,6 +5866,8 @@ function backToLobby() {
     closeHideSeekQuiz();
     detachRoom();
     showLobbyScreen();
+    const lo = $("lobby-overlay");
+    if (lo) lo.scrollTop = 0;
 }
 
 // ==================== 6. 主遊戲循環（物理、AI、淘汰與同步） ====================
@@ -7502,6 +7512,8 @@ function stepPhysics(dt) {
     }
 }
 
+const camLook = { x: 0, y: 1.2, z: 0 };
+
 function updateCamera(dt) {
     const focus = (matchState.myActor && matchState.myActor.alive)
         ? matchState.myActor
@@ -7510,130 +7522,80 @@ function updateCamera(dt) {
         const t = performance.now() * (lobbyPreviewActive ? 0.0009 : 0.0004);
         const rad = lobbyPreviewActive ? 6.2 : 7.4;
         camera.position.set(Math.sin(t) * rad, lobbyPreviewActive ? 3.0 : 3.6, Math.cos(t) * rad);
+        camLook.x = 0; camLook.y = 1.35; camLook.z = 0;
         camera.lookAt(0, 1.35, 0);
         return;
     }
-    const isHS = matchState.currentGame === "hide_seek";
-    const isTF = matchState.currentGame === "tile_fall";
-    const isJS = matchState.currentGame === "jump_seven";
-    const isLG = matchState.currentGame === "laser_grid";
-    const isTW = matchState.currentGame === "tug_of_war";
-    if (isLG) {
-        const desiredX = focus.x * 0.25;
-        const desiredY = 23.5;
-        const desiredZ = 18.5;
-        camera.position.x += (desiredX - camera.position.x) * Math.min(1, dt * 5);
-        camera.position.y += (desiredY - camera.position.y) * Math.min(1, dt * 5);
-        camera.position.z += (desiredZ - camera.position.z) * Math.min(1, dt * 5);
-        camera.lookAt(0, 0, -1.2);
+    const isPortrait = (camera.aspect || 1) < 0.85;
+    const applyCam = (dx, dy, dz, lx, ly, lz, rate) => {
+        const k = matchState.roundClock < 0.08 ? 1 : Math.min(1, dt * rate);
+        camera.position.x += (dx - camera.position.x) * k;
+        camera.position.y += (dy - camera.position.y) * k;
+        camera.position.z += (dz - camera.position.z) * k;
+        camLook.x += (lx - camLook.x) * k;
+        camLook.y += (ly - camLook.y) * k;
+        camLook.z += (lz - camLook.z) * k;
+        camera.lookAt(camLook.x, camLook.y, camLook.z);
+    };
+    const g = matchState.currentGame;
+    if (g === "laser_grid") {
+        applyCam(focus.x * 0.78, 18.5, focus.z * 0.55 + 16.5, focus.x * 0.70, 0.4, focus.z * 0.45 - 1.0, 5.5);
         return;
     }
-    if (isTW) {
-        const desiredX = (matchState.tugRopeOffset / 100) * 2.5;
-        camera.position.x += (desiredX - camera.position.x) * Math.min(1, dt * 4);
-        camera.position.y += (15.5 - camera.position.y) * Math.min(1, dt * 4);
-        camera.position.z += (24.5 - camera.position.z) * Math.min(1, dt * 4);
-        camera.lookAt(desiredX * 0.5, 0.5, 0);
+    if (g === "tug_of_war") {
+        const tx = (matchState.tugRopeOffset / 100) * 2.5;
+        applyCam(tx, 15.5, isPortrait ? 29.0 : 24.5, tx * 0.5, 0.5, 0, 4.5);
         return;
     }
-    if (matchState.currentGame === "bullet_duel") {
-        // 略高全景牛仔決鬥視角（微微偏向自己後方，清楚看見整個圓環的子彈光球與飛彈）
-        const desiredX = focus.x * 0.55;
-        const desiredY = 14.5;
-        const desiredZ = focus.z * 0.55 + 16.5;
-        camera.position.x += (desiredX - camera.position.x) * Math.min(1, dt * 4);
-        camera.position.y += (desiredY - camera.position.y) * Math.min(1, dt * 4);
-        camera.position.z += (desiredZ - camera.position.z) * Math.min(1, dt * 4);
-        camera.lookAt(0, 0.8, 0);
+    if (g === "bullet_duel") {
+        applyCam(focus.x * 0.65, 14.5, focus.z * 0.65 + (isPortrait ? 19.5 : 16.5), focus.x * 0.25, 0.8, focus.z * 0.25, 4.5);
         return;
     }
-    if (matchState.currentGame === "mingle_spin") {
-        const desiredX = focus.x * 0.4;
-        const desiredY = 23.0;
-        const desiredZ = focus.z * 0.35 + 22.5;
-        camera.position.x += (desiredX - camera.position.x) * Math.min(1, dt * 4);
-        camera.position.y += (desiredY - camera.position.y) * Math.min(1, dt * 4);
-        camera.position.z += (desiredZ - camera.position.z) * Math.min(1, dt * 4);
-        camera.lookAt(0, 0.5, 0);
+    if (g === "mingle_spin") {
+        applyCam(focus.x * 0.88, 17.5, focus.z + 17.0, focus.x * 0.80, 0.6, focus.z - 1.5, 5.5);
         return;
     }
-    if (matchState.currentGame === "hex_collapse") {
-        const desiredX = focus.x * 0.72;
-        const desiredY = focus.y + 13.5;
-        const desiredZ = focus.z + 12.5;
-        camera.position.x += (desiredX - camera.position.x) * Math.min(1, dt * 6);
-        camera.position.y += (desiredY - camera.position.y) * Math.min(1, dt * 6);
-        camera.position.z += (desiredZ - camera.position.z) * Math.min(1, dt * 6);
-        camera.lookAt(focus.x * 0.75, focus.y - 0.5, focus.z - 1.5);
+    if (g === "hex_collapse") {
+        applyCam(focus.x * 0.92, focus.y + 13.0, focus.z + 12.5, focus.x * 0.88, focus.y - 0.3, focus.z - 1.5, 6.5);
         return;
     }
-    if (matchState.currentGame === "bomb_pass") {
-        const desiredX = focus.x * 0.55;
-        const desiredY = 17.5;
-        const desiredZ = focus.z * 0.55 + 20.5;
-        camera.position.x += (desiredX - camera.position.x) * Math.min(1, dt * 5);
-        camera.position.y += (desiredY - camera.position.y) * Math.min(1, dt * 5);
-        camera.position.z += (desiredZ - camera.position.z) * Math.min(1, dt * 5);
-        camera.lookAt(focus.x * 0.3, 1.0, focus.z * 0.3);
+    if (g === "bomb_pass") {
+        applyCam(focus.x * 0.92, 15.5, focus.z + 15.5, focus.x * 0.85, 0.9, focus.z - 1.5, 6);
         return;
     }
-    if (matchState.currentGame === "wall_dash") {
-        const desiredX = focus.x * 0.45;
-        const desiredY = 11.8;
-        const desiredZ = focus.z + 15.5;
-        camera.position.x += (desiredX - camera.position.x) * Math.min(1, dt * 6);
-        camera.position.y += (desiredY - camera.position.y) * Math.min(1, dt * 6);
-        camera.position.z += (desiredZ - camera.position.z) * Math.min(1, dt * 6);
-        camera.lookAt(focus.x * 0.25, 1.8, focus.z - 12);
+    if (g === "wall_dash") {
+        applyCam(focus.x * 0.82, 11.8, focus.z + 15.5, focus.x * 0.72, 1.8, focus.z - 11.0, 6);
         return;
     }
-    if (matchState.currentGame === "boulder_slope") {
-        const desiredX = focus.x * 0.6;
-        const desiredY = focus.y + 8.8;
-        const desiredZ = focus.z + 13.5;
-        camera.position.x += (desiredX - camera.position.x) * Math.min(1, dt * 6);
-        camera.position.y += (desiredY - camera.position.y) * Math.min(1, dt * 6);
-        camera.position.z += (desiredZ - camera.position.z) * Math.min(1, dt * 6);
-        camera.lookAt(focus.x * 0.4, focus.y + 2.6, focus.z - 12);
+    if (g === "boulder_slope") {
+        applyCam(focus.x * 0.85, focus.y + 8.8, focus.z + 13.5, focus.x * 0.75, focus.y + 2.4, focus.z - 11.0, 6);
         return;
     }
-    if (matchState.currentGame === "king_hill") {
-        const desiredX = focus.x * 0.52;
-        const desiredY = 18.5;
-        const desiredZ = focus.z * 0.48 + 21.5;
-        camera.position.x += (desiredX - camera.position.x) * Math.min(1, dt * 5);
-        camera.position.y += (desiredY - camera.position.y) * Math.min(1, dt * 5);
-        camera.position.z += (desiredZ - camera.position.z) * Math.min(1, dt * 5);
-        camera.lookAt(0, 1.5, 0);
+    if (g === "king_hill") {
+        applyCam(focus.x * 0.92, focus.y + 15.0, focus.z + 15.5, focus.x * 0.85, focus.y + 1.0, focus.z - 1.5, 6);
         return;
     }
-    if (matchState.currentGame === "math_soccer") {
-        const desiredX = focus.x * 0.35;
-        const desiredY = 19.5;
-        const desiredZ = 24.5;
-        camera.position.x += (desiredX - camera.position.x) * Math.min(1, dt * 4);
-        camera.position.y += (desiredY - camera.position.y) * Math.min(1, dt * 4);
-        camera.position.z += (desiredZ - camera.position.z) * Math.min(1, dt * 4);
-        camera.lookAt(desiredX * 0.5, 0.8, 0);
+    if (g === "math_soccer") {
+        applyCam(focus.x * 0.88, 16.5, focus.z * 0.65 + 17.5, focus.x * 0.80, 0.8, focus.z * 0.45, 5.5);
         return;
     }
-    if (matchState.currentGame === "card_24") {
-        const desiredX = focus.x * 0.5;
-        const desiredY = 17.5;
-        const desiredZ = focus.z * 0.5 + 20.5;
-        camera.position.x += (desiredX - camera.position.x) * Math.min(1, dt * 5);
-        camera.position.y += (desiredY - camera.position.y) * Math.min(1, dt * 5);
-        camera.position.z += (desiredZ - camera.position.z) * Math.min(1, dt * 5);
-        camera.lookAt(0, 0.8, 0);
+    if (g === "card_24") {
+        applyCam(focus.x * 0.92, 15.0, focus.z + 15.0, focus.x * 0.85, 0.8, focus.z - 1.5, 6);
         return;
     }
-    const desiredX = focus.x * (isJS ? 0.35 : isHS ? 0.82 : 0.65);
-    const desiredY = (isJS ? 9.5 : isHS ? 16.5 : isTF ? 13.5 : 8.8) + Math.max(0, focus.y * 0.4);
-    const desiredZ = isJS ? 18.5 : (focus.z + (isHS ? 16.5 : isTF ? 18 : 13.5));
-    camera.position.x += (desiredX - camera.position.x) * Math.min(1, dt * 6);
-    camera.position.y += (desiredY - camera.position.y) * Math.min(1, dt * 6);
-    camera.position.z += (desiredZ - camera.position.z) * Math.min(1, dt * 6);
-    camera.lookAt(focus.x * (isJS ? 0.25 : isHS ? 0.8 : 0.5), isJS ? 2.0 : 1.2, isJS ? 0 : (focus.z - (isHS ? 2 : 5)));
+    if (g === "jump_seven") {
+        applyCam(focus.x * 0.55, 9.5 + Math.max(0, focus.y * 0.4), isPortrait ? 21.5 : 18.5, focus.x * 0.45, 2.0, 0, 5.5);
+        return;
+    }
+    if (g === "hide_seek") {
+        applyCam(focus.x * 0.95, 15.5 + Math.max(0, focus.y * 0.4), focus.z + 15.0, focus.x * 0.92, 1.0, focus.z - 2.0, 6.5);
+        return;
+    }
+    if (g === "tile_fall") {
+        applyCam(focus.x * 0.85, 13.5 + Math.max(0, focus.y * 0.4), focus.z + 17.0, focus.x * 0.78, 1.0, focus.z - 4.5, 6);
+        return;
+    }
+    applyCam(focus.x * 0.88, 8.8 + Math.max(0, focus.y * 0.4), focus.z + 13.5, focus.x * 0.82, 1.2, focus.z - 5.0, 6.5);
 }
 
 let lastFrame = performance.now();
