@@ -71,10 +71,31 @@
             camera.lookAt(target.x + shake.x * 0.4, target.y + shake.y * 0.4, target.z);
         }
 
+        function snapBehind(playerYaw, playerPos) {
+            yaw = playerYaw + Math.PI;
+            manualGrace = 0;
+            if (playerPos) {
+                target.set(playerPos.x, playerPos.y + 1.85, playerPos.z);
+                const portraitPull = camera.aspect < 1 ? 2.2 : 0;
+                const effDist = distance + portraitPull;
+                const horiz = Math.cos(pitch) * effDist;
+                desired.set(
+                    target.x + Math.sin(yaw) * horiz,
+                    target.y + Math.sin(pitch) * effDist + 0.5,
+                    target.z + Math.cos(yaw) * horiz
+                );
+                const minH = world.getTerrainHeight(desired.x, desired.z) + 0.9;
+                if (desired.y < minH) desired.y = minH;
+                camera.position.copy(desired);
+                camera.lookAt(target.x, target.y, target.z);
+            }
+        }
+
         return {
             rotate,
             zoom,
             update,
+            snapBehind,
             getYaw: () => yaw
         };
     }

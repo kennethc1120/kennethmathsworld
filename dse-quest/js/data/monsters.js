@@ -142,31 +142,37 @@
             { type: "orc_boss", x: 0.0, z: -48.5 }
         ],
         zone2: [
-            { type: "cactoro", x: -14.0, z: 4.0 },
-            { type: "cactoro", x: 16.0,  z: 2.0 },
-            { type: "armabee", x: -18.0, z: -12.0 },
-            { type: "goleling", x: 15.0, z: -14.0 },
-            { type: "armabee_elite", x: -12.0, z: -36.0 },
-            { type: "armabee_elite", x: 13.0,  z: -36.0 },
-            { type: "crystal_golem_boss", x: 0.0, z: -46.0 }
+            { type: "cactoro", x: -18.0, z: 20.0 },
+            { type: "cactoro", x: 16.0,  z: 22.0 },
+            { type: "armabee", x: -22.0, z: -6.0 },
+            { type: "armabee", x: 20.0,  z: 4.0 },
+            { type: "goleling", x: -6.0, z: -24.0 },
+            { type: "goleling", x: 24.0, z: -18.0 },
+            { type: "armabee_elite", x: -8.0, z: 2.0 },
+            { type: "armabee_elite", x: 8.0,  z: 6.0 },
+            { type: "crystal_golem_boss", x: 40.0, z: -16.0 }
         ],
         zone3: [
-            { type: "glub", x: -14.0, z: 4.0 },
-            { type: "hywirl", x: 15.0, z: 3.0 },
-            { type: "ghost", x: -17.0, z: -12.0 },
-            { type: "glub", x: 16.0, z: -13.0 },
-            { type: "glub_elite", x: -12.0, z: -36.0 },
-            { type: "glub_elite", x: 12.0,  z: -36.0 },
-            { type: "yeti_boss", x: 0.0, z: -46.0 }
+            { type: "glub", x: 18.0, z: 18.0 },
+            { type: "glub", x: -8.0, z: 14.0 },
+            { type: "hywirl", x: 22.0, z: -8.0 },
+            { type: "hywirl", x: -14.0, z: 2.0 },
+            { type: "ghost", x: 6.0, z: -16.0 },
+            { type: "ghost", x: -26.0, z: -10.0 },
+            { type: "glub_elite", x: -16.0, z: -14.0 },
+            { type: "glub_elite", x: 10.0,  z: -24.0 },
+            { type: "yeti_boss", x: -34.0, z: -32.0 }
         ],
         zone4: [
-            { type: "spiky_blob", x: -14.0, z: 4.0 },
-            { type: "ninja", x: 15.0, z: 2.5 },
-            { type: "alpaking", x: -16.0, z: -12.0 },
-            { type: "ninja", x: 16.0, z: -13.5 },
-            { type: "alpaking_elite", x: -12.0, z: -36.0 },
-            { type: "alpaking_elite", x: 12.0,  z: -36.0 },
-            { type: "wizard_boss", x: 0.0, z: -46.0 }
+            { type: "spiky_blob", x: -20.0, z: -38.0 },
+            { type: "spiky_blob", x: 20.0,  z: -38.0 },
+            { type: "ninja", x: -38.0, z: -12.0 },
+            { type: "ninja", x: 38.0,  z: -10.0 },
+            { type: "alpaking", x: -36.0, z: 22.0 },
+            { type: "alpaking", x: 36.0,  z: 22.0 },
+            { type: "alpaking_elite", x: -33.0, z: 4.0 },
+            { type: "alpaking_elite", x: 33.0,  z: 4.0 },
+            { type: "wizard_boss", x: 0.0, z: 4.0 }
         ],
         zone5: [
             { type: "ghost_skull_mini", x: 0.0, z: -10.0 },

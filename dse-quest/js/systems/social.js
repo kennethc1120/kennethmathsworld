@@ -86,9 +86,9 @@
                     { author: "5B 賢者", x: 2.2, z: -42.0, phraseIdx: 4 }
                 ];
             }
-            if (zoneId === "zone2") return [{ author: "5C 幾何俠", x: 1.5, z: -26.0, phraseIdx: 0 }];
-            if (zoneId === "zone3") return [{ author: "4A 雪山客", x: -2.0, z: -25.0, phraseIdx: 2 }];
-            if (zoneId === "zone4") return [{ author: "5D 概率王", x: 1.8, z: -24.0, phraseIdx: 6 }];
+            if (zoneId === "zone2") return [{ author: "5C 幾何俠", x: -26.0, z: 26.0, phraseIdx: 0 }, { author: "4B 遺跡客", x: 12.0, z: 4.0, phraseIdx: 3 }];
+            if (zoneId === "zone3") return [{ author: "4A 雪山客", x: 26.0, z: 24.0, phraseIdx: 2 }, { author: "5A 冰湖王", x: -10.0, z: -8.0, phraseIdx: 4 }];
+            if (zoneId === "zone4") return [{ author: "5D 概率王", x: 0.0, z: -38.0, phraseIdx: 6 }, { author: "5B 熔岩俠", x: -20.0, z: 4.0, phraseIdx: 0 }];
             return [{ author: "傳說前輩", x: 0.0, z: 8.0, phraseIdx: 7 }];
         }
 

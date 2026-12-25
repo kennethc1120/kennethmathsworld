@@ -134,6 +134,8 @@
 
         player.pos.set(zCfg.spawn.x, world.getWalkableHeight(zCfg.spawn.x, zCfg.spawn.z), zCfg.spawn.z);
         player.root.position.copy(player.pos);
+        if (player.setYaw) player.setYaw(zCfg.spawn.yaw !== undefined ? zCfg.spawn.yaw : Math.PI);
+        if (camCtrl && camCtrl.snapBehind) camCtrl.snapBehind(player.getYaw(), player.pos);
         showZoneToast(zCfg);
         DQ.SFX.chime();
         triggerSave(true);
@@ -432,8 +434,9 @@
         const toMapX = (wx) => cx + (wx - player.pos.x) * scale;
         const toMapY = (wz) => cy + (wz - player.pos.z) * scale;
 
-        if (zId !== "zone5") {
-            minimapCtx.strokeStyle = zId === "zone4" ? "#ff5a1f" : "#38bfe8";
+        const mm = world.getMinimapMeta ? world.getMinimapMeta() : { kind: "stream" };
+        if (mm.kind === "stream") {
+            minimapCtx.strokeStyle = "#38bfe8";
             minimapCtx.lineWidth = 6;
             minimapCtx.beginPath();
             for (let x = -80; x <= 80; x += 6) {
@@ -441,6 +444,41 @@
                 if (x === -80) minimapCtx.moveTo(mx, my); else minimapCtx.lineTo(mx, my);
             }
             minimapCtx.stroke();
+        } else if (mm.kind === "oasis") {
+            if (mm.oasis) {
+                minimapCtx.fillStyle = "#22a6a6";
+                minimapCtx.beginPath();
+                minimapCtx.arc(toMapX(mm.oasis.x), toMapY(mm.oasis.z), mm.oasis.r * scale, 0, Math.PI * 2);
+                minimapCtx.fill();
+            }
+            if (mm.colosseum) {
+                minimapCtx.strokeStyle = "#d9b36c";
+                minimapCtx.lineWidth = 4;
+                minimapCtx.beginPath();
+                minimapCtx.arc(toMapX(mm.colosseum.x), toMapY(mm.colosseum.z), mm.colosseum.r * scale, 0, Math.PI * 2);
+                minimapCtx.stroke();
+            }
+        } else if (mm.kind === "ice_lake" && mm.lake) {
+            minimapCtx.fillStyle = "#67e8f9";
+            minimapCtx.beginPath();
+            minimapCtx.ellipse(toMapX(mm.lake.x), toMapY(mm.lake.z), mm.lake.rx * scale, mm.lake.rz * scale, 0, 0, Math.PI * 2);
+            minimapCtx.fill();
+            minimapCtx.fillStyle = "#f1f5f9";
+            minimapCtx.beginPath();
+            minimapCtx.arc(toMapX(mm.lake.x), toMapY(mm.lake.z), 3.6 * scale, 0, Math.PI * 2);
+            minimapCtx.fill();
+        } else if (mm.kind === "lava_moat" && mm.caldera) {
+            const cc = mm.caldera;
+            minimapCtx.strokeStyle = "#ff4d1a";
+            minimapCtx.lineWidth = (cc.outerR - cc.innerR) * scale;
+            minimapCtx.beginPath();
+            minimapCtx.arc(toMapX(cc.x), toMapY(cc.z), ((cc.innerR + cc.outerR) * 0.5) * scale, 0, Math.PI * 2);
+            minimapCtx.stroke();
+            // 3 座石橋標記（西 / 東 / 南）
+            minimapCtx.fillStyle = "#a8a29e";
+            minimapCtx.fillRect(toMapX(-32), toMapY(1.5), 14 * scale, 5 * scale);
+            minimapCtx.fillRect(toMapX(18), toMapY(1.5), 14 * scale, 5 * scale);
+            minimapCtx.fillRect(toMapX(-2.5), toMapY(20), 5 * scale, 16 * scale);
         }
         minimapCtx.fillStyle = "#38e8ff";
         minimapCtx.beginPath(); minimapCtx.arc(toMapX(zCfg.shrinePos.x), toMapY(zCfg.shrinePos.z), 4.5, 0, Math.PI * 2); minimapCtx.fill();

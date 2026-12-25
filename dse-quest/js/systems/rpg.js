@@ -80,9 +80,9 @@
                 { id: "elder", name: "村長歐幾里得", role: "草原長老 · 主線指引", avatar: "🧙", file: P.HERO + "Mage.glb", x: -3.4, z: 13.8, rotY: Math.PI * 0.72, r: 4.2 },
                 { id: "scout", name: "斥候阿朗", role: "先鋒斥候 · 破盾教學", avatar: "🏹", file: P.HERO + "Ranger.glb", x: 3.6, z: -13.5, rotY: Math.PI * 0.9, r: 4.6 }
             ],
-            zone2: [{ id: "sage", name: "遺跡祭司", role: "回血補給 · 鍛造傳送", avatar: "🧙", file: P.HERO + "Mage.glb", x: -4.2, z: 20.5, rotY: Math.PI * 0.65, r: 4.4 }],
-            zone3: [{ id: "sage", name: "雪山祭司", role: "回血補給 · 鍛造傳送", avatar: "🧙", file: P.HERO + "Mage.glb", x: -4.2, z: 20.5, rotY: Math.PI * 0.65, r: 4.4 }],
-            zone4: [{ id: "sage", name: "火山祭司", role: "回血補給 · 鍛造傳送", avatar: "🧙", file: P.HERO + "Mage.glb", x: -4.2, z: 20.5, rotY: Math.PI * 0.65, r: 4.4 }],
+            zone2: [{ id: "sage", name: "遺跡祭司", role: "回血補給 · 鍛造傳送", avatar: "🧙", file: P.HERO + "Mage.glb", x: -32.0, z: 34.0, rotY: Math.PI * 0.72, r: 4.4 }],
+            zone3: [{ id: "sage", name: "雪山祭司", role: "回血補給 · 鍛造傳送", avatar: "🧙", file: P.HERO + "Mage.glb", x: 34.0, z: 32.0, rotY: -Math.PI * 0.75, r: 4.4 }],
+            zone4: [{ id: "sage", name: "火山祭司", role: "回血補給 · 鍛造傳送", avatar: "🧙", file: P.HERO + "Mage.glb", x: 5.0, z: -48.0, rotY: -0.25, r: 4.4 }],
             zone5: [{ id: "sage", name: "星穹守望者", role: "最終決戰補給", avatar: "🧙", file: P.HERO + "Mage.glb", x: -3.8, z: 22.0, rotY: Math.PI * 0.6, r: 4.4 }]
         };
 
@@ -93,16 +93,19 @@
                 { id: "west_stream", name: "西溪秘寶箱", x: -31.5, z: -31.5, rotY: 0.8, r: 3.8, rewards: { gold: 60, hints: 1 } }
             ],
             zone2: [
-                { id: "shrine_geo", name: "幾何神廟黃金寶箱", x: 3.8, z: -53.8, rotY: -0.5, r: 4.2, requireBoss: "crystal_golem_boss", rewards: { gold: 220, hints: 2, potions: 2, badge: "geo" } },
-                { id: "desert_east", name: "沙丘秘寶箱", x: 28.0, z: -10.0, rotY: -0.8, r: 3.8, rewards: { gold: 90, hints: 1 } }
+                { id: "shrine_geo", name: "幾何神廟黃金寶箱", x: 46.0, z: -26.0, rotY: -0.65, r: 4.2, requireBoss: "crystal_golem_boss", rewards: { gold: 220, hints: 2, potions: 2, badge: "geo" } },
+                { id: "desert_nw", name: "西北沙丘秘寶箱", x: -36.0, z: -34.0, rotY: 0.8, r: 3.8, rewards: { gold: 90, hints: 1 } },
+                { id: "desert_se", name: "東南古柱秘寶箱", x: 32.0, z: 34.0, rotY: -0.9, r: 3.8, rewards: { gold: 100, potions: 1 } }
             ],
             zone3: [
-                { id: "shrine_trig", name: "三角神廟黃金寶箱", x: 3.8, z: -53.8, rotY: -0.5, r: 4.2, requireBoss: "yeti_boss", rewards: { gold: 280, hints: 2, potions: 2, badge: "trig" } },
-                { id: "snow_west", name: "雪松秘寶箱", x: -29.0, z: -12.0, rotY: 0.7, r: 3.8, rewards: { gold: 110, potions: 2 } }
+                { id: "shrine_trig", name: "三角神廟黃金寶箱", x: -40.0, z: -44.0, rotY: 0.7, r: 4.2, requireBoss: "yeti_boss", rewards: { gold: 280, hints: 2, potions: 2, badge: "trig" } },
+                { id: "snow_lake_island", name: "冰湖雪島秘寶箱", x: 4.0, z: 2.0, rotY: 0.2, r: 3.8, rewards: { gold: 120, hints: 2 } },
+                { id: "snow_ne_valley", name: "東北松谷秘寶箱", x: 42.0, z: -26.0, rotY: -0.8, r: 3.8, rewards: { gold: 110, potions: 2 } }
             ],
             zone4: [
-                { id: "shrine_prob", name: "概率神廟黃金寶箱", x: 3.8, z: -53.8, rotY: -0.5, r: 4.2, requireBoss: "wizard_boss", rewards: { gold: 340, hints: 3, potions: 2, badge: "prob" } },
-                { id: "lava_east", name: "黑曜石秘寶箱", x: 26.5, z: -29.0, rotY: -1.0, r: 3.8, rewards: { gold: 140, hints: 2 } }
+                { id: "shrine_prob", name: "概率神廟黃金寶箱", x: -4.5, z: 48.0, rotY: 2.6, r: 4.2, requireBoss: "wizard_boss", rewards: { gold: 340, hints: 3, potions: 2, badge: "prob" } },
+                { id: "lava_west_rim", name: "西熔崖秘寶箱", x: -44.0, z: -14.0, rotY: 0.9, r: 3.8, rewards: { gold: 140, hints: 2 } },
+                { id: "lava_east_rim", name: "東黑曜石秘寶箱", x: 44.0, z: 18.0, rotY: -1.1, r: 3.8, rewards: { gold: 150, potions: 2 } }
             ],
             zone5: []
         };
@@ -136,7 +139,10 @@
             npcs = nDefs.map((d) => {
                 const rig = Assets.cloneSkinned(d.file);
                 const root = new THREE.Group();
-                if (rig) root.add(Assets.normalizeToGround(rig.scene, 2.02, 0));
+                if (rig) {
+                    if (DQ.Player && DQ.Player.applyIdlePose) DQ.Player.applyIdlePose(rig.scene);
+                    root.add(Assets.normalizeToGround(rig.scene, 2.02, 0));
+                }
                 const y = world.getWalkableHeight(d.x, d.z);
                 root.position.set(d.x, y, d.z);
                 root.rotation.y = d.rotY;

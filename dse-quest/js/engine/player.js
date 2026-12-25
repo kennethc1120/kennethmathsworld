@@ -6,11 +6,43 @@
     const Assets = DQ.Assets;
     const SFX = DQ.SFX;
 
-    const BONE_NAMES = [
+    const BONE_KEYS = [
         "hips", "spine", "chest", "head",
-        "upperarm.l", "lowerarm.l", "upperarm.r", "lowerarm.r",
-        "upperleg.l", "lowerleg.l", "upperleg.r", "lowerleg.r"
+        "upperarml", "lowerarml", "upperarmr", "lowerarmr",
+        "upperlegl", "lowerlegl", "footl", "upperlegr", "lowerlegr", "footr"
     ];
+
+    function normBoneName(n) {
+        return String(n || "").toLowerCase().replace(/[._\-\s]/g, "");
+    }
+
+    function applyIdlePose(rigScene) {
+        if (!rigScene) return;
+        const _e = new THREE.Euler(0, 0, 0, "XYZ");
+        const _dq = new THREE.Quaternion();
+        const poses = {
+            spine: [0.03, 0, 0],
+            chest: [0.02, -0.08, 0],
+            head: [-0.02, 0.06, 0],
+            upperarml: [-1.12, 0, -0.14],
+            lowerarml: [0, 0, -0.35],
+            upperarmr: [-1.12, 0, 0.16],
+            lowerarmr: [0, 0, 0.35],
+            upperlegl: [-0.04, 0, 0],
+            upperlegr: [0.04, 0, 0],
+            lowerlegl: [0.08, 0, 0],
+            lowerlegr: [0.08, 0, 0]
+        };
+        rigScene.traverse((o) => {
+            const k = normBoneName(o.name);
+            const p = poses[k];
+            if (p && o.quaternion) {
+                _e.set(p[0], p[1], p[2]);
+                _dq.setFromEuler(_e);
+                o.quaternion.multiply(_dq);
+            }
+        });
+    }
 
     function getRequiredUrls() {
         return [
@@ -94,14 +126,14 @@
             applyWeaponGlow(raw, weaponLevels[weaponId] || 0);
             if (rightHandBone) {
                 if (id === "bow") {
-                    raw.position.set(0.05, 0.08, 0.08);
-                    raw.rotation.set(0, Math.PI * 0.5, Math.PI * 0.5);
+                    raw.position.set(0, 0.06, 0.02);
+                    raw.rotation.set(0, 0, 0);
                 } else if (id === "spear") {
-                    raw.position.set(0.0, 0.14, 0.04);
-                    raw.rotation.set(Math.PI * 0.12, 0, -Math.PI * 0.5);
+                    raw.position.set(0, -0.05, 0);
+                    raw.rotation.set(-0.08, 0, 0);
                 } else {
-                    raw.position.set(0.02, 0.1, 0.04);
-                    raw.rotation.set(Math.PI * 0.08, 0, -Math.PI * 0.5);
+                    raw.position.set(0, 0.04, 0);
+                    raw.rotation.set(-0.12, 0, 0);
                 }
                 rightHandBone.add(raw);
             } else {
@@ -120,8 +152,8 @@
             if (!raw) return spec;
             raw.scale.setScalar(spec.scale);
             if (leftHandBone) {
-                raw.position.set(-0.04, 0.12, 0.16);
-                raw.rotation.set(0, Math.PI * 0.5, Math.PI * 0.5);
+                raw.position.set(0, 0.02, 0.14);
+                raw.rotation.set(0, 0, 0);
                 leftHandBone.add(raw);
             } else {
                 raw.position.set(-0.62, 1.05, 0.3);
@@ -146,15 +178,21 @@
             if (rig) {
                 visualModel = Assets.normalizeToGround(rig.scene, CFG.PLAYER.HEIGHT, 0);
                 rigWrap.add(visualModel);
+                let fallbackHandR = null, fallbackHandL = null;
                 rig.scene.traverse((o) => {
-                    if (o.name === "handslot.r") rightHandBone = o;
-                    if (o.name === "handslot.l") leftHandBone = o;
-                    if (BONE_NAMES.includes(o.name)) {
-                        bones[o.name] = o;
-                        restQuats[o.name] = o.quaternion.clone();
-                        if (o.name === "hips") restHipsY = o.position.y;
+                    const key = normBoneName(o.name);
+                    if (key === "handslotr") rightHandBone = o;
+                    if (key === "handslotl") leftHandBone = o;
+                    if (key === "handr") fallbackHandR = o;
+                    if (key === "handl") fallbackHandL = o;
+                    if (BONE_KEYS.includes(key)) {
+                        bones[key] = o;
+                        restQuats[key] = o.quaternion.clone();
+                        if (key === "hips") restHipsY = o.position.y;
                     }
                 });
+                if (!rightHandBone) rightHandBone = fallbackHandR;
+                if (!leftHandBone) leftHandBone = fallbackHandL;
             } else {
                 const fallback = new THREE.Mesh(
                     new THREE.CapsuleGeometry(0.45, 1.0, 6, 12),
@@ -284,8 +322,9 @@
             vfx.spawnBurst(new THREE.Vector3(pos.x, pos.y + 0.5, pos.z), { color: 0x9ef0ff, count: 8, speed: 3.4, size: 0.14 });
         }
 
-        function updateProceduralPose(dt, stateName) {
-            animTime += dt * (stateName === "sprint" ? 13.5 : stateName === "walk" ? 8.5 : 2.6);
+        function updateProceduralPose(dt, stateName, isMoving) {
+            const strideState = stateName === "sprint" ? "sprint" : (stateName === "walk" || (stateName === "shield" && isMoving)) ? "walk" : "idle";
+            animTime += dt * (strideState === "sprint" ? 13.8 : strideState === "walk" ? 9.4 : 2.6);
             const a = Math.min(1, dt * 15);
             const s = Math.sin(animTime);
             const c = Math.cos(animTime);
@@ -293,7 +332,7 @@
             // 臀部輕微起伏
             if (bones.hips) {
                 let targetY = restHipsY;
-                if (stateName === "walk" || stateName === "sprint") targetY += Math.abs(s) * (stateName === "sprint" ? 0.065 : 0.035);
+                if (strideState === "walk" || strideState === "sprint") targetY += Math.abs(s) * (strideState === "sprint" ? 0.075 : 0.042);
                 else if (stateName === "idle") targetY += Math.sin(animTime * 0.9) * 0.015;
                 bones.hips.position.y += (targetY - bones.hips.position.y) * a;
             }
@@ -304,84 +343,109 @@
                 const swing = Math.sin(p * Math.PI);
                 if (stateName === "attack1") {
                     poseBone("chest", 0.12, -0.55 + p * 1.15, 0, a);
-                    poseBone("upperarm.r", -0.85, 0.35 - p * 1.5, -0.45, a);
-                    poseBone("lowerarm.r", -0.45, 0, 0, a);
-                    poseBone("upperarm.l", 0.25, -0.35, 0.65, a);
+                    poseBone("upperarmr", -0.42, 0, -0.65 + p * 2.05, a);
+                    poseBone("lowerarmr", 0, 0, 0.32, a);
+                    poseBone("upperarml", -1.05, 0, 0.28, a);
+                    poseBone("lowerarml", 0, 0, -0.45, a);
                 } else if (stateName === "attack2") {
                     poseBone("chest", 0.14, 0.6 - p * 1.25, 0, a);
-                    poseBone("upperarm.r", -0.9, -1.1 + p * 1.75, -0.3, a);
-                    poseBone("lowerarm.r", -0.35, 0, 0, a);
-                    poseBone("upperarm.l", 0.25, -0.4, 0.6, a);
+                    poseBone("upperarmr", -0.45, 0, 1.4 - p * 2.1, a);
+                    poseBone("lowerarmr", 0, 0, 0.28, a);
+                    poseBone("upperarml", -1.05, 0, 0.25, a);
+                    poseBone("lowerarml", 0, 0, -0.45, a);
                 } else {
-                    poseBone("chest", 0.22, p * Math.PI * 2, 0, Math.min(1, dt * 22));
-                    poseBone("upperarm.r", -0.3, -0.5, -1.2, a);
-                    poseBone("lowerarm.r", -0.25, 0, 0, a);
-                    poseBone("upperarm.l", -0.1, 0.3, 1.1, a);
+                    poseBone("chest", 0.2, p * Math.PI * 2, 0, Math.min(1, dt * 22));
+                    poseBone("upperarmr", -0.22, 0, 0.28, a);
+                    poseBone("lowerarmr", 0, 0, 0.15, a);
+                    poseBone("upperarml", -0.45, 0, -0.25, a);
+                    poseBone("lowerarml", 0, 0, -0.2, a);
                 }
-                poseBone("upperleg.l", -0.25 * swing, 0, 0, a);
-                poseBone("upperleg.r", 0.28 * swing, 0, 0, a);
-                poseBone("lowerleg.l", 0.25, 0, 0, a);
-                poseBone("lowerleg.r", 0.18, 0, 0, a);
+                poseBone("upperlegl", -0.35 * swing, 0, 0, a);
+                poseBone("upperlegr", 0.35 * swing, 0, 0, a);
+                poseBone("lowerlegl", 0.3, 0, 0, a);
+                poseBone("lowerlegr", 0.22, 0, 0, a);
+                poseBone("footl", 0, 0, 0, a);
+                poseBone("footr", 0, 0, 0, a);
                 return;
             }
 
             if (stateName === "shield") {
-                poseBone("spine", 0.08, 0.18, 0, a);
-                poseBone("chest", 0.05, 0.15, 0, a);
-                poseBone("head", -0.05, -0.18, 0, a);
-                poseBone("upperarm.l", -0.95, 0.55, 0.45, a);
-                poseBone("lowerarm.l", -0.75, 0, 0, a);
-                poseBone("upperarm.r", 0.18, -0.15, -0.68, a);
-                poseBone("lowerarm.r", -0.45, 0, 0, a);
-                poseBone("upperleg.l", s * 0.25, 0, 0, a);
-                poseBone("upperleg.r", -s * 0.25, 0, 0, a);
-                poseBone("lowerleg.l", 0.2, 0, 0, a);
-                poseBone("lowerleg.r", 0.2, 0, 0, a);
+                poseBone("spine", 0.08, 0.22, 0, a);
+                poseBone("chest", 0.05, 0.2, 0, a);
+                poseBone("head", -0.04, -0.2, 0, a);
+                poseBone("upperarml", -0.98, 0, -1.02, a);
+                poseBone("lowerarml", 0, 0, -0.78, a);
+                poseBone("upperarmr", -1.15, 0, -0.22, a);
+                poseBone("lowerarmr", 0, 0, 0.45, a);
+                if (isMoving) {
+                    const amp = 0.48;
+                    poseBone("upperlegl", s * amp, 0, 0, a);
+                    poseBone("upperlegr", -s * amp, 0, 0, a);
+                    poseBone("lowerlegl", Math.max(0.1, -c * amp * 0.78 + 0.16), 0, 0, a);
+                    poseBone("lowerlegr", Math.max(0.1, c * amp * 0.78 + 0.16), 0, 0, a);
+                    poseBone("footl", -s * amp * 0.2, 0, 0, a);
+                    poseBone("footr", s * amp * 0.2, 0, 0, a);
+                } else {
+                    poseBone("upperlegl", -0.08, 0, 0, a);
+                    poseBone("upperlegr", 0.08, 0, 0, a);
+                    poseBone("lowerlegl", 0.18, 0, 0, a);
+                    poseBone("lowerlegr", 0.18, 0, 0, a);
+                    poseBone("footl", 0, 0, 0, a);
+                    poseBone("footr", 0, 0, 0, a);
+                }
                 return;
             }
 
             if (stateName === "jump" || stateName === "fall") {
                 poseBone("spine", -0.08, 0, 0, a);
                 poseBone("chest", -0.06, 0, 0, a);
-                poseBone("upperarm.l", -0.6, 0, 0.65, a);
-                poseBone("upperarm.r", -0.65, 0, -0.65, a);
-                poseBone("upperleg.l", 0.45, 0, 0, a);
-                poseBone("lowerleg.l", 0.72, 0, 0, a);
-                poseBone("upperleg.r", -0.35, 0, 0, a);
-                poseBone("lowerleg.r", 0.5, 0, 0, a);
+                poseBone("upperarml", -0.65, 0, -0.35, a);
+                poseBone("lowerarml", 0, 0, -0.55, a);
+                poseBone("upperarmr", -0.65, 0, 0.35, a);
+                poseBone("lowerarmr", 0, 0, 0.55, a);
+                poseBone("upperlegl", -0.55, 0, 0, a);
+                poseBone("lowerlegl", 0.78, 0, 0, a);
+                poseBone("upperlegr", 0.38, 0, 0, a);
+                poseBone("lowerlegr", 0.52, 0, 0, a);
+                poseBone("footl", 0.18, 0, 0, a);
+                poseBone("footr", -0.18, 0, 0, a);
                 return;
             }
 
             if (stateName === "walk" || stateName === "sprint") {
-                const amp = stateName === "sprint" ? 0.78 : 0.46;
-                const lean = stateName === "sprint" ? 0.22 : 0.08;
-                poseBone("spine", lean, s * 0.08, 0, a);
-                poseBone("chest", 0.04, -s * 0.12, 0, a);
+                const amp = stateName === "sprint" ? 0.92 : 0.62;
+                const lean = stateName === "sprint" ? 0.22 : 0.09;
+                poseBone("spine", lean, s * 0.09, 0, a);
+                poseBone("chest", 0.04, -s * 0.14, 0, a);
                 poseBone("head", -lean * 0.7, 0, 0, a);
-                poseBone("upperleg.l", s * amp, 0, 0, a);
-                poseBone("upperleg.r", -s * amp, 0, 0, a);
-                poseBone("lowerleg.l", Math.max(0.08, -c * amp * 0.75 + 0.15), 0, 0, a);
-                poseBone("lowerleg.r", Math.max(0.08, c * amp * 0.75 + 0.15), 0, 0, a);
-                poseBone("upperarm.l", -s * amp * 0.55 - 0.15, 0, 0.68, a);
-                poseBone("lowerarm.l", -0.35, 0, 0, a);
-                poseBone("upperarm.r", s * amp * 0.5 + 0.12, 0, -0.72, a);
-                poseBone("lowerarm.r", -0.35, 0, 0, a);
+                poseBone("upperlegl", s * amp, 0, 0, a);
+                poseBone("upperlegr", -s * amp, 0, 0, a);
+                poseBone("lowerlegl", Math.max(0.08, -c * amp * 0.85 + 0.18), 0, 0, a);
+                poseBone("lowerlegr", Math.max(0.08, c * amp * 0.85 + 0.18), 0, 0, a);
+                poseBone("footl", -s * amp * 0.24, 0, 0, a);
+                poseBone("footr", s * amp * 0.24, 0, 0, a);
+                poseBone("upperarml", -1.14, 0, -s * amp * 0.75, a);
+                poseBone("lowerarml", 0, 0, -0.42 - Math.max(0, -s) * 0.22, a);
+                poseBone("upperarmr", -1.14, 0, -s * amp * 0.75, a);
+                poseBone("lowerarmr", 0, 0, 0.42 + Math.max(0, -s) * 0.22, a);
                 return;
             }
 
             // 待機英挺英雄站姿（絕非 T-pose！）
             const breath = Math.sin(animTime * 0.9);
             poseBone("spine", 0.03 + breath * 0.015, 0, 0, a);
-            poseBone("chest", 0.02 + breath * 0.02, -0.1, 0, a);
-            poseBone("head", -0.02, 0.08, 0, a);
-            poseBone("upperarm.l", -0.16, 0.12, 0.95 + breath * 0.03, a);
-            poseBone("lowerarm.l", -0.42, 0, 0, a);
-            poseBone("upperarm.r", 0.08, -0.12, -0.95 - breath * 0.03, a);
-            poseBone("lowerarm.r", -0.38, 0, 0, a);
-            poseBone("upperleg.l", 0.04, 0, 0.05, a);
-            poseBone("upperleg.r", -0.04, 0, -0.05, a);
-            poseBone("lowerleg.l", 0.06, 0, 0, a);
-            poseBone("lowerleg.r", 0.06, 0, 0, a);
+            poseBone("chest", 0.02 + breath * 0.02, -0.08, 0, a);
+            poseBone("head", -0.02, 0.06, 0, a);
+            poseBone("upperarml", -1.12, 0, -0.14 + breath * 0.03, a);
+            poseBone("lowerarml", 0, 0, -0.35, a);
+            poseBone("upperarmr", -1.12, 0, 0.16 - breath * 0.03, a);
+            poseBone("lowerarmr", 0, 0, 0.35, a);
+            poseBone("upperlegl", -0.04, 0, 0, a);
+            poseBone("upperlegr", 0.04, 0, 0, a);
+            poseBone("lowerlegl", 0.08, 0, 0, a);
+            poseBone("lowerlegr", 0.08, 0, 0, a);
+            poseBone("footl", 0, 0, 0, a);
+            poseBone("footr", 0, 0, 0, a);
         }
 
         function update(dt, inputState, camYaw) {
@@ -511,7 +575,7 @@
             root.position.copy(pos);
             root.rotation.y = yaw;
             root.visible = invulnTimer <= 0 || Math.floor(invulnTimer * 18) % 2 === 0;
-            updateProceduralPose(dt, stateName);
+            updateProceduralPose(dt, stateName, moving);
         }
 
         function setLockTarget(t) {
@@ -554,7 +618,12 @@
             if (hp <= 0) {
                 hp = maxHp;
                 sp = 100;
-                pos.set(-1.5, world.getWalkableHeight(-1.5, 9.5), 9.5);
+                const zId = world.getCurrentZone ? world.getCurrentZone() : "zone1";
+                const zCfg = DQ.ZONES && DQ.ZONES[zId];
+                const rx = (zCfg && zCfg.spawn) ? zCfg.spawn.x : -1.5;
+                const rz = (zCfg && zCfg.spawn) ? zCfg.spawn.z : 9.5;
+                pos.set(rx, world.getWalkableHeight(rx, rz), rz);
+                if (zCfg && zCfg.spawn && zCfg.spawn.yaw !== undefined) yaw = zCfg.spawn.yaw;
                 vfx.spawnFloatText(new THREE.Vector3(pos.x, pos.y + 2.5, pos.z), "🔥 於營火安全復活！", "crit");
             }
             return "hit";
@@ -760,6 +829,9 @@
             applySaveData,
             registerHit,
             getYaw: () => yaw,
+            setYaw: (newYaw) => { yaw = newYaw; root.rotation.y = yaw; },
+            getBoundBoneKeys: () => Object.keys(bones),
+            getBoneQuaternion: (k) => (bones[normBoneName(k)] ? bones[normBoneName(k)].quaternion.clone() : null),
             getStamina: () => ({ value: stamina, max: CFG.PLAYER.MAX_STAMINA, exhausted }),
             getStats: () => ({
                 hp, maxHp, sp, level, exp, gold, potions, hints, elixirs, hitCount,
@@ -774,6 +846,8 @@
 
     DQ.Player = {
         getRequiredUrls,
-        createPlayer
+        createPlayer,
+        applyIdlePose,
+        normBoneName
     };
 })();
