@@ -12,14 +12,20 @@
         const onModalChange = cb.onModalChange || (() => {});
         const onSaveRequest = cb.onSaveRequest || (() => {});
 
-        // ===== 持久化進度狀態 =====
-        let badges = [];           // e.g. ["alg"]
-        let chestsOpened = [];     // e.g. ["shrine_alg", "east_forest", "west_stream"]
-        let npcGifts = [];         // e.g. ["scout_starter"]
-        let bossesDefeated = [];   // e.g. ["orc_boss"]
+        const group = new THREE.Group();
+        scene.add(group);
+
+        let badges = [];
+        let chestsOpened = [];
+        let npcGifts = [];
+        let bossesDefeated = [];
+        let clearedCitadel = false;
+        let currentZoneId = "zone1";
         let stats = { kills: 0, quizCorrect: 0, quizTotal: 0, linkTimeHits: 0 };
 
-        // ===== DOM 元素 =====
+        let npcs = [];
+        let chests = [];
+
         const dialogModal = document.getElementById("dialog-modal");
         const dlgAvatar = document.getElementById("dlg-avatar");
         const dlgName = document.getElementById("dlg-name");
@@ -38,7 +44,7 @@
         const badgeToastTitle = document.getElementById("bt-title");
         const badgeToastSub = document.getElementById("bt-sub");
 
-        let activeModal = ""; // "" | "dialog" | "shop"
+        let activeModal = "";
         let currentShopTab = "weapons";
         let time = 0;
 
@@ -49,10 +55,7 @@
             onModalChange(!!activeModal);
         }
 
-        function closeAllModals() {
-            setModalOpen("");
-        }
-
+        function closeAllModals() { setModalOpen(""); }
         if (dlgClose) dlgClose.addEventListener("click", closeAllModals);
         if (shopClose) shopClose.addEventListener("click", closeAllModals);
         shopTabs.forEach((btn) => {
@@ -68,125 +71,47 @@
             if (badgeToastSub) badgeToastSub.textContent = sub;
             badgeToast.classList.remove("hidden");
             SFX.chime();
-            setTimeout(() => badgeToast.classList.add("hidden"), 4200);
+            setTimeout(() => badgeToast.classList.add("hidden"), 4400);
         }
 
-        // ===== 建立 3 位村莊 3D NPC =====
-        const npcDefs = [
-            {
-                id: "blacksmith",
-                name: "鐵匠巴克",
-                role: "鍛造師 · 裝備強化",
-                avatar: "🔨",
-                file: P.HERO + "Barbarian.glb",
-                x: 6.0, z: 14.2, rotY: -Math.PI * 0.65, r: 4.4
-            },
-            {
-                id: "elder",
-                name: "村長歐幾里得",
-                role: "草原長老 · 主線指引",
-                avatar: "🧙",
-                file: P.HERO + "Mage.glb",
-                x: -3.4, z: 13.8, rotY: Math.PI * 0.72, r: 4.2
-            },
-            {
-                id: "scout",
-                name: "斥候阿朗",
-                role: "先鋒斥候 · 破盾教學",
-                avatar: "🏹",
-                file: P.HERO + "Ranger.glb",
-                x: 3.6, z: -13.5, rotY: Math.PI * 0.9, r: 4.6
-            }
-        ];
+        const ZONE_NPCS = {
+            zone1: [
+                { id: "blacksmith", name: "鐵匠巴克", role: "鍛造師 · 裝備強化", avatar: "🔨", file: P.HERO + "Barbarian.glb", x: 6.0, z: 14.2, rotY: -Math.PI * 0.65, r: 4.4 },
+                { id: "elder", name: "村長歐幾里得", role: "草原長老 · 主線指引", avatar: "🧙", file: P.HERO + "Mage.glb", x: -3.4, z: 13.8, rotY: Math.PI * 0.72, r: 4.2 },
+                { id: "scout", name: "斥候阿朗", role: "先鋒斥候 · 破盾教學", avatar: "🏹", file: P.HERO + "Ranger.glb", x: 3.6, z: -13.5, rotY: Math.PI * 0.9, r: 4.6 }
+            ],
+            zone2: [{ id: "sage", name: "遺跡祭司", role: "回血補給 · 鍛造傳送", avatar: "🧙", file: P.HERO + "Mage.glb", x: -4.2, z: 20.5, rotY: Math.PI * 0.65, r: 4.4 }],
+            zone3: [{ id: "sage", name: "雪山祭司", role: "回血補給 · 鍛造傳送", avatar: "🧙", file: P.HERO + "Mage.glb", x: -4.2, z: 20.5, rotY: Math.PI * 0.65, r: 4.4 }],
+            zone4: [{ id: "sage", name: "火山祭司", role: "回血補給 · 鍛造傳送", avatar: "🧙", file: P.HERO + "Mage.glb", x: -4.2, z: 20.5, rotY: Math.PI * 0.65, r: 4.4 }],
+            zone5: [{ id: "sage", name: "星穹守望者", role: "最終決戰補給", avatar: "🧙", file: P.HERO + "Mage.glb", x: -3.8, z: 22.0, rotY: Math.PI * 0.6, r: 4.4 }]
+        };
 
-        const npcs = npcDefs.map((d) => {
-            const rig = Assets.cloneSkinned(d.file);
-            let root = new THREE.Group();
-            if (rig) {
-                const wrap = Assets.normalizeToGround(rig.scene, 2.02, 0);
-                root.add(wrap);
-            }
-            const y = world.getWalkableHeight(d.x, d.z);
-            root.position.set(d.x, y, d.z);
-            root.rotation.y = d.rotY;
-            scene.add(root);
+        const ZONE_CHESTS = {
+            zone1: [
+                { id: "shrine_alg", name: "代數神廟黃金寶箱", x: 3.8, z: -57.8, rotY: -0.5, r: 4.2, requireBoss: "orc_boss", rewards: { gold: 150, hints: 2, potions: 2, badge: "alg" } },
+                { id: "east_forest", name: "東林秘寶箱", x: 33.5, z: -7.5, rotY: -1.1, r: 3.8, rewards: { gold: 50, potions: 1 } },
+                { id: "west_stream", name: "西溪秘寶箱", x: -31.5, z: -31.5, rotY: 0.8, r: 3.8, rewards: { gold: 60, hints: 1 } }
+            ],
+            zone2: [
+                { id: "shrine_geo", name: "幾何神廟黃金寶箱", x: 3.8, z: -53.8, rotY: -0.5, r: 4.2, requireBoss: "crystal_golem_boss", rewards: { gold: 220, hints: 2, potions: 2, badge: "geo" } },
+                { id: "desert_east", name: "沙丘秘寶箱", x: 28.0, z: -10.0, rotY: -0.8, r: 3.8, rewards: { gold: 90, hints: 1 } }
+            ],
+            zone3: [
+                { id: "shrine_trig", name: "三角神廟黃金寶箱", x: 3.8, z: -53.8, rotY: -0.5, r: 4.2, requireBoss: "yeti_boss", rewards: { gold: 280, hints: 2, potions: 2, badge: "trig" } },
+                { id: "snow_west", name: "雪松秘寶箱", x: -29.0, z: -12.0, rotY: 0.7, r: 3.8, rewards: { gold: 110, potions: 2 } }
+            ],
+            zone4: [
+                { id: "shrine_prob", name: "概率神廟黃金寶箱", x: 3.8, z: -53.8, rotY: -0.5, r: 4.2, requireBoss: "wizard_boss", rewards: { gold: 340, hints: 3, potions: 2, badge: "prob" } },
+                { id: "lava_east", name: "黑曜石秘寶箱", x: 26.5, z: -29.0, rotY: -1.0, r: 3.8, rewards: { gold: 140, hints: 2 } }
+            ],
+            zone5: []
+        };
 
-            // 頭頂提示光環
-            const ring = new THREE.Mesh(
-                new THREE.RingGeometry(0.65, 0.86, 24).rotateX(-Math.PI / 2),
-                new THREE.MeshBasicMaterial({
-                    color: d.id === "blacksmith" ? 0xff9f43 : d.id === "elder" ? 0x38e8ff : 0x4dff9e,
-                    transparent: true,
-                    opacity: 0.6,
-                    side: THREE.DoubleSide,
-                    depthWrite: false
-                })
-            );
-            ring.position.y = 0.08;
-            root.add(ring);
-
-            return Object.assign({}, d, { root, baseY: y, ring });
-        });
-
-        // ===== 建立 3 個 3D 互動寶箱 =====
-        const chestDefs = [
-            {
-                id: "shrine_alg",
-                name: "代數神廟黃金寶箱",
-                x: CFG.WORLD.SHRINE_POS.x + 3.8,
-                z: CFG.WORLD.SHRINE_POS.z - 1.8,
-                rotY: -0.5,
-                r: 4.2,
-                requireBoss: "orc_boss",
-                rewards: { gold: 150, hints: 2, potions: 2, badge: "alg" }
-            },
-            {
-                id: "east_forest",
-                name: "東林秘寶箱",
-                x: 33.5, z: -7.5, rotY: -1.1, r: 3.8,
-                rewards: { gold: 50, potions: 1 }
-            },
-            {
-                id: "west_stream",
-                name: "西溪秘寶箱",
-                x: -31.5, z: -31.5, rotY: 0.8, r: 3.8,
-                rewards: { gold: 60, hints: 1 }
-            }
-        ];
-
-        const chests = chestDefs.map((d) => {
-            const raw = Assets.cloneStatic(P.DUNGEON + "chest_gold.gltf");
-            let root = new THREE.Group();
-            if (raw) {
-                root.add(Assets.normalizeToGround(raw, 1.38, d.rotY));
-            } else {
-                const box = new THREE.Mesh(
-                    new THREE.BoxGeometry(1.1, 0.8, 0.75),
-                    new THREE.MeshStandardMaterial({ color: 0xf5d061 })
-                );
-                box.position.y = 0.4;
-                root.add(box);
-            }
-            const y = world.getWalkableHeight(d.x, d.z);
-            root.position.set(d.x, y, d.z);
-            scene.add(root);
-
-            const ring = new THREE.Mesh(
-                new THREE.RingGeometry(0.88, 1.18, 24).rotateX(-Math.PI / 2),
-                new THREE.MeshBasicMaterial({
-                    color: d.requireBoss ? 0xd946ef : 0xffd166,
-                    transparent: true,
-                    opacity: 0.78,
-                    side: THREE.DoubleSide,
-                    blending: THREE.AdditiveBlending,
-                    depthWrite: false
-                })
-            );
-            ring.position.y = 0.14;
-            root.add(ring);
-
-            return Object.assign({}, d, { root, ring });
-        });
+        function clearEntities() {
+            while (group.children.length > 0) group.remove(group.children[0]);
+            npcs = [];
+            chests = [];
+        }
 
         function syncChestVisuals() {
             chests.forEach((c) => {
@@ -203,50 +128,101 @@
             });
         }
 
-        // ===== NPC 對話 =====
+        function loadZone(zoneId) {
+            currentZoneId = zoneId || "zone1";
+            clearEntities();
+
+            const nDefs = ZONE_NPCS[currentZoneId] || [];
+            npcs = nDefs.map((d) => {
+                const rig = Assets.cloneSkinned(d.file);
+                const root = new THREE.Group();
+                if (rig) root.add(Assets.normalizeToGround(rig.scene, 2.02, 0));
+                const y = world.getWalkableHeight(d.x, d.z);
+                root.position.set(d.x, y, d.z);
+                root.rotation.y = d.rotY;
+                group.add(root);
+
+                const ring = new THREE.Mesh(
+                    new THREE.RingGeometry(0.65, 0.86, 24).rotateX(-Math.PI / 2),
+                    new THREE.MeshBasicMaterial({ color: d.id === "blacksmith" ? 0xff9f43 : d.id === "scout" ? 0x4dff9e : 0x38e8ff, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false })
+                );
+                ring.position.y = 0.08;
+                root.add(ring);
+                return Object.assign({}, d, { root, baseY: y, ring });
+            });
+
+            const cDefs = ZONE_CHESTS[currentZoneId] || [];
+            chests = cDefs.map((d) => {
+                const raw = Assets.cloneStatic(P.DUNGEON + "chest_gold.gltf");
+                const root = new THREE.Group();
+                if (raw) root.add(Assets.normalizeToGround(raw, 1.38, d.rotY));
+                else {
+                    const b = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.8, 0.75), new THREE.MeshStandardMaterial({ color: 0xf5d061 }));
+                    b.position.y = 0.4; root.add(b);
+                }
+                const y = world.getWalkableHeight(d.x, d.z);
+                root.position.set(d.x, y, d.z);
+                group.add(root);
+
+                const ring = new THREE.Mesh(
+                    new THREE.RingGeometry(0.88, 1.18, 24).rotateX(-Math.PI / 2),
+                    new THREE.MeshBasicMaterial({ color: d.requireBoss ? 0xd946ef : 0xffd166, transparent: true, opacity: 0.78, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+                );
+                ring.position.y = 0.14;
+                root.add(ring);
+                return Object.assign({}, d, { root, ring });
+            });
+            syncChestVisuals();
+        }
+
         function openDialog(npc) {
             if (!npc) return;
             SFX.equip();
-            const hasBossKill = bossesDefeated.includes("orc_boss");
-            const hasAlgBadge = badges.includes("alg");
+            if (npc.id === "blacksmith") { openShop(); return; }
+
             let message = "";
             const actions = [];
-
-            if (npc.id === "blacksmith") {
-                openShop();
-                return;
-            }
-
             if (npc.id === "elder") {
+                const hasBossKill = bossesDefeated.includes("orc_boss");
+                const hasAlgBadge = badges.includes("alg");
                 if (!hasBossKill) {
-                    message = "柏霖（Simon），歡迎來到「代數翠綠草原」！\n\n北面神廟前的【代數巨獸酋長】正守住「代數賢者徽章」。建議你先喺草原打怪賺金幣，搵隔離嘅【鐵匠巴克】強化武器，再跨過木橋去挑戰首領！";
+                    message = "柏霖（Simon），歡迎來到「代數翠綠草原」！\n\n北面神廟前的【代數巨獸酋長】正守住「代數賢者徽章」。集齊四大王國的 4 枚賢者徽章，即可開啟【🏰 終極 5** 魔王城】！";
                 } else if (!hasAlgBadge) {
-                    message = "太叻啦柏霖！你已經擊敗咗【代數巨獸酋長】！\n\n神廟祭壇右邊嘅【黃金寶箱】封印已經解除，快啲返去打開領取「🌿 代數賢者徽章」啦！";
+                    message = "太叻啦柏霖！你已經擊敗【代數巨獸酋長】！\n\n快去神廟右邊開啟【黃金寶箱】領取「🌿 代數賢者徽章」，然後點右上「🗺️ 世界地圖」前往其餘三大王國！";
                 } else {
-                    message = "了不起！你已經集齊草原嘅「🌿 代數賢者徽章」！\n\n繼續喺草原刷怪練等、收集隱藏寶箱、強化武器至 +5，準備好迎接下一階段嘅【🏜️ 幾何古代遺跡】同【🏰 終極 5** 魔王城】！";
+                    message = `目前賢者徽章進度：${badges.length} / 4！\n\n點右上角「🗺️ 世界地圖」即可自由傳送去幾何遺跡、三角雪山、概率火山或終極魔王城！`;
                 }
-                actions.push({
-                    label: "🔥 營火休息回滿 HP/SP 並存檔",
-                    cls: "primary",
-                    onClick: () => {
-                        player.healFull();
-                        onSaveRequest(true);
-                        closeAllModals();
-                        vfx.spawnBurst(new THREE.Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z), { color: 0x4dff9e, count: 22, speed: 6 });
-                        vfx.spawnFloatText(new THREE.Vector3(player.pos.x, player.pos.y + 2.5, player.pos.z), "🔥 已回滿狀態並雲端存檔！", "crit");
-                    }
-                });
             } else if (npc.id === "scout") {
                 if (!npcGifts.includes("scout_starter")) {
                     npcGifts.push("scout_starter");
                     player.addRewards(0, 30, 1);
                     player.addConsumable("potion", 1);
                     onSaveRequest(true);
-                    message = "前面過咗木橋就有藍色護盾嘅【結界菇王】！\n\n秘訣：砍護盾 2 下（或按 F / ✨破防）會彈出 DSE 數學題——20 秒內答中會觸發「⚡ 林克時間」2.5 倍暴擊同破防暈眩！呢份新手補給拎去用：\n\n🎁 獲得：🪙 30 G · 🧪 藥水 ×1 · 💡 50/50 提示卡 ×1！";
+                    message = "前面過咗木橋就有藍色護盾嘅【結界菇王】！\n\n砍護盾 2 下（或按 F / ✨破防）彈出 DSE 數學題，20 秒內答中觸發「⚡ 林克時間」2.5 倍暴擊！\n\n🎁 首次見面禮：🪙 30 G · 🧪 藥水 ×1 · 💡 提示卡 ×1！";
                 } else {
-                    message = "記住呀！遇到敵人紅光攻擊預告時「💨 翻滾閃避」會觸發完美閃避（SP+20）！草原東林同西溪仲藏住兩個秘寶箱，記得去搵！";
+                    message = "遇到敵人紅光預告時翻滾閃避會觸發完美閃避（SP+20）！草原東林同西溪仲藏住秘寶箱！";
                 }
+            } else {
+                const zCfg = DQ.ZONES && DQ.ZONES[currentZoneId];
+                message = `歡迎踏入【${(zCfg && zCfg.name) || "試煉領域"}】！\n\n目前賢者徽章進度：${badges.length} / 4。我隨時幫你補滿狀態、存檔同鍛造強化裝備！`;
+                actions.push({
+                    label: "🔨 打開遠程鐵匠舖",
+                    cls: "",
+                    onClick: () => { openShop("weapons"); }
+                });
             }
+
+            actions.unshift({
+                label: "🔥 休息回滿 HP/SP 並雲端存檔",
+                cls: "primary",
+                onClick: () => {
+                    player.healFull();
+                    onSaveRequest(true);
+                    closeAllModals();
+                    vfx.spawnBurst(new THREE.Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z), { color: 0x4dff9e, count: 22, speed: 6 });
+                    vfx.spawnFloatText(new THREE.Vector3(player.pos.x, player.pos.y + 2.5, player.pos.z), "🔥 已回滿狀態並存檔！", "crit");
+                }
+            });
 
             if (dlgAvatar) dlgAvatar.textContent = npc.avatar;
             if (dlgName) dlgName.textContent = npc.name;
@@ -266,7 +242,6 @@
             setModalOpen("dialog");
         }
 
-        // ===== 鐵匠舖與裝備強化 =====
         function renderShop() {
             const st = player.getStats();
             if (shopGoldEl) shopGoldEl.textContent = `🪙 ${st.gold} G`;
@@ -274,21 +249,14 @@
             if (!shopBodyEl) return;
             shopBodyEl.innerHTML = "";
 
-            function makeCard(html, btnLabel, disabled, onClick) {
-                const row = document.createElement("div");
-                row.className = "shop-item";
-                const info = document.createElement("div");
-                info.className = "shop-item-info";
-                info.innerHTML = html;
+            function makeBtn(label, cls, disabled, fn) {
                 const btn = document.createElement("button");
                 btn.type = "button";
-                btn.className = "shop-btn";
-                btn.textContent = btnLabel;
+                btn.className = "shop-btn" + (cls ? " " + cls : "");
+                btn.textContent = label;
                 btn.disabled = !!disabled;
-                if (onClick) btn.addEventListener("click", onClick);
-                row.appendChild(info);
-                row.appendChild(btn);
-                return row;
+                if (fn) btn.addEventListener("click", fn);
+                return btn;
             }
 
             if (currentShopTab === "weapons") {
@@ -299,62 +267,24 @@
                     const upCost = ITEMS.getWeaponUpgradeCost(w.id, lv);
                     const glow = ITEMS.UPGRADE_GLOW[lv] || ITEMS.UPGRADE_GLOW[0];
                     const equipped = st.weaponId === w.id;
-
                     const row = document.createElement("div");
                     row.className = "shop-item" + (equipped ? " equipped" : "");
                     const info = document.createElement("div");
                     info.className = "shop-item-info";
-                    info.innerHTML = `
-                        <div class="si-title">${w.icon} ${w.name} ${unlocked ? `<span class="si-lv">+${lv}${glow.label ? " · " + glow.label : ""}</span>` : `<span class="si-lock">未解鎖</span>`}</div>
-                        <div class="si-sub">攻擊力 <strong>${dmg}</strong> · 射程 ${w.reach}m｜${w.desc}</div>`;
+                    info.innerHTML = `<div class="si-title">${w.icon} ${w.name} ${unlocked ? `<span class="si-lv">+${lv}${glow.label ? " · " + glow.label : ""}</span>` : `<span class="si-lock">未解鎖</span>`}</div><div class="si-sub">攻擊力 <strong>${dmg}</strong> · 射程 ${w.reach}m｜${w.desc}</div>`;
                     const acts = document.createElement("div");
                     acts.className = "si-acts";
-
                     if (!unlocked) {
-                        const buyBtn = document.createElement("button");
-                        buyBtn.type = "button";
-                        buyBtn.className = "shop-btn gold";
-                        buyBtn.textContent = `鍛造 ${w.unlockCost} G`;
-                        buyBtn.disabled = st.gold < w.unlockCost;
-                        buyBtn.addEventListener("click", () => {
-                            if (player.unlockWeapon(w.id)) {
-                                SFX.equip();
-                                player.attachWeapon(w.id);
-                                onSaveRequest(true);
-                                renderShop();
-                            }
-                        });
-                        acts.appendChild(buyBtn);
+                        acts.appendChild(makeBtn(`鍛造 ${w.unlockCost} G`, "gold", st.gold < w.unlockCost, () => {
+                            if (player.unlockWeapon(w.id)) { SFX.equip(); player.attachWeapon(w.id); onSaveRequest(true); renderShop(); }
+                        }));
                     } else {
-                        const eqBtn = document.createElement("button");
-                        eqBtn.type = "button";
-                        eqBtn.className = "shop-btn";
-                        eqBtn.textContent = equipped ? "已裝備" : "裝備";
-                        eqBtn.disabled = equipped;
-                        eqBtn.addEventListener("click", () => {
-                            SFX.equip();
-                            player.attachWeapon(w.id);
-                            onSaveRequest(false);
-                            renderShop();
-                        });
-                        acts.appendChild(eqBtn);
-
-                        const upBtn = document.createElement("button");
-                        upBtn.type = "button";
-                        upBtn.className = "shop-btn gold";
-                        upBtn.textContent = upCost === null ? "已滿級" : `強化 ${upCost} G`;
-                        upBtn.disabled = upCost === null || st.gold < upCost;
-                        upBtn.addEventListener("click", () => {
-                            if (player.upgradeWeapon(w.id)) {
-                                SFX.shieldBreak();
-                                onSaveRequest(true);
-                                renderShop();
-                            }
-                        });
-                        acts.appendChild(upBtn);
+                        acts.appendChild(makeBtn(equipped ? "已裝備" : "裝備", "", equipped, () => { SFX.equip(); player.attachWeapon(w.id); onSaveRequest(false); renderShop(); }));
+                        acts.appendChild(makeBtn(upCost === null ? "已滿級" : `強化 ${upCost} G`, "gold", upCost === null || st.gold < upCost, () => {
+                            if (player.upgradeWeapon(w.id)) { SFX.shieldBreak(); onSaveRequest(true); renderShop(); }
+                        }));
                     }
-                    row.append(info, acts);
-                    shopBodyEl.appendChild(row);
+                    row.append(info, acts); shopBodyEl.appendChild(row);
                 });
             } else if (currentShopTab === "shields") {
                 Object.values(ITEMS.SHIELDS).forEach((s) => {
@@ -363,83 +293,39 @@
                     const blk = Math.round(ITEMS.getShieldBlockRate(s.id, lv) * 100);
                     const upCost = ITEMS.getShieldUpgradeCost(s.id, lv);
                     const equipped = st.shieldId === s.id;
-
                     const row = document.createElement("div");
                     row.className = "shop-item" + (equipped ? " equipped" : "");
                     const info = document.createElement("div");
                     info.className = "shop-item-info";
-                    info.innerHTML = `
-                        <div class="si-title">${s.icon} ${s.name} ${unlocked ? `<span class="si-lv">+${lv}</span>` : `<span class="si-lock">未解鎖</span>`}</div>
-                        <div class="si-sub">格擋減傷 <strong>${blk}%</strong>｜${s.desc}</div>`;
+                    info.innerHTML = `<div class="si-title">${s.icon} ${s.name} ${unlocked ? `<span class="si-lv">+${lv}</span>` : `<span class="si-lock">未解鎖</span>`}</div><div class="si-sub">格擋減傷 <strong>${blk}%</strong>｜${s.desc}</div>`;
                     const acts = document.createElement("div");
                     acts.className = "si-acts";
-
                     if (!unlocked) {
-                        const buyBtn = document.createElement("button");
-                        buyBtn.type = "button";
-                        buyBtn.className = "shop-btn gold";
-                        buyBtn.textContent = `鍛造 ${s.unlockCost} G`;
-                        buyBtn.disabled = st.gold < s.unlockCost;
-                        buyBtn.addEventListener("click", () => {
-                            if (player.unlockShield(s.id)) {
-                                SFX.equip();
-                                player.attachShield(s.id);
-                                onSaveRequest(true);
-                                renderShop();
-                            }
-                        });
-                        acts.appendChild(buyBtn);
+                        acts.appendChild(makeBtn(`鍛造 ${s.unlockCost} G`, "gold", st.gold < s.unlockCost, () => {
+                            if (player.unlockShield(s.id)) { SFX.equip(); player.attachShield(s.id); onSaveRequest(true); renderShop(); }
+                        }));
                     } else {
-                        const eqBtn = document.createElement("button");
-                        eqBtn.type = "button";
-                        eqBtn.className = "shop-btn";
-                        eqBtn.textContent = equipped ? "已裝備" : "裝備";
-                        eqBtn.disabled = equipped;
-                        eqBtn.addEventListener("click", () => {
-                            SFX.equip();
-                            player.attachShield(s.id);
-                            onSaveRequest(false);
-                            renderShop();
-                        });
-                        acts.appendChild(eqBtn);
-
-                        const upBtn = document.createElement("button");
-                        upBtn.type = "button";
-                        upBtn.className = "shop-btn gold";
-                        upBtn.textContent = upCost === null ? "已滿級" : `強化 ${upCost} G`;
-                        upBtn.disabled = upCost === null || st.gold < upCost;
-                        upBtn.addEventListener("click", () => {
-                            if (player.upgradeShield(s.id)) {
-                                SFX.shieldBreak();
-                                onSaveRequest(true);
-                                renderShop();
-                            }
-                        });
-                        acts.appendChild(upBtn);
+                        acts.appendChild(makeBtn(equipped ? "已裝備" : "裝備", "", equipped, () => { SFX.equip(); player.attachShield(s.id); onSaveRequest(false); renderShop(); }));
+                        acts.appendChild(makeBtn(upCost === null ? "已滿級" : `強化 ${upCost} G`, "gold", upCost === null || st.gold < upCost, () => {
+                            if (player.upgradeShield(s.id)) { SFX.shieldBreak(); onSaveRequest(true); renderShop(); }
+                        }));
                     }
-                    row.append(info, acts);
-                    shopBodyEl.appendChild(row);
+                    row.append(info, acts); shopBodyEl.appendChild(row);
                 });
             } else if (currentShopTab === "items") {
                 ITEMS.SHOP_CONSUMABLES.forEach((it) => {
                     const owned = it.id === "potion" ? st.potions : it.id === "hint" ? st.hints : st.elixirs;
-                    shopBodyEl.appendChild(
-                        makeCard(
-                            `<div class="si-title">${it.icon} ${it.name} <span class="si-lv">持有 ×${owned}</span></div><div class="si-sub">${it.desc}</div>`,
-                            `購買 ${it.cost} G`,
-                            st.gold < it.cost,
-                            () => {
-                                if (player.spendGold(it.cost)) {
-                                    player.addConsumable(it.id, 1);
-                                    SFX.equip();
-                                    onSaveRequest(true);
-                                    renderShop();
-                                }
-                            }
-                        )
-                    );
+                    const row = document.createElement("div");
+                    row.className = "shop-item";
+                    const info = document.createElement("div");
+                    info.className = "shop-item-info";
+                    info.innerHTML = `<div class="si-title">${it.icon} ${it.name} <span class="si-lv">持有 ×${owned}</span></div><div class="si-sub">${it.desc}</div>`;
+                    row.append(info, makeBtn(`購買 ${it.cost} G`, "gold", st.gold < it.cost, () => {
+                        if (player.spendGold(it.cost)) { player.addConsumable(it.id, 1); SFX.equip(); onSaveRequest(true); renderShop(); }
+                    }));
+                    shopBodyEl.appendChild(row);
                 });
-            } else if (currentShopTab === "badges") {
+            } else {
                 ITEMS.BADGES.forEach((b) => {
                     const got = badges.includes(b.id);
                     const row = document.createElement("div");
@@ -457,7 +343,6 @@
             setModalOpen("shop");
         }
 
-        // ===== 開啟寶箱 =====
         function openChest(chest) {
             if (!chest) return false;
             if (chestsOpened.includes(chest.id)) {
@@ -466,10 +351,10 @@
             }
             if (chest.requireBoss && !bossesDefeated.includes(chest.requireBoss)) {
                 SFX.warn();
-                vfx.spawnFloatText(new THREE.Vector3(chest.x, world.getWalkableHeight(chest.x, chest.z) + 1.9, chest.z), "🔒 先擊敗「代數巨獸酋長」解除封印！", "info");
+                const bossInfo = DQ.MONSTERS[chest.requireBoss];
+                vfx.spawnFloatText(new THREE.Vector3(chest.x, world.getWalkableHeight(chest.x, chest.z) + 1.9, chest.z), `🔒 先擊敗「${bossInfo ? bossInfo.name : "區域首領"}」解除封印！`, "info");
                 return false;
             }
-
             chestsOpened.push(chest.id);
             const rw = chest.rewards || {};
             if (rw.gold) player.addRewards(0, rw.gold, 0);
@@ -479,66 +364,40 @@
             const cp = new THREE.Vector3(chest.x, world.getWalkableHeight(chest.x, chest.z) + 1.3, chest.z);
             vfx.spawnBurst(cp, { color: 0xffd166, count: 28, speed: 7.5, size: 0.22 });
             SFX.chime();
-
             if (rw.badge && !badges.includes(rw.badge)) {
                 badges.push(rw.badge);
                 const info = ITEMS.BADGES.find((b) => b.id === rw.badge);
-                showBadgeCelebration(info ? info.icon : "🏅", `獲得「${info ? info.name : rw.badge}」！`, `獎勵：🪙 ${rw.gold || 0} G · 💡×${rw.hints || 0} · 🧪×${rw.potions || 0}`);
+                showBadgeCelebration(info ? info.icon : "🏅", `獲得「${info ? info.name : rw.badge}」！`, `賢者徽章 ${badges.length}/4 · 🪙 ${rw.gold || 0}G · 💡×${rw.hints || 0}`);
             } else {
-                const parts = [];
-                if (rw.gold) parts.push(`🪙 ${rw.gold} G`);
-                if (rw.hints) parts.push(`💡×${rw.hints}`);
-                if (rw.potions) parts.push(`🧪×${rw.potions}`);
-                vfx.spawnFloatText(cp, `🎁 獲得 ${parts.join(" · ")}`, "crit");
+                vfx.spawnFloatText(cp, `🎁 獲得 🪙 ${rw.gold || 0}G` + (rw.hints ? ` · 💡×${rw.hints}` : "") + (rw.potions ? ` · 🧪×${rw.potions}` : ""), "crit");
             }
             syncChestVisuals();
             onSaveRequest(true);
             return true;
         }
 
-        // ===== 查詢最近互動對象（NPC / 寶箱 / 營火 / 神廟） =====
         function findNearestInteractable(pos) {
             for (let i = 0; i < chests.length; i++) {
                 const c = chests[i];
                 if (chestsOpened.includes(c.id)) continue;
                 if (Math.hypot(pos.x - c.x, pos.z - c.z) < c.r) {
                     const locked = c.requireBoss && !bossesDefeated.includes(c.requireBoss);
-                    return {
-                        kind: "chest",
-                        obj: c,
-                        title: locked ? `🔒 ${c.name}` : `🎁 ${c.name}`,
-                        sub: locked ? "需要先擊敗神廟前的「代數巨獸酋長」解除紫光封印！" : "按下即可開啟寶箱領取獎勵！",
-                        btnLabel: locked ? "封印中" : "開啟寶箱"
-                    };
+                    const bName = locked && DQ.MONSTERS[c.requireBoss] ? DQ.MONSTERS[c.requireBoss].name : "首領";
+                    return { kind: "chest", obj: c, title: locked ? `🔒 ${c.name}` : `🎁 ${c.name}`, sub: locked ? `需先擊敗「${bName}」解除封印！` : "按下開啟寶箱領取獎勵！", btnLabel: locked ? "封印中" : "開啟寶箱" };
                 }
             }
             for (let i = 0; i < npcs.length; i++) {
                 const n = npcs[i];
                 if (Math.hypot(pos.x - n.x, pos.z - n.z) < n.r) {
-                    return {
-                        kind: "npc",
-                        obj: n,
-                        title: `${n.avatar} ${n.name}`,
-                        sub: n.role,
-                        btnLabel: n.id === "blacksmith" ? "打開鐵匠舖" : "對話"
-                    };
+                    return { kind: "npc", obj: n, title: `${n.avatar} ${n.name}`, sub: n.role, btnLabel: n.id === "blacksmith" ? "打開鐵匠舖" : "對話" };
                 }
             }
-            if (Math.hypot(pos.x - -4.2, pos.z - 6.4) < 4.2) {
-                return {
-                    kind: "campfire",
-                    title: "🔥 旅人營火",
-                    sub: "休息回滿 HP / SP，並立即同步進度至雲端",
-                    btnLabel: "休息並存檔"
-                };
+            if (currentZoneId === "zone1" && Math.hypot(pos.x - -4.2, pos.z - 6.4) < 4.2) {
+                return { kind: "campfire", title: "🔥 旅人營火", sub: "休息回滿 HP / SP，並立即同步進度至雲端", btnLabel: "休息並存檔" };
             }
-            if (Math.hypot(pos.x - CFG.WORLD.SHRINE_POS.x, pos.z - CFG.WORLD.SHRINE_POS.z) < 9.5) {
-                return {
-                    kind: "shrine",
-                    title: "🏛️ 代數試煉神廟",
-                    sub: "完成 1 題 DSE 代數試煉，全滿回復 HP/SP 並獲得 💡×1",
-                    btnLabel: "開啟試煉"
-                };
+            const zCfg = DQ.ZONES && DQ.ZONES[currentZoneId];
+            if (zCfg && zCfg.id !== "zone5" && Math.hypot(pos.x - zCfg.shrinePos.x, pos.z - zCfg.shrinePos.z) < 9.5) {
+                return { kind: "shrine", title: `🏛️ ${zCfg.name}神廟`, sub: "完成 1 題試煉，全滿回復 HP/SP ＋ 送 💡×1", btnLabel: "開啟試煉" };
             }
             return null;
         }
@@ -548,34 +407,33 @@
             if (inter.kind === "chest") return openChest(inter.obj);
             if (inter.kind === "npc") { openDialog(inter.obj); return true; }
             if (inter.kind === "campfire") {
-                player.healFull();
-                onSaveRequest(true);
+                player.healFull(); onSaveRequest(true);
                 vfx.spawnBurst(new THREE.Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z), { color: 0x4dff9e, count: 22, speed: 6 });
                 vfx.spawnFloatText(new THREE.Vector3(player.pos.x, player.pos.y + 2.5, player.pos.z), "🔥 已回滿狀態並存檔！", "crit");
                 return true;
             }
-            if (inter.kind === "shrine" && triggerShrineFn) {
-                triggerShrineFn();
+            if (inter.kind === "sign") {
+                SFX.equip();
+                vfx.spawnFloatText(new THREE.Vector3(player.pos.x, player.pos.y + 2.3, player.pos.z), "👍 已讚好同學路標！", "info");
                 return true;
             }
+            if (inter.kind === "shrine" && triggerShrineFn) { triggerShrineFn(); return true; }
             return false;
         }
 
         function markBossDefeated(bossId) {
-            if (!bossId || bossesDefeated.includes(bossId)) return;
-            bossesDefeated.push(bossId);
+            if (!bossId) return;
+            if (!bossesDefeated.includes(bossId)) bossesDefeated.push(bossId);
+            if (bossId === "dragon_final") clearedCitadel = true;
             syncChestVisuals();
-            if (bossId === "orc_boss") {
-                showBadgeCelebration("🔓", "神廟黃金寶箱封印已解除！", "快去神廟祭壇右邊開啟寶箱，領取「🌿 代數賢者徽章」！");
+            const linkedChest = chests.find((c) => c.requireBoss === bossId && !chestsOpened.includes(c.id));
+            if (linkedChest) {
+                showBadgeCelebration("🔓", `${linkedChest.name}已解封！`, "快去神廟祭壇右邊開啟寶箱奪取賢者徽章！");
             }
             onSaveRequest(true);
         }
 
-        function recordKill() {
-            stats.kills++;
-            onSaveRequest(false);
-        }
-
+        function recordKill() { stats.kills++; onSaveRequest(false); }
         function recordQuizResult(res) {
             stats.quizTotal++;
             if (res && res.correct) stats.quizCorrect++;
@@ -592,14 +450,14 @@
             }
             for (let i = 0; i < chests.length; i++) {
                 const c = chests[i];
-                if (c.ring && c.ring.visible) {
-                    c.ring.rotation.z += dt * 1.2;
-                }
+                if (c.ring && c.ring.visible) c.ring.rotation.z += dt * 1.2;
             }
         }
 
         function exportState() {
             return {
+                currentZone: currentZoneId,
+                clearedCitadel,
                 badges: badges.slice(),
                 chestsOpened: chestsOpened.slice(),
                 npcGifts: npcGifts.slice(),
@@ -610,6 +468,8 @@
 
         function importState(data) {
             if (!data || typeof data !== "object") return;
+            if (data.currentZone && DQ.ZONES && DQ.ZONES[data.currentZone]) currentZoneId = data.currentZone;
+            if (data.clearedCitadel) clearedCitadel = true;
             if (Array.isArray(data.badges)) badges = Array.from(new Set(data.badges));
             if (Array.isArray(data.chestsOpened)) chestsOpened = Array.from(new Set(data.chestsOpened));
             if (Array.isArray(data.npcGifts)) npcGifts = Array.from(new Set(data.npcGifts));
@@ -625,11 +485,12 @@
             syncChestVisuals();
         }
 
-        syncChestVisuals();
+        loadZone("zone1");
 
         return {
-            npcs,
-            chests,
+            get npcs() { return npcs; },
+            get chests() { return chests; },
+            loadZone,
             update,
             openDialog,
             openShop,
@@ -643,7 +504,8 @@
             exportState,
             importState,
             isModalOpen: () => !!activeModal,
-            getBadges: () => badges.slice()
+            getBadges: () => badges.slice(),
+            hasClearedCitadel: () => clearedCitadel
         };
     }
 

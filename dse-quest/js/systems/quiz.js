@@ -54,12 +54,16 @@
             return window.DSE_MC_TOPICS || null;
         }
 
-        function pickQuestion(topics) {
+        function pickQuestion(topics, minDiff) {
             const bank = getBank();
             if (!bank.length) return null;
             const allowed = Array.isArray(topics) && topics.length ? topics : ["alg", "vary", "poly"];
             let pool = bank.filter((q) => allowed.includes(q.topic));
             if (!pool.length) pool = bank;
+            if (minDiff && minDiff >= 2) {
+                const hard = pool.filter((q) => (Number(q.diff) || 1) >= minDiff);
+                if (hard.length >= 6) pool = hard;
+            }
             const fresh = pool.filter((q) => !usedIds.has(q.id));
             const src = fresh.length ? fresh : pool;
             if (!fresh.length) usedIds.clear();
@@ -281,7 +285,7 @@
         function openQuiz(cfg, cb) {
             if (active) return false;
             const c = cfg || {};
-            const q = pickQuestion(c.topics);
+            const q = pickQuestion(c.topics, c.minDiff);
             if (!q) {
                 if (cb) cb({ correct: true, linkTime: false, timeUsed: 0, q: null });
                 return false;

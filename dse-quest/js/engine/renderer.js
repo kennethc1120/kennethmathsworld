@@ -177,6 +177,22 @@
             }
         }
 
+        function applyZoneAtmosphere(zoneCfg) {
+            if (!zoneCfg || !zoneCfg.sky) return;
+            const sk = zoneCfg.sky;
+            skyMat.uniforms.uTop.value.setHex(sk.top);
+            skyMat.uniforms.uMid.value.setHex(sk.mid);
+            skyMat.uniforms.uHorizon.value.setHex(sk.horizon);
+            scene.background.setHex(sk.fog);
+            scene.fog.color.setHex(sk.fog);
+            sunLight.color.setHex(sk.sun);
+            sunLight.intensity = sk.sunInt;
+            hemiLight.color.setHex(sk.hemiTop);
+            hemiLight.groundColor.setHex(sk.hemiBot);
+            hemiLight.intensity = sk.hemiInt;
+            renderer.toneMappingExposure = sk.exposure || 0.96;
+        }
+
         window.addEventListener("resize", resize);
         window.addEventListener("orientationchange", () => setTimeout(resize, 120));
         applyQuality(currentQuality);
@@ -188,6 +204,7 @@
             sunLight,
             skyDome,
             applyQuality,
+            applyZoneAtmosphere,
             resize,
             updateAtmosphere,
             getQuality: () => currentQuality

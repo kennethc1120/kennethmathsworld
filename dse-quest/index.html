@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>⚔️ DSE 討伐戰 · Legend of DSE</title>
-    <link rel="stylesheet" href="./styles.css?v=20261225m3">
+    <link rel="stylesheet" href="./styles.css?v=20261225m4">
     <script>
         window.MathJax = {
             tex: { inlineMath: [["\\(", "\\)"]] },
@@ -27,7 +27,7 @@
     <!-- 開場標題畫面 -->
     <div id="title-overlay" class="overlay">
         <div class="title-card">
-            <div class="title-badge">M3 完整 RPG 閉環版 · ZONE 1</div>
+            <div class="title-badge">M4 五大王國完整版 · 1,560 題</div>
             <h1 class="game-title">DSE 討伐戰</h1>
             <div class="game-subtitle">LEGEND OF DSE</div>
             <div class="hero-pill">
@@ -36,8 +36,8 @@
             </div>
 
             <div class="zone-preview">
-                <div class="zone-tag">🌿 代數翠綠草原 · 鐵匠強化 × 賢者徽章 × 雲端存檔</div>
-                <p class="zone-desc">探索村莊 3 位 NPC 與隱藏寶箱、搵鐵匠巴克強化武器發光、攻破代數巨獸酋長開啟神廟黃金寶箱奪取「代數賢者徽章」！Google 帳號跨裝置自動同步。</p>
+                <div class="zone-tag">🌍 五大元素王國 × 1,560 題雙語 DSE MC × 幽靈殘影共鬥</div>
+                <p class="zone-desc">橫跨「翠綠草原・古代遺跡・三角雪山・統計火山」，集齊 4 枚賢者徽章直闖「終極 5** 魔王城」決戰三階段魔龍！沿途可留安全符文路標、合力扣減全校世界王血量。</p>
             </div>
 
             <div class="controls-grid">
@@ -99,7 +99,7 @@
                 <div class="badges-row" id="badges-row" title="四大賢者徽章"></div>
             </div>
             <div class="chip-row">
-                <div class="zone-chip">🌿 代數翠綠草原</div>
+                <div class="zone-chip" id="zone-chip">🌿 代數翠綠草原</div>
                 <div class="cloud-chip" id="cloud-status">💾 本機</div>
             </div>
             <div class="combo-badge hidden" id="combo-badge">連擊 ×1</div>
@@ -119,6 +119,8 @@
                     <button class="tool-btn" id="shield-toggle-btn" title="切換圓盾 / 方盾">🛡️ 圓</button>
                 </div>
                 <div class="tool-group">
+                    <button class="tool-btn gold-btn" id="map-open-btn" title="開啟五大王國世界地圖與世界王血條">🗺️ 地圖</button>
+                    <button class="tool-btn" id="sign-open-btn" title="留下安全預設符文路標">🪧 路標</button>
                     <button class="tool-btn gold-btn" id="shop-open-btn" title="開啟鐵匠舖與裝備強化">🔨 鐵匠</button>
                     <button class="tool-btn" id="save-now-btn" title="立即儲存並同步雲端">☁️ 存檔</button>
                     <button class="tool-btn" id="hero-style-btn" title="切換柏霖造型">🎭 騎士</button>
@@ -154,8 +156,8 @@
 
         <!-- 地區登場橫幅 -->
         <div id="zone-toast" class="zone-toast hidden">
-            <div class="zt-sub">ZONE 1 · EMERALD PLAINS</div>
-            <div class="zt-title">🌿 代數翠綠草原</div>
+            <div class="zt-sub" id="zt-sub">ZONE 1 · EMERALD PLAINS</div>
+            <div class="zt-title" id="zt-title">🌿 代數翠綠草原</div>
         </div>
 
         <!-- 右下桌面提示 -->
@@ -221,30 +223,35 @@
         </div>
     </div>
 
-    <!-- 載入 Zone 1 雙語 DSE MC 題庫（alg / vary / poly，共 360+ 題） -->
+    <!-- 載入全 1,560 題雙語 DSE MC 題庫（13 課題 × 120 題） -->
     <script src="../data/dse_mc/bank.js"></script>
-    <script src="../data/dse_mc/alg.js"></script>
-    <script src="../data/dse_mc/alg_ext.js"></script>
-    <script src="../data/dse_mc/alg_ext2.js"></script>
-    <script src="../data/dse_mc/alg_ext3.js"></script>
-    <script src="../data/dse_mc/vary.js"></script>
-    <script src="../data/dse_mc/vary_ext.js"></script>
-    <script src="../data/dse_mc/vary_ext2.js"></script>
-    <script src="../data/dse_mc/vary_ext3.js"></script>
-    <script src="../data/dse_mc/poly.js"></script>
-    <script src="../data/dse_mc/poly_ext.js"></script>
-    <script src="../data/dse_mc/poly_ext2.js"></script>
-    <script src="../data/dse_mc/poly_ext3.js"></script>
+    <script src="../data/dse_mc/coord_ext.js"></script><script src="../data/dse_mc/coord_ext2.js"></script><script src="../data/dse_mc/coord_ext3.js"></script>
+    <script src="../data/dse_mc/stats_ext.js"></script><script src="../data/dse_mc/stats_ext2.js"></script><script src="../data/dse_mc/stats_ext3.js"></script>
+    <script src="../data/dse_mc/prob_ext.js"></script><script src="../data/dse_mc/prob_ext2.js"></script><script src="../data/dse_mc/prob_ext3.js"></script>
+    <script src="../data/dse_mc/alg.js"></script><script src="../data/dse_mc/alg_ext.js"></script><script src="../data/dse_mc/alg_ext2.js"></script><script src="../data/dse_mc/alg_ext3.js"></script>
+    <script src="../data/dse_mc/poly.js"></script><script src="../data/dse_mc/poly_ext.js"></script><script src="../data/dse_mc/poly_ext2.js"></script><script src="../data/dse_mc/poly_ext3.js"></script>
+    <script src="../data/dse_mc/quad.js"></script><script src="../data/dse_mc/quad_ext.js"></script><script src="../data/dse_mc/quad_ext2.js"></script><script src="../data/dse_mc/quad_ext3.js"></script>
+    <script src="../data/dse_mc/vary.js"></script><script src="../data/dse_mc/vary_ext.js"></script><script src="../data/dse_mc/vary_ext2.js"></script><script src="../data/dse_mc/vary_ext3.js"></script>
+    <script src="../data/dse_mc/log.js"></script><script src="../data/dse_mc/log_ext.js"></script><script src="../data/dse_mc/log_ext2.js"></script><script src="../data/dse_mc/log_ext3.js"></script>
+    <script src="../data/dse_mc/ineq.js"></script><script src="../data/dse_mc/ineq_ext.js"></script><script src="../data/dse_mc/ineq_ext2.js"></script><script src="../data/dse_mc/ineq_ext3.js"></script>
+    <script src="../data/dse_mc/seq.js"></script><script src="../data/dse_mc/seq_ext.js"></script><script src="../data/dse_mc/seq_ext2.js"></script><script src="../data/dse_mc/seq_ext3.js"></script>
+    <script src="../data/dse_mc/geo.js"></script><script src="../data/dse_mc/geo_ext.js"></script><script src="../data/dse_mc/geo_ext2.js"></script><script src="../data/dse_mc/geo_ext3.js"></script>
+    <script src="../data/dse_mc/mens.js"></script><script src="../data/dse_mc/mens_ext.js"></script><script src="../data/dse_mc/mens_ext2.js"></script><script src="../data/dse_mc/mens_ext3.js"></script>
+    <script src="../data/dse_mc/trig.js"></script><script src="../data/dse_mc/trig_ext.js"></script><script src="../data/dse_mc/trig_ext2.js"></script><script src="../data/dse_mc/trig_ext3.js"></script>
     <script>window.DSE_MC_ZH = window.DSE_MC_ZH || {};</script>
-    <script src="../data/dse_mc/zh/alg_zh.js"></script>
-    <script src="../data/dse_mc/zh/alg_zh2.js"></script>
-    <script src="../data/dse_mc/zh/alg_zh3.js"></script>
-    <script src="../data/dse_mc/zh/vary_zh.js"></script>
-    <script src="../data/dse_mc/zh/vary_zh2.js"></script>
-    <script src="../data/dse_mc/zh/vary_zh3.js"></script>
-    <script src="../data/dse_mc/zh/poly_zh.js"></script>
-    <script src="../data/dse_mc/zh/poly_zh2.js"></script>
-    <script src="../data/dse_mc/zh/poly_zh3.js"></script>
+    <script src="../data/dse_mc/zh/coord_zh.js"></script><script src="../data/dse_mc/zh/coord_zh2.js"></script><script src="../data/dse_mc/zh/coord_zh3.js"></script>
+    <script src="../data/dse_mc/zh/stats_zh.js"></script><script src="../data/dse_mc/zh/stats_zh2.js"></script><script src="../data/dse_mc/zh/stats_zh3.js"></script>
+    <script src="../data/dse_mc/zh/prob_zh.js"></script><script src="../data/dse_mc/zh/prob_zh2.js"></script><script src="../data/dse_mc/zh/prob_zh3.js"></script>
+    <script src="../data/dse_mc/zh/alg_zh.js"></script><script src="../data/dse_mc/zh/alg_zh2.js"></script><script src="../data/dse_mc/zh/alg_zh3.js"></script>
+    <script src="../data/dse_mc/zh/poly_zh.js"></script><script src="../data/dse_mc/zh/poly_zh2.js"></script><script src="../data/dse_mc/zh/poly_zh3.js"></script>
+    <script src="../data/dse_mc/zh/quad_zh.js"></script><script src="../data/dse_mc/zh/quad_zh2.js"></script><script src="../data/dse_mc/zh/quad_zh3.js"></script>
+    <script src="../data/dse_mc/zh/vary_zh.js"></script><script src="../data/dse_mc/zh/vary_zh2.js"></script><script src="../data/dse_mc/zh/vary_zh3.js"></script>
+    <script src="../data/dse_mc/zh/log_zh.js"></script><script src="../data/dse_mc/zh/log_zh2.js"></script><script src="../data/dse_mc/zh/log_zh3.js"></script>
+    <script src="../data/dse_mc/zh/ineq_zh.js"></script><script src="../data/dse_mc/zh/ineq_zh2.js"></script><script src="../data/dse_mc/zh/ineq_zh3.js"></script>
+    <script src="../data/dse_mc/zh/seq_zh.js"></script><script src="../data/dse_mc/zh/seq_zh2.js"></script><script src="../data/dse_mc/zh/seq_zh3.js"></script>
+    <script src="../data/dse_mc/zh/geo_zh.js"></script><script src="../data/dse_mc/zh/geo_zh2.js"></script><script src="../data/dse_mc/zh/geo_zh3.js"></script>
+    <script src="../data/dse_mc/zh/mens_zh.js"></script><script src="../data/dse_mc/zh/mens_zh2.js"></script><script src="../data/dse_mc/zh/mens_zh3.js"></script>
+    <script src="../data/dse_mc/zh/trig_zh.js"></script><script src="../data/dse_mc/zh/trig_zh2.js"></script><script src="../data/dse_mc/zh/trig_zh3.js"></script>
 
     <!-- 村莊 NPC 對話視窗 -->
     <div id="dialog-modal" class="overlay qz-overlay hidden">
@@ -283,21 +290,72 @@
         </div>
     </div>
 
+    <!-- 五大王國世界地圖與全校共鬥世界王彈窗 -->
+    <div id="map-modal" class="overlay qz-overlay hidden">
+        <div class="shop-card">
+            <div class="shop-head">
+                <div>
+                    <div class="shop-title">🗺️ 五大元素王國 · 世界傳送陣</div>
+                    <div class="shop-sub">集齊 4 枚賢者徽章即可解封終極 5** 魔王城</div>
+                </div>
+                <div class="shop-gold" id="map-badge-count">🏅 0 / 4</div>
+            </div>
+            <div class="wb-box">
+                <div class="wb-head">
+                    <span id="wb-name">🔥 期終考・微積分魔龍 Leviathan</span>
+                    <span id="wb-hp-text">100%</span>
+                </div>
+                <div class="wb-track"><div class="wb-fill" id="wb-hp-fill"></div></div>
+                <div class="wb-sub" id="wb-sub">答對每題自動扣減全校共同血量！</div>
+            </div>
+            <div class="shop-body" id="map-zone-list"></div>
+            <button type="button" id="map-close-btn" class="dlg-close-btn">關閉地圖</button>
+        </div>
+    </div>
+
+    <!-- 安全預設符文路標留言彈窗（禁止自由打字） -->
+    <div id="sign-modal" class="overlay qz-overlay hidden">
+        <div class="dlg-card">
+            <div class="dlg-head">
+                <div class="dlg-avatar">🪧</div>
+                <div>
+                    <div class="dlg-name">刻下安全符文路標</div>
+                    <div class="dlg-role">同班同學探索此區時會見到你的藍色幽靈殘影</div>
+                </div>
+            </div>
+            <div class="sign-list" id="sign-phrase-list"></div>
+            <button type="button" id="sign-close-btn" class="dlg-close-btn">取消</button>
+        </div>
+    </div>
+
+    <!-- 終極 5** 通關慶典彈窗 -->
+    <div id="victory-modal" class="overlay qz-overlay hidden">
+        <div class="dlg-card victory-card">
+            <div class="victory-crown">👑</div>
+            <h2 class="victory-title">恭喜柏霖！DSE 討伐戰全破！</h2>
+            <p class="victory-sub">你已集齊四大賢者徽章，在浮空魔王城斬破三階段魔龍護盾，守護了 Kenneth Mathsland！</p>
+            <div class="victory-stats" id="victory-stats"></div>
+            <button type="button" id="victory-close-btn" class="start-btn">繼續自由探索五大王國</button>
+        </div>
+    </div>
+
     <!-- 依序載入引擎與系統模組 -->
-    <script src="./js/config.js?v=20261225m3"></script>
-    <script src="./js/data/monsters.js?v=20261225m3"></script>
-    <script src="./js/data/items.js?v=20261225m3"></script>
-    <script src="./js/engine/assets.js?v=20261225m3"></script>
-    <script src="./js/engine/renderer.js?v=20261225m3"></script>
-    <script src="./js/engine/vfx.js?v=20261225m3"></script>
-    <script src="./js/engine/world.js?v=20261225m3"></script>
-    <script src="./js/engine/player.js?v=20261225m3"></script>
-    <script src="./js/engine/camera.js?v=20261225m3"></script>
-    <script src="./js/engine/input.js?v=20261225m3"></script>
-    <script src="./js/systems/save.js?v=20261225m3"></script>
-    <script src="./js/systems/quiz.js?v=20261225m3"></script>
-    <script src="./js/systems/combat.js?v=20261225m3"></script>
-    <script src="./js/systems/rpg.js?v=20261225m3"></script>
-    <script src="./js/main.js?v=20261225m3"></script>
+    <script src="./js/config.js?v=20261225m4"></script>
+    <script src="./js/data/zones.js?v=20261225m4"></script>
+    <script src="./js/data/monsters.js?v=20261225m4"></script>
+    <script src="./js/data/items.js?v=20261225m4"></script>
+    <script src="./js/engine/assets.js?v=20261225m4"></script>
+    <script src="./js/engine/renderer.js?v=20261225m4"></script>
+    <script src="./js/engine/vfx.js?v=20261225m4"></script>
+    <script src="./js/engine/world.js?v=20261225m4"></script>
+    <script src="./js/engine/player.js?v=20261225m4"></script>
+    <script src="./js/engine/camera.js?v=20261225m4"></script>
+    <script src="./js/engine/input.js?v=20261225m4"></script>
+    <script src="./js/systems/save.js?v=20261225m4"></script>
+    <script src="./js/systems/social.js?v=20261225m4"></script>
+    <script src="./js/systems/quiz.js?v=20261225m4"></script>
+    <script src="./js/systems/combat.js?v=20261225m4"></script>
+    <script src="./js/systems/rpg.js?v=20261225m4"></script>
+    <script src="./js/main.js?v=20261225m4"></script>
 </body>
 </html>

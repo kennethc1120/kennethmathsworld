@@ -1483,3 +1483,102 @@ body.is-touch .poi-banner {
     opacity: 0.38;
     cursor: not-allowed;
 }
+
+/* ===== M4 世界地圖 / 共鬥世界王 / 安全路標 / 終極結局 ===== */
+.wb-box {
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: rgba(58, 16, 46, 0.55);
+    border: 1px solid rgba(232, 121, 249, 0.55);
+    margin-bottom: 12px;
+}
+
+.wb-head {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    font-weight: 900;
+    color: #f5d0fe;
+    margin-bottom: 5px;
+}
+
+.wb-track {
+    height: 9px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.14);
+    overflow: hidden;
+}
+
+.wb-fill {
+    height: 100%;
+    width: 100%;
+    background: linear-gradient(90deg, #e879f9, #fb7185, #fbbf24);
+    transition: width 0.25s ease;
+}
+
+.wb-sub {
+    margin-top: 4px;
+    font-size: 11.5px;
+    color: #e9d5ff;
+}
+
+.sign-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.sign-phrase-btn {
+    width: 100%;
+    text-align: left;
+    padding: 10px 12px;
+    border-radius: 11px;
+    border: 1px solid rgba(56, 232, 255, 0.45);
+    background: rgba(14, 34, 62, 0.82);
+    color: #f0f9ff;
+    font-size: 13.5px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.sign-phrase-btn:hover {
+    background: rgba(56, 232, 255, 0.22);
+}
+
+.victory-card {
+    text-align: center;
+    border-color: var(--gold);
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.7), 0 0 42px rgba(245, 208, 97, 0.45);
+}
+
+.victory-crown {
+    font-size: 56px;
+    line-height: 1.1;
+    margin-bottom: 6px;
+}
+
+.victory-title {
+    margin: 0 0 8px;
+    font-size: 22px;
+    font-weight: 900;
+    color: var(--gold);
+}
+
+.victory-sub {
+    margin: 0 0 12px;
+    font-size: 14px;
+    line-height: 1.6;
+    color: #e4effa;
+}
+
+.victory-stats {
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: rgba(6, 12, 24, 0.72);
+    border: 1px solid rgba(245, 208, 97, 0.35);
+    font-size: 13px;
+    color: #fde68a;
+    font-weight: 800;
+    margin-bottom: 8px;
+}

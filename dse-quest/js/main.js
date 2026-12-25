@@ -31,6 +31,9 @@
     const poiActionBtn = document.getElementById("poi-action-btn");
     const comboBadge = document.getElementById("combo-badge");
     const zoneToast = document.getElementById("zone-toast");
+    const ztSub = document.getElementById("zt-sub");
+    const ztTitle = document.getElementById("zt-title");
+    const zoneChip = document.getElementById("zone-chip");
     const heartsRow = document.getElementById("hearts-row");
     const hudLv = document.getElementById("hud-lv");
     const invGold = document.getElementById("inv-gold");
@@ -39,15 +42,32 @@
     const badgesRow = document.getElementById("badges-row");
     const cloudStatus = document.getElementById("cloud-status");
 
+    const mapModal = document.getElementById("map-modal");
+    const mapBadgeCount = document.getElementById("map-badge-count");
+    const mapZoneList = document.getElementById("map-zone-list");
+    const mapCloseBtn = document.getElementById("map-close-btn");
+    const wbName = document.getElementById("wb-name");
+    const wbHpText = document.getElementById("wb-hp-text");
+    const wbHpFill = document.getElementById("wb-hp-fill");
+    const wbSub = document.getElementById("wb-sub");
+    const victoryModal = document.getElementById("victory-modal");
+    const victoryStats = document.getElementById("victory-stats");
+    const victoryCloseBtn = document.getElementById("victory-close-btn");
+
     let world = null;
     let player = null;
     let camCtrl = null;
     let input = null;
     let saveSys = null;
+    let social = null;
     let quiz = null;
     let combat = null;
     let rpg = null;
     let started = false;
+    let switchingZone = false;
+    let signOpen = false;
+    let mapOpen = false;
+    let victoryOpen = false;
     let lastTime = performance.now();
     let comboHideTimer = 0;
     let prevHitCount = 0;
@@ -59,10 +79,13 @@
         return saveSys.saveNow(snap, !!immediateCloud);
     }
 
+    function isAnyModalOpen() {
+        return (quiz && quiz.isOpen()) || (rpg && rpg.isModalOpen()) || signOpen || mapOpen || victoryOpen || switchingZone;
+    }
+
     function updateInputLock() {
         if (!input || !started) return;
-        const blocked = (quiz && quiz.isOpen()) || (rpg && rpg.isModalOpen());
-        input.setEnabled(!blocked);
+        input.setEnabled(!isAnyModalOpen());
     }
 
     function renderBadgesHUD() {
@@ -78,6 +101,90 @@
             badgesRow.appendChild(sp);
         });
     }
+
+    function showZoneToast(zCfg) {
+        if (!zoneToast || !zCfg) return;
+        if (ztSub) ztSub.textContent = zCfg.code || zCfg.id.toUpperCase();
+        if (ztTitle) ztTitle.textContent = `${zCfg.icon} ${zCfg.name}`;
+        if (zoneChip) zoneChip.textContent = `${zCfg.icon} ${zCfg.name}`;
+        zoneToast.classList.remove("hidden");
+        setTimeout(() => zoneToast.classList.add("hidden"), 3500);
+    }
+
+    async function switchZone(zoneId) {
+        if (switchingZone || !DQ.ZONES[zoneId]) return;
+        const zCfg = DQ.ZONES[zoneId];
+        const isAdmin = !!(window.MathslandAuth && MathslandAuth.isAdmin && MathslandAuth.isAdmin());
+        if (zCfg.requiresAllBadges && rpg.getBadges().length < 4 && !isAdmin) {
+            DQ.SFX.warn();
+            vfx.spawnFloatText(new THREE.Vector3(player.pos.x, player.pos.y + 2.5, player.pos.z), "🔒 需集齊 4 枚賢者徽章！", "info");
+            return;
+        }
+        switchingZone = true;
+        mapOpen = false;
+        if (mapModal) mapModal.classList.add("hidden");
+        updateInputLock();
+
+        vfx.spawnFloatText(new THREE.Vector3(player.pos.x, player.pos.y + 2.6, player.pos.z), `⏳ 傳送至「${zCfg.name}」...`, "info");
+        await world.loadZone(zoneId);
+        rSys.applyZoneAtmosphere(zCfg);
+        combat.loadZone(zoneId);
+        rpg.loadZone(zoneId);
+        await social.loadZone(zoneId);
+
+        player.pos.set(zCfg.spawn.x, world.getWalkableHeight(zCfg.spawn.x, zCfg.spawn.z), zCfg.spawn.z);
+        player.root.position.copy(player.pos);
+        showZoneToast(zCfg);
+        DQ.SFX.chime();
+        triggerSave(true);
+
+        switchingZone = false;
+        updateInputLock();
+    }
+
+    function openWorldMap() {
+        if (!mapModal || !mapZoneList || !rpg) return;
+        const gotBadges = rpg.getBadges();
+        const isAdmin = !!(window.MathslandAuth && MathslandAuth.isAdmin && MathslandAuth.isAdmin());
+        if (mapBadgeCount) mapBadgeCount.textContent = `🏅 ${gotBadges.length} / 4`;
+
+        if (social) {
+            const wb = social.getWorldBoss();
+            const pct = Math.max(0, Math.round((wb.hp / Math.max(1, wb.maxHp)) * 100));
+            if (wbName) wbName.textContent = `🔥 ${wb.name}`;
+            if (wbHpText) wbHpText.textContent = `${pct}% (${wb.hp}/${wb.maxHp})`;
+            if (wbHpFill) wbHpFill.style.width = pct + "%";
+            if (wbSub) wbSub.textContent = `本機累積貢獻：${wb.myDmg || 0} 傷｜答對每題自動扣減全校共同血量！`;
+        }
+
+        mapZoneList.innerHTML = "";
+        const curZ = world.getCurrentZone();
+        DQ.ZONE_ORDER.forEach((zid) => {
+            const z = DQ.ZONES[zid];
+            const unlocked = !z.requiresAllBadges || gotBadges.length >= 4 || isAdmin;
+            const hasBadge = z.badgeId && gotBadges.includes(z.badgeId);
+            const row = document.createElement("div");
+            row.className = "shop-item" + (curZ === zid ? " equipped" : "");
+            const info = document.createElement("div");
+            info.className = "shop-item-info";
+            info.innerHTML = `<div class="si-title">${z.icon} ${z.name} ${hasBadge ? `<span class="si-lv">🏅 已獲徽章</span>` : z.id === "zone5" && rpg.hasClearedCitadel() ? `<span class="si-lv">👑 已全破</span>` : !unlocked ? `<span class="si-lock">需 4 徽章</span>` : ""}</div><div class="si-sub">${z.topicLabel}｜首領：${z.bossName}</div>`;
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "shop-btn" + (curZ === zid ? "" : " gold");
+            btn.textContent = curZ === zid ? "目前位置" : unlocked ? "傳送前往" : "封印中";
+            btn.disabled = curZ === zid || !unlocked;
+            btn.addEventListener("click", () => switchZone(zid));
+            row.append(info, btn);
+            mapZoneList.appendChild(row);
+        });
+
+        mapOpen = true;
+        mapModal.classList.remove("hidden");
+        updateInputLock();
+    }
+
+    if (mapCloseBtn && mapModal) mapCloseBtn.addEventListener("click", () => { mapOpen = false; mapModal.classList.add("hidden"); updateInputLock(); });
+    if (victoryCloseBtn && victoryModal) victoryCloseBtn.addEventListener("click", () => { victoryOpen = false; victoryModal.classList.add("hidden"); updateInputLock(); });
 
     async function boot() {
         saveSys = DQ.createSaveSystem({
@@ -96,18 +203,16 @@
 
         await DQ.Assets.preloadList(urls, (ratio, url, done, total) => {
             if (loadFill) loadFill.style.width = Math.max(8, Math.round(ratio * 100)) + "%";
-            if (loadText) {
-                const name = url.split("/").pop();
-                loadText.textContent = `載入 3D 世界資源 (${done}/${total}) · ${name}`;
-            }
+            if (loadText) loadText.textContent = `載入 3D 世界資源 (${done}/${total}) · ${url.split("/").pop()}`;
         });
 
-        if (loadText) loadText.textContent = "組裝草原、村莊 NPC、寶箱與讀取雲端存檔…";
+        if (loadText) loadText.textContent = "組裝五大王國、1,560 題雙語題庫與雲端存檔…";
         world = DQ.World.createWorld(rSys.scene, vfx);
         world.buildGrass(CFG.QUALITY_PRESETS[rSys.getQuality()].grassCount);
         player = DQ.Player.createPlayer(rSys.scene, world, vfx);
         camCtrl = DQ.createCameraController(rSys.camera, world, vfx);
         input = DQ.createInput(canvas, camCtrl);
+        social = DQ.createSocialSystem(rSys.scene, world, vfx, saveSys);
 
         quiz = DQ.createQuizSystem({
             getHints: () => player.getStats().hints,
@@ -126,14 +231,27 @@
         });
 
         combat = DQ.createCombatSystem(rSys.scene, world, player, vfx, quiz, {
-            onKill: () => {
-                if (rpg) rpg.recordKill();
+            onKill: () => { if (rpg) rpg.recordKill(); },
+            onBossDefeated: (bossId) => { if (rpg) rpg.markBossDefeated(bossId); },
+            onQuizDone: (res) => { if (rpg) rpg.recordQuizResult(res); },
+            onWorldBossHit: (dmg) => {
+                if (social) {
+                    social.contributeWorldBoss(dmg);
+                    vfx.spawnFloatText(new THREE.Vector3(player.pos.x, player.pos.y + 3.0, player.pos.z), `🔥 世界王 -${dmg}`, "info");
+                }
             },
-            onBossDefeated: (bossId) => {
-                if (rpg) rpg.markBossDefeated(bossId);
-            },
-            onQuizDone: (res) => {
-                if (rpg) rpg.recordQuizResult(res);
+            onFinalVictory: () => {
+                if (rpg) rpg.markBossDefeated("dragon_final");
+                if (victoryStats && rpg) {
+                    const st = player.getStats();
+                    const rs = rpg.exportState().stats || {};
+                    const acc = rs.quizTotal ? Math.round((rs.quizCorrect / rs.quizTotal) * 100) : 100;
+                    victoryStats.textContent = `等級 LV ${st.level}｜擊倒魔物 ${rs.kills || 0} 隻｜答題正確率 ${acc}%｜林克時間暴擊 ${rs.linkTimeHits || 0} 次`;
+                }
+                victoryOpen = true;
+                if (victoryModal) victoryModal.classList.remove("hidden");
+                updateInputLock();
+                DQ.SFX.chime();
             }
         });
 
@@ -145,12 +263,9 @@
                 comboBadge.textContent = `連擊 ×${hc}`;
                 comboBadge.classList.remove("hidden");
                 comboHideTimer = 1.6;
-            } else if (hc === 0) {
-                prevHitCount = 0;
-            }
+            } else if (hc === 0) prevHitCount = 0;
         });
 
-        // 讀取本機／Google 帳號雲端存檔並還原
         const loaded = await saveSys.loadInitial();
         if (loaded && loaded.save) {
             player.applySaveData(loaded.save);
@@ -159,13 +274,12 @@
                 hudHeroEl.textContent = `柏霖 (${loaded.session.name.slice(0, 8)})`;
             }
         }
+        await social.loadZone("zone1");
 
         if (poiActionBtn) {
             poiActionBtn.addEventListener("click", (e) => {
                 e.stopPropagation();
-                if (currentInteract && rpg) {
-                    rpg.interactWith(currentInteract, () => combat.triggerMathSkill());
-                }
+                if (currentInteract && rpg) rpg.interactWith(currentInteract, () => combat.triggerMathSkill());
             });
         }
 
@@ -182,7 +296,6 @@
             startBtn.textContent = loaded && loaded.save ? "⚔️ 繼續柏霖的冒險" : "⚔️ 踏上討伐之旅";
             startBtn.addEventListener("click", startGame);
         }
-
         requestAnimationFrame(loop);
     }
 
@@ -195,10 +308,7 @@
         hud.classList.remove("hidden");
         if (CFG.IS_MOBILE) touchControls.classList.remove("hidden");
         updateInputLock();
-        if (zoneToast) {
-            zoneToast.classList.remove("hidden");
-            setTimeout(() => zoneToast.classList.add("hidden"), 3500);
-        }
+        showZoneToast(DQ.ZONES.zone1);
     }
 
     function syncWeaponToolbar() {
@@ -206,23 +316,17 @@
         const st = player.getStats();
         document.querySelectorAll("[data-weapon]").forEach((btn) => {
             const id = btn.getAttribute("data-weapon");
-            const unlocked = st.unlockedWeapons.includes(id);
             btn.classList.toggle("active", st.weaponId === id);
-            btn.style.opacity = unlocked ? "1" : "0.55";
+            btn.style.opacity = st.unlockedWeapons.includes(id) ? "1" : "0.55";
         });
         const shieldBtn = document.getElementById("shield-toggle-btn");
-        if (shieldBtn && DQ.ITEMS && DQ.ITEMS.SHIELDS[st.shieldId]) {
-            shieldBtn.textContent = `🛡️ ${st.shieldId === "rect" ? "方" : "圓"}`;
-        }
+        if (shieldBtn) shieldBtn.textContent = `🛡️ ${st.shieldId === "rect" ? "方" : "圓"}`;
         const styleBtn = document.getElementById("hero-style-btn");
-        if (styleBtn && CFG.HERO_STYLES[st.heroStyleId]) {
-            styleBtn.textContent = `🎭 ${CFG.HERO_STYLES[st.heroStyleId].name}`;
-        }
+        if (styleBtn && CFG.HERO_STYLES[st.heroStyleId]) styleBtn.textContent = `🎭 ${CFG.HERO_STYLES[st.heroStyleId].name}`;
     }
 
     function bindToolbar() {
-        const weaponBtns = document.querySelectorAll("[data-weapon]");
-        weaponBtns.forEach((btn) => {
+        document.querySelectorAll("[data-weapon]").forEach((btn) => {
             btn.addEventListener("click", () => {
                 DQ.SFX.unlock();
                 const id = btn.getAttribute("data-weapon");
@@ -234,34 +338,33 @@
                 }
                 DQ.SFX.equip();
                 const spec = player.attachWeapon(id);
-                syncWeaponToolbar();
-                triggerSave(false);
-                if (spec) {
-                    const lv = st.weaponLevels[id] || 0;
-                    vfx.spawnFloatText(new THREE.Vector3(player.pos.x, player.pos.y + 2.4, player.pos.z), `裝備：${spec.name}${lv ? " +" + lv : ""}`, "info");
-                }
+                syncWeaponToolbar(); triggerSave(false);
+                if (spec) vfx.spawnFloatText(new THREE.Vector3(player.pos.x, player.pos.y + 2.4, player.pos.z), `裝備：${spec.name}${st.weaponLevels[id] ? " +" + st.weaponLevels[id] : ""}`, "info");
             });
         });
+        const mapBtn = document.getElementById("map-open-btn");
+        if (mapBtn) mapBtn.addEventListener("click", () => { DQ.SFX.unlock(); openWorldMap(); });
 
-        const shopBtn = document.getElementById("shop-open-btn");
-        if (shopBtn) {
-            shopBtn.addEventListener("click", () => {
+        const signBtn = document.getElementById("sign-open-btn");
+        if (signBtn) {
+            signBtn.addEventListener("click", () => {
                 DQ.SFX.unlock();
-                if (rpg) rpg.openShop("weapons");
+                if (!social) return;
+                social.openSignComposer(player.pos, () => { signOpen = true; updateInputLock(); }, () => { signOpen = false; updateInputLock(); });
             });
         }
+        const sClose = document.getElementById("sign-close-btn");
+        if (sClose) sClose.addEventListener("click", () => { signOpen = false; updateInputLock(); });
+
+        const shopBtn = document.getElementById("shop-open-btn");
+        if (shopBtn) shopBtn.addEventListener("click", () => { DQ.SFX.unlock(); if (rpg) rpg.openShop("weapons"); });
 
         const saveBtn = document.getElementById("save-now-btn");
         if (saveBtn) {
             saveBtn.addEventListener("click", async () => {
-                DQ.SFX.unlock();
-                DQ.SFX.equip();
+                DQ.SFX.unlock(); DQ.SFX.equip();
                 const res = await triggerSave(true);
-                vfx.spawnFloatText(
-                    new THREE.Vector3(player.pos.x, player.pos.y + 2.4, player.pos.z),
-                    res && res.ok ? "☁️ 已儲存至雲端！" : "💾 已儲存於本機！",
-                    "info"
-                );
+                vfx.spawnFloatText(new THREE.Vector3(player.pos.x, player.pos.y + 2.4, player.pos.z), res && res.ok ? "☁️ 已儲存至雲端！" : "💾 已儲存於本機！", "info");
             });
         }
 
@@ -271,13 +374,10 @@
             styleBtn.addEventListener("click", async () => {
                 if (switchingStyle) return;
                 switchingStyle = true;
-                DQ.SFX.unlock();
-                DQ.SFX.equip();
+                DQ.SFX.unlock(); DQ.SFX.equip();
                 const order = CFG.HERO_STYLE_ORDER;
-                const cur = player.getStats().heroStyleId;
-                const nextId = order[(order.indexOf(cur) + 1) % order.length];
-                const nextSpec = CFG.HERO_STYLES[nextId];
-                styleBtn.textContent = `⏳ ${nextSpec.name}`;
+                const nextId = order[(order.indexOf(player.getStats().heroStyleId) + 1) % order.length];
+                styleBtn.textContent = `⏳ ${CFG.HERO_STYLES[nextId].name}`;
                 const spec = await player.switchHeroStyle(nextId);
                 styleBtn.textContent = `🎭 ${spec.name}`;
                 triggerSave(false);
@@ -297,10 +397,7 @@
                     if (rpg) rpg.openShop("shields");
                     return;
                 }
-                DQ.SFX.equip();
-                player.attachShield(next);
-                syncWeaponToolbar();
-                triggerSave(false);
+                DQ.SFX.equip(); player.attachShield(next); syncWeaponToolbar(); triggerSave(false);
             });
         }
 
@@ -310,74 +407,54 @@
             qBtn.addEventListener("click", () => {
                 DQ.SFX.unlock();
                 const order = CFG.QUALITY_ORDER;
-                const nextKey = order[(order.indexOf(rSys.getQuality()) + 1) % order.length];
-                const preset = rSys.applyQuality(nextKey);
+                const preset = rSys.applyQuality(order[(order.indexOf(rSys.getQuality()) + 1) % order.length]);
                 world.buildGrass(preset.grassCount);
                 qBtn.textContent = `畫質：${preset.label}`;
             });
         }
 
         const mBtn = document.getElementById("mute-btn");
-        if (mBtn) {
-            mBtn.addEventListener("click", () => {
-                DQ.SFX.unlock();
-                const muted = DQ.SFX.toggleMute();
-                mBtn.textContent = muted ? "🔇" : "🔊";
-            });
-        }
+        if (mBtn) mBtn.addEventListener("click", () => { DQ.SFX.unlock(); mBtn.textContent = DQ.SFX.toggleMute() ? "🔇" : "🔊"; });
     }
 
     function drawMinimap() {
         if (!minimapCtx || !player) return;
-        const W = minimapCanvas.width;
-        const H = minimapCanvas.height;
-        const cx = W / 2;
-        const cy = H / 2;
-        const scale = 0.72;
+        const W = minimapCanvas.width, H = minimapCanvas.height, cx = W / 2, cy = H / 2, scale = 0.72;
+        const zId = world.getCurrentZone();
+        const zCfg = DQ.ZONES[zId] || DQ.ZONES.zone1;
 
         minimapCtx.clearRect(0, 0, W, H);
         minimapCtx.save();
-        minimapCtx.beginPath();
-        minimapCtx.arc(cx, cy, cx - 2, 0, Math.PI * 2);
-        minimapCtx.clip();
-
-        minimapCtx.fillStyle = "#2b5e36";
+        minimapCtx.beginPath(); minimapCtx.arc(cx, cy, cx - 2, 0, Math.PI * 2); minimapCtx.clip();
+        minimapCtx.fillStyle = zId === "zone2" ? "#6e5128" : zId === "zone3" ? "#3b5e7a" : zId === "zone4" ? "#3d2224" : zId === "zone5" ? "#1e1238" : "#2b5e36";
         minimapCtx.fillRect(0, 0, W, H);
 
         const toMapX = (wx) => cx + (wx - player.pos.x) * scale;
         const toMapY = (wz) => cy + (wz - player.pos.z) * scale;
 
-        minimapCtx.strokeStyle = "#38bfe8";
-        minimapCtx.lineWidth = 6;
-        minimapCtx.beginPath();
-        for (let x = -80; x <= 80; x += 6) {
-            const mx = toMapX(x);
-            const my = toMapY(world.getStreamZ(x));
-            if (x === -80) minimapCtx.moveTo(mx, my);
-            else minimapCtx.lineTo(mx, my);
+        if (zId !== "zone5") {
+            minimapCtx.strokeStyle = zId === "zone4" ? "#ff5a1f" : "#38bfe8";
+            minimapCtx.lineWidth = 6;
+            minimapCtx.beginPath();
+            for (let x = -80; x <= 80; x += 6) {
+                const mx = toMapX(x), my = toMapY(world.getStreamZ(x));
+                if (x === -80) minimapCtx.moveTo(mx, my); else minimapCtx.lineTo(mx, my);
+            }
+            minimapCtx.stroke();
         }
-        minimapCtx.stroke();
-
-        minimapCtx.strokeStyle = "#d9c28c";
-        minimapCtx.lineWidth = 4;
-        minimapCtx.beginPath();
-        minimapCtx.moveTo(toMapX(0), toMapY(15));
-        minimapCtx.lineTo(toMapX(0), toMapY(-56));
-        minimapCtx.stroke();
-
-        // 神廟青點
         minimapCtx.fillStyle = "#38e8ff";
-        minimapCtx.beginPath();
-        minimapCtx.arc(toMapX(CFG.WORLD.SHRINE_POS.x), toMapY(CFG.WORLD.SHRINE_POS.z), 4.5, 0, Math.PI * 2);
-        minimapCtx.fill();
+        minimapCtx.beginPath(); minimapCtx.arc(toMapX(zCfg.shrinePos.x), toMapY(zCfg.shrinePos.z), 4.5, 0, Math.PI * 2); minimapCtx.fill();
 
-        // NPC 黃點 & 未開寶箱金方塊
+        if (social) {
+            minimapCtx.fillStyle = "#67e8f9";
+            social.getSigns().forEach((s) => {
+                minimapCtx.fillRect(toMapX(s.x) - 2, toMapY(s.z) - 2, 4, 4);
+            });
+        }
         if (rpg) {
             rpg.npcs.forEach((n) => {
                 minimapCtx.fillStyle = n.id === "blacksmith" ? "#ff9f43" : "#fde047";
-                minimapCtx.beginPath();
-                minimapCtx.arc(toMapX(n.x), toMapY(n.z), 3.0, 0, Math.PI * 2);
-                minimapCtx.fill();
+                minimapCtx.beginPath(); minimapCtx.arc(toMapX(n.x), toMapY(n.z), 3.0, 0, Math.PI * 2); minimapCtx.fill();
             });
             const opened = rpg.exportState().chestsOpened || [];
             rpg.chests.forEach((c) => {
@@ -386,29 +463,16 @@
                 minimapCtx.fillRect(toMapX(c.x) - 3, toMapY(c.z) - 3, 6, 6);
             });
         }
-
-        // 怪物雷達點
         if (combat) {
             combat.enemies.forEach((e) => {
                 if (!e.alive) return;
                 minimapCtx.fillStyle = e.tpl.mapColor || "#ff6b6b";
-                const r = e.tpl.kind === "boss" ? 5 : e.tpl.kind === "elite" ? 3.8 : 2.6;
-                minimapCtx.beginPath();
-                minimapCtx.arc(toMapX(e.x), toMapY(e.z), r, 0, Math.PI * 2);
-                minimapCtx.fill();
+                minimapCtx.beginPath(); minimapCtx.arc(toMapX(e.x), toMapY(e.z), e.tpl.kind === "boss" ? 5 : e.tpl.kind === "elite" ? 3.8 : 2.6, 0, Math.PI * 2); minimapCtx.fill();
             });
         }
-
-        minimapCtx.translate(cx, cy);
-        minimapCtx.rotate(-player.getYaw() + Math.PI);
+        minimapCtx.translate(cx, cy); minimapCtx.rotate(-player.getYaw() + Math.PI);
         minimapCtx.fillStyle = "#fff";
-        minimapCtx.beginPath();
-        minimapCtx.moveTo(0, -6);
-        minimapCtx.lineTo(4.5, 5);
-        minimapCtx.lineTo(0, 2.5);
-        minimapCtx.lineTo(-4.5, 5);
-        minimapCtx.closePath();
-        minimapCtx.fill();
+        minimapCtx.beginPath(); minimapCtx.moveTo(0, -6); minimapCtx.lineTo(4.5, 5); minimapCtx.lineTo(0, 2.5); minimapCtx.lineTo(-4.5, 5); minimapCtx.closePath(); minimapCtx.fill();
         minimapCtx.restore();
     }
 
@@ -421,12 +485,10 @@
         if (stamRing && stamInner) {
             stamRing.classList.toggle("hidden", full);
             if (!full) {
-                const C = 150.8;
-                stamInner.style.strokeDashoffset = String(C * (1 - st.value / st.max));
+                stamInner.style.strokeDashoffset = String(150.8 * (1 - st.value / st.max));
                 stamInner.classList.toggle("low", st.exhausted || st.value < 25);
             }
         }
-
         const stats = player.getStats();
         const spFill = document.getElementById("sp-fill");
         if (spFill) spFill.style.width = `${Math.round(stats.sp)}%`;
@@ -439,42 +501,26 @@
             const filled = Math.max(0, Math.ceil(stats.hp / 20));
             heartsRow.textContent = "❤️".repeat(Math.min(filled, totalHearts)) + "🖤".repeat(Math.max(0, totalHearts - filled));
         }
-
         if (comboHideTimer > 0) {
             comboHideTimer -= dt;
             if (comboHideTimer <= 0 && comboBadge) comboBadge.classList.add("hidden");
         }
 
-        const modalBusy = (quiz && quiz.isOpen()) || (rpg && rpg.isModalOpen());
-        const inter = rpg ? rpg.findNearestInteractable(player.pos) : null;
+        const busy = isAnyModalOpen();
+        const inter = (rpg ? rpg.findNearestInteractable(player.pos) : null) || (social ? social.findNearestSign(player.pos) : null);
         currentInteract = inter;
-        if (inter && poiBanner && !modalBusy) {
+        if (inter && poiBanner && !busy) {
             poiBanner.classList.remove("hidden");
-            if (inter.title !== lastPoiTitle) {
-                lastPoiTitle = inter.title;
-                poiTitle.textContent = inter.title;
-                poiSub.textContent = inter.sub;
-            }
-            if (poiActionBtn) {
-                poiActionBtn.classList.remove("hidden");
-                poiActionBtn.textContent = CFG.IS_MOBILE ? `👆 ${inter.btnLabel}` : `E · ${inter.btnLabel}`;
-            }
+            if (inter.title !== lastPoiTitle) { lastPoiTitle = inter.title; poiTitle.textContent = inter.title; poiSub.textContent = inter.sub; }
+            if (poiActionBtn) { poiActionBtn.classList.remove("hidden"); poiActionBtn.textContent = CFG.IS_MOBILE ? `👆 ${inter.btnLabel}` : `E · ${inter.btnLabel}`; }
         } else {
             const poi = world.findNearestPOI(player.pos);
-            if (poi && poiBanner && !modalBusy) {
+            if (poi && poiBanner && !busy) {
                 poiBanner.classList.remove("hidden");
-                if (poi.title !== lastPoiTitle) {
-                    lastPoiTitle = poi.title;
-                    poiTitle.textContent = poi.title;
-                    poiSub.textContent = poi.sub;
-                }
+                if (poi.title !== lastPoiTitle) { lastPoiTitle = poi.title; poiTitle.textContent = poi.title; poiSub.textContent = poi.sub; }
                 if (poiActionBtn) poiActionBtn.classList.add("hidden");
-            } else if (poiBanner) {
-                poiBanner.classList.add("hidden");
-                lastPoiTitle = "";
-            }
+            } else if (poiBanner) { poiBanner.classList.add("hidden"); lastPoiTitle = ""; }
         }
-
         drawMinimap();
     }
 
@@ -484,11 +530,10 @@
         requestAnimationFrame(loop);
         const rawDt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
         lastTime = now;
-
         if (!world || !player) return;
 
         vfx.update(rawDt);
-        const pausedByModal = (rpg && rpg.isModalOpen()) ? 0.0 : 1.0;
+        const pausedByModal = isAnyModalOpen() && !(quiz && quiz.isOpen()) ? 0.0 : 1.0;
         const timeScale = vfx.getTimeScale() * (combat ? combat.getTimeScale() : 1.0) * pausedByModal;
         const dt = rawDt * timeScale;
 
@@ -498,6 +543,7 @@
             rSys.camera.position.set(Math.sin(titleOrbit) * r, 9.5 + Math.sin(titleOrbit * 1.3) * 1.6, 8 + Math.cos(titleOrbit) * r);
             rSys.camera.lookAt(0, 2.2, -16);
             if (rpg) rpg.update(rawDt);
+            if (social) social.update(rawDt);
             world.update(dt, player.pos);
             rSys.updateAtmosphere(rawDt, player.pos);
             rSys.renderer.render(rSys.scene, rSys.camera);
@@ -505,26 +551,21 @@
         }
 
         const inp = input.sample();
-        const modalBusy = (quiz && quiz.isOpen()) || (rpg && rpg.isModalOpen());
-        if (!modalBusy) {
-            if (inp.interactJustPressed && currentInteract && rpg) {
-                rpg.interactWith(currentInteract, () => combat.triggerMathSkill());
-            } else if (inp.mathJustPressed && combat) {
-                combat.triggerMathSkill();
-            }
+        if (!isAnyModalOpen()) {
+            if (inp.interactJustPressed && currentInteract && rpg) rpg.interactWith(currentInteract, () => combat.triggerMathSkill());
+            else if (inp.mathJustPressed && combat) combat.triggerMathSkill();
             if (inp.lockJustPressed && combat) combat.toggleLock();
             if (inp.potionJustPressed) player.usePotion();
 
             const locked = combat ? combat.getLocked() : null;
             player.setLockTarget(locked && locked.alive ? { x: locked.x, z: locked.z } : null);
-
             player.update(dt, inp, camCtrl.getYaw());
-            const moving = Math.hypot(inp.moveX, inp.moveY) > 0.1;
-            camCtrl.update(rawDt, player.pos, player.getYaw(), moving, inp.keyTurn, locked && locked.alive ? { x: locked.x, z: locked.z } : null);
+            camCtrl.update(rawDt, player.pos, player.getYaw(), Math.hypot(inp.moveX, inp.moveY) > 0.1, inp.keyTurn, locked && locked.alive ? { x: locked.x, z: locked.z } : null);
         }
         input.clearEdges();
 
         if (rpg) rpg.update(rawDt);
+        if (social) social.update(rawDt);
         if (combat) combat.update(dt, rawDt, player.pos);
         world.update(dt, player.pos);
         rSys.updateAtmosphere(rawDt, player.pos);

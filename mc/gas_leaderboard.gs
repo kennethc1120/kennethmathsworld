@@ -657,6 +657,34 @@ function doGet(e) {
     return jsonOut({ ok: true, save: foundSave, serverDate: hkToday, forceCloud: forceCloud, werewolf: werewolfPayload });
   }
 
+  // 2.6) DSE 討伐戰：讀取同班幽靈路標與全校共鬥世界王狀態
+  if (action === "dse_quest_social_load") {
+    var sZone = cleanText((e && e.parameter && e.parameter.zoneId) || "zone1", 16);
+    var sSs = SpreadsheetApp.getActiveSpreadsheet();
+    var signsOut = [];
+    var sSh = sSs.getSheetByName("DSEQuestSigns");
+    if (sSh && sSh.getLastRow() > 1) {
+      var sv = sSh.getDataRange().getValues();
+      for (var si = sv.length - 1; si >= 1 && signsOut.length < 20; si--) {
+        if (String(sv[si][1] || "") !== sZone) continue;
+        signsOut.push({
+          author: cleanText(sv[si][2], 24),
+          zoneId: sZone,
+          x: Number(sv[si][3]) || 0,
+          z: Number(sv[si][4]) || 0,
+          phraseIdx: Math.max(0, Math.min(7, Math.round(Number(sv[si][5]) || 0)))
+        });
+      }
+    }
+    var wb = { name: "期終考・微積分魔龍 Leviathan", hp: 10000, maxHp: 10000, participants: 0 };
+    var wbSh = sSs.getSheetByName("DSEQuestWorldBoss");
+    if (wbSh && wbSh.getLastRow() > 1) {
+      var wv = wbSh.getRange(2, 1, 1, 4).getValues()[0];
+      wb = { name: cleanText(wv[0], 48) || wb.name, hp: Math.max(0, Number(wv[1]) || 0), maxHp: Math.max(1000, Number(wv[2]) || 10000), participants: Number(wv[3]) || 0 };
+    }
+    return jsonOut({ ok: true, signs: signsOut, worldBoss: wb });
+  }
+
   // 2.5) DSE 討伐戰：讀取跨裝置雲端存檔
   if (action === "dse_quest_load") {
     var dqEmail = String((e && e.parameter && e.parameter.email) || "").trim().toLowerCase();
@@ -1003,6 +1031,42 @@ function doPost(e) {
         cleanText(data.page || "", 80),
         Math.max(1, Math.round(Number(data.durationSec) || 0))
       ]);
+      return jsonOut({ ok: true });
+    }
+
+    // 分流 2.6：DSE 討伐戰 — 新增安全預設短語路標（禁止自由打字）
+    if (data.action === "dse_quest_sign_post") {
+      var spZone = cleanText(data.zoneId || "zone1", 16);
+      if (["zone1", "zone2", "zone3", "zone4", "zone5"].indexOf(spZone) === -1) return jsonOut({ ok: false, error: "bad_zone" });
+      var spPhrase = Math.round(Number(data.phraseIdx));
+      if (!isFinite(spPhrase) || spPhrase < 0 || spPhrase > 7) return jsonOut({ ok: false, error: "bad_phrase_idx" });
+      var spX = Math.max(-80, Math.min(80, Number(data.x) || 0));
+      var spZ = Math.max(-80, Math.min(80, Number(data.z) || 0));
+      var spSh = ss.getSheetByName("DSEQuestSigns") || ss.insertSheet("DSEQuestSigns");
+      if (spSh.getLastRow() === 0) spSh.appendRow(["CreatedAt", "ZoneId", "Author", "X", "Z", "PhraseIdx", "Email"]);
+      spSh.appendRow([new Date(), spZone, cleanText(data.author || "旅人", 24), spX, spZ, spPhrase, cleanText(data.email || "", 80)]);
+      return jsonOut({ ok: true });
+    }
+
+    // 分流 2.7：DSE 討伐戰 — 貢獻全校共鬥世界王傷害
+    if (data.action === "dse_quest_worldboss_hit") {
+      var wbDmg = Math.max(0, Math.min(500, Math.round(Number(data.dmg) || 0)));
+      if (!wbDmg) return jsonOut({ ok: false, error: "bad_dmg" });
+      var wbLock = LockService.getScriptLock();
+      wbLock.waitLock(10000);
+      try {
+        var wbSh = ss.getSheetByName("DSEQuestWorldBoss") || ss.insertSheet("DSEQuestWorldBoss");
+        if (wbSh.getLastRow() === 0) {
+          wbSh.appendRow(["BossName", "HP", "MaxHP", "HitCount", "UpdatedAt"]);
+          wbSh.appendRow(["期終考・微積分魔龍 Leviathan", 10000, 10000, 0, new Date()]);
+        }
+        var row = wbSh.getRange(2, 1, 1, 5).getValues()[0];
+        var nextHp = Math.max(0, (Number(row[1]) || 0) - wbDmg);
+        var nextHits = (Number(row[3]) || 0) + 1;
+        wbSh.getRange(2, 2, 1, 4).setValues([[nextHp, Number(row[2]) || 10000, nextHits, new Date()]]);
+      } finally {
+        wbLock.releaseLock();
+      }
       return jsonOut({ ok: true });
     }
 
