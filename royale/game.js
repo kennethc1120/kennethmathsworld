@@ -378,6 +378,7 @@ function handleCfMessage(raw) {
             if (a && !a.qualified) {
                 a.qualified = true; a.qt = msg.qt || matchState.roundClock;
                 if (remotePlayersMeta[msg.uid]) remotePlayersMeta[msg.uid].qualified = true;
+                spawnConfettiBurst(a.x, a.y + 1.8, a.z, msg.isFinal ? 36 : 18);
                 updateAliveHud();
                 if (!a.isMe) {
                     RoyaleSFX.qualify();
@@ -543,7 +544,7 @@ async function createPrivateRoom() {
         const gameOrder = pickThreeGames();
         roomCode = code; isHost = true; isOnlineRoom = true;
         try {
-            await connectCfRoom(code, true, 0xffd166, gameOrder);
+            await connectCfRoom(code, true, packSkin(mySkin.color, mySkin.hat), gameOrder);
             return;
         } catch (e) {
             detachRoom();
@@ -575,7 +576,7 @@ async function createPrivateRoom() {
         createdAt: firebase.database.ServerValue.TIMESTAMP
     });
     roomRef.onDisconnect().remove();      // 房主離線 → 房間自動刪除
-    await writeMyPlayer(0xffd166);
+    await writeMyPlayer(packSkin(mySkin.color, mySkin.hat));
     attachRoomListeners();
     openRoomWaitUI();
 }
@@ -590,7 +591,7 @@ async function joinPrivateRoom() {
         roomCode = code; isHost = false; isOnlineRoom = true;
         hint.textContent = "⚡ 正在加入 Cloudflare 極速房間...";
         try {
-            await connectCfRoom(code, false, BOT_COLORS[Math.floor(Math.random() * BOT_COLORS.length)], null);
+            await connectCfRoom(code, false, packSkin(mySkin.color, mySkin.hat), null);
             return;
         } catch (e) {
             detachRoom();
@@ -613,7 +614,7 @@ async function joinPrivateRoom() {
     metaRef = roomRef.child("meta");
     playersRef = roomRef.child("players");
     hitsRef = roomRef.child("hits");
-    await writeMyPlayer(BOT_COLORS[Math.floor(Math.random() * BOT_COLORS.length)]);
+    await writeMyPlayer(packSkin(mySkin.color, mySkin.hat));
     // 防 30 人同時湧入競態：寫入後再確認總人數，超過 30 名則自動退出
     const pAfter = await playersRef.once("value");
     const afterMap = pAfter.val() || {};
@@ -801,28 +802,346 @@ function makeNameSprite(name, isMe) {
     return sp;
 }
 
-function createBeanMesh(colorHex, name, isMe) {
+// ==================== 2.5. 3D 換裝系統、外部 .glb 模型載入器、動畫與粒子特效 ====================
+const SKIN_KEY = "mathsland_royale_skin_v1";
+const ROYALE_COLORS = [
+    { hex: 0xffd166, css: "#ffd166", label: "金黃" },
+    { hex: 0xff6b9d, css: "#ff6b9d", label: "蜜桃" },
+    { hex: 0x56ccf2, css: "#56ccf2", label: "天藍" },
+    { hex: 0x4ecca3, css: "#4ecca3", label: "薄荷" },
+    { hex: 0xa78bfa, css: "#a78bfa", label: "薰衣草" },
+    { hex: 0xff9f43, css: "#ff9f43", label: "橘子" },
+    { hex: 0x22d3ee, css: "#22d3ee", label: "電青" },
+    { hex: 0x1f2937, css: "#374151", label: "酷黑" }
+];
+const ROYALE_HATS = [
+    { id: "none",    label: "無" },
+    { id: "fish",    label: "🐟 鹹魚頭" },
+    { id: "crown",   label: "👑 皇冠" },
+    { id: "grad",    label: "🎓 博士帽" },
+    { id: "santa",   label: "🎅 聖誕帽" },
+    { id: "cat",     label: "🐱 貓耳" },
+    { id: "shades",  label: "🕶️ 黑超" },
+    { id: "halo",    label: "✨ 光環" },
+    { id: "ruler",   label: "📐 三角翼" },
+    { id: "jetpack", label: "🚀 噴射包" }
+];
+let mySkin = { color: 0xffd166, hat: "fish" };
+try {
+    const saved = JSON.parse(localStorage.getItem(SKIN_KEY) || "null");
+    if (saved && typeof saved === "object") {
+        if (Number.isFinite(Number(saved.color))) mySkin.color = Number(saved.color) & 0xFFFFFF;
+        if (ROYALE_HATS.some(h => h.id === saved.hat)) mySkin.hat = saved.hat;
+    }
+} catch (e) {}
+
+function packSkin(colorHex, hatId) {
+    const idx = Math.max(0, ROYALE_HATS.findIndex(h => h.id === hatId));
+    return (((idx & 0xFF) << 24) | (Number(colorHex) & 0xFFFFFF)) >>> 0;
+}
+function unpackSkin(packed) {
+    const n = Number(packed);
+    if (!Number.isFinite(n) || n < 0) return { color: 0x56ccf2, hat: "none" };
+    const u = n >>> 0;
+    const hatIdx = (u >>> 24) & 0xFF;
+    const color = u & 0xFFFFFF;
+    const hat = ROYALE_HATS[hatIdx] ? ROYALE_HATS[hatIdx].id : "none";
+    return { color: color || 0x56ccf2, hat };
+}
+
+const vfxGroup = new THREE.Group();
+scene.add(vfxGroup);
+const lobbyPreviewGroup = new THREE.Group();
+scene.add(lobbyPreviewGroup);
+const vfxParticles = [];
+const MAX_VFX_PARTICLES = 80;
+const vfxConfettiGeo = new THREE.BoxGeometry(0.18, 0.08, 0.24);
+const vfxDustGeo = new THREE.SphereGeometry(0.16, 6, 6);
+const vfxConfettiPalette = [0xffd166, 0xff6b9d, 0x56ccf2, 0x4ecca3, 0xa78bfa, 0xfb923c];
+
+function spawnVfxParticle(geo, color, x, y, z, vx, vy, vz, life, scale0, grav, isDust) {
+    if (vfxParticles.length >= MAX_VFX_PARTICLES) {
+        const old = vfxParticles.shift();
+        vfxGroup.remove(old.mesh);
+        if (old.mesh.material && old.mesh.material.dispose) old.mesh.material.dispose();
+    }
+    const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: isDust ? 0.55 : 0.95 });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(x, y, z);
+    mesh.scale.setScalar(scale0 || 1);
+    mesh.userData = { sharedAsset: true };
+    vfxGroup.add(mesh);
+    vfxParticles.push({ mesh, mat, vx, vy, vz, life, maxLife: life, grav, isDust, rx: (Math.random() - 0.5) * 10, ry: (Math.random() - 0.5) * 10 });
+}
+
+function spawnDustPuff(x, y, z) {
+    if (Math.random() > 0.35) return;
+    spawnVfxParticle(vfxDustGeo, 0xe2e8f0, x + (Math.random() - 0.5) * 0.3, y, z + (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 1.2, 0.9 + Math.random() * 0.8, (Math.random() - 0.5) * 1.2, 0.32, 0.75, -0.5, true);
+}
+
+function spawnConfettiBurst(x, y, z, count) {
+    const n = Math.min(40, count || 18);
+    for (let i = 0; i < n; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 2.5 + Math.random() * 5.5;
+        const col = vfxConfettiPalette[i % vfxConfettiPalette.length];
+        spawnVfxParticle(vfxConfettiGeo, col, x, y, z, Math.cos(ang) * spd, 4.5 + Math.random() * 5.5, Math.sin(ang) * spd, 1.1 + Math.random() * 0.6, 1.0, 12.5, false);
+    }
+}
+
+function updateVfxParticles(dt) {
+    for (let i = vfxParticles.length - 1; i >= 0; i--) {
+        const p = vfxParticles[i];
+        p.life -= dt;
+        if (p.life <= 0) {
+            vfxGroup.remove(p.mesh);
+            if (p.mat && p.mat.dispose) p.mat.dispose();
+            vfxParticles.splice(i, 1);
+            continue;
+        }
+        p.vy -= p.grav * dt;
+        p.mesh.position.x += p.vx * dt;
+        p.mesh.position.y += p.vy * dt;
+        p.mesh.position.z += p.vz * dt;
+        if (p.isDust) {
+            p.mesh.scale.setScalar(0.75 + (1 - p.life / p.maxLife) * 1.1);
+            p.mat.opacity = 0.5 * (p.life / p.maxLife);
+        } else {
+            p.mesh.rotation.x += p.rx * dt;
+            p.mesh.rotation.y += p.ry * dt;
+            p.mat.opacity = Math.min(1, (p.life / p.maxLife) * 1.4);
+        }
+    }
+}
+
+// 外部 .glb 3D 模型自動載入器（預設關閉，將 .glb 放入 royale/models/ 並開啟 manifest.json 即可啟用）
+const RoyaleModelLoader = (function () {
+    const templates = {};
+    let loaded = false;
+
+    function normalizeTemplate(sceneObj, cfg) {
+        const wrap = new THREE.Group();
+        if (typeof THREE.Box3 === "function" && typeof THREE.Vector3 === "function") {
+            const box = new THREE.Box3().setFromObject(sceneObj);
+            const size = new THREE.Vector3();
+            box.getSize(size);
+            const targetH = Number(cfg.targetHeight) || 1.65;
+            if (size.y > 0.001) sceneObj.scale.setScalar(targetH / size.y);
+            box.setFromObject(sceneObj);
+            const center = new THREE.Vector3();
+            box.getCenter(center);
+            sceneObj.position.x -= center.x;
+            sceneObj.position.z -= center.z;
+            sceneObj.position.y -= box.min.y;
+        }
+        sceneObj.position.y += Number(cfg.yOffset) || 0;
+        sceneObj.rotation.y += Number(cfg.rotY) || 0;
+        sceneObj.traverse(o => {
+            o.userData = o.userData || {};
+            o.userData.sharedAsset = true;
+            if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; }
+        });
+        wrap.add(sceneObj);
+        return wrap;
+    }
+
+    function init() {
+        if (loaded || typeof fetch !== "function") return Promise.resolve(false);
+        loaded = true;
+        return fetch("./models/manifest.json")
+            .then(r => (r && r.ok ? r.json() : null))
+            .then(manifest => {
+                if (!manifest || !manifest.enabled || !manifest.models || typeof THREE.GLTFLoader !== "function") return false;
+                const loader = new THREE.GLTFLoader();
+                const jobs = Object.keys(manifest.models).map(key => {
+                    const cfg = manifest.models[key];
+                    if (!cfg || !cfg.url) return Promise.resolve();
+                    return new Promise(res => {
+                        loader.load(cfg.url, gltf => {
+                            if (gltf && gltf.scene) templates[key] = normalizeTemplate(gltf.scene, cfg);
+                            res();
+                        }, undefined, () => res());
+                    });
+                });
+                return Promise.all(jobs).then(() => {
+                    if (templates.mascot && !matchState.running) rebuildLobbyPreview();
+                    return true;
+                });
+            })
+            .catch(() => false);
+    }
+
+    function clone(key) {
+        const tpl = templates[key];
+        if (!tpl) return null;
+        if (THREE.SkeletonUtils && typeof THREE.SkeletonUtils.clone === "function") {
+            return THREE.SkeletonUtils.clone(tpl);
+        }
+        return tpl.clone(true);
+    }
+
+    return { init, clone, has: k => Boolean(templates[k]) };
+})();
+
+function buildHatMesh(hatId) {
+    const h = new THREE.Group();
+    if (!hatId || hatId === "none") return h;
+    if (hatId === "fish") {
+        // 招牌 3D 鹹魚頭套（銀藍魚身＋金尾＋圓眼）
+        const body = new THREE.Mesh(new THREE.SphereGeometry(0.46, 12, 10), new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.28, metalness: 0.25 }));
+        body.scale.set(0.95, 0.72, 1.55); body.position.set(0, 1.62, 0.05); h.add(body);
+        const tail = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.48, 6), new THREE.MeshStandardMaterial({ color: 0xffd166, roughness: 0.4 }));
+        tail.rotation.x = Math.PI / 2; tail.position.set(0, 1.62, 0.85); h.add(tail);
+        const fin = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.34, 4), new THREE.MeshStandardMaterial({ color: 0x0ea5e9 }));
+        fin.position.set(0, 1.98, 0.05); h.add(fin);
+        [-0.28, 0.28].forEach(ex => {
+            const eye = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+            eye.position.set(ex, 1.68, -0.46); h.add(eye);
+            const pup = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 6), new THREE.MeshBasicMaterial({ color: 0x111827 }));
+            pup.position.set(ex, 1.68, -0.54); h.add(pup);
+        });
+    } else if (hatId === "crown") {
+        const gold = new THREE.MeshStandardMaterial({ color: 0xffd166, emissive: 0xb45309, emissiveIntensity: 0.35, metalness: 0.75, roughness: 0.2 });
+        const band = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.28, 0.22, 10), gold);
+        band.position.y = 1.58; h.add(band);
+        for (let i = 0; i < 5; i++) {
+            const ang = (i / 5) * Math.PI * 2;
+            const spike = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.26, 6), gold);
+            spike.position.set(Math.cos(ang) * 0.26, 1.78, Math.sin(ang) * 0.26); h.add(spike);
+        }
+    } else if (hatId === "grad") {
+        const dark = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6 });
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.32, 0.2, 12), dark);
+        cap.position.y = 1.55; h.add(cap);
+        const board = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.08, 0.86), dark);
+        board.position.y = 1.68; board.rotation.y = Math.PI / 4; h.add(board);
+        const tassel = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffd166 }));
+        tassel.position.set(0.36, 1.52, -0.15); h.add(tassel);
+    } else if (hatId === "santa") {
+        const red = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.55 });
+        const white = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.7 });
+        const brim = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.1, 8, 16), white);
+        brim.rotation.x = Math.PI / 2; brim.position.y = 1.52; h.add(brim);
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.72, 12), red);
+        cone.position.set(0.04, 1.88, 0.08); cone.rotation.x = -0.25; h.add(cone);
+        const pom = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), white);
+        pom.position.set(0.08, 2.18, 0.24); h.add(pom);
+    } else if (hatId === "cat") {
+        const fur = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 });
+        const inner = new THREE.MeshStandardMaterial({ color: 0xff8fab, roughness: 0.4 });
+        [-0.24, 0.24].forEach(ex => {
+            const ear = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.36, 4), fur);
+            ear.position.set(ex, 1.62, -0.05); ear.rotation.z = ex < 0 ? 0.28 : -0.28; h.add(ear);
+            const pink = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.2, 4), inner);
+            pink.position.set(ex, 1.6, -0.11); pink.rotation.z = ex < 0 ? 0.28 : -0.28; h.add(pink);
+        });
+    } else if (hatId === "shades") {
+        const lens = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+        const frame = new THREE.MeshBasicMaterial({ color: 0xffd166 });
+        [-0.14, 0.14].forEach(gx => {
+            const l = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.13, 0.07), lens);
+            l.position.set(gx, 1.1, -0.53); h.add(l);
+        });
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.04, 0.06), frame);
+        bar.position.set(0, 1.14, -0.55); h.add(bar);
+    } else if (hatId === "halo") {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.06, 8, 22), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+        ring.rotation.x = Math.PI / 2; ring.position.y = 1.88; h.add(ring);
+    } else if (hatId === "ruler") {
+        const wingMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.2, roughness: 0.3 });
+        [-0.45, 0.45].forEach(wx => {
+            const wing = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.85, 3), wingMat);
+            wing.position.set(wx, 1.05, 0.48); wing.rotation.z = wx < 0 ? 0.85 : -0.85; wing.rotation.x = 0.35; h.add(wing);
+        });
+    } else if (hatId === "jetpack") {
+        const metal = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.65, roughness: 0.3 });
+        const flame = new THREE.MeshBasicMaterial({ color: 0xf97316 });
+        [-0.2, 0.2].forEach(jx => {
+            const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.62, 10), metal);
+            tank.position.set(jx, 0.92, 0.46); h.add(tank);
+            const jet = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.28, 8), flame);
+            jet.rotation.x = Math.PI; jet.position.set(jx, 0.5, 0.46); h.add(jet);
+        });
+    }
+    return h;
+}
+
+function createBeanMesh(colorHex, name, isMe, hatId) {
     const g = new THREE.Group();
-    const mat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.35, metalness: 0.08 });
-    const bodyGeo = (typeof THREE.CapsuleGeometry === "function")
-        ? new THREE.CapsuleGeometry(0.46, 0.62, 6, 12)
-        : new THREE.CylinderGeometry(0.46, 0.46, 1.35, 12);
-    const body = new THREE.Mesh(bodyGeo, mat);
-    body.position.y = 0.82;
-    body.castShadow = true;
-    g.add(body);
+    const rigRoot = new THREE.Group();
+    g.add(rigRoot);
 
-    const face = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 10), new THREE.MeshStandardMaterial({ color: 0xfff5e4, roughness: 0.5 }));
-    face.scale.set(1.05, 0.78, 0.55);
-    face.position.set(0, 1.05, -0.34);
-    g.add(face);
+    const extChar = RoyaleModelLoader.clone("character");
+    let armL = null, armR = null, legL = null, legR = null, hatMesh = null;
 
-    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x111827 });
-    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), eyeMat);
-    eyeL.position.set(-0.11, 1.08, -0.5);
-    const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), eyeMat);
-    eyeR.position.set(0.11, 1.08, -0.5);
-    g.add(eyeL, eyeR);
+    if (extChar) {
+        rigRoot.add(extChar);
+        hatMesh = buildHatMesh(hatId);
+        rigRoot.add(hatMesh);
+    } else {
+        const bodyMat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.26, metalness: 0.1 });
+        const bodyGeo = (typeof THREE.CapsuleGeometry === "function")
+            ? new THREE.CapsuleGeometry(0.45, 0.58, 8, 14)
+            : new THREE.CylinderGeometry(0.45, 0.45, 1.28, 12);
+        const body = new THREE.Mesh(bodyGeo, bodyMat);
+        body.position.y = 0.88;
+        body.castShadow = true;
+        rigRoot.add(body);
+
+        // 肚子淺色亮面補丁
+        const belly = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 10), new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.22, roughness: 0.4 }));
+        belly.scale.set(0.9, 1.05, 0.42);
+        belly.position.set(0, 0.68, -0.34);
+        rigRoot.add(belly);
+
+        // 臉部：奶油臉＋眼白＋瞳孔＋高光＋粉紅腮紅＋微笑
+        const face = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 10), new THREE.MeshStandardMaterial({ color: 0xfff7eb, roughness: 0.45 }));
+        face.scale.set(1.06, 0.8, 0.55);
+        face.position.set(0, 1.08, -0.34);
+        rigRoot.add(face);
+
+        const scleraMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+        const eyeMat = new THREE.MeshBasicMaterial({ color: 0x111827 });
+        const blushMat = new THREE.MeshBasicMaterial({ color: 0xff8fab });
+        [-0.12, 0.12].forEach(ex => {
+            const sc = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 8), scleraMat);
+            sc.position.set(ex, 1.11, -0.49); rigRoot.add(sc);
+            const pup = new THREE.Mesh(new THREE.SphereGeometry(0.056, 8, 8), eyeMat);
+            pup.position.set(ex, 1.11, -0.53); rigRoot.add(pup);
+            const shine = new THREE.Mesh(new THREE.SphereGeometry(0.02, 6, 6), scleraMat);
+            shine.position.set(ex + 0.02, 1.14, -0.56); rigRoot.add(shine);
+            const bl = new THREE.Mesh(new THREE.SphereGeometry(0.048, 6, 6), blushMat);
+            bl.scale.set(1.3, 0.65, 0.4); bl.position.set(ex * 1.75, 1.01, -0.47); rigRoot.add(bl);
+        });
+        const smile = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.028, 0.03), eyeMat);
+        smile.position.set(0, 0.99, -0.5); rigRoot.add(smile);
+
+        // 左右擺動小手
+        const armGeo = (typeof THREE.CapsuleGeometry === "function")
+            ? new THREE.CapsuleGeometry(0.12, 0.24, 5, 8)
+            : new THREE.CylinderGeometry(0.12, 0.12, 0.42, 8);
+        armL = new THREE.Group(); armL.position.set(-0.5, 0.94, 0);
+        const armLM = new THREE.Mesh(armGeo, bodyMat); armLM.position.y = -0.14; armL.add(armLM);
+        armR = new THREE.Group(); armR.position.set(0.5, 0.94, 0);
+        const armRM = new THREE.Mesh(armGeo, bodyMat); armRM.position.y = -0.14; armR.add(armRM);
+        rigRoot.add(armL, armR);
+
+        // 左右擺動小腳＋白色運動鞋
+        const shoeMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 });
+        const legGeo = new THREE.CylinderGeometry(0.13, 0.12, 0.26, 8);
+        legL = new THREE.Group(); legL.position.set(-0.2, 0.34, 0);
+        const legLM = new THREE.Mesh(legGeo, bodyMat); legLM.position.y = -0.12;
+        const shoeL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 0.34), shoeMat); shoeL.position.set(0, -0.24, -0.05);
+        legL.add(legLM, shoeL);
+        legR = new THREE.Group(); legR.position.set(0.2, 0.34, 0);
+        const legRM = new THREE.Mesh(legGeo, bodyMat); legRM.position.y = -0.12;
+        const shoeR = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 0.34), shoeMat); shoeR.position.set(0, -0.24, -0.05);
+        legR.add(legRM, shoeR);
+        rigRoot.add(legL, legR);
+
+        hatMesh = buildHatMesh(hatId);
+        rigRoot.add(hatMesh);
+    }
 
     if (isMe) {
         const ring = new THREE.Mesh(new THREE.RingGeometry(0.58, 0.82, 24), new THREE.MeshBasicMaterial({ color: 0xffd166, side: THREE.DoubleSide }));
@@ -831,14 +1150,127 @@ function createBeanMesh(colorHex, name, isMe) {
         g.add(ring);
     }
     const label = makeNameSprite(name, isMe);
-    label.position.set(0, 2.15, 0);
+    label.position.set(0, hatId === "santa" || hatId === "halo" ? 2.48 : 2.25, 0);
     g.add(label);
+
+    g.userData = g.userData || {};
+    g.userData.rig = { root: rigRoot, armL, armR, legL, legR, hat: hatMesh, phase: Math.random() * 6.28 };
     return g;
 }
 
-// 釋放 3D 資源，避免連玩多局後越來越慢
+function animateActorRig(a, dt, hSpeed) {
+    const rig = a && a.mesh && a.mesh.userData && a.mesh.userData.rig;
+    if (!rig) return;
+    if (a.qualified) {
+        rig.phase += dt * 11;
+        rig.root.position.y = Math.abs(Math.sin(rig.phase)) * 0.28;
+        if (rig.armL && rig.armR) { rig.armL.rotation.x = -2.6 + Math.sin(rig.phase * 2) * 0.35; rig.armR.rotation.x = -2.6 - Math.sin(rig.phase * 2) * 0.35; }
+        if (rig.legL && rig.legR) { rig.legL.rotation.x = 0; rig.legR.rotation.x = 0; }
+        return;
+    }
+    if ((a.stunTimer || 0) > 0) {
+        rig.phase += dt * 20;
+        if (rig.armL && rig.armR) { rig.armL.rotation.x = Math.sin(rig.phase) * 1.4; rig.armR.rotation.x = -Math.sin(rig.phase) * 1.4; }
+        if (rig.legL && rig.legR) { rig.legL.rotation.x = Math.cos(rig.phase) * 0.8; rig.legR.rotation.x = -Math.cos(rig.phase) * 0.8; }
+        return;
+    }
+    if (!a.onGround && (a.vy || 0) > 0.6) {
+        rig.root.position.y = 0;
+        if (rig.armL && rig.armR) { rig.armL.rotation.x = -2.35; rig.armR.rotation.x = -2.35; }
+        if (rig.legL && rig.legR) { rig.legL.rotation.x = 0.38; rig.legR.rotation.x = -0.25; }
+        return;
+    }
+    if (hSpeed > 0.5) {
+        rig.phase += dt * Math.min(20, 8 + hSpeed * 0.9);
+        const s = Math.sin(rig.phase);
+        rig.root.position.y = Math.abs(s) * 0.14;
+        if (rig.armL && rig.armR) { rig.armL.rotation.x = s * 0.9; rig.armR.rotation.x = -s * 0.9; }
+        if (rig.legL && rig.legR) { rig.legL.rotation.x = -s * 0.95; rig.legR.rotation.x = s * 0.95; }
+        if (a.isMe) spawnDustPuff(a.x, a.y + 0.08, a.z);
+    } else {
+        rig.phase += dt * 3;
+        rig.root.position.y = 0;
+        if (rig.armL && rig.armR) { rig.armL.rotation.x *= 0.82; rig.armR.rotation.x *= 0.82; }
+        if (rig.legL && rig.legR) { rig.legL.rotation.x *= 0.82; rig.legR.rotation.x *= 0.82; }
+        if (rig.hat && rig.hat.scale) rig.hat.position.y = Math.sin(rig.phase) * 0.03;
+    }
+}
+
+let lobbyPreviewChar = null;
+let lobbyPreviewActive = false;
+
+function rebuildLobbyPreview() {
+    clearGroup(lobbyPreviewGroup);
+    lobbyPreviewChar = null;
+    // 霓虹展示圓台
+    const base = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.4, 2.8, 0.55, 32),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.4, roughness: 0.35 })
+    );
+    base.position.y = -0.28;
+    lobbyPreviewGroup.add(base);
+    const rim = new THREE.Mesh(
+        new THREE.TorusGeometry(2.45, 0.12, 8, 36),
+        new THREE.MeshBasicMaterial({ color: 0xffd166 })
+    );
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = 0.02;
+    lobbyPreviewGroup.add(rim);
+
+    lobbyPreviewChar = createBeanMesh(mySkin.color, PLAYER_NAME, true, mySkin.hat);
+    lobbyPreviewChar.scale.setScalar(1.38);
+    lobbyPreviewChar.position.set(0, 0, 0);
+    lobbyPreviewGroup.add(lobbyPreviewChar);
+
+    const mascot = RoyaleModelLoader.clone("mascot");
+    if (mascot) {
+        mascot.position.set(4.2, -0.5, -2.5);
+        lobbyPreviewGroup.add(mascot);
+    }
+    lobbyPreviewGroup.visible = !matchState.running;
+}
+
+function renderSkinUI() {
+    const colBox = $("skin-colors");
+    const hatBox = $("skin-hats");
+    if (colBox) {
+        colBox.innerHTML = ROYALE_COLORS.map(c =>
+            `<button type="button" class="skin-swatch${mySkin.color === c.hex ? " active" : ""}" style="background:${c.css};" title="${c.label}" onclick="selectSkinColor(${c.hex})"></button>`
+        ).join("");
+    }
+    if (hatBox) {
+        hatBox.innerHTML = ROYALE_HATS.map(h =>
+            `<button type="button" class="hat-pill${mySkin.hat === h.id ? " active" : ""}" onclick="selectSkinHat('${h.id}')">${h.label}</button>`
+        ).join("");
+    }
+}
+
+function saveMySkin() {
+    try { localStorage.setItem(SKIN_KEY, JSON.stringify(mySkin)); } catch (e) {}
+    renderSkinUI();
+    rebuildLobbyPreview();
+}
+function selectSkinColor(hex) {
+    mySkin.color = Number(hex) & 0xFFFFFF;
+    saveMySkin();
+}
+function selectSkinHat(hatId) {
+    if (!ROYALE_HATS.some(h => h.id === hatId)) return;
+    mySkin.hat = hatId;
+    saveMySkin();
+}
+function toggleSkinPreview() {
+    lobbyPreviewActive = !lobbyPreviewActive;
+    const ov = $("lobby-overlay");
+    const btn = $("btn-exit-preview");
+    if (ov) ov.classList.toggle("preview-mode", lobbyPreviewActive);
+    if (btn) btn.style.display = lobbyPreviewActive ? "inline-flex" : "none";
+}
+
+// 釋放 3D 資源（跳過 userData.sharedAsset，保護快取的 .glb 共用模型）
 function disposeObject(obj) {
     obj.traverse(o => {
+        if (o.userData && o.userData.sharedAsset) return;
         if (o.geometry && o.geometry.dispose) o.geometry.dispose();
         if (o.material) {
             const mats = Array.isArray(o.material) ? o.material : [o.material];
@@ -1140,8 +1572,8 @@ function randomBotColorAndName(i) {
     return { name: BOT_NAMES[i % BOT_NAMES.length], color: BOT_COLORS[i % BOT_COLORS.length] };
 }
 
-function createActor(uid, name, color, isMe, isRemoteHuman) {
-    const mesh = createBeanMesh(color, name, isMe);
+function createActor(uid, name, color, isMe, isRemoteHuman, hatId) {
+    const mesh = createBeanMesh(color, name, isMe, hatId || "none");
     actorsGroup.add(mesh);
     return {
         uid, name, color, isMe, isRemoteHuman,
@@ -1470,20 +1902,24 @@ function startMatchWithOrder(order, humanUids, seed, startAtServer) {
     matchState.gameOrder = order;
     matchState.roundIdx = 0;
 
+    lobbyPreviewGroup.visible = false;
+    if (lobbyPreviewActive) toggleSkinPreview();
     humanUids.forEach(uid => {
         if (uid === myUid) {
-            const me = createActor(uid, PLAYER_NAME, 0xffd166, true, false);
+            const me = createActor(uid, PLAYER_NAME, mySkin.color, true, false, mySkin.hat);
             matchState.actors.push(me);
             matchState.myActor = me;
         } else {
             const rp = remotePlayersMeta[uid] || {};
-            matchState.actors.push(createActor(uid, rp.name || "同學", rp.color || 0x56ccf2, false, true));
+            const sk = unpackSkin(rp.color);
+            matchState.actors.push(createActor(uid, rp.name || "同學", sk.color, false, true, sk.hat));
         }
     });
     let bIdx = 0;
     while (matchState.actors.length < 30) {
         const b = randomBotColorAndName(bIdx);
-        matchState.actors.push(createActor("bot_" + bIdx, b.name, b.color, false, false));
+        const botHat = ROYALE_HATS[hashStr("bot_" + bIdx) % ROYALE_HATS.length].id;
+        matchState.actors.push(createActor("bot_" + bIdx, b.name, b.color, false, false, botHat));
         bIdx++;
     }
     startRound(0, seed, startAtServer);
@@ -2305,7 +2741,8 @@ function buildObstacleRace() {
     arenaGroup.add(fin);
 
     if (matchState.roundIdx === 2) {
-        const crown = new THREE.Mesh(
+        const extCrown = RoyaleModelLoader.clone("crown");
+        const crown = extCrown || new THREE.Mesh(
             new THREE.TorusKnotGeometry(1.3, 0.38, 48, 8),
             new THREE.MeshStandardMaterial({ color: 0xffd166, emissive: 0xb45309, metalness: 0.7, roughness: 0.2 })
         );
@@ -4363,7 +4800,8 @@ function buildBoulderSlope() {
     arenaGroup.add(fin);
 
     if (matchState.roundIdx === 2) {
-        const crown = new THREE.Mesh(
+        const extCrown = RoyaleModelLoader.clone("crown");
+        const crown = extCrown || new THREE.Mesh(
             new THREE.TorusKnotGeometry(1.3, 0.38, 40, 8),
             new THREE.MeshStandardMaterial({ color: 0xffd166, emissive: 0xb45309, metalness: 0.7, roughness: 0.2 })
         );
@@ -5021,6 +5459,7 @@ function settleRound(qualUids) {
     if (isFinalRound) {
         const champ = qualifiers[0] || matchState.actors[0];
         const iWon = champ && champ.uid === me.uid;
+        if (champ) spawnConfettiBurst(champ.x, champ.y + 2.2, champ.z, 36);
         RoyaleSFX[iWon ? "crown" : "elim"]();
         $("ro-icon").textContent = iWon ? "👑" : "🥈";
         $("ro-title").textContent = iWon ? "你是 30 人數學大逃走總冠軍！！" : `冠軍誕生：${champ.name}！`;
@@ -5102,6 +5541,10 @@ function showLobbyScreen() {
     $("round-overlay").classList.add("hidden");
     $("spectate-bar").classList.remove("show");
     $("lobby-overlay").classList.remove("hidden");
+    clearGroup(arenaGroup);
+    clearGroup(actorsGroup);
+    lobbyPreviewGroup.visible = true;
+    rebuildLobbyPreview();
     resetLobbyUI();
 }
 function backToLobby() {
@@ -6071,6 +6514,7 @@ function stepPhysics(dt) {
             const rp = remotePlayersMeta[a.uid];
             if (!rp) return;
             if (typeof rp.ri === "number" && rp.ri !== matchState.roundIdx) return;
+            const prevX = a.x, prevZ = a.z;
             if (typeof rp.x === "number") {
                 const ageSec = rp._rxAt ? Math.min(0.14, Math.max(0, (Date.now() - rp._rxAt) / 1000)) : 0;
                 const leadX = Math.max(-2.2, Math.min(2.2, (Number(rp.vx) || 0) * ageSec));
@@ -6084,6 +6528,9 @@ function stepPhysics(dt) {
                 a.x = nx; a.z = nz;
                 a.y += ((Number(rp.y) || 0) - a.y) * blend;
             }
+            const rSpd = dt > 0.001 ? Math.hypot(a.x - prevX, a.z - prevZ) / dt : 0;
+            a.onGround = a.y <= 0.25;
+            animateActorRig(a, dt, rSpd);
             const prevQual = a.qualified;
             a.qualified = !!rp.qualified;
             a.qt = rp.qt || 0;
@@ -6691,6 +7138,7 @@ function stepPhysics(dt) {
         } else if (Math.hypot(a.vx, a.vz) > 0.4) {
             a.mesh.rotation.y = Math.atan2(-a.vx, -a.vz);
         }
+        animateActorRig(a, dt, Math.hypot(a.vx, a.vz));
     });
 
     resolveActorCollisions(dt);
@@ -6751,9 +7199,10 @@ function updateCamera(dt) {
         ? matchState.myActor
         : (matchState.spectateActor || matchState.actors[0]);
     if (!focus || !matchState.running) {
-        const t = performance.now() * 0.00025;
-        camera.position.set(Math.sin(t) * 26, 14, Math.cos(t) * 26);
-        camera.lookAt(0, 1, 0);
+        const t = performance.now() * (lobbyPreviewActive ? 0.0009 : 0.0004);
+        const rad = lobbyPreviewActive ? 6.2 : 7.4;
+        camera.position.set(Math.sin(t) * rad, lobbyPreviewActive ? 3.0 : 3.6, Math.cos(t) * rad);
+        camera.lookAt(0, 1.35, 0);
         return;
     }
     const isHS = matchState.currentGame === "hide_seek";
@@ -6885,10 +7334,23 @@ function animate(now) {
     const dt = Math.min(0.05, (now - lastFrame) / 1000);
     lastFrame = now;
     stepPhysics(dt);
+    if (!matchState.running && lobbyPreviewChar) {
+        lobbyPreviewChar.rotation.y += dt * 0.55;
+        const rig = lobbyPreviewChar.userData && lobbyPreviewChar.userData.rig;
+        if (rig) {
+            rig.phase += dt * 3.8;
+            if (rig.armL && rig.armR) { rig.armL.rotation.x = Math.sin(rig.phase) * 0.22; rig.armR.rotation.x = -2.2 + Math.sin(rig.phase * 1.6) * 0.35; }
+            if (rig.hat) rig.hat.position.y = Math.sin(rig.phase) * 0.04;
+        }
+    }
+    updateVfxParticles(dt);
     updateCamera(dt);
     renderer.render(scene, camera);
 }
 
+renderSkinUI();
+rebuildLobbyPreview();
+RoyaleModelLoader.init();
 initFirebaseIfReady();
 applyInviteModeUI();
 if (window.ROYALE_INVITE_ROOM && window.ROYALE_INVITE_ROOM.length === 4) {

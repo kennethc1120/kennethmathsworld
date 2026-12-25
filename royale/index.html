@@ -21,6 +21,8 @@
         })();
     </script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/examples/js/loaders/GLTFLoader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/examples/js/utils/SkeletonUtils.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -311,6 +313,41 @@
             background: linear-gradient(135deg, #4ecca3, #2dd4bf); color: #091326;
             font-size: 16px; font-weight: 900; cursor: pointer; touch-action: manipulation;
         }
+        /* ===== 3D 造型換裝列與全螢幕 360° 預覽 ===== */
+        .skin-bar {
+            margin: 10px auto 12px; max-width: 760px; padding: 10px 12px;
+            border-radius: 14px; background: rgba(255,255,255,0.06);
+            border: 1px solid rgba(255,209,102,0.3); text-align: left;
+        }
+        .skin-head {
+            display: flex; align-items: center; justify-content: space-between;
+            gap: 8px; margin-bottom: 8px; font-size: 12.5px; font-weight: 900; color: var(--gold);
+        }
+        .skin-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 6px; }
+        .skin-row:last-child { margin-bottom: 0; }
+        .skin-swatch {
+            width: 28px; height: 28px; border-radius: 50%; border: 2.5px solid rgba(255,255,255,0.35);
+            cursor: pointer; transition: transform 0.12s, border-color 0.12s, box-shadow 0.12s;
+            padding: 0;
+        }
+        .skin-swatch:hover { transform: scale(1.1); }
+        .skin-swatch.active { border-color: #fff; box-shadow: 0 0 0 3px rgba(255,209,102,0.85); transform: scale(1.12); }
+        .hat-pill {
+            padding: 5px 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.22);
+            background: rgba(9,13,30,0.55); color: #e2e8f0; font-size: 12px; font-weight: 800;
+            cursor: pointer; transition: background 0.12s, border-color 0.12s, transform 0.12s;
+        }
+        .hat-pill:hover { background: rgba(86,204,242,0.2); transform: translateY(-1px); }
+        .hat-pill.active {
+            background: linear-gradient(135deg, #ffd166, #f59e0b); color: #161d42;
+            border-color: #fff; box-shadow: 0 4px 12px rgba(245,158,11,0.45);
+        }
+        #lobby-overlay.preview-mode { background: transparent; backdrop-filter: none; pointer-events: none; }
+        #lobby-overlay.preview-mode .card { opacity: 0; pointer-events: none; transform: scale(0.96); transition: opacity 0.2s, transform 0.2s; }
+        #btn-exit-preview {
+            position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%); z-index: 40;
+            display: none; padding: 12px 26px; font-size: 15px;
+        }
     </style>
 </head>
 <body>
@@ -348,6 +385,15 @@
             <div class="rule-box"><strong>⚽ 數學足球大亂鬥</strong><br>紅藍分隊物理踢球！只有符合數學規則的「好球」踢進對手龍門才得分，踢錯球反而扣分！</div>
             <div class="rule-box"><strong>🃏 湊 24 搶牌大作戰</strong><br>撿數字牌（最多 2 張）湊出目標算式，衝進中央圈晉級！還可「💥 撞」掉對手手上的牌！</div>
             <div class="rule-box"><strong>🪨 算式巨石斜坡</strong><br>衝上 3D 斜坡奪皇冠！看懂跑道數學規則閃避巨型滾石，小心被對手撞進滾石道！</div>
+        </div>
+
+        <div id="skin-bar" class="skin-bar">
+            <div class="skin-head">
+                <span>✨ 3D 造型換裝（全場同步顯示）</span>
+                <button type="button" class="btn btn-sky" style="padding:4px 10px;font-size:11.5px;" onclick="toggleSkinPreview()">👀 360° 預覽</button>
+            </div>
+            <div id="skin-colors" class="skin-row"></div>
+            <div id="skin-hats" class="skin-row"></div>
         </div>
 
         <div id="mode-pick-row" class="mode-pick-row">
@@ -474,6 +520,8 @@
 </div>
 <div class="controls-hint">鍵盤：WASD / 方向鍵移動 · Space 跳躍 · Shift / E 衝撞推人</div>
 
-<script src="./game.js?v=20261224e"></script>
+<button type="button" id="btn-exit-preview" class="btn btn-gold" onclick="toggleSkinPreview()">🔙 返回大廳換裝</button>
+
+<script src="./game.js?v=20261225a"></script>
 </body>
 </html>

@@ -1,0 +1,8 @@
+{
+  "enabled": false,
+  "models": {
+    "character": { "url": "", "targetHeight": 1.65, "yOffset": 0, "rotY": 0 },
+    "crown": { "url": "", "targetHeight": 2.4, "yOffset": 0, "rotY": 0 },
+    "mascot": { "url": "", "targetHeight": 3.6, "yOffset": 0, "rotY": 0 }
+  }
+}
