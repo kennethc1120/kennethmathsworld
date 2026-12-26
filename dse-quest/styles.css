@@ -1867,3 +1867,94 @@ body.is-touch .poi-banner {
 .sp-req { font-size: 11px; color: #fde68a; margin-top: 4px; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .sp-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: middle; }
 .sp-confirm { flex-shrink: 0; }
+
+/* ===== M8: 存檔摘要、摺疊操作說明、載入錯誤重試框 ===== */
+.save-summary-pill {
+    margin: 8px auto 0;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgba(16, 185, 129, 0.14);
+    border: 1px solid rgba(52, 211, 153, 0.45);
+    color: #d1fae5;
+    font-size: 12px;
+    font-weight: 800;
+    display: inline-block;
+    max-width: 100%;
+    line-height: 1.4;
+}
+
+.quick-ctrl-line {
+    margin-top: 6px;
+    font-size: 12.5px;
+    color: #dbeafe;
+    font-weight: 700;
+}
+
+.quick-ctrl-line kbd {
+    padding: 1px 6px;
+    border-radius: 5px;
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    font-size: 11px;
+}
+
+.ctrl-details {
+    margin-top: 8px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.03);
+    padding: 6px 10px;
+    text-align: left;
+}
+
+.ctrl-details summary {
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 800;
+    color: #93c5fd;
+    text-align: center;
+    user-select: none;
+}
+
+.ctrl-details[open] .controls-grid {
+    margin-top: 8px;
+}
+
+.load-error-box {
+    margin-top: 10px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: rgba(127, 29, 29, 0.55);
+    border: 1.5px solid rgba(251, 113, 133, 0.72);
+    text-align: center;
+}
+
+.load-error-msg {
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: #ffe4e6;
+    font-weight: 700;
+}
+
+.load-error-actions {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-top: 8px;
+}
+
+.load-retry-btn {
+    padding: 7px 14px;
+    border-radius: 9px;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    background: linear-gradient(135deg, #0ea5e9, #6366f1);
+    color: #fff;
+    font-size: 12.5px;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.load-retry-btn.low {
+    background: linear-gradient(135deg, #f59e0b, #ec4899);
+}

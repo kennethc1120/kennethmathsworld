@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>⚔️ DSE 討伐戰 · Legend of DSE</title>
-    <link rel="stylesheet" href="./styles.css?v=20261226m7">
+    <link rel="stylesheet" href="./styles.css?v=20261226m8">
     <script>
         window.MathJax = {
             tex: { inlineMath: [["\\(", "\\)"]] },
@@ -109,32 +109,43 @@
                 <input id="hero-name-input" class="hero-name-input" type="text" maxlength="12" placeholder="輸入自訂名（預設：柏霖）" aria-label="自訂主角名稱">
                 <button type="button" id="hero-name-reset" class="hero-name-reset" title="還原預設名稱">↺</button>
             </div>
+            <div id="save-summary" class="save-summary-pill hidden"></div>
 
             <div class="zone-preview">
                 <div class="zone-tag">🌍 五大元素王國 × 1,560 題雙語 DSE MC × 幽靈殘影共鬥</div>
-                <p class="zone-desc">橫跨「翠綠草原・古代遺跡・三角雪山・統計火山」，集齊 4 枚賢者徽章直闖「終極 5** 魔王城」決戰三階段魔龍！沿途可留安全符文路標、合力扣減全校世界王血量。</p>
+                <div class="quick-ctrl-line">操作：<kbd>WASD</kbd> 移 · <kbd>J</kbd> 斬 · <kbd>K</kbd> 閃 · <kbd>F</kbd> 破防 · <kbd>E</kbd> 互動</div>
             </div>
 
-            <div class="controls-grid">
-                <div class="ctrl-box">
-                    <div class="ctrl-head">💻 電腦操作</div>
-                    <div class="ctrl-line"><kbd>WASD</kbd> 移 · <kbd>Shift</kbd> 衝 · <kbd>Space</kbd> 跳</div>
-                    <div class="ctrl-line"><kbd>左鍵/J</kbd> 3連斬 · <kbd>K</kbd> 閃避 · <kbd>右鍵/L</kbd> 盾</div>
-                    <div class="ctrl-line"><kbd>F</kbd> 數學破防/神廟 · <kbd>E</kbd> 對話/寶箱</div>
-                    <div class="ctrl-line"><kbd>R</kbd> 藥水 · <kbd>Tab</kbd> 鎖定 · <kbd>Q/C</kbd> 視角</div>
+            <details class="ctrl-details">
+                <summary>📖 展開完整電腦／手機操作說明</summary>
+                <div class="controls-grid">
+                    <div class="ctrl-box">
+                        <div class="ctrl-head">💻 電腦操作</div>
+                        <div class="ctrl-line"><kbd>WASD</kbd> 移 · <kbd>Shift</kbd> 衝 · <kbd>Space</kbd> 跳</div>
+                        <div class="ctrl-line"><kbd>左鍵/J</kbd> 3連斬 · <kbd>K</kbd> 閃避 · <kbd>右鍵/L</kbd> 盾</div>
+                        <div class="ctrl-line"><kbd>F</kbd> 數學破防/神廟 · <kbd>E</kbd> 對話/寶箱</div>
+                        <div class="ctrl-line"><kbd>R</kbd> 藥水 · <kbd>Tab</kbd> 鎖定 · <kbd>Q/C</kbd> 視角</div>
+                    </div>
+                    <div class="ctrl-box">
+                        <div class="ctrl-head">📱 手機／平板</div>
+                        <div class="ctrl-line">左搖桿移動（推到底衝刺）</div>
+                        <div class="ctrl-line">滑動空白處自由轉視角</div>
+                        <div class="ctrl-line">右下：斬 / 閃 / 盾 / 跳 / ✨破防 / 🎯鎖 / 🧪</div>
+                        <div class="ctrl-line">支援雙拇指同時操作</div>
+                    </div>
                 </div>
-                <div class="ctrl-box">
-                    <div class="ctrl-head">📱 手機／平板</div>
-                    <div class="ctrl-line">左搖桿移動（推到底衝刺）</div>
-                    <div class="ctrl-line">滑動空白處自由轉視角</div>
-                    <div class="ctrl-line">右下：斬 / 閃 / 盾 / 跳 / ✨破防 / 🎯鎖 / 🧪</div>
-                    <div class="ctrl-line">支援雙拇指同時操作</div>
-                </div>
-            </div>
+            </details>
 
             <div class="load-area" id="load-area">
                 <div class="load-bar"><div class="load-fill" id="load-fill"></div></div>
                 <div class="load-text" id="load-text">正在喚醒海拉魯數學草原…</div>
+            </div>
+            <div id="load-error-box" class="load-error-box hidden">
+                <div id="load-error-msg" class="load-error-msg"></div>
+                <div class="load-error-actions">
+                    <button type="button" id="load-retry-btn" class="load-retry-btn">🔄 重新載入</button>
+                    <button type="button" id="load-low-btn" class="load-retry-btn low">⚡ 低效能模式重試</button>
+                </div>
             </div>
 
             <button id="start-btn" class="start-btn" disabled>載入 3D 世界中…</button>
@@ -457,22 +468,22 @@
     </div>
 
     <!-- 依序載入引擎與系統模組 -->
-    <script src="./js/config.js?v=20261226m7"></script>
-    <script src="./js/data/zones.js?v=20261226m7"></script>
-    <script src="./js/data/monsters.js?v=20261226m7"></script>
-    <script src="./js/data/items.js?v=20261226m7"></script>
-    <script src="./js/engine/assets.js?v=20261226m7"></script>
-    <script src="./js/engine/renderer.js?v=20261226m7"></script>
-    <script src="./js/engine/vfx.js?v=20261226m7"></script>
-    <script src="./js/engine/world.js?v=20261226m7"></script>
-    <script src="./js/engine/player.js?v=20261226m7"></script>
-    <script src="./js/engine/camera.js?v=20261226m7"></script>
-    <script src="./js/engine/input.js?v=20261226m7"></script>
-    <script src="./js/systems/save.js?v=20261226m7"></script>
-    <script src="./js/systems/social.js?v=20261226m7"></script>
-    <script src="./js/systems/quiz.js?v=20261226m7"></script>
-    <script src="./js/systems/combat.js?v=20261226m7"></script>
-    <script src="./js/systems/rpg.js?v=20261226m7"></script>
-    <script src="./js/main.js?v=20261226m7"></script>
+    <script src="./js/config.js?v=20261226m8"></script>
+    <script src="./js/data/zones.js?v=20261226m8"></script>
+    <script src="./js/data/monsters.js?v=20261226m8"></script>
+    <script src="./js/data/items.js?v=20261226m8"></script>
+    <script src="./js/engine/assets.js?v=20261226m8"></script>
+    <script src="./js/engine/renderer.js?v=20261226m8"></script>
+    <script src="./js/engine/vfx.js?v=20261226m8"></script>
+    <script src="./js/engine/world.js?v=20261226m8"></script>
+    <script src="./js/engine/player.js?v=20261226m8"></script>
+    <script src="./js/engine/camera.js?v=20261226m8"></script>
+    <script src="./js/engine/input.js?v=20261226m8"></script>
+    <script src="./js/systems/save.js?v=20261226m8"></script>
+    <script src="./js/systems/social.js?v=20261226m8"></script>
+    <script src="./js/systems/quiz.js?v=20261226m8"></script>
+    <script src="./js/systems/combat.js?v=20261226m8"></script>
+    <script src="./js/systems/rpg.js?v=20261226m8"></script>
+    <script src="./js/main.js?v=20261226m8"></script>
 </body>
 </html>

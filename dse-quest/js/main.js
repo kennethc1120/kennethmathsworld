@@ -5,6 +5,10 @@
 
     if (CFG.IS_MOBILE) document.body.classList.add("is-touch");
 
+    const isLowSpecParam = (function () {
+        try { return new URLSearchParams(window.location.search).get("lowspec") === "1"; } catch (_) { return false; }
+    })();
+
     const heroNameEl = document.getElementById("hero-title-name");
     const hudHeroEl = document.getElementById("hud-hero-name");
     const hpNumEl = document.getElementById("hp-num");
@@ -18,48 +22,13 @@
     const questArrowEl = document.getElementById("quest-arrow");
     const qaDirEl = document.getElementById("qa-dir");
     const qaDistEl = document.getElementById("qa-dist");
-    const arrowProj = new THREE.Vector3();
-
-    function applyHeroNameUI() {
-        const fullName = DQ.getHeroName ? DQ.getHeroName() : CFG.HERO_NAME;
-        const shortName = DQ.getHeroShortName ? DQ.getHeroShortName() : "柏霖";
-        if (heroNameEl) {
-            heroNameEl.textContent = window.DSE_QUEST_TESTER_NAME
-                ? `${fullName} · 測試者：${String(window.DSE_QUEST_TESTER_NAME).slice(0, 12)}`
-                : fullName;
-        }
-        if (hudHeroEl) hudHeroEl.textContent = shortName;
-        if (victoryTitleEl) victoryTitleEl.textContent = `恭喜 ${shortName}！DSE 討伐戰全破！`;
-        if (heroNameInput && document.activeElement !== heroNameInput) {
-            heroNameInput.value = DQ.getCustomHeroName ? DQ.getCustomHeroName() : "";
-        }
-        if (startBtn && !startBtn.disabled) {
-            startBtn.textContent = hasLoadedSave ? `⚔️ 繼續 ${shortName} 的冒險` : "⚔️ 踏上討伐之旅";
-        }
-    }
-    let hasLoadedSave = false;
-    applyHeroNameUI();
-    if (heroNameInput) {
-        heroNameInput.addEventListener("input", () => {
-            if (DQ.setHeroName) DQ.setHeroName(heroNameInput.value, true);
-            applyHeroNameUI();
-        });
-    }
-    if (heroNameReset) {
-        heroNameReset.addEventListener("click", () => {
-            if (DQ.setHeroName) DQ.setHeroName("", true);
-            if (heroNameInput) heroNameInput.value = "";
-            applyHeroNameUI();
-        });
-    }
-
-    const canvas = document.getElementById("gl");
-    const rSys = DQ.createRenderer(canvas);
-    window.__dqCam = rSys.camera;
-    const vfx = DQ.createVFX(rSys.scene, rSys.camera);
-
+    const saveSummaryEl = document.getElementById("save-summary");
     const loadFill = document.getElementById("load-fill");
     const loadText = document.getElementById("load-text");
+    const loadErrorBox = document.getElementById("load-error-box");
+    const loadErrorMsg = document.getElementById("load-error-msg");
+    const loadRetryBtn = document.getElementById("load-retry-btn");
+    const loadLowBtn = document.getElementById("load-low-btn");
     const startBtn = document.getElementById("start-btn");
     const titleOverlay = document.getElementById("title-overlay");
     const hud = document.getElementById("hud");
@@ -84,6 +53,77 @@
     const quizResultBanner = document.getElementById("quiz-result-banner");
     const menuToggleBtn = document.getElementById("menu-toggle-btn");
     const menuDrawer = document.getElementById("menu-drawer");
+    const arrowProj = new THREE.Vector3();
+
+    function showLoadError(msg) {
+        if (loadErrorBox) loadErrorBox.classList.remove("hidden");
+        if (loadErrorMsg) loadErrorMsg.textContent = msg;
+        if (loadText) loadText.textContent = "⚠️ 載入遇到問題，可按下方按鈕重試";
+    }
+    function hideLoadError() {
+        if (loadErrorBox) loadErrorBox.classList.add("hidden");
+    }
+    if (loadRetryBtn) {
+        loadRetryBtn.addEventListener("click", () => { window.location.reload(); });
+    }
+    if (loadLowBtn) {
+        loadLowBtn.addEventListener("click", () => {
+            try {
+                const u = new URL(window.location.href);
+                u.searchParams.set("lowspec", "1");
+                window.location.replace(u.toString());
+            } catch (_) {
+                window.location.reload();
+            }
+        });
+    }
+
+    let hasLoadedSave = false;
+    function applyHeroNameUI() {
+        const fullName = DQ.getHeroName ? DQ.getHeroName() : CFG.HERO_NAME;
+        const shortName = DQ.getHeroShortName ? DQ.getHeroShortName() : "柏霖";
+        if (heroNameEl) {
+            heroNameEl.textContent = window.DSE_QUEST_TESTER_NAME
+                ? `${fullName} · 測試者：${String(window.DSE_QUEST_TESTER_NAME).slice(0, 12)}`
+                : fullName;
+        }
+        if (hudHeroEl) hudHeroEl.textContent = shortName;
+        if (victoryTitleEl) victoryTitleEl.textContent = `恭喜 ${shortName}！DSE 討伐戰全破！`;
+        if (heroNameInput && document.activeElement !== heroNameInput) {
+            heroNameInput.value = DQ.getCustomHeroName ? DQ.getCustomHeroName() : "";
+        }
+        if (startBtn && !startBtn.disabled) {
+            startBtn.textContent = hasLoadedSave ? `⚔️ 繼續 ${shortName} 的冒險` : "⚔️ 踏上討伐之旅";
+        }
+    }
+    applyHeroNameUI();
+    if (heroNameInput) {
+        heroNameInput.addEventListener("input", () => {
+            if (DQ.setHeroName) DQ.setHeroName(heroNameInput.value, true);
+            applyHeroNameUI();
+        });
+    }
+    if (heroNameReset) {
+        heroNameReset.addEventListener("click", () => {
+            if (DQ.setHeroName) DQ.setHeroName("", true);
+            if (heroNameInput) heroNameInput.value = "";
+            applyHeroNameUI();
+        });
+    }
+
+    const canvas = document.getElementById("gl");
+    let rSys = null;
+    try {
+        rSys = DQ.createRenderer(canvas);
+        if (isLowSpecParam && rSys && typeof rSys.applyQuality === "function") {
+            rSys.applyQuality("low");
+        }
+    } catch (err) {
+        showLoadError("WebGL 3D 繪圖引擎啟動失敗（" + ((err && err.message) || "未知錯誤") + "）。請嘗試以低效能模式重試或更換瀏覽器。");
+        return;
+    }
+    window.__dqCam = rSys.camera;
+    const vfx = DQ.createVFX(rSys.scene, rSys.camera);
     let actionToastTimer = 0;
     let quizBannerTimer = 0;
     let lastObjText = "";
@@ -287,46 +327,58 @@
     if (victoryCloseBtn && victoryModal) victoryCloseBtn.addEventListener("click", () => { victoryOpen = false; victoryModal.classList.add("hidden"); updateInputLock(); });
 
     async function boot() {
-        if (window.DSE_QUEST_GATE_READY) {
-            const gate = await window.DSE_QUEST_GATE_READY;
-            if (!gate || !gate.ok) return;
-        }
-        if (window.DSE_QUEST_INVITE_TESTER) {
-            const tb = document.querySelector(".title-badge");
-            if (tb) tb.textContent = "🔑 專屬封測邀請體驗 · 全 5 大王國開放";
-            if (window.DSE_QUEST_TESTER_NAME && heroNameEl) {
+        let watchdog = null;
+        try {
+            if (window.DSE_QUEST_GATE_READY) {
+                if (loadText) loadText.textContent = "驗證封測通道權限中…";
+                const gate = await window.DSE_QUEST_GATE_READY;
+                if (!gate || !gate.ok) return;
+            }
+            if (window.DSE_QUEST_INVITE_TESTER) {
+                const tb = document.querySelector(".title-badge");
+                if (tb) {
+                    tb.textContent = window.DSE_QUEST_UNLOCK_ALL_ZONES === false
+                        ? "🔑 專屬封測邀請 · 正式 LV 1 規則（4 徽章解封魔王城）"
+                        : "🔑 專屬封測邀請體驗 · 全 5 大王國開放";
+                }
                 applyHeroNameUI();
             }
-            if (window.DSE_QUEST_TESTER_NAME && hudHeroEl) {
-                hudHeroEl.textContent = `柏霖 (${String(window.DSE_QUEST_TESTER_NAME).slice(0, 8)})`;
-            }
-        }
-        saveSys = DQ.createSaveSystem({
-            onStatus: (state, label) => {
-                if (!cloudStatus) return;
-                cloudStatus.textContent = label;
-                cloudStatus.classList.toggle("synced", state === "synced");
-                cloudStatus.classList.toggle("syncing", state === "syncing");
-            }
-        });
+            saveSys = DQ.createSaveSystem({
+                onStatus: (state, label) => {
+                    if (!cloudStatus) return;
+                    cloudStatus.textContent = label;
+                    cloudStatus.classList.toggle("synced", state === "synced");
+                    cloudStatus.classList.toggle("syncing", state === "syncing");
+                }
+            });
 
-        const urls = Array.from(new Set([
-            ...DQ.World.getRequiredUrls(),
-            ...DQ.Player.getRequiredUrls()
-        ]));
+            const urls = Array.from(new Set([
+                ...DQ.World.getRequiredUrls(),
+                ...DQ.Player.getRequiredUrls()
+            ]));
 
-        await DQ.Assets.preloadList(urls, (ratio, url, done, total) => {
-            if (loadFill) loadFill.style.width = Math.max(8, Math.round(ratio * 100)) + "%";
-            if (loadText) loadText.textContent = `載入 3D 世界資源 (${done}/${total}) · ${url.split("/").pop()}`;
-        });
+            watchdog = setTimeout(() => {
+                showLoadError("載入 3D 資源較慢（已超過 18 秒）。請檢查網路或按下方按鈕改用低效能相容模式重試。");
+            }, 18000);
 
-        if (loadText) loadText.textContent = "組裝五大王國、1,560 題雙語題庫與雲端存檔…";
-        world = DQ.World.createWorld(rSys.scene, vfx);
-        world.buildGrass(CFG.QUALITY_PRESETS[rSys.getQuality()].grassCount);
-        player = DQ.Player.createPlayer(rSys.scene, world, vfx);
-        camCtrl = DQ.createCameraController(rSys.camera, world, vfx);
-        input = DQ.createInput(canvas, camCtrl);
-        social = DQ.createSocialSystem(rSys.scene, world, vfx, saveSys);
+            if (loadText) loadText.textContent = `階段 1/3：準備載入 3D 資源 (0% · 0/${urls.length})`;
+            await DQ.Assets.preloadList(urls, (ratio, url, done, total) => {
+                const pct = Math.max(4, Math.min(88, Math.round(ratio * 88)));
+                if (loadFill) loadFill.style.width = pct + "%";
+                if (loadText) loadText.textContent = `階段 1/3：載入 3D 資源 (${pct}% · ${done}/${total}) · ${url.split("/").pop()}`;
+            });
+            clearTimeout(watchdog);
+            watchdog = null;
+            hideLoadError();
+
+            if (loadFill) loadFill.style.width = "90%";
+            if (loadText) loadText.textContent = "階段 2/3：組裝五大王國與 1,560 題雙語題庫 (90%)…";
+            world = DQ.World.createWorld(rSys.scene, vfx);
+            world.buildGrass(CFG.QUALITY_PRESETS[rSys.getQuality()].grassCount);
+            player = DQ.Player.createPlayer(rSys.scene, world, vfx);
+            camCtrl = DQ.createCameraController(rSys.camera, world, vfx);
+            input = DQ.createInput(canvas, camCtrl);
+            social = DQ.createSocialSystem(rSys.scene, world, vfx, saveSys);
 
         quiz = DQ.createQuizSystem({
             getHints: () => player.getStats().hints,
@@ -389,6 +441,8 @@
             } else if (hc === 0) prevHitCount = 0;
         });
 
+        if (loadFill) loadFill.style.width = "96%";
+        if (loadText) loadText.textContent = "階段 3/3：載入存檔與初始化 (96%)…";
         const loaded = await saveSys.loadInitial();
         if (loaded && loaded.save) {
             hasLoadedSave = true;
@@ -397,6 +451,24 @@
         }
         applyHeroNameUI();
         await social.loadZone("zone1");
+
+        // 顯示清楚存檔摘要（確認 LV 1 新手 vs 舊存檔）
+        if (saveSummaryEl) {
+            const stNow = player.getStats();
+            const bCount = rpg.getBadges().length;
+            const modeTag = window.DSE_QUEST_UNLOCK_ALL_ZONES === false ? "正式 4 徽章鎖" : "封測全開";
+            let srcLabel = "✨ 全新 LV 1 進度";
+            if (loaded && loaded.save) {
+                const tStr = loaded.save.updatedAt
+                    ? new Date(loaded.save.updatedAt).toLocaleTimeString("zh-HK", { hour: "2-digit", minute: "2-digit", hour12: false })
+                    : "";
+                srcLabel = loaded.source === "cloud"
+                    ? `☁️ 雲端存檔${tStr ? " " + tStr : ""}`
+                    : `💾 本機存檔${tStr ? " " + tStr : ""}`;
+            }
+            saveSummaryEl.textContent = `${srcLabel} ｜ ${DQ.getHeroShortName ? DQ.getHeroShortName() : "柏霖"} · LV ${stNow.level} · 🏅 ${bCount}/4 · 🪙 ${stNow.gold} ｜ ${modeTag}`;
+            saveSummaryEl.classList.remove("hidden");
+        }
 
         if (poiActionBtn) {
             poiActionBtn.addEventListener("click", (e) => {
@@ -421,9 +493,9 @@
         }
 
         const qCount = quiz.getCount();
-        const srcTag = loaded && loaded.source === "cloud" ? "已同步雲端存檔" : loaded && loaded.source === "local" ? "已載入本機進度" : "全新冒險";
+        const srcTag = loaded && loaded.source === "cloud" ? "已同步雲端存檔" : loaded && loaded.source === "local" ? "已載入本機進度" : "全新 LV 1 冒險";
         if (loadFill) loadFill.style.width = "100%";
-        if (loadText) loadText.textContent = `準備就緒！${srcTag} · ${qCount} 條雙語 DSE 題庫`;
+        if (loadText) loadText.textContent = `✅ 準備就緒 (100%)！${srcTag} · ${qCount} 條雙語 DSE 題庫`;
         if (startBtn) {
             startBtn.disabled = false;
             applyHeroNameUI();
@@ -437,6 +509,11 @@
             });
         }
         requestAnimationFrame(loop);
+        } catch (err) {
+            if (watchdog) clearTimeout(watchdog);
+            console.error("[DSEQuest.boot]", err);
+            showLoadError("啟動失敗：" + ((err && err.message) || "未知錯誤") + "。請按重試或切換低效能模式。");
+        }
     }
 
     function startGame() {

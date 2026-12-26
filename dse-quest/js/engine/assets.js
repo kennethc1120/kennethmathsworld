@@ -108,19 +108,30 @@
         if (inflight.has(url)) return inflight.get(url);
 
         const p = new Promise((resolve) => {
+            let settled = false;
+            let timer = null;
+            const finish = (val) => {
+                if (settled) return;
+                settled = true;
+                if (timer !== null) clearTimeout(timer);
+                inflight.delete(url);
+                resolve(val);
+            };
+            timer = setTimeout(() => {
+                console.warn("[DSEQuest.Assets] 載入逾時 (12s):", url);
+                finish(null);
+            }, 12000);
             loader.load(
                 url,
                 (gltf) => {
                     if (gltf && gltf.scene) deduplicateTextures(gltf.scene);
                     cache.set(url, gltf);
-                    inflight.delete(url);
-                    resolve(gltf);
+                    finish(gltf);
                 },
                 undefined,
                 (err) => {
                     console.warn("[DSEQuest.Assets] 載入失敗:", url, err);
-                    inflight.delete(url);
-                    resolve(null);
+                    finish(null);
                 }
             );
         });
