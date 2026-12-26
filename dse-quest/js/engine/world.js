@@ -1476,11 +1476,11 @@
                 const lRoof = Assets.cloneStatic(P.TOWN + "Roof_RoundTiles_4x4.gltf"); if (lRoof) { lRoof.position.set(0, 3.02, 0); lodge.add(lRoof); }
                 const lChim = Assets.cloneStatic(P.TOWN + "Prop_Chimney.gltf"); if (lChim) { lChim.position.set(1.15, 3.78, -0.8); lodge.add(lChim); }
                 const snowCap = new THREE.Mesh(
-                    new THREE.ConeGeometry(3.45, 1.55, 4),
+                    new THREE.ConeGeometry(3.55, 1.55, 4),
                     new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.85 })
                 );
                 snowCap.rotation.y = Math.PI / 4;
-                snowCap.position.set(0, 4.18, 0);
+                snowCap.position.set(0, 4.38, 0);
                 lodge.add(snowCap);
                 const lGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: procTex.glowSprite, color: 0xffcf75, transparent: true, opacity: 0.56, blending: THREE.AdditiveBlending, depthWrite: false }));
                 lGlow.position.set(1.0, 1.75, 2.25); lGlow.scale.set(1.35, 1.35, 1); lodge.add(lGlow);
@@ -1562,8 +1562,9 @@
                 buildWeather(zCfg.weather);
             } else {
                 // ===== Zone 4：數列與概率火山（北營地 + 環形熔岩護城河 + 三座石橋 + 中央火山口魔王祭壇） =====
-                // 北方石拱迎賓門（框出南方熔岩火山口！）
-                placeProp(P.DUNGEON + "wall_arched.gltf", 0, -40, 6.2, 0, -0.1, 0);
+                // 北方迎賓雙柱門（左右立柱敞開視線，直望南方熔岩火山口！）
+                placeProp(P.DUNGEON + "pillar_decorated.gltf", -4.2, -40, 5.8, 0, -0.1, 0.75);
+                placeProp(P.DUNGEON + "pillar_decorated.gltf", 4.2, -40, 5.8, 0, -0.1, 0.75);
                 placeProp(P.DUNGEON + "torch_lit.gltf", -3.4, -40.5, 2.5, 0, 0, 0);
                 placeProp(P.DUNGEON + "torch_lit.gltf", 3.4, -40.5, 2.5, 0, 0, 0);
 
