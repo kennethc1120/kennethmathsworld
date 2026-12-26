@@ -110,7 +110,7 @@
             if (!tpl) return null;
 
             const url = (tpl.fromChar ? CFG.PATHS.CHAR : CFG.PATHS.MON) + tpl.file;
-            const rig = Assets.cloneSkinned(url);
+            const rig = Assets.cloneSkinned(url, { rimLight: true });
             let root = null, mixer = null;
             const clips = {};
             if (rig) {

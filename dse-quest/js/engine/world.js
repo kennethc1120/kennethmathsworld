@@ -312,6 +312,8 @@
         let spinningProps = [];
         let waterfallMeshes = [];
         let auroraMeshes = [];
+        let sunShafts = [];
+        let waterShaderUniforms = null;
         let campfirePos = null;
         let grassUniforms = null;
         let grassMesh = null;
@@ -395,6 +397,8 @@
             spinningProps = [];
             waterfallMeshes = [];
             auroraMeshes = [];
+            sunShafts = [];
+            waterShaderUniforms = null;
             campfirePos = null;
             shrineRune = null;
             shrineBeam = null;
@@ -472,26 +476,268 @@
 
         function buildWeather(kind) {
             if (!kind || kind === "none") return;
-            const cnt = CFG.IS_MOBILE ? 120 : 220;
+            const cnt = CFG.IS_MOBILE ? 120 : 260;
             const posArr = new Float32Array(cnt * 3);
             for (let i = 0; i < cnt; i++) {
-                posArr[i * 3] = (Math.random() - 0.5) * 110;
-                posArr[i * 3 + 1] = Math.random() * 26;
-                posArr[i * 3 + 2] = (Math.random() - 0.5) * 110;
+                posArr[i * 3] = (Math.random() - 0.5) * 116;
+                posArr[i * 3 + 1] = 0.6 + Math.random() * 26;
+                posArr[i * 3 + 2] = (Math.random() - 0.5) * 116;
             }
             const geo = new THREE.BufferGeometry();
             geo.setAttribute("position", new THREE.BufferAttribute(posArr, 3));
-            const col = kind === "snow" ? 0xf0f9ff : kind === "dust" ? 0xfde68a : 0xff9f43;
+            const cfgMap = {
+                pollen: { col: 0xfff5c0, size: 0.34, opacity: 0.55, add: true },
+                dust:   { col: 0xfde68a, size: 0.42, opacity: 0.46, add: false },
+                snow:   { col: 0xf0f9ff, size: 0.42, opacity: 0.82, add: false },
+                ember:  { col: 0xff8c42, size: 0.38, opacity: 0.84, add: true },
+                arcane: { col: 0xe879f9, size: 0.44, opacity: 0.72, add: true }
+            };
+            const wc = cfgMap[kind] || cfgMap.pollen;
             const mat = new THREE.PointsMaterial({
-                color: col,
-                size: kind === "snow" ? 0.36 : 0.28,
+                color: wc.col,
+                map: procTex && procTex.glowSprite ? procTex.glowSprite : undefined,
+                size: wc.size,
                 transparent: true,
-                opacity: kind === "snow" ? 0.8 : 0.7,
-                depthWrite: false
+                opacity: wc.opacity,
+                depthWrite: false,
+                blending: wc.add && THREE.AdditiveBlending ? THREE.AdditiveBlending : (THREE.NormalBlending || 1)
             });
             weatherPts = new THREE.Points(geo, mat);
             weatherPts.userData = { kind };
             zoneGroup.add(trackDyn(weatherPts));
+        }
+
+        function enhanceTerrainMaterial(mat, zCfg) {
+            if (CFG.IS_MOBILE || !mat || typeof mat.onBeforeCompile !== "function") return mat;
+            const cliffHex = (zCfg && zCfg.terrain && zCfg.terrain.cliff) !== undefined ? zCfg.terrain.cliff : 0x4a5d73;
+            mat.onBeforeCompile = (shader) => {
+                if (!shader || !shader.vertexShader || !shader.fragmentShader) return;
+                if (!shader.fragmentShader.includes("#include <color_fragment>")) return;
+                shader.uniforms.uCliffColor = { value: new THREE.Color(cliffHex) };
+                shader.vertexShader = shader.vertexShader
+                    .replace(
+                        "#include <common>",
+                        `#include <common>
+                        varying vec3 vDqWorldPos;
+                        varying vec3 vDqWorldNormal;`
+                    )
+                    .replace(
+                        "#include <worldpos_vertex>",
+                        `#include <worldpos_vertex>
+                        vec4 dqWp = modelMatrix * vec4(transformed, 1.0);
+                        vDqWorldPos = dqWp.xyz;
+                        vDqWorldNormal = normalize(mat3(modelMatrix) * objectNormal);`
+                    );
+                shader.fragmentShader = shader.fragmentShader
+                    .replace(
+                        "#include <common>",
+                        `#include <common>
+                        uniform vec3 uCliffColor;
+                        varying vec3 vDqWorldPos;
+                        varying vec3 vDqWorldNormal;`
+                    )
+                    .replace(
+                        "#include <color_fragment>",
+                        `#include <color_fragment>
+                        {
+                            float macroN = sin(vDqWorldPos.x * 0.055) * cos(vDqWorldPos.z * 0.055);
+                            float microN = sin(vDqWorldPos.x * 0.31 + vDqWorldPos.z * 0.23) * cos(vDqWorldPos.z * 0.29 - vDqWorldPos.x * 0.17);
+                            diffuseColor.rgb *= (1.0 + macroN * 0.065 + microN * 0.032);
+                            float slope = 1.0 - clamp(abs(vDqWorldNormal.y), 0.0, 1.0);
+                            float rockMask = smoothstep(0.16, 0.44, slope);
+                            float strata = 0.88 + 0.12 * sin(vDqWorldPos.y * 2.8 + vDqWorldPos.x * 0.25);
+                            diffuseColor.rgb = mix(diffuseColor.rgb, uCliffColor * strata, rockMask * 0.82);
+                            float valleyShade = smoothstep(-1.4, 2.2, vDqWorldPos.y);
+                            diffuseColor.rgb *= mix(0.88, 1.02, valleyShade);
+                        }`
+                    );
+            };
+            mat.customProgramCacheKey = () => "dq_terrain_" + ((zCfg && zCfg.id) || "zone1");
+            return mat;
+        }
+
+        function createZoneWaterMaterial(zCfg) {
+            const fallback = new THREE.MeshStandardMaterial({
+                color: zCfg.water.color,
+                normalMap: procTex.waterNormal,
+                normalScale: new THREE.Vector2(0.55, 0.55),
+                roughness: zCfg.biome === "volcano" ? 0.35 : zCfg.biome === "snow" ? 0.1 : 0.14,
+                metalness: zCfg.biome === "volcano" ? 0.05 : zCfg.biome === "snow" ? 0.32 : 0.25,
+                emissive: zCfg.water.emissive,
+                emissiveIntensity: zCfg.water.emissiveInt,
+                transparent: zCfg.water.opacity < 0.99,
+                opacity: zCfg.water.opacity
+            });
+            if (typeof THREE.ShaderMaterial !== "function") return fallback;
+
+            const kind = zCfg.waterKind || "stream";
+            const mode = kind === "lava_moat" ? 3 : kind === "ice_lake" ? 2 : kind === "oasis" ? 1 : 0;
+            const fogColor = (scene.fog && scene.fog.color) ? scene.fog.color.clone() : new THREE.Color(zCfg.sky.fog);
+            const fogDensity = (scene.fog && scene.fog.density) ? scene.fog.density : 0.0034;
+
+            waterShaderUniforms = {
+                uTime: { value: worldTime || 0 },
+                uMode: { value: mode },
+                uWaterColor: { value: new THREE.Color(zCfg.water.color) },
+                uDeepColor: { value: new THREE.Color(zCfg.water.emissive) },
+                uSkyColor: { value: new THREE.Color(zCfg.sky.horizon) },
+                uSunColor: { value: new THREE.Color(zCfg.sky.sun) },
+                uFogColor: { value: fogColor },
+                uFogDensity: { value: fogDensity },
+                uOpacity: { value: zCfg.water.opacity }
+            };
+
+            return new THREE.ShaderMaterial({
+                uniforms: waterShaderUniforms,
+                transparent: kind !== "lava_moat",
+                depthWrite: kind === "lava_moat",
+                side: THREE.DoubleSide,
+                vertexShader: `
+                    varying vec2 vUv;
+                    varying vec3 vWorldPos;
+                    varying float vFogDepth;
+                    void main() {
+                        vUv = uv;
+                        vec4 wp = modelMatrix * vec4(position, 1.0);
+                        vWorldPos = wp.xyz;
+                        vec4 mv = viewMatrix * wp;
+                        vFogDepth = -mv.z;
+                        gl_Position = projectionMatrix * mv;
+                    }
+                `,
+                fragmentShader: `
+                    uniform float uTime;
+                    uniform float uMode;
+                    uniform vec3 uWaterColor;
+                    uniform vec3 uDeepColor;
+                    uniform vec3 uSkyColor;
+                    uniform vec3 uSunColor;
+                    uniform vec3 uFogColor;
+                    uniform float uFogDensity;
+                    uniform float uOpacity;
+                    varying vec2 vUv;
+                    varying vec3 vWorldPos;
+                    varying float vFogDepth;
+
+                    void main() {
+                        vec3 viewDir = normalize(cameraPosition - vWorldPos);
+                        vec3 col = uWaterColor;
+                        float alpha = uOpacity;
+
+                        if (uMode > 2.5) {
+                            // 火山熾熱熔岩護城河：雙重域扭曲裂紋岩漿（無規律圓點）+ 冷卻黑曜石 + HDR 輝光
+                            vec2 p = vWorldPos.xz * 0.16;
+                            float t = uTime * 0.35;
+                            vec2 q = vec2(
+                                sin(p.x * 1.3 + p.y * 0.9 + t) + cos(p.y * 1.7 - p.x * 0.6 - t * 0.8),
+                                cos(p.x * 1.1 - p.y * 1.4 + t * 0.7) + sin(p.y * 1.6 + p.x * 0.8 - t * 0.9)
+                            ) * 0.55;
+                            vec2 r = p + q;
+                            float n1 = sin(r.x * 2.7 + sin(r.y * 2.1 + t)) * cos(r.y * 2.5 + cos(r.x * 1.9 - t));
+                            float n2 = sin(r.x * 5.8 - r.y * 4.3 + t * 1.4) * 0.5 + 0.5;
+                            // 尖銳狹窄的高溫裂縫遮罩（像真實冷卻熔岩殼上的熾熱岩漿紋）
+                            float crack = 1.0 - smoothstep(0.0, 0.28, abs(n1 + (n2 - 0.5) * 0.38));
+                            float pool = smoothstep(0.58, 0.96, 0.5 + 0.5 * n1) * 0.55;
+                            float hot = clamp(crack + pool, 0.0, 1.0);
+                            float pulse = 0.88 + 0.16 * sin(uTime * 2.4 + r.x * 1.5 - r.y * 1.2);
+                            vec3 crust = mix(vec3(0.09, 0.05, 0.06), vec3(0.22, 0.08, 0.06), n2 * 0.6);
+                            vec3 magma = mix(vec3(0.95, 0.14, 0.02), vec3(1.55, 0.78, 0.14), hot * hot) * pulse;
+                            col = mix(crust, magma, hot);
+                            alpha = 1.0;
+                        } else if (uMode > 1.5) {
+                            // 雪山結冰湖泊：冰晶光澤 + 斜向冰裂反光
+                            vec2 p = vWorldPos.xz * 0.18;
+                            float crack = abs(sin(p.x * 2.4 + p.y * 1.6) * cos(p.y * 3.1 - p.x * 1.2));
+                            float sheen = pow(max(1.0 - max(viewDir.y, 0.0), 0.0), 2.4);
+                            float ridge = smoothstep(0.02, 0.08, 1.0 - crack);
+                            col = mix(uDeepColor * 1.15, uWaterColor, 0.68);
+                            col = mix(col, vec3(0.88, 0.96, 1.0), ridge * 0.32 + sheen * 0.42);
+                            col += uSkyColor * sheen * 0.2;
+                            alpha = 0.9;
+                        } else {
+                            // 草原溪流 (uMode==0) / 沙漠綠洲 (uMode==1)：波紋 + 倒影 + 岸邊浪花
+                            vec2 p = vWorldPos.xz;
+                            float w1 = sin(p.x * 0.48 + uTime * 1.6 + sin(p.y * 0.32) * 1.2);
+                            float w2 = cos(p.y * 0.56 - uTime * 1.25 + cos(p.x * 0.38) * 1.1);
+                            float ripple = (w1 + w2) * 0.5;
+
+                            float edge = uMode > 0.5
+                                ? clamp(length(vUv - 0.5) * 2.0, 0.0, 1.0)
+                                : clamp(abs(vUv.y - 0.5) * 2.0, 0.0, 1.0);
+                            float depth = 1.0 - smoothstep(0.45, 0.98, edge);
+                            col = mix(uWaterColor * 1.18, uDeepColor * 1.45, depth * 0.58);
+
+                            vec3 nApprox = normalize(vec3(ripple * 0.14, 1.0, (w2 - w1) * 0.14));
+                            float fresnel = pow(1.0 - clamp(dot(nApprox, viewDir), 0.0, 1.0), 2.8);
+                            col = mix(col, uSkyColor, fresnel * 0.48);
+
+                            float sunSpec = pow(max(dot(reflect(-normalize(vec3(0.58, 0.46, 0.67)), nApprox), viewDir), 0.0), 42.0);
+                            col += uSunColor * sunSpec * 0.68;
+
+                            float foamBand = smoothstep(0.68, 0.92, edge + ripple * 0.08);
+                            col = mix(col, vec3(0.92, 0.98, 1.0), foamBand * 0.52);
+                            alpha = mix(0.62, uOpacity, 1.0 - smoothstep(0.84, 1.0, edge));
+                        }
+
+                        // 指數霧氣融合（FogExp2）
+                        float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * vFogDepth * vFogDepth);
+                        col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));
+                        gl_FragColor = vec4(col, alpha);
+                    }
+                `
+            });
+        }
+
+        function buildSunShafts(zCfg) {
+            if (CFG.IS_MOBILE || typeof THREE.ShaderMaterial !== "function") return;
+            const shaftSpecs = {
+                zone1: [[-5.5, 1.0], [0.0, -24.0], [0.0, -56.0]],
+                zone2: [[-34.0, 22.0], [0.0, 4.0], [50.0, -22.0]],
+                zone3: [[4.0, 0.0], [28.0, 28.0]],
+                zone4: [[0.0, 4.0]],
+                zone5: [[0.0, -34.0]]
+            };
+            const list = shaftSpecs[activeZoneId] || [];
+            if (!list.length) return;
+            const shaftColor = zCfg.biome === "citadel" ? 0xc084fc : zCfg.biome === "volcano" ? 0xff9248 : zCfg.biome === "snow" ? 0xe0f2fe : 0xffe8b0;
+
+            list.forEach(([sx, sz], idx) => {
+                const mat = new THREE.ShaderMaterial({
+                    transparent: true,
+                    depthWrite: false,
+                    side: THREE.DoubleSide,
+                    blending: THREE.AdditiveBlending,
+                    uniforms: {
+                        uColor: { value: new THREE.Color(shaftColor) },
+                        uOpacity: { value: 0.042 }
+                    },
+                    vertexShader: `
+                        varying vec2 vUv;
+                        void main() {
+                            vUv = uv;
+                            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+                        }
+                    `,
+                    fragmentShader: `
+                        uniform vec3 uColor;
+                        uniform float uOpacity;
+                        varying vec2 vUv;
+                        void main() {
+                            float vFade = smoothstep(0.0, 0.25, vUv.y) * (1.0 - smoothstep(0.62, 1.0, vUv.y));
+                            float edge = sin(vUv.x * 3.14159265);
+                            gl_FragColor = vec4(uColor, vFade * pow(max(edge, 0.0), 1.4) * uOpacity);
+                        }
+                    `
+                });
+                const geo = new THREE.CylinderGeometry(3.6, 8.8, 44, 16, 1, true);
+                const mesh = new THREE.Mesh(geo, mat);
+                mesh.position.set(sx, getTerrainHeight(sx, sz) + 19.5, sz);
+                mesh.rotation.z = -0.34;
+                mesh.rotation.x = 0.24;
+                mesh.userData = { phase: idx * 1.9 };
+                zoneGroup.add(trackDyn(mesh));
+                sunShafts.push(mesh);
+            });
         }
 
         function buildBridge(bz) {
@@ -897,6 +1143,7 @@
                     lanterns.push(lp);
                 });
                 buildWeather(zCfg.weather);
+                buildSunShafts(zCfg);
                 pointsOfInterest.push(
                     { x: 0, z: 22, r: 6.5, title: "🏰 終極 5** 魔王城", sub: "擊敗守門暗影騎士，直面三階段「終極 DSE 魔龍」！" }
                 );
@@ -959,32 +1206,24 @@
             tGeo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
             tGeo.computeVertexNormals();
 
-            const terrain = new THREE.Mesh(
-                tGeo,
+            const useGrassTex = zCfg.biome === "plains";
+            const terrainMat = enhanceTerrainMaterial(
                 new THREE.MeshStandardMaterial({
                     vertexColors: true,
-                    map: procTex.grassMap,
-                    normalMap: procTex.grassNormal,
-                    normalScale: new THREE.Vector2(0.7, 0.7),
+                    map: useGrassTex ? procTex.grassMap : (procTex.rockMap || procTex.grassMap),
+                    normalMap: useGrassTex ? procTex.grassNormal : (procTex.rockNormal || procTex.grassNormal),
+                    normalScale: new THREE.Vector2(useGrassTex ? 0.7 : 0.55, useGrassTex ? 0.7 : 0.55),
                     roughness: 0.9,
                     metalness: 0.0,
                     envMapIntensity: 0.5
-                })
+                }),
+                zCfg
             );
+            const terrain = new THREE.Mesh(tGeo, terrainMat);
             terrain.receiveShadow = true;
             zoneGroup.add(trackDyn(terrain));
 
-            const waterMat = new THREE.MeshStandardMaterial({
-                color: zCfg.water.color,
-                normalMap: procTex.waterNormal,
-                normalScale: new THREE.Vector2(0.55, 0.55),
-                roughness: zCfg.biome === "volcano" ? 0.35 : zCfg.biome === "snow" ? 0.1 : 0.14,
-                metalness: zCfg.biome === "volcano" ? 0.05 : zCfg.biome === "snow" ? 0.32 : 0.25,
-                emissive: zCfg.water.emissive,
-                emissiveIntensity: zCfg.water.emissiveInt,
-                transparent: zCfg.water.opacity < 0.99,
-                opacity: zCfg.water.opacity
-            });
+            const waterMat = createZoneWaterMaterial(zCfg);
 
             // 依各王國獨立水體／熔岩地貌建造
             if (activeZoneId === "zone1") {
@@ -1362,6 +1601,7 @@
                     [P.CHAR + "animal-deer.glb", -16, -8, 1.9, 3.4], [P.CHAR + "animal-fox.glb", 14, -12, 0.95, 4.5], [P.CHAR + "animal-bunny.glb", 9, -4, 0.65, 4.0]
                 ]);
                 buildGrass(currentGrassCount);
+                buildWeather(zCfg.weather);
             } else if (activeZoneId === "zone2") {
                 // ===== Zone 2：幾何古代遺跡（西南綠洲營地 + 中央圓形鬥獸場 + 東方太陽神廟大道） =====
                 // 西南綠洲探險營地（開闊乾沙平台，與綠洲水邊保持 ≥3.6m 距離防卡位）
@@ -1671,6 +1911,8 @@
                 buildWeather(zCfg.weather);
             }
 
+            buildSunShafts(zCfg);
+
             pointsOfInterest.push(
                 { x: zCfg.spawn.x, z: zCfg.spawn.z, r: 6.5, title: `${zCfg.icon} ${zCfg.name}`, sub: `對應 DSE 課題：${zCfg.topicLabel}` }
             );
@@ -1690,6 +1932,7 @@
         function update(dt, playerPos) {
             worldTime += dt;
             if (grassUniforms) grassUniforms.uTime.value = worldTime;
+            if (waterShaderUniforms) waterShaderUniforms.uTime.value = worldTime;
             procTex.waterNormal.offset.x += dt * 0.045;
             procTex.waterNormal.offset.y += dt * 0.018;
 
@@ -1730,15 +1973,28 @@
                 const au = auroraMeshes[i];
                 if (au && au.material) au.material.opacity = 0.12 + Math.sin(worldTime * 0.8 + i * 1.7) * 0.06;
             }
+            for (let i = 0; i < sunShafts.length; i++) {
+                const sh = sunShafts[i];
+                if (sh && sh.material && sh.material.uniforms && sh.material.uniforms.uOpacity) {
+                    sh.material.uniforms.uOpacity.value = 0.038 + Math.sin(worldTime * 0.7 + ((sh.userData && sh.userData.phase) || 0)) * 0.012;
+                }
+            }
 
             if (weatherPts) {
                 const pos = weatherPts.geometry.attributes.position;
-                const isUp = weatherPts.userData.kind === "ember";
+                const wk = weatherPts.userData.kind;
+                const isUp = wk === "ember" || wk === "arcane";
+                const vy = wk === "ember" ? 2.6 : wk === "arcane" ? 0.95 : wk === "pollen" ? -0.35 : wk === "dust" ? -0.55 : -2.2;
+                const windX = wk === "dust" ? 2.4 : wk === "pollen" ? 0.55 : 0.3;
                 for (let i = 0; i < pos.count; i++) {
-                    let y = pos.getY(i) + (isUp ? 2.6 : -2.2) * dt;
-                    if (isUp && y > 26) y = 0.5;
-                    if (!isUp && y < 0.2) y = 26;
-                    pos.setY(i, y);
+                    let x = pos.getX(i) + (windX + Math.sin(worldTime * 0.9 + i * 0.73) * 0.45) * dt;
+                    let y = pos.getY(i) + vy * dt;
+                    let z = pos.getZ(i) + Math.cos(worldTime * 0.7 + i * 0.51) * 0.32 * dt;
+                    if (isUp && y > 26) y = 0.6;
+                    if (!isUp && y < 0.3) y = 26;
+                    if (x > 58) x = -58; else if (x < -58) x = 58;
+                    if (z > 58) z = -58; else if (z < -58) z = 58;
+                    pos.setXYZ(i, x, y, z);
                 }
                 pos.needsUpdate = true;
             }
@@ -1861,6 +2117,12 @@
             getCurrentZone: () => activeZoneId,
             getCampfirePos: () => (campfirePos ? { x: campfirePos.x, y: campfirePos.y, z: campfirePos.z } : null),
             getMinimapMeta,
+            getVisualStats: () => ({
+                hasWaterShader: !!waterShaderUniforms,
+                waterTime: waterShaderUniforms ? waterShaderUniforms.uTime.value : 0,
+                weatherKind: weatherPts && weatherPts.userData ? weatherPts.userData.kind : "none",
+                sunShaftCount: sunShafts.length
+            }),
             getOccluders: () => occluderMeshes,
             get colliders() { return colliders; },
             get pointsOfInterest() { return pointsOfInterest; }

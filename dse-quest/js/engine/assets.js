@@ -101,21 +101,45 @@
                     if (!m.metalnessMap && m.metalness !== undefined) {
                         m.metalness = Math.min(0.7, m.metalness);
                     }
-                    if (wantRim && (!m.userData || !m.userData._dqRim) && typeof m.clone === "function") {
+                    if ((!m.userData || !m.userData._dqCel) && typeof m.onBeforeCompile === "function" && typeof m.clone === "function") {
                         m = m.clone();
-                        m.userData = Object.assign({}, m.userData, { _dqRim: true });
+                        const mode = wantRim ? "char" : "env";
+                        m.userData = Object.assign({}, m.userData, { _dqRim: wantRim, _dqCel: mode });
                         m.onBeforeCompile = (shader) => {
-                            if (shader && shader.fragmentShader && shader.fragmentShader.includes("#include <dithering_fragment>")) {
+                            if (!shader || !shader.fragmentShader) return;
+                            // 暖陽冷影 + 柔邊賽璐璐分層光影（保留 PBR 法線細節、消除低模灰暗泥膠感）
+                            if (shader.fragmentShader.includes("#include <lights_fragment_end>")) {
+                                shader.fragmentShader = shader.fragmentShader.replace(
+                                    "#include <lights_fragment_end>",
+                                    `#include <lights_fragment_end>
+                                    {
+                                        float _dqDirLum = dot(reflectedLight.directDiffuse, vec3(0.299, 0.587, 0.114));
+                                        float _dqBand = mix(0.68, 1.12, smoothstep(0.06, 0.30, _dqDirLum)) * mix(1.0, 1.07, smoothstep(0.42, 0.72, _dqDirLum));
+                                        reflectedLight.directDiffuse = reflectedLight.directDiffuse * mix(1.0, _dqBand, 0.48) * vec3(1.03, 1.01, 0.96);
+                                        float _dqShad = 1.0 - smoothstep(0.04, 0.28, _dqDirLum);
+                                        reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.045, 0.068, 0.135) * _dqShad;
+                                    }`
+                                );
+                            }
+                            if (wantRim && shader.fragmentShader.includes("#include <dithering_fragment>")) {
                                 shader.fragmentShader = shader.fragmentShader.replace(
                                     "#include <dithering_fragment>",
                                     `{
-                                        float _dqRim = pow(1.0 - clamp(abs(dot(normalize(vNormal), normalize(vViewPosition))), 0.0, 1.0), 3.0);
-                                        gl_FragColor.rgb += vec3(1.0, 0.90, 0.68) * _dqRim * 0.22;
+                                        vec3 _dqN = normalize(vNormal);
+                                        vec3 _dqV = normalize(vViewPosition);
+                                        float _dqNdotV = clamp(abs(dot(_dqN, _dqV)), 0.0, 1.0);
+                                        float _dqFres = 1.0 - _dqNdotV;
+                                        float _dqTopMask = smoothstep(-0.25, 0.55, _dqN.y);
+                                        float _dqRimBand = smoothstep(0.56, 0.84, _dqFres) * _dqTopMask;
+                                        gl_FragColor.rgb += vec3(1.0, 0.93, 0.76) * _dqRimBand * 0.26;
+                                        float _dqInk = smoothstep(0.80, 0.95, _dqFres) * (1.0 - _dqTopMask * 0.55);
+                                        gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb * 0.24 + vec3(0.04, 0.045, 0.085), _dqInk * 0.68);
                                     }
                                     #include <dithering_fragment>`
                                 );
                             }
                         };
+                        m.customProgramCacheKey = () => (wantRim ? "dq_cel_char_v1" : "dq_cel_env_v1");
                         if (isArr) mats[i] = m;
                         else obj.material = m;
                     }
@@ -496,7 +520,37 @@
         aoCtx.fillRect(0, 0, 128, 128);
         const aoMap = new THREE.CanvasTexture(aoCanvas);
 
-        procTexCache = { grassMap, grassNormal, waterNormal, cloudMap, glowSprite, grassTuftMap, aoMap };
+        // 7. 256x256 無縫砂岩／火山灰顆粒貼圖與岩石法線（取代非草地王國誤用的草葉紋理）
+        const rCanvas = document.createElement("canvas");
+        rCanvas.width = 256;
+        rCanvas.height = 256;
+        const rCtx = rCanvas.getContext("2d");
+        const rImg = rCtx.createImageData(256, 256);
+        for (let ry = 0; ry < 256; ry++) {
+            for (let rx = 0; rx < 256; rx++) {
+                const a = (rx / 256) * Math.PI * 2;
+                const b = (ry / 256) * Math.PI * 2;
+                const strata = Math.sin(b * 3 + Math.sin(a * 2) * 0.65) * 0.28 + Math.cos(a * 5 - b * 4) * 0.16;
+                const grit = (((Math.sin(rx * 12.9898 + ry * 78.233) * 43758.5453) % 1) + 1) % 1;
+                const v = Math.max(150, Math.min(248, Math.round(206 + strata * 26 + (grit - 0.5) * 34)));
+                const idx = (ry * 256 + rx) * 4;
+                rImg.data[idx] = v;
+                rImg.data[idx + 1] = Math.max(0, v - 2);
+                rImg.data[idx + 2] = Math.max(0, v - 4);
+                rImg.data[idx + 3] = 255;
+            }
+        }
+        rCtx.putImageData(rImg, 0, 0);
+        const rockMap = new THREE.CanvasTexture(rCanvas);
+        rockMap.wrapS = rockMap.wrapT = THREE.RepeatWrapping;
+        rockMap.repeat.set(22, 22);
+        if (THREE.sRGBEncoding) rockMap.encoding = THREE.sRGBEncoding;
+        applyTexQuality(rockMap);
+        const rockNormal = heightCanvasToNormalTexture(rCanvas, 1.9);
+        rockNormal.repeat.set(22, 22);
+        applyTexQuality(rockNormal);
+
+        procTexCache = { grassMap, grassNormal, waterNormal, cloudMap, glowSprite, grassTuftMap, aoMap, rockMap, rockNormal };
         return procTexCache;
     }
 

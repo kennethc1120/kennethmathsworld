@@ -1416,8 +1416,9 @@
                     } else {
                         const cx = winW * 0.5, cy = winH * 0.48;
                         const ang = Math.atan2(sy - cy, sx - cx);
-                        const rx = Math.max(pad, Math.min(winW - pad, sx));
-                        const ry = Math.max(82, Math.min(winH - 140, sy));
+                        let rx = Math.max(pad, Math.min(winW - pad, sx));
+                        let ry = Math.max(82, Math.min(winH - 140, sy));
+                        if (rx < 285 && ry < 228) ry = 228;
                         questArrowEl.style.left = rx + "px";
                         questArrowEl.style.top = ry + "px";
                         qaDirEl.style.transform = `rotate(${ang * 180 / Math.PI}deg)`;

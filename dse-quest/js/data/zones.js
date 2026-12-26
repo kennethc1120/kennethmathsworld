@@ -27,7 +27,7 @@
             terrain: { c1: 0x4a9436, c2: 0x76bf46, path: 0xc2a272, bank: 0xa49067, cliff: 0x4a5d73 },
             water: { color: 0x1e8cb8, emissive: 0x0b3a4f, emissiveInt: 0.12, opacity: 0.84 },
             hasGrass: true,
-            weather: "none",
+            weather: "pollen",
             banner: "banner_patternA_blue.gltf"
         },
         zone2: {
@@ -131,7 +131,7 @@
             terrain: { c1: 0x281e3f, c2: 0x3b2a5a, path: 0x513b75, bank: 0x6d28d9, cliff: 0x1a132c },
             water: { color: 0x7e22ce, emissive: 0x6b21a8, emissiveInt: 0.65, opacity: 0.88 },
             hasGrass: false,
-            weather: "ember",
+            weather: "arcane",
             banner: "banner_patternA_red.gltf"
         }
     };

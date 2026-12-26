@@ -70,29 +70,51 @@
         const skyDome = new THREE.Mesh(new THREE.SphereGeometry(280, 32, 20), skyMat);
         scene.add(skyDome);
 
-        // 生成輕量 PMREM 環境反射貼圖（僅非手機裝置啟用，避免 iOS WebGL VRAM 尖峰）
-        if (THREE.PMREMGenerator && !CFG.IS_MOBILE) {
+        // 生成五區獨立快取 PMREM 環境反射貼圖（僅非手機裝置啟用，避免 iOS WebGL VRAM 尖峰）
+        const zoneEnvCache = new Map();
+        const pmremGen = (THREE.PMREMGenerator && !CFG.IS_MOBILE) ? new THREE.PMREMGenerator(renderer) : null;
+
+        function getOrBuildZoneEnv(zoneCfg) {
+            if (!pmremGen) return null;
+            const key = (zoneCfg && zoneCfg.id) || "zone1";
+            if (zoneEnvCache.has(key)) return zoneEnvCache.get(key);
             try {
-                const pmrem = new THREE.PMREMGenerator(renderer);
                 const envScene = new THREE.Scene();
-                envScene.add(new THREE.Mesh(new THREE.SphereGeometry(20, 16, 12), skyMat.clone()));
-                const groundBounce = new THREE.Mesh(
-                    new THREE.PlaneGeometry(40, 40),
-                    new THREE.MeshBasicMaterial({ color: 0x4b6278 })
-                );
+                const sk = (zoneCfg && zoneCfg.sky) || null;
+                const envSkyMat = skyMat.clone();
+                if (sk) {
+                    envSkyMat.uniforms.uTop.value.setHex(sk.top);
+                    envSkyMat.uniforms.uMid.value.setHex(sk.mid);
+                    envSkyMat.uniforms.uHorizon.value.setHex(sk.horizon);
+                    envSkyMat.uniforms.uSunColor.value.setHex(sk.sun);
+                }
+                const envSkyGeo = new THREE.SphereGeometry(20, 16, 12);
+                envScene.add(new THREE.Mesh(envSkyGeo, envSkyMat));
+                const groundGeo = new THREE.PlaneGeometry(40, 40);
+                const groundMat = new THREE.MeshBasicMaterial({ color: (sk && sk.hemiBot !== undefined) ? sk.hemiBot : 0x4b6278 });
+                const groundBounce = new THREE.Mesh(groundGeo, groundMat);
                 groundBounce.rotation.x = -Math.PI / 2;
                 groundBounce.position.y = -4;
                 envScene.add(groundBounce);
-                const sunDisc = new THREE.Mesh(
-                    new THREE.SphereGeometry(2.2, 8, 8),
-                    new THREE.MeshBasicMaterial({ color: 0xfff3c4 })
-                );
+                const sunGeo = new THREE.SphereGeometry(2.2, 8, 8);
+                const sunDiscMat = new THREE.MeshBasicMaterial({ color: (sk && sk.sun !== undefined) ? sk.sun : 0xfff3c4 });
+                const sunDisc = new THREE.Mesh(sunGeo, sunDiscMat);
                 sunDisc.position.copy(sunDir).multiplyScalar(14);
                 envScene.add(sunDisc);
-                scene.environment = pmrem.fromScene(envScene, 0.04).texture;
-                pmrem.dispose();
-            } catch (_) {}
+
+                const tex = pmremGen.fromScene(envScene, 0.04).texture;
+                envSkyGeo.dispose(); envSkyMat.dispose();
+                groundGeo.dispose(); groundMat.dispose();
+                sunGeo.dispose(); sunDiscMat.dispose();
+                zoneEnvCache.set(key, tex);
+                return tex;
+            } catch (_) {
+                return null;
+            }
         }
+
+        const initEnv = getOrBuildZoneEnv((DQ.ZONES && DQ.ZONES.zone1) || { id: "zone1" });
+        if (initEnv) scene.environment = initEnv;
 
         // 柔邊蓬鬆手繪雲彩精靈（取代舊版幾何多面體雲！）
         const cloudGroup = new THREE.Group();
@@ -141,9 +163,87 @@
         rimLight.position.set(-52, 24, -56);
         scene.add(rimLight);
 
+        // 整合型 FXAA 抗鋸齒 + 電影暖陽冷影調色 + 柔和暗角
+        const GradeFXAAShader = {
+            uniforms: {
+                tDiffuse: { value: null },
+                uResolution: { value: new THREE.Vector2(Math.max(1, window.innerWidth), Math.max(1, window.innerHeight)) },
+                uVignette: { value: 0.13 },
+                uSaturation: { value: 1.07 }
+            },
+            vertexShader: `
+                varying vec2 vUv;
+                void main() {
+                    vUv = uv;
+                    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+                }
+            `,
+            fragmentShader: `
+                uniform sampler2D tDiffuse;
+                uniform vec2 uResolution;
+                uniform float uVignette;
+                uniform float uSaturation;
+                varying vec2 vUv;
+
+                float dqLuma(vec3 c) {
+                    return dot(c, vec3(0.299, 0.587, 0.114));
+                }
+
+                void main() {
+                    vec2 invRes = 1.0 / max(uResolution, vec2(1.0));
+                    vec3 rgbM  = texture2D(tDiffuse, vUv).rgb;
+                    vec3 rgbNW = texture2D(tDiffuse, vUv + vec2(-1.0, -1.0) * invRes).rgb;
+                    vec3 rgbNE = texture2D(tDiffuse, vUv + vec2( 1.0, -1.0) * invRes).rgb;
+                    vec3 rgbSW = texture2D(tDiffuse, vUv + vec2(-1.0,  1.0) * invRes).rgb;
+                    vec3 rgbSE = texture2D(tDiffuse, vUv + vec2( 1.0,  1.0) * invRes).rgb;
+
+                    float lumaM  = dqLuma(rgbM);
+                    float lumaNW = dqLuma(rgbNW);
+                    float lumaNE = dqLuma(rgbNE);
+                    float lumaSW = dqLuma(rgbSW);
+                    float lumaSE = dqLuma(rgbSE);
+                    float lumaMin = min(lumaM, min(min(lumaNW, lumaNE), min(lumaSW, lumaSE)));
+                    float lumaMax = max(lumaM, max(max(lumaNW, lumaNE), max(lumaSW, lumaSE)));
+
+                    vec2 dir;
+                    dir.x = -((lumaNW + lumaNE) - (lumaSW + lumaSE));
+                    dir.y =  ((lumaNW + lumaSW) - (lumaNE + lumaSE));
+                    float dirReduce = max((lumaNW + lumaNE + lumaSW + lumaSE) * 0.03125, 1.0 / 128.0);
+                    float rcpDirMin = 1.0 / (min(abs(dir.x), abs(dir.y)) + dirReduce);
+                    dir = clamp(dir * rcpDirMin, vec2(-4.0), vec2(4.0)) * invRes;
+
+                    vec3 rgbA = 0.5 * (
+                        texture2D(tDiffuse, vUv + dir * (1.0 / 3.0 - 0.5)).rgb +
+                        texture2D(tDiffuse, vUv + dir * (2.0 / 3.0 - 0.5)).rgb
+                    );
+                    vec3 rgbB = rgbA * 0.5 + 0.25 * (
+                        texture2D(tDiffuse, vUv + dir * -0.5).rgb +
+                        texture2D(tDiffuse, vUv + dir *  0.5).rgb
+                    );
+                    float lumaB = dqLuma(rgbB);
+                    vec3 col = (lumaB < lumaMin || lumaB > lumaMax) ? rgbA : rgbB;
+
+                    // 輕微暖陽冷影平衡與飽和度微調
+                    float lum = dqLuma(col);
+                    vec3 shadowTint = vec3(-0.012, 0.002, 0.022);
+                    vec3 highTint   = vec3( 0.020, 0.008, -0.012);
+                    col += mix(shadowTint, highTint, smoothstep(0.18, 0.85, lum)) * 0.72;
+                    col = mix(vec3(lum), col, uSaturation);
+
+                    // 柔和電影邊緣暗角
+                    float dist = length((vUv - 0.5) * vec2(1.12, 1.0));
+                    float vig = 1.0 - smoothstep(0.46, 1.08, dist) * uVignette;
+                    col *= vig;
+
+                    gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+                }
+            `
+        };
+
         // 選擇性暖金柔光後期管線（僅桌面高／中畫質啟用，手機及流暢模式自動關閉）
         let composer = null;
         let bloomPass = null;
+        let gradeFxaaPass = null;
         let bloomEnabled = false;
         if (!CFG.IS_MOBILE && THREE.EffectComposer && THREE.RenderPass && THREE.UnrealBloomPass && THREE.ShaderPass && THREE.GammaCorrectionShader) {
             try {
@@ -157,9 +257,12 @@
                 );
                 composer.addPass(bloomPass);
                 composer.addPass(new THREE.ShaderPass(THREE.GammaCorrectionShader));
+                gradeFxaaPass = new THREE.ShaderPass(GradeFXAAShader);
+                composer.addPass(gradeFxaaPass);
             } catch (_) {
                 composer = null;
                 bloomPass = null;
+                gradeFxaaPass = null;
             }
         }
 
@@ -174,6 +277,9 @@
                 composer.setPixelRatio(pr);
                 composer.setSize(w, h);
                 if (bloomPass) bloomPass.setSize(w, h);
+                if (gradeFxaaPass && gradeFxaaPass.uniforms && gradeFxaaPass.uniforms.uResolution) {
+                    gradeFxaaPass.uniforms.uResolution.value.set(Math.max(1, w * pr), Math.max(1, h * pr));
+                }
             } catch (_) {}
         }
 
@@ -233,6 +339,7 @@
             skyMat.uniforms.uTop.value.setHex(sk.top);
             skyMat.uniforms.uMid.value.setHex(sk.mid);
             skyMat.uniforms.uHorizon.value.setHex(sk.horizon);
+            skyMat.uniforms.uSunColor.value.setHex(sk.sun);
             scene.background.setHex(sk.fog);
             scene.fog.color.setHex(sk.fog);
             sunLight.color.setHex(sk.sun);
@@ -241,6 +348,8 @@
             hemiLight.groundColor.setHex(sk.hemiBot);
             hemiLight.intensity = sk.hemiInt;
             renderer.toneMappingExposure = sk.exposure || 0.96;
+            const envTex = getOrBuildZoneEnv(zoneCfg);
+            if (envTex) scene.environment = envTex;
         }
 
         window.addEventListener("resize", resize);
@@ -258,6 +367,7 @@
             resize,
             render,
             updateAtmosphere,
+            getEnvCacheSize: () => zoneEnvCache.size,
             getQuality: () => currentQuality
         };
     }
