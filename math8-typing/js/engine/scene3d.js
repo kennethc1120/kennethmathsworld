@@ -385,7 +385,9 @@
                     continue;
                 }
                 if (e.root.position.z < stopZ && !o.paused) {
-                    e.root.position.z = Math.min(stopZ, e.root.position.z + e.speed * scaledDt);
+                    const isFocused = !o.lockedId || o.lockedId === e.id;
+                    const focusScale = isFocused ? 1.0 : (o.unfocusedScale != null ? o.unfocusedScale : 1.0);
+                    e.root.position.z = Math.min(stopZ, e.root.position.z + e.speed * focusScale * scaledDt);
                 }
                 if (e.tier === "rescue") {
                     e.root.position.y = Math.sin(timeAcc * 4 + e.root.position.x) * 0.25 + 0.35;

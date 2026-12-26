@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>⌨️ 數式除魔特攻隊 · Typing of the Math 8</title>
-    <link rel="stylesheet" href="./styles.css?v=20261226m1">
+    <link rel="stylesheet" href="./styles.css?v=20261226m2">
     <script src="../shared/mathsland-auth.js"></script>
     <script>
         (function () {
@@ -111,6 +111,14 @@
                     </div>
                 </div>
                 <div class="opt-group">
+                    <div class="opt-label">🐢 怪物速度</div>
+                    <div class="seg-bar" id="speed-seg">
+                        <button type="button" class="seg-btn" data-speed="slow">🐢 慢速</button>
+                        <button type="button" class="seg-btn active" data-speed="normal">⚖️ 標準</button>
+                        <button type="button" class="seg-btn" data-speed="fast">⚡ 急速</button>
+                    </div>
+                </div>
+                <div class="opt-group">
                     <div class="opt-label">📚 題庫來源</div>
                     <div class="seg-bar" id="source-seg">
                         <button type="button" class="seg-btn active" data-source="mixed">🔀 混合</button>
@@ -203,6 +211,7 @@
         <div class="hud-right">
             <div class="hud-chip" id="hud-stage">STAGE 1 · W1</div>
             <div class="hud-chip emerald hidden" id="hud-practice">🧘 特訓</div>
+            <button type="button" id="btn-hud-speed" class="hud-btn" title="切換怪物速度">⚖️ 標準</button>
             <button type="button" id="btn-hud-lang" class="hud-btn" title="切換語言">🌐 繁</button>
             <button type="button" id="btn-hud-mute" class="hud-btn" title="開關音效">🔊</button>
             <button type="button" id="btn-hud-pause" class="hud-btn" title="暫停／返回">⏸</button>
@@ -345,12 +354,12 @@
     </div>
 
     <!-- 載入核心模組 -->
-    <script src="./js/math-render.js?v=20261226m1"></script>
-    <script src="./js/grader.js?v=20261226m1"></script>
-    <script src="./js/data/booklet_bank.js?v=20261226m1"></script>
-    <script src="./js/data/generator.js?v=20261226m1"></script>
-    <script src="./js/engine/sfx.js?v=20261226m1"></script>
-    <script src="./js/engine/scene3d.js?v=20261226m1"></script>
-    <script src="./js/systems/game.js?v=20261226m1"></script>
+    <script src="./js/math-render.js?v=20261226m2"></script>
+    <script src="./js/grader.js?v=20261226m2"></script>
+    <script src="./js/data/booklet_bank.js?v=20261226m2"></script>
+    <script src="./js/data/generator.js?v=20261226m2"></script>
+    <script src="./js/engine/sfx.js?v=20261226m2"></script>
+    <script src="./js/engine/scene3d.js?v=20261226m2"></script>
+    <script src="./js/systems/game.js?v=20261226m2"></script>
 </body>
 </html>

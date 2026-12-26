@@ -9,25 +9,43 @@
     const Gen = M8.Generator;
     const SFX = M8.SFX;
 
+    const SPEED_PRESETS = {
+        slow:   { key: "slow",   mult: 0.62, label: "🐢 慢速" },
+        normal: { key: "normal", mult: 1.0,  label: "⚖️ 標準" },
+        fast:   { key: "fast",   mult: 1.55, label: "⚡ 急速" }
+    };
+    const SPEED_ORDER = ["slow", "normal", "fast"];
+
     const STAGE_DEFS = {
         stage1_5:   { label: "STAGE 1 · 統測", flavours: ["indices", "subject", "factor", "percent", "rounding"], waves: [
-            { count: 3, maxSim: 2, boss: false, speed: 1.05 },
-            { count: 4, maxSim: 2, boss: false, speed: 1.18 },
-            { count: 2, maxSim: 2, boss: true,  speed: 0.72 }
+            { count: 3, maxSim: 1, boss: false, speed: 0.92 },
+            { count: 4, maxSim: 2, boss: false, speed: 1.0 },
+            { count: 2, maxSim: 1, boss: true,  speed: 0.9 }
         ]},
         stage2_6:   { label: "STAGE 2 · 上考", flavours: ["indices", "subject", "factor", "percent", "ineq", "variation"], waves: [
-            { count: 3, maxSim: 2, boss: false, speed: 1.0 },
-            { count: 4, maxSim: 2, boss: false, speed: 1.12 },
-            { count: 2, maxSim: 1, boss: true,  speed: 0.65 }
+            { count: 3, maxSim: 1, boss: false, speed: 0.92 },
+            { count: 4, maxSim: 2, boss: false, speed: 1.0 },
+            { count: 2, maxSim: 1, boss: true,  speed: 0.88 }
         ]},
         stage3_8:   { label: "STAGE 3 · 年終", flavours: ["indices", "subject", "factor", "percent", "rounding", "ineq", "variation", "coord"], waves: [
-            { count: 3, maxSim: 2, boss: false, speed: 1.0 },
-            { count: 4, maxSim: 2, boss: false, speed: 1.15 },
-            { count: 3, maxSim: 2, boss: true,  speed: 0.62 },
-            { count: 1, maxSim: 1, boss: true,  speed: 0.48, finale: true }
+            { count: 3, maxSim: 1, boss: false, speed: 0.92 },
+            { count: 4, maxSim: 2, boss: false, speed: 1.0 },
+            { count: 3, maxSim: 1, boss: true,  speed: 0.88 },
+            { count: 1, maxSim: 1, boss: true,  speed: 0.82, finale: true }
         ]},
         booklet_77: { label: "📖 全書 77 題", flavours: FLAVOURS.map((f) => f.id), sequential: true }
     };
+
+    function computeEnemySpeed(prob, waveMult) {
+        const steps = (prob && prob.steps && prob.steps.length) || 1;
+        const f = prob && prob.flavour;
+        let base = 0.55;
+        if (f === "indices" && steps === 1) base = 0.68;
+        else if (f === "subject" || (f === "percent" && steps === 1)) base = 0.55;
+        else if (f === "rounding" || f === "variation" || f === "coord" || steps >= 3) base = 0.35;
+        else if (steps === 2) base = 0.44;
+        return base * (waveMult != null ? waveMult : 1.0);
+    }
 
     const $ = (id) => document.getElementById(id);
 
@@ -78,6 +96,12 @@
     let mode = "arcade";       // arcade | practice
     let source = "mixed";      // mixed | booklet | variant
     let lang = "zh";           // zh | en | bi
+    let speedKey = "normal";
+    try {
+        const savedSpd = localStorage.getItem("math8_speed");
+        if (savedSpd && SPEED_PRESETS[savedSpd]) speedKey = savedSpd;
+    } catch (_) {}
+    let lastTypeAt = 0;
     let padOpen = isTouch;
 
     let playing = false;
@@ -205,8 +229,8 @@
             if (start >= base.length) return null;
             return {
                 items: base.slice(start, start + 5),
-                maxSim: mode === "practice" ? 1 : 2,
-                speed: mode === "practice" ? 0.5 : 0.85,
+                maxSim: 1,
+                speed: 0.9,
                 label: `📖 原書制霸 (${Math.min(base.length, start + 5)}/${base.length})`
             };
         }
@@ -226,8 +250,8 @@
             }
             return {
                 items,
-                maxSim: mode === "practice" ? 1 : (wIdx === 2 ? 1 : 2),
-                speed: mode === "practice" ? 0.45 : (wIdx === 2 ? 0.65 : 0.92),
+                maxSim: mode === "practice" ? 1 : (wIdx === 1 ? 2 : 1),
+                speed: wIdx === 2 ? 0.88 : 0.95,
                 label: `${f.icon} ${f.zh} · W${wIdx + 1}/3`
             };
         }
@@ -350,8 +374,8 @@
                 id,
                 tier: prob.enemyTier || "minion",
                 x: laneX,
-                z: isBoss ? -28 : -29 - Math.random() * 4,
-                speed: isBoss ? waveSpeed * 0.72 : waveSpeed,
+                z: isBoss ? -33 : -33 - Math.random() * 3,
+                speed: computeEnemySpeed(prob, waveSpeed),
                 cardEl: card
             });
             const ent = {
@@ -387,7 +411,7 @@
             : "";
         const prefix = ent.isRescue ? "🆘 救人質 +1❤️" : `${f.icon} ${f.zh}${ent.problem.qNo ? ` Q${ent.problem.qNo}` : " 變體"}`;
         el.classList.toggle("locked", ent.id === lockedId);
-        el.classList.toggle("danger", !ent.isRescue && mode === "arcade" && ent.enemy.root.position.z > -7.5);
+        el.classList.toggle("danger", !ent.isRescue && mode === "arcade" && ent.enemy.root.position.z > -5.5);
         el.innerHTML = `<div class="ec-head"><span>${ent.id === lockedId ? '<span class="ec-lock-dot">◆</span>' : ""}${prefix}</span><span class="ec-dist">${dist}m</span></div><div class="ec-body">${formatPromptText(step)}</div>${pips}`;
     }
 
@@ -603,9 +627,9 @@
                 autoLockNearest();
                 spawnFromQueue();
             } else {
-                // Boss 破一個弱點，擊退並展開下一段
+                // Boss 破一個弱點，大幅擊退並展開下一段
                 SFX.bossBreak();
-                scene3d.knockbackEnemy(ent.enemy, 4.2);
+                scene3d.knockbackEnemy(ent.enemy, 12);
                 ent.startedAt = performance.now();
                 showFxPop(`🔓 弱點破除！+${gained}`, "boss", ent);
                 updateConsoleForLocked();
@@ -621,7 +645,7 @@
             }
             SFX.graze();
             scene3d.fireBeamAt(ent.enemy, 0xfbbf24, false);
-            scene3d.knockbackEnemy(ent.enemy, 3.2);
+            scene3d.knockbackEnemy(ent.enemy, 6.5);
             flashScreen("hit-amber");
             showFxPop("💥 擦傷 1M！補尾刀！", "graze", ent);
             showBanner(lang === "en" ? res.feedbackEn : res.feedbackZh, false);
@@ -663,7 +687,7 @@
         scene3d.triggerShake(0.45);
         flashScreen("hit-red");
         showFxPop("💔 -1 HP！", "hurt", ent);
-        scene3d.knockbackEnemy(ent.enemy, 11);
+        scene3d.knockbackEnemy(ent.enemy, 16);
         updateHud();
         if (hp <= 0) finishRun(false);
     }
@@ -699,6 +723,8 @@
             fb.disabled = fever < 100;
         }
         $("btn-hud-lang").textContent = lang === "zh" ? "🌐 繁" : (lang === "en" ? "🌐 EN" : "🌐 雙");
+        const spBtn = $("btn-hud-speed");
+        if (spBtn && SPEED_PRESETS[speedKey]) spBtn.textContent = SPEED_PRESETS[speedKey].label;
     }
 
     // ------------------------------------------------------------------
@@ -886,16 +912,20 @@
 
         if (!scene3d) return;
 
-        let timeScale = 1;
+        let timeScale = (SPEED_PRESETS[speedKey] ? SPEED_PRESETS[speedKey].mult : 1.0);
         if (bulletTimeLeft > 0 && playing && !paused) {
             bulletTimeLeft = Math.max(0, bulletTimeLeft - dt);
             timeScale = 0.28;
             if (bulletTimeLeft === 0) $("bullet-vignette").classList.remove("on");
             updateHud();
+        } else if (playing && !paused && performance.now() - lastTypeAt < 2500) {
+            // 輸入計算期間自動溫和減速 35%，唔會打字途中被衝撞
+            timeScale *= 0.65;
         }
 
         const reached = scene3d.update(dt, {
             timeScale,
+            unfocusedScale: 0.38,
             scrolling: playing && !paused,
             paused: !playing || paused,
             practice: mode === "practice",
@@ -927,7 +957,7 @@
                     el.style.top = safeY + "px";
                     const distEl = el.querySelector(".ec-dist");
                     if (distEl) distEl.textContent = Math.max(0, Math.round(-ent.enemy.root.position.z)) + "m";
-                    el.classList.toggle("danger", !ent.isRescue && mode === "arcade" && ent.enemy.root.position.z > -7.5);
+                    el.classList.toggle("danger", !ent.isRescue && mode === "arcade" && ent.enemy.root.position.z > -5.5);
                 }
             });
 
@@ -954,6 +984,25 @@
             mode = b.dataset.mode;
             $("mode-seg").querySelectorAll(".seg-btn").forEach((x) => x.classList.toggle("active", x === b));
         });
+        const spdSeg = $("speed-seg");
+        if (spdSeg) {
+            spdSeg.querySelectorAll(".seg-btn").forEach((x) => x.classList.toggle("active", x.dataset.speed === speedKey));
+            spdSeg.addEventListener("click", (e) => {
+                const b = e.target.closest(".seg-btn");
+                if (!b || !SPEED_PRESETS[b.dataset.speed]) return;
+                speedKey = b.dataset.speed;
+                try { localStorage.setItem("math8_speed", speedKey); } catch (_) {}
+                spdSeg.querySelectorAll(".seg-btn").forEach((x) => x.classList.toggle("active", x === b));
+                updateHud();
+            });
+        }
+        $("btn-hud-speed").addEventListener("click", () => {
+            const idx = SPEED_ORDER.indexOf(speedKey);
+            speedKey = SPEED_ORDER[(idx + 1) % SPEED_ORDER.length];
+            try { localStorage.setItem("math8_speed", speedKey); } catch (_) {}
+            if (spdSeg) spdSeg.querySelectorAll(".seg-btn").forEach((x) => x.classList.toggle("active", x.dataset.speed === speedKey));
+            updateHud();
+        });
         $("source-seg").addEventListener("click", (e) => {
             const b = e.target.closest(".seg-btn");
             if (!b) return;
@@ -971,6 +1020,7 @@
         });
 
         $("math-input").addEventListener("input", () => {
+            lastTypeAt = performance.now();
             SFX.keyClick();
             updatePreview();
         });
@@ -1002,6 +1052,7 @@
         $("math-keypad").addEventListener("click", (e) => {
             const k = e.target.closest(".kp-key");
             if (!k || (!k.dataset.ins && !k.dataset.act)) return;
+            lastTypeAt = performance.now();
             if (k.dataset.ins) insertText(k.dataset.ins);
             else if (k.dataset.act === "back") {
                 const el = $("math-input");

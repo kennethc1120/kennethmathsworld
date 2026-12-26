@@ -264,8 +264,8 @@
             const va = evalAST(astA, env);
             const vb = evalAST(astB, env);
             if (!Number.isFinite(va) || !Number.isFinite(vb)) continue;
-            // 排除極端大值防止浮點誤差
-            if (Math.abs(va) > 1e14 || Math.abs(vb) > 1e14) continue;
+            // 排除極端大值防止浮點溢位（允許指數題如 m^18*n^18 正常比對）
+            if (Math.abs(va) > 1e120 || Math.abs(vb) > 1e120) continue;
             valid++;
             const scale = Math.max(1, Math.abs(va), Math.abs(vb));
             if (Math.abs(va - vb) <= 1e-5 * scale) matched++;
