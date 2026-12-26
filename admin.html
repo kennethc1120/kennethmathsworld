@@ -1637,7 +1637,7 @@ function renderMath8Tab() {
         const gPct = st.att ? Math.round((st.graze / st.att) * 100) : 0;
         if (st.att > 0 && (!weakest || pct < weakest.pct)) weakest = { label, pct };
         const color = st.att === 0 ? "rgba(148,163,184,0.3)" : (pct < 60 ? "linear-gradient(90deg,#f43f8e,#fb7185)" : (pct < 80 ? "linear-gradient(90deg,#f59e0b,#fde047)" : "linear-gradient(90deg,#10b981,#38e8ff)"));
-        return `<div class="bar-row"><div class="bar-label">${esc(label)}</div><div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${color};"></div></div><div class="bar-val">${st.att ? `${pct}% · ${gPct}%傷 (${st.att}題)` : "暫無紀錄"}</div></div>`;
+        return `<div class="bar-row"><div class="bar-label">${escHtml(label)}</div><div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${color};"></div></div><div class="bar-val">${st.att ? `${pct}% · ${gPct}%傷 (${st.att}題)` : "暫無紀錄"}</div></div>`;
     }).join("");
     document.getElementById("m8-kpi-weak").textContent = weakest ? weakest.label : "-";
     document.getElementById("m8-kpi-weak-sub").textContent = weakest ? `平均正確率 ${weakest.pct}%` : "尚無作答紀錄";
@@ -1657,12 +1657,12 @@ function renderMath8Table() {
         const acc = s.totalAttempts ? Math.round((s.totalCorrect / s.totalAttempts) * 100) + "%" : "-";
         const detail = M8_FLAVOUR_LABELS.map(([id, label]) => {
             const st = (s.flavourStats && s.flavourStats[id]) || { ok: 0, att: 0, graze: 0 };
-            if (!st.att) return `<span style="color:var(--muted);margin-right:10px;">${esc(label)}: -</span>`;
+            if (!st.att) return `<span style="color:var(--muted);margin-right:10px;">${escHtml(label)}: -</span>`;
             const p = Math.round((st.ok / st.att) * 100);
-            return `<span style="margin-right:12px;color:${p < 60 ? '#fda4af' : '#a7f3d0'};"><strong>${esc(label)}</strong> ${p}% (${st.graze}傷/${st.att}題)</span>`;
+            return `<span style="margin-right:12px;color:${p < 60 ? '#fda4af' : '#a7f3d0'};"><strong>${escHtml(label)}</strong> ${p}% (${st.graze}傷/${st.att}題)</span>`;
         }).join("");
         return `<tr style="cursor:pointer;" onclick="const el=document.getElementById('m8-dt-${idx}');if(el)el.style.display=el.style.display==='none'?'table-row':'none';">
-            <td><strong>${esc(s.name)}</strong></td><td>${esc(s.cls || "-")}</td><td style="color:#fde68a;font-weight:800;">${Number(s.bestArcadeScore || 0).toLocaleString()}</td>
+            <td><strong>${escHtml(s.name)}</strong></td><td>${escHtml(s.cls || "-")}</td><td style="color:#fde68a;font-weight:800;">${Number(s.bestArcadeScore || 0).toLocaleString()}</td>
             <td>${s.bookletDoneCount || 0} / 77</td><td>${acc}</td><td>${s.totalGraze1M || 0}</td><td>${fmtTime(s.updatedAt)}</td></tr>
             <tr id="m8-dt-${idx}" style="display:none;background:rgba(15,23,42,0.55);"><td colspan="7" style="font-size:12px;line-height:1.8;padding:10px 14px;">${detail}</td></tr>`;
     }).join("");
