@@ -635,12 +635,29 @@
             const zCfg = DQ.ZONES && DQ.ZONES[world.getCurrentZone ? world.getCurrentZone() : "zone1"];
             const shr = (zCfg && zCfg.shrinePos) || CFG.WORLD.SHRINE_POS;
             const sd = Math.hypot(player.pos.x - shr.x, player.pos.z - shr.z);
-            const target = findNearestEnemy(player.pos, 14);
+            const tutStep = cb.getTutorialStep ? cb.getTutorialStep() : 4;
+            const rawTarget = findNearestEnemy(player.pos, 12.5);
+            const target = (rawTarget && hasLineOfSight(player.pos.x, player.pos.z, rawTarget.x, rawTarget.z)) ? rawTarget : null;
+            const targetDist = target ? Math.hypot(target.x - player.pos.x, target.z - player.pos.z) : Infinity;
+
             if (zCfg && zCfg.id !== "zone5" && sd < 9.5 && (!target || target.tpl.kind !== "boss" || target.shields <= 0)) {
                 launchMathBreak(null, "shrine"); return;
             }
+            if (tutStep === 0 && zCfg && zCfg.id === "zone1") {
+                const tutSlime = enemies.find((e) => e.alive && e.tpl.id === "tutorial_slime");
+                if (tutSlime && tutSlime.shields <= 0) {
+                    SFX.warn();
+                    if (cb.onActionFeedback) cb.onActionFeedback("⚔️ 先行近教學史萊姆按 J 斬 2 下，逼出藍色數學結界後再按 F 破盾！", 3200);
+                    return;
+                }
+            }
             if (target && target.shields > 0) { launchMathBreak(target, "shield"); return; }
-            if (target) {
+            if (target && targetDist <= 9.5) {
+                if (target.tpl.id === "tutorial_slime" && target.shields <= 0) {
+                    SFX.warn();
+                    if (cb.onActionFeedback) cb.onActionFeedback("⚔️ 再斬教學史萊姆展開藍色護盾，然後按 F 破盾！", 2800);
+                    return;
+                }
                 const ultNeed = player.getStylePerks ? player.getStylePerks().ultSpCost : ULT_SP_COST;
                 const curSp = player.getStats ? player.getStats().sp : 100;
                 if (curSp < ultNeed) {
@@ -653,7 +670,13 @@
                 launchMathBreak(target, "ult");
                 return;
             }
-            if (cb.onActionFeedback) cb.onActionFeedback("✨ 太遠啦！請行近敵人或神廟再按 F 破防");
+            if (rawTarget && !target) {
+                SFX.warn();
+                if (cb.onActionFeedback) cb.onActionFeedback("🧱 視線被障礙物阻擋，繞出來再按 F 破防！", 2400);
+                return;
+            }
+            SFX.warn();
+            if (cb.onActionFeedback) cb.onActionFeedback("✨ 太遠啦！請行近敵人（9.5m 內）或神廟再按 F 破防");
             else vfx.spawnFloatText(new THREE.Vector3(player.pos.x, player.pos.y + 2.4, player.pos.z), "附近暫無敵人或神廟", "info");
         }
 
@@ -933,13 +956,16 @@
                     const show = (dist < 18 || e.hp < e.maxHp) && e.root && e.root.visible;
                     if (!show) e.barEl.classList.add("hidden");
                     else {
-                        projVec.set(e.x, gy + e.tpl.height + 0.55, e.z).project(vfx.camera || window.__dqCam);
+                        const glEl = typeof document !== "undefined" && document.getElementById ? document.getElementById("gl") : null;
+                        const vw = (vfx.canvas && vfx.canvas.clientWidth) || (glEl && glEl.clientWidth) || window.innerWidth;
+                        const vh = (vfx.canvas && vfx.canvas.clientHeight) || (glEl && glEl.clientHeight) || window.innerHeight;
+                        projVec.set(e.x, gy + e.tpl.height + 0.45, e.z).project(vfx.camera || window.__dqCam);
                         if (projVec.z < -1 || projVec.z > 1 || projVec.x < -0.98 || projVec.x > 0.98 || projVec.y < -0.95 || projVec.y > 0.98) {
                             e.barEl.classList.add("hidden");
                         } else {
                             e.barEl.classList.remove("hidden");
-                            e.barEl.style.left = (projVec.x * 0.5 + 0.5) * window.innerWidth + "px";
-                            e.barEl.style.top = (-projVec.y * 0.5 + 0.5) * window.innerHeight + "px";
+                            e.barEl.style.left = (projVec.x * 0.5 + 0.5) * vw + "px";
+                            e.barEl.style.top = (-projVec.y * 0.5 + 0.5) * vh + "px";
                             if (e.hpFillEl) e.hpFillEl.style.width = Math.max(0, Math.round((e.hp / e.maxHp) * 100)) + "%";
                             if (e.shieldTagEl) e.shieldTagEl.textContent = e.shields > 0 ? `🛡️×${e.shields}` : e.state === "stunned" ? "💫" : "";
                         }
@@ -1116,13 +1142,16 @@
 
             if (lockMarker) {
                 if (lockedEnemy && lockedEnemy.alive) {
+                    const glEl = typeof document !== "undefined" && document.getElementById ? document.getElementById("gl") : null;
+                    const vw = (vfx.canvas && vfx.canvas.clientWidth) || (glEl && glEl.clientWidth) || window.innerWidth;
+                    const vh = (vfx.canvas && vfx.canvas.clientHeight) || (glEl && glEl.clientHeight) || window.innerHeight;
                     const lDist = Math.round(Math.hypot(lockedEnemy.x - pPos.x, lockedEnemy.z - pPos.z));
                     projVec.set(lockedEnemy.x, world.getWalkableHeight(lockedEnemy.x, lockedEnemy.z) + lockedEnemy.tpl.height * 0.6, lockedEnemy.z).project(vfx.camera || window.__dqCam);
                     if (projVec.z >= -1 && projVec.z <= 1 && Math.abs(projVec.x) <= 0.98 && Math.abs(projVec.y) <= 0.96) {
                         lockMarker.classList.remove("hidden");
                         lockMarker.textContent = `◆ ${lockedEnemy.tpl.name} · ${lDist}m`;
-                        lockMarker.style.left = (projVec.x * 0.5 + 0.5) * window.innerWidth + "px";
-                        lockMarker.style.top = (-projVec.y * 0.5 + 0.5) * window.innerHeight + "px";
+                        lockMarker.style.left = (projVec.x * 0.5 + 0.5) * vw + "px";
+                        lockMarker.style.top = (-projVec.y * 0.5 + 0.5) * vh + "px";
                     } else lockMarker.classList.add("hidden");
                 } else lockMarker.classList.add("hidden");
             }

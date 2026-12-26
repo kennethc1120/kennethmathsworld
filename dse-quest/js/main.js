@@ -1476,6 +1476,9 @@
             rSys.camera.position.set(Math.sin(titleOrbit) * r, 9.5 + Math.sin(titleOrbit * 1.3) * 1.6, 8 + Math.cos(titleOrbit) * r);
             rSys.camera.lookAt(0, 2.2, -16);
             if (typeof rSys.camera.updateMatrixWorld === "function") rSys.camera.updateMatrixWorld(true);
+            if (rSys.camera.matrixWorldInverse && rSys.camera.matrixWorld && typeof rSys.camera.matrixWorldInverse.copy === "function" && typeof rSys.camera.matrixWorldInverse.invert === "function") {
+                rSys.camera.matrixWorldInverse.copy(rSys.camera.matrixWorld).invert();
+            }
             if (rpg) rpg.update(rawDt);
             if (social) social.update(rawDt);
             world.update(dt, player.pos);
@@ -1487,8 +1490,9 @@
         const inp = input.sample();
         if (!isAnyModalOpen()) {
             if (inp.interactJustPressed) {
-                if (currentInteract && rpg) {
-                    rpg.interactWith(currentInteract, () => combat.triggerMathSkill());
+                const interNow = refreshCurrentInteract();
+                if (interNow && rpg) {
+                    rpg.interactWith(interNow, () => combat.triggerMathSkill());
                     refreshCurrentInteract();
                 } else {
                     showActionFeedback("💬 附近未有可互動的寶箱或 NPC");

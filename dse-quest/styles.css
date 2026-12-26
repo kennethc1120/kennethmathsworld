@@ -2034,7 +2034,19 @@ body.is-touch .poi-banner {
 }
 
 #shop-modal.style-preview-mode .shop-card {
-    max-width: 390px;
+    max-width: 376px;
+    margin: auto 0 auto auto;
+}
+
+#shop-modal.style-preview-mode .shop-tabs {
+    grid-template-columns: repeat(5, 1fr);
+    gap: 4px;
+}
+
+#shop-modal.style-preview-mode .shop-tab {
+    font-size: 11.5px;
+    padding: 7px 4px;
+    white-space: nowrap;
 }
 
 @media (max-width: 720px) {

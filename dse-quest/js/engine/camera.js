@@ -44,6 +44,13 @@
             hiddenRoots.add(root);
         }
 
+        function syncCameraMatrices() {
+            if (typeof camera.updateMatrixWorld === "function") camera.updateMatrixWorld(true);
+            if (camera.matrixWorldInverse && camera.matrixWorld && typeof camera.matrixWorldInverse.copy === "function" && typeof camera.matrixWorldInverse.invert === "function") {
+                camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
+            }
+        }
+
         function rotate(dx, dy) {
             yaw -= dx;
             pitch = Math.max(-0.08, Math.min(0.95, pitch + dy));
@@ -120,7 +127,7 @@
             camera.position.x += shake.x;
             camera.position.y += shake.y;
             camera.lookAt(target.x + shake.x * 0.4, target.y + shake.y * 0.4, target.z);
-            if (typeof camera.updateMatrixWorld === "function") camera.updateMatrixWorld(true);
+            syncCameraMatrices();
 
             // 遮擋主角視線嘅靜態石柱／樹木／房屋及貼近鏡頭嘅 NPC／近戰怪：極近鏡頭直接隱藏，中距離半透明淡出
             restoreFaded();
@@ -187,7 +194,7 @@
                 if (desired.y < minH) desired.y = minH;
                 camera.position.copy(desired);
                 camera.lookAt(target.x, target.y, target.z);
-                if (typeof camera.updateMatrixWorld === "function") camera.updateMatrixWorld(true);
+                syncCameraMatrices();
             }
         }
 
@@ -196,8 +203,8 @@
             if (!playerPos) return;
             const isWide = (camera.aspect || 1.6) >= 1;
             const frontYaw = playerYaw + 0.32;
-            const dist = isWide ? 4.2 : 4.5;
-            const lookShiftRight = isWide ? 1.15 : 0;
+            const dist = isWide ? 4.3 : 4.5;
+            const lookShiftRight = isWide ? 1.48 : 0;
             // 在主角前方右前側取景，寬螢幕向右偏移焦點令角色企正左側無遮擋空位；直度手機向上抬高角色避開底部抽屜
             const rightX = Math.cos(frontYaw);
             const rightZ = -Math.sin(frontYaw);
@@ -214,7 +221,7 @@
             target.y += (lookY - target.y) * a;
             target.z += (lookZ - target.z) * a;
             camera.lookAt(target.x, target.y, target.z);
-            if (typeof camera.updateMatrixWorld === "function") camera.updateMatrixWorld(true);
+            syncCameraMatrices();
         }
 
         return {

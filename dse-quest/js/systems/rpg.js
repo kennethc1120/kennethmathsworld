@@ -219,9 +219,9 @@
 
         const ZONE_NPCS = {
             zone1: [
-                { id: "blacksmith", name: "鐵匠Nathan", role: "鍛造師 · 裝備強化", avatar: "🔨", file: P.HERO + "Barbarian.glb", x: 5.4, z: 10.2, rotY: -1.35, r: 3.8 },
-                { id: "elder", name: "村長Hugo", role: "草原長老 · 主線指引", avatar: "🧙", file: P.HERO + "Mage.glb", x: -5.0, z: 11.8, rotY: 1.35, r: 3.8 },
-                { id: "scout", name: "斥候Joyce", role: "先鋒斥候 · 破盾教學", avatar: "🏹", file: P.HERO + "Ranger.glb", x: 3.6, z: -13.5, rotY: Math.PI * 0.9, r: 4.0 }
+                { id: "blacksmith", name: "鐵匠Nathan", role: "鍛造師 · 裝備強化", avatar: "🔨", file: P.HERO + "Barbarian.glb", x: 5.4, z: 10.2, rotY: -1.35, r: 4.4 },
+                { id: "elder", name: "村長Hugo", role: "草原長老 · 主線指引", avatar: "🧙", file: P.HERO + "Mage.glb", x: -5.0, z: 11.8, rotY: 1.35, r: 4.1 },
+                { id: "scout", name: "斥候Joyce", role: "先鋒斥候 · 破盾教學", avatar: "🏹", file: P.HERO + "Ranger.glb", x: 3.6, z: -13.5, rotY: Math.PI * 0.9, r: 4.6 }
             ],
             zone2: [{ id: "sage", name: "探險家 智敏", role: "回血補給 · 鍛造傳送", avatar: "🧭", file: P.HERO + "Ranger.glb", x: -30.5, z: 34.5, rotY: -0.55, r: 5.2 }],
             zone3: [{ id: "sage", name: "博士・馬田", role: "回血補給 · 鍛造傳送", avatar: "🪓", file: P.HERO + "Barbarian.glb", x: 29.0, z: 25.5, rotY: -0.65, r: 5.2 }],
@@ -274,7 +274,25 @@
                 }
                 c.root.scale.setScalar(opened ? 0.88 : 1.0);
                 c.root.rotation.x = opened ? -0.18 : 0;
-                if (c.beam) c.beam.visible = !opened;
+                if (c.beam) {
+                    c.beam.visible = !opened;
+                    const bossUnlocked = !!(c.requireBoss && !opened && !locked);
+                    if (bossUnlocked) {
+                        if (c.beam.scale && c.beam.scale.set) c.beam.scale.set(1.65, 5.2, 1.65);
+                        if (c.beam.position) c.beam.position.y = 6.8;
+                        if (c.beam.material) {
+                            if (c.beam.material.color && c.beam.material.color.setHex) c.beam.material.color.setHex(0xffd166);
+                            c.beam.material.opacity = 0.24;
+                        }
+                    } else if (!opened) {
+                        if (c.beam.scale && c.beam.scale.set) c.beam.scale.set(1, 1, 1);
+                        if (c.beam.position) c.beam.position.y = 1.45;
+                        if (c.beam.material) {
+                            if (c.beam.material.color && c.beam.material.color.setHex) c.beam.material.color.setHex(locked ? 0xd946ef : 0xf59e0b);
+                            c.beam.material.opacity = 0.09;
+                        }
+                    }
+                }
                 if (c.tagEl) {
                     c.tagEl.classList.toggle("locked", !!locked);
                     if (opened) c.tagEl.classList.add("hidden");
@@ -438,6 +456,14 @@
             setModalOpen("dialog");
         }
 
+        function completeBlacksmithTutorial() {
+            if (tutorialStep === 3) {
+                tutorialStep = 4;
+                showBadgeCelebration("🎉", "新手試煉完成！", "北上過木橋討伐「代數巨獸酋長」，奪取第一枚賢者徽章！");
+                onSaveRequest(true);
+            }
+        }
+
         function renderShop() {
             const st = player.getStats();
             if (shopGoldEl) shopGoldEl.textContent = `🪙 ${st.gold} G`;
@@ -472,12 +498,12 @@
                     acts.className = "si-acts";
                     if (!unlocked) {
                         acts.appendChild(makeBtn(`鍛造 ${w.unlockCost} G`, "gold", st.gold < w.unlockCost, () => {
-                            if (player.unlockWeapon(w.id)) { SFX.equip(); player.attachWeapon(w.id); onSaveRequest(true); renderShop(); }
+                            if (player.unlockWeapon(w.id)) { SFX.equip(); player.attachWeapon(w.id); completeBlacksmithTutorial(); onSaveRequest(true); renderShop(); }
                         }));
                     } else {
                         acts.appendChild(makeBtn(equipped ? "已裝備" : "裝備", "", equipped, () => { SFX.equip(); player.attachWeapon(w.id); onSaveRequest(false); renderShop(); }));
                         acts.appendChild(makeBtn(upCost === null ? "已滿級" : `強化 ${upCost} G`, "gold", upCost === null || st.gold < upCost, () => {
-                            if (player.upgradeWeapon(w.id)) { SFX.shieldBreak(); onSaveRequest(true); renderShop(); }
+                            if (player.upgradeWeapon(w.id)) { SFX.shieldBreak(); completeBlacksmithTutorial(); onSaveRequest(true); renderShop(); }
                         }));
                     }
                     row.append(info, acts); shopBodyEl.appendChild(row);
@@ -498,12 +524,12 @@
                     acts.className = "si-acts";
                     if (!unlocked) {
                         acts.appendChild(makeBtn(`鍛造 ${s.unlockCost} G`, "gold", st.gold < s.unlockCost, () => {
-                            if (player.unlockShield(s.id)) { SFX.equip(); player.attachShield(s.id); onSaveRequest(true); renderShop(); }
+                            if (player.unlockShield(s.id)) { SFX.equip(); player.attachShield(s.id); completeBlacksmithTutorial(); onSaveRequest(true); renderShop(); }
                         }));
                     } else {
                         acts.appendChild(makeBtn(equipped ? "已裝備" : "裝備", "", equipped, () => { SFX.equip(); player.attachShield(s.id); onSaveRequest(false); renderShop(); }));
                         acts.appendChild(makeBtn(upCost === null ? "已滿級" : `強化 ${upCost} G`, "gold", upCost === null || st.gold < upCost, () => {
-                            if (player.upgradeShield(s.id)) { SFX.shieldBreak(); onSaveRequest(true); renderShop(); }
+                            if (player.upgradeShield(s.id)) { SFX.shieldBreak(); completeBlacksmithTutorial(); onSaveRequest(true); renderShop(); }
                         }));
                     }
                     row.append(info, acts); shopBodyEl.appendChild(row);
@@ -517,7 +543,7 @@
                     info.className = "shop-item-info";
                     info.innerHTML = `<div class="si-title">${it.icon} ${it.name} <span class="si-lv">持有 ×${owned}</span></div><div class="si-sub">${it.desc}</div>`;
                     row.append(info, makeBtn(`購買 ${it.cost} G`, "gold", st.gold < it.cost, () => {
-                        if (player.spendGold(it.cost)) { player.addConsumable(it.id, 1); SFX.equip(); onSaveRequest(true); renderShop(); }
+                        if (player.spendGold(it.cost)) { player.addConsumable(it.id, 1); SFX.equip(); completeBlacksmithTutorial(); onSaveRequest(true); renderShop(); }
                     }));
                     shopBodyEl.appendChild(row);
                 });
@@ -601,9 +627,7 @@
                 previewStyleId = curId;
             }
             if (tutorialStep === 3) {
-                tutorialStep = 4;
-                showBadgeCelebration("🎉", "新手試煉完成！", "北上過木橋討伐「代數巨獸酋長」，奪取第一枚賢者徽章！");
-                onSaveRequest(true);
+                showBadgeCelebration("🔨", "鐵匠舖新手試煉", "請鍛造或強化任意一件武器／盾牌（或購買藥水）以完成教學！");
             }
             SFX.equip();
             renderShop();
@@ -898,8 +922,9 @@
             time += dt;
             const cam = vfx.camera || window.__dqCam;
             const pPos = player && player.pos;
-            const winW = (typeof window !== "undefined" && window.innerWidth) || 1280;
-            const winH = (typeof window !== "undefined" && window.innerHeight) || 720;
+            const glEl = typeof document !== "undefined" && document.getElementById ? document.getElementById("gl") : null;
+            const winW = (vfx.canvas && vfx.canvas.clientWidth) || (glEl && glEl.clientWidth) || (typeof window !== "undefined" && window.innerWidth) || 1280;
+            const winH = (vfx.canvas && vfx.canvas.clientHeight) || (glEl && glEl.clientHeight) || (typeof window !== "undefined" && window.innerHeight) || 720;
 
             for (let i = 0; i < npcs.length; i++) {
                 const n = npcs[i];
@@ -909,7 +934,10 @@
                     const d = Math.hypot(pPos.x - n.x, pPos.z - n.z);
                     if (d > 22 || !n.root || !n.root.visible) n.tagEl.classList.add("hidden");
                     else {
-                        tagProj.set(n.x, n.root.position.y + 2.45, n.z).project(cam);
+                        const nx = n.root.position ? n.root.position.x : n.x;
+                        const ny = n.root.position ? n.root.position.y : n.baseY;
+                        const nz = n.root.position ? n.root.position.z : n.z;
+                        tagProj.set(nx, ny + 2.25, nz).project(cam);
                         if (tagProj.z < -1 || tagProj.z > 1 || tagProj.x < -0.98 || tagProj.x > 0.98 || tagProj.y < -0.95 || tagProj.y > 0.98) {
                             n.tagEl.classList.add("hidden");
                         } else {
@@ -928,8 +956,10 @@
                     const d = Math.hypot(pPos.x - c.x, pPos.z - c.z);
                     if (d > 22 || !c.root || !c.root.visible) c.tagEl.classList.add("hidden");
                     else {
+                        const cx = c.root.position ? c.root.position.x : c.x;
                         const baseY = c.root.position ? c.root.position.y : (c.baseY !== undefined ? c.baseY : world.getWalkableHeight(c.x, c.z));
-                        tagProj.set(c.x, baseY + 1.95, c.z).project(cam);
+                        const cz = c.root.position ? c.root.position.z : c.z;
+                        tagProj.set(cx, baseY + 1.75, cz).project(cam);
                         if (tagProj.z < -1 || tagProj.z > 1 || tagProj.x < -0.98 || tagProj.x > 0.98 || tagProj.y < -0.95 || tagProj.y > 0.98) {
                             c.tagEl.classList.add("hidden");
                         } else {
@@ -1057,6 +1087,7 @@
             getTrialCrownStats,
             recordTrialResult,
             celebrate: showBadgeCelebration,
+            completeBlacksmithTutorial,
             exportState,
             importState,
             getTutorialStep: () => tutorialStep,
