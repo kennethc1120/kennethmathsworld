@@ -7,67 +7,8 @@
     <link rel="stylesheet" href="./styles.css?v=20261226m4">
     <script src="../shared/mathsland-auth.js"></script>
     <script>
-        (function () {
-            if (window.MathslandAuth && MathslandAuth.isAdmin()) {
-                window.MATH8_GATE_READY = Promise.resolve({ ok: true, mode: "admin" });
-                return;
-            }
-            const qs = new URLSearchParams(window.location.search);
-            const rawCode = (qs.get("invite") || "").trim().toUpperCase();
-            const rawTester = (qs.get("tester") || "").trim().slice(0, 20);
-            let storedCode = "", storedTester = "";
-            try {
-                storedCode = (sessionStorage.getItem("m8_invite_code") || "").trim().toUpperCase();
-                storedTester = (sessionStorage.getItem("m8_invite_tester") || "").trim().slice(0, 20);
-            } catch (_) {}
-            const code = rawCode || storedCode;
-            const tester = rawTester || storedTester;
-            if (!code) {
-                window.location.replace("../index.html?locked=math8");
-                window.MATH8_GATE_READY = Promise.resolve({ ok: false });
-                return;
-            }
-            const ep = (window.MATHSLAND_AUTH_CONFIG && window.MATHSLAND_AUTH_CONFIG.logEndpoint) || "";
-            if (!ep) {
-                window.location.replace("../index.html?locked=math8_invite");
-                window.MATH8_GATE_READY = Promise.resolve({ ok: false });
-                return;
-            }
-            window.MATH8_INVITE_PENDING = true;
-            window.MATH8_GATE_READY = fetch(ep + "?action=math8_invite_check&code=" + encodeURIComponent(code))
-                .then((r) => r.json())
-                .then((data) => {
-                    if (data && data.ok && data.valid) {
-                        try {
-                            sessionStorage.setItem("m8_invite_code", code);
-                            if (tester) sessionStorage.setItem("m8_invite_tester", tester);
-                        } catch (_) {}
-                        if (window.history && window.history.replaceState && (qs.has("invite") || qs.has("tester"))) {
-                            qs.delete("invite");
-                            qs.delete("tester");
-                            const qStr = qs.toString();
-                            window.history.replaceState(null, "", window.location.pathname + (qStr ? "?" + qStr : "") + window.location.hash);
-                        }
-                        window.MATH8_INVITE_TESTER = true;
-                        window.MATH8_INVITE_CODE = code;
-                        window.MATH8_TESTER_NAME = tester;
-                        window.MATH8_INVITE_PENDING = false;
-                        const gateEl = document.getElementById("invite-gate-overlay");
-                        if (gateEl) gateEl.classList.add("hidden");
-                        return { ok: true, mode: "invite" };
-                    }
-                    try {
-                        sessionStorage.removeItem("m8_invite_code");
-                        sessionStorage.removeItem("m8_invite_tester");
-                    } catch (_) {}
-                    window.location.replace("../index.html?locked=math8_invite");
-                    return { ok: false };
-                })
-                .catch(() => {
-                    window.location.replace("../index.html?locked=math8_invite");
-                    return { ok: false };
-                });
-        })();
+        // 已全校公開開放（保留 MathslandAuth 供 @tcss.edu.hk 同學自動雲端同步戰績）
+        window.MATH8_GATE_READY = Promise.resolve({ ok: true, mode: "open" });
     </script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
@@ -98,7 +39,7 @@
             </div>
             <div class="title-top">
                 <span class="pill-badge cyan">MATHEMATICS DELICIOUS · 數學 8 味</span>
-                <span class="pill-badge amber" id="tester-badge">🔒 管理員搶先封測</span>
+                <span class="pill-badge amber" id="tester-badge">🔥 全校開放挑戰</span>
             </div>
             <h1 class="game-title">數式除魔特攻隊</h1>
             <div class="game-subtitle">TYPING OF THE MATH 8 · 3D 街機打字射擊</div>
@@ -363,6 +304,6 @@
     <script src="./js/data/generator.js?v=20261226m4"></script>
     <script src="./js/engine/sfx.js?v=20261226m4"></script>
     <script src="./js/engine/scene3d.js?v=20261226m4"></script>
-    <script src="./js/systems/game.js?v=20261226m4"></script>
+    <script src="./js/systems/game.js?v=20261226m5"></script>
 </body>
 </html>

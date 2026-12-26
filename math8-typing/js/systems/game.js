@@ -166,10 +166,11 @@
 
         const badge = $("tester-badge");
         if (badge) {
-            if (window.MATH8_INVITE_TESTER) {
-                badge.textContent = `🔑 封測邀請：${window.MATH8_TESTER_NAME || "測試員"}`;
+            const session = window.MathslandAuth && MathslandAuth.getSession ? MathslandAuth.getSession() : null;
+            if (session && session.name) {
+                badge.textContent = `🎓 ${String(session.name).slice(0, 14)}`;
             } else {
-                badge.textContent = "🔒 管理員搶先封測";
+                badge.textContent = "🔥 全校開放挑戰";
             }
         }
 
