@@ -47,7 +47,16 @@
     const ztTitle = document.getElementById("zt-title");
     const zoneChip = document.getElementById("zone-chip");
     const questTracker = document.getElementById("quest-tracker");
+    const lv1DemoBtn = document.getElementById("lv1-demo-btn");
     const resetDemoBtn = document.getElementById("reset-demo-btn");
+    let questCollapsed = false;
+    if (questTracker) {
+        questTracker.title = "點擊展開／收起任務指引";
+        questTracker.addEventListener("click", () => {
+            questCollapsed = !questCollapsed;
+            questTracker.classList.toggle("collapsed", questCollapsed);
+        });
+    }
     const mapSub = document.getElementById("map-sub");
     const actionToast = document.getElementById("action-toast");
     const quizResultBanner = document.getElementById("quiz-result-banner");
@@ -253,7 +262,9 @@
         if (camCtrl && camCtrl.snapBehind) camCtrl.snapBehind(player.getYaw(), player.pos);
         showZoneToast(zCfg);
         DQ.SFX.chime();
+        if (DQ.SFX.setBossBattle) DQ.SFX.setBossBattle(false);
         DQ.SFX.startBGM(zoneId);
+        if (combat && combat.setSpawnGrace) combat.setSpawnGrace(5.0);
         social.loadZone(zoneId).catch(() => {});
         triggerSave(true);
 
@@ -383,8 +394,8 @@
         quiz = DQ.createQuizSystem({
             getHints: () => player.getStats().hints,
             consumeHint: () => player.consumeHint(),
-            onOpen: () => updateInputLock(),
-            onClose: () => updateInputLock()
+            onOpen: () => { updateInputLock(); if (DQ.SFX && DQ.SFX.duckBGM) DQ.SFX.duckBGM(true); },
+            onClose: () => { updateInputLock(); if (DQ.SFX && DQ.SFX.duckBGM) DQ.SFX.duckBGM(false); }
         });
 
         rpg = DQ.createRPGSystem(rSys.scene, world, player, vfx, {
@@ -407,6 +418,7 @@
             onQuizSummary: (info) => showQuizSummary(info),
             onKill: () => { if (rpg) rpg.recordKill(); },
             onBossDefeated: (bossId) => { if (rpg) rpg.markBossDefeated(bossId); },
+            onBossEngage: (active) => { if (DQ.SFX && DQ.SFX.setBossBattle) DQ.SFX.setBossBattle(active); },
             onQuizDone: (res) => { if (rpg) rpg.recordQuizResult(res); },
             onWorldBossHit: (dmg) => {
                 if (social) {
@@ -501,6 +513,18 @@
             applyHeroNameUI();
             startBtn.addEventListener("click", startGame);
         }
+        if (lv1DemoBtn && loaded && loaded.save) {
+            lv1DemoBtn.classList.remove("hidden");
+            lv1DemoBtn.addEventListener("click", () => {
+                try {
+                    const u = new URL(window.location.href);
+                    u.searchParams.set("fresh", "1");
+                    window.location.href = u.toString();
+                } catch (_) {
+                    window.location.search = "?fresh=1";
+                }
+            });
+        }
         if (resetDemoBtn && loaded && loaded.save) {
             resetDemoBtn.classList.remove("hidden");
             resetDemoBtn.addEventListener("click", () => {
@@ -522,6 +546,7 @@
         DQ.SFX.unlock();
         DQ.SFX.chime();
         DQ.SFX.startBGM(world ? world.getCurrentZone() : "zone1");
+        if (combat && combat.setSpawnGrace) combat.setSpawnGrace(5.0);
         titleOverlay.classList.add("hidden");
         hud.classList.remove("hidden");
         if (CFG.IS_MOBILE) touchControls.classList.remove("hidden");
@@ -633,6 +658,7 @@
 
         const bgmBtn = document.getElementById("bgm-btn");
         if (bgmBtn) {
+            bgmBtn.textContent = (DQ.SFX.isBgmMuted && DQ.SFX.isBgmMuted()) ? "🎵 音樂:關" : "🎵 音樂";
             bgmBtn.addEventListener("click", () => {
                 DQ.SFX.unlock();
                 const muted = DQ.SFX.toggleBGM();
@@ -668,7 +694,10 @@
         }
 
         const mBtn = document.getElementById("mute-btn");
-        if (mBtn) mBtn.addEventListener("click", () => { DQ.SFX.unlock(); mBtn.textContent = DQ.SFX.toggleMute() ? "🔇" : "🔊"; });
+        if (mBtn) {
+            mBtn.textContent = (DQ.SFX.isMuted && DQ.SFX.isMuted()) ? "🔇 靜音" : "🔊 音效";
+            mBtn.addEventListener("click", () => { DQ.SFX.unlock(); mBtn.textContent = DQ.SFX.toggleMute() ? "🔇 靜音" : "🔊 音效"; });
+        }
     }
 
     function compassDir(dx, dz) {
@@ -898,7 +927,7 @@
                     void questTracker.offsetWidth;
                     questTracker.classList.add("flash");
                 }
-                questTracker.textContent = obj.text;
+                questTracker.textContent = questCollapsed ? "🎯 任務 ▾" : obj.text;
             } else {
                 questTracker.classList.add("hidden");
             }
@@ -994,7 +1023,20 @@
             const locked = combat ? combat.getLocked() : null;
             player.setLockTarget(locked && locked.alive ? { x: locked.x, z: locked.z } : null);
             player.update(dt, inp, camCtrl.getYaw());
-            camCtrl.update(rawDt, player.pos, player.getYaw(), Math.hypot(inp.moveX, inp.moveY) > 0.1, inp.keyTurn, locked && locked.alive ? { x: locked.x, z: locked.z } : null);
+            const dynOcc = [];
+            if (rpg && rpg.npcs) {
+                for (let i = 0; i < rpg.npcs.length; i++) {
+                    const n = rpg.npcs[i];
+                    if (n && n.root) dynOcc.push({ root: n.root, x: n.x, z: n.z, r: 0.9 });
+                }
+            }
+            if (combat && combat.enemies) {
+                for (let i = 0; i < combat.enemies.length; i++) {
+                    const en = combat.enemies[i];
+                    if (en && en.alive && en.root) dynOcc.push({ root: en.root, x: en.x, z: en.z, r: (en.tpl && en.tpl.radius) || 0.95 });
+                }
+            }
+            camCtrl.update(rawDt, player.pos, player.getYaw(), Math.hypot(inp.moveX, inp.moveY) > 0.1, inp.keyTurn, locked && locked.alive ? { x: locked.x, z: locked.z } : null, dynOcc);
         }
         input.clearEdges();
 

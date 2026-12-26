@@ -43,7 +43,7 @@
             distance = Math.max(5.0, Math.min(14.5, distance + delta));
         }
 
-        function update(dt, playerPos, playerYaw, isMoving, keyTurn, lockTarget) {
+        function update(dt, playerPos, playerYaw, isMoving, keyTurn, lockTarget, dynamicOccluders) {
             if (keyTurn) {
                 yaw += keyTurn * dt * 2.1;
                 manualGrace = 1.6;
@@ -110,29 +110,45 @@
             camera.position.y += shake.y;
             camera.lookAt(target.x + shake.x * 0.4, target.y + shake.y * 0.4, target.z);
 
-            // 遮擋主角視線嘅石柱／岩石自動半透明淡出（獨立複製材質 + needsUpdate 確保 Three.js r147 即時生效）
+            // 遮擋主角視線嘅靜態石柱／樹木及貼近鏡頭嘅 NPC／近戰怪自動半透明淡出（獨立複製材質 + needsUpdate 確保 Three.js r147 即時生效）
             restoreFaded();
+            const fadeRoot = (root, opacityVal) => {
+                if (!root) return;
+                root.traverse((obj) => {
+                    if (!obj.isMesh || !obj.material) return;
+                    if (!obj.userData._dqOccCloned) {
+                        obj.material = Array.isArray(obj.material) ? obj.material.map((mm) => (mm ? mm.clone() : mm)) : obj.material.clone();
+                        obj.userData._dqOccCloned = true;
+                    }
+                    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+                    mats.forEach((m) => {
+                        if (!m || fadedMats.has(m)) return;
+                        fadedMats.set(m, { opacity: m.opacity !== undefined ? m.opacity : 1, transparent: !!m.transparent, depthWrite: m.depthWrite !== undefined ? m.depthWrite : true });
+                        m.transparent = true;
+                        m.opacity = opacityVal;
+                        m.depthWrite = false;
+                        m.needsUpdate = true;
+                    });
+                });
+            };
             const occs = world.getOccluders ? world.getOccluders() : [];
             for (let i = 0; i < occs.length; i++) {
                 const oc = occs[i];
                 if (!oc || !oc.root) continue;
-                if (segmentHitT(target.x, target.z, camera.position.x, camera.position.z, oc.x, oc.z, oc.r + 0.75) !== null) {
-                    oc.root.traverse((obj) => {
-                        if (!obj.isMesh || !obj.material) return;
-                        if (!obj.userData._dqOccCloned) {
-                            obj.material = Array.isArray(obj.material) ? obj.material.map((mm) => (mm ? mm.clone() : mm)) : obj.material.clone();
-                            obj.userData._dqOccCloned = true;
-                        }
-                        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-                        mats.forEach((m) => {
-                            if (!m || fadedMats.has(m)) return;
-                            fadedMats.set(m, { opacity: m.opacity !== undefined ? m.opacity : 1, transparent: !!m.transparent, depthWrite: m.depthWrite !== undefined ? m.depthWrite : true });
-                            m.transparent = true;
-                            m.opacity = 0.24;
-                            m.depthWrite = false;
-                            m.needsUpdate = true;
-                        });
-                    });
+                const dCam = Math.hypot(oc.x - camera.position.x, oc.z - camera.position.z);
+                if (dCam < (oc.r || 1) + 2.2 || segmentHitT(target.x, target.z, camera.position.x, camera.position.z, oc.x, oc.z, oc.r + 0.75) !== null) {
+                    fadeRoot(oc.root, 0.22);
+                }
+            }
+            if (Array.isArray(dynamicOccluders)) {
+                for (let i = 0; i < dynamicOccluders.length; i++) {
+                    const dy = dynamicOccluders[i];
+                    if (!dy || !dy.root) continue;
+                    const r = dy.r || 1.0;
+                    const dCam = Math.hypot(dy.x - camera.position.x, dy.z - camera.position.z);
+                    if (dCam < 2.8 + r * 0.5 || segmentHitT(target.x, target.z, camera.position.x, camera.position.z, dy.x, dy.z, r + 0.55) !== null) {
+                        fadeRoot(dy.root, 0.16);
+                    }
                 }
             }
         }

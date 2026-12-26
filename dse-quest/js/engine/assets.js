@@ -451,38 +451,240 @@
         return procTexCache;
     }
 
-    // 輕量 WebAudio 合成音效（零外部音檔依賴）
+    // 混合音效與 BGM 引擎：WebAudio 零延遲 SFX + MP3 背景音樂（支援 Crossfade／Boss 切曲／答題自動壓低音量／合成音樂備援）
+    const BGM_TRACKS = {
+        zone1: "./audio/zone1.mp3",
+        zone2: "./audio/zone2.mp3",
+        zone3: "./audio/zone3.mp3",
+        zone4: "./audio/zone4.mp3",
+        zone5: "./audio/zone5.mp3",
+        boss:  "./audio/boss.mp3"
+    };
+    const BGM_BASE_VOL = 0.34;
+    const BGM_DUCK_VOL = 0.11;
+    const clampVol = (v) => Math.max(0, Math.min(1, Number(v) || 0));
+
+    let initSfxMute = false;
+    let initBgmMute = false;
+    try {
+        initSfxMute = localStorage.getItem("dse_quest_sfx_mute") === "1";
+        initBgmMute = localStorage.getItem("dse_quest_bgm_mute") === "1";
+    } catch (_) {}
+
     const SFX = {
         ctx: null,
-        muted: false,
-        bgmMuted: false,
+        muted: initSfxMute,
+        bgmMuted: initBgmMute,
         bgmTimer: null,
         bgmZone: "",
         bgmStep: 0,
+        bgmAudios: {},
+        bgmFailed: {},
+        bgmCurrentKey: "",
+        bgmBossActive: false,
+        bgmDucked: false,
+        bgmStarted: false,
+        bgmFadeTimer: null,
+        bgmVisBound: false,
+        isMuted() { return this.muted; },
+        isBgmMuted() { return this.bgmMuted; },
+        _getTargetBgmVol() {
+            return this.bgmDucked ? BGM_DUCK_VOL : BGM_BASE_VOL;
+        },
+        _clearFade() {
+            if (this.bgmFadeTimer) {
+                try { clearInterval(this.bgmFadeTimer); } catch (_) {}
+                this.bgmFadeTimer = null;
+            }
+        },
+        _ensureVisListener() {
+            if (this.bgmVisBound || typeof document === "undefined" || typeof document.addEventListener !== "function") return;
+            this.bgmVisBound = true;
+            document.addEventListener("visibilitychange", () => {
+                const cur = this.bgmCurrentKey ? this.bgmAudios[this.bgmCurrentKey] : null;
+                if (document.hidden) {
+                    if (cur && !cur.paused) {
+                        try { cur.pause(); } catch (_) {}
+                    }
+                } else if (this.bgmStarted && !this.muted && !this.bgmMuted) {
+                    if (cur && cur.paused) {
+                        try { cur.volume = clampVol(this._getTargetBgmVol()); } catch (_) {}
+                        const p = cur.play();
+                        if (p && typeof p.catch === "function") p.catch(() => {});
+                    }
+                }
+            });
+        },
+        _getOrCreateAudio(key) {
+            if (typeof Audio !== "function" || !BGM_TRACKS[key] || this.bgmFailed[key]) return null;
+            if (this.bgmAudios[key]) return this.bgmAudios[key];
+            const a = new Audio(BGM_TRACKS[key]);
+            a.loop = true;
+            a.preload = "auto";
+            a.volume = 0;
+            try { a.playsInline = true; } catch (_) {}
+            if (typeof a.addEventListener === "function") {
+                a.addEventListener("error", () => {
+                    this.bgmFailed[key] = true;
+                    const activeKey = this.bgmBossActive ? "boss" : (this.bgmZone || "zone1");
+                    if (activeKey === key && this.bgmStarted && !this.muted && !this.bgmMuted) {
+                        this._startSynthBGM(this.bgmZone || "zone1");
+                    }
+                });
+            }
+            this.bgmAudios[key] = a;
+            return a;
+        },
+        _pauseAllAudios(resetBoss) {
+            Object.keys(this.bgmAudios).forEach((k) => {
+                const a = this.bgmAudios[k];
+                if (!a) return;
+                try { a.pause(); } catch (_) {}
+                if (resetBoss && k === "boss") {
+                    try { a.currentTime = 0; } catch (_) {}
+                }
+            });
+        },
+        _fadeSingleVolume(audio, targetVol, durationMs) {
+            this._clearFade();
+            if (!audio) return;
+            const target = clampVol(targetVol);
+            if (typeof setInterval !== "function") {
+                try { audio.volume = target; } catch (_) {}
+                return;
+            }
+            const startVol = clampVol(audio.volume);
+            const steps = Math.max(1, Math.round((durationMs || 280) / 40));
+            let i = 0;
+            this.bgmFadeTimer = setInterval(() => {
+                i++;
+                const t = Math.min(1, i / steps);
+                try { audio.volume = clampVol(startVol + (target - startVol) * t); } catch (_) {}
+                if (t >= 1) this._clearFade();
+            }, 40);
+        },
+        _playActiveTrack() {
+            const key = this.bgmBossActive ? "boss" : (this.bgmZone || "zone1");
+            this._stopSynthBGM();
+            if (this.muted || this.bgmMuted || !this.bgmStarted) {
+                this._clearFade();
+                this._pauseAllAudios(false);
+                this.bgmCurrentKey = "";
+                return;
+            }
+            this._ensureVisListener();
+            const targetVol = this._getTargetBgmVol();
+            if (key === this.bgmCurrentKey) {
+                const cur = this.bgmAudios[key];
+                if (cur && !cur.paused) {
+                    this._fadeSingleVolume(cur, targetVol, 280);
+                    return;
+                }
+            }
+            const nextAudio = this._getOrCreateAudio(key);
+            if (!nextAudio) {
+                this.bgmCurrentKey = "";
+                this._startSynthBGM(this.bgmZone || "zone1");
+                return;
+            }
+
+            const prevKey = this.bgmCurrentKey;
+            const prevAudio = (prevKey && prevKey !== key) ? this.bgmAudios[prevKey] : null;
+            this.bgmCurrentKey = key;
+            this._clearFade();
+
+            // 先確認沒有其它殘留音軌在播
+            Object.keys(this.bgmAudios).forEach((k) => {
+                if (k !== key && k !== prevKey) {
+                    const other = this.bgmAudios[k];
+                    if (other && !other.paused) {
+                        try { other.pause(); } catch (_) {}
+                    }
+                }
+            });
+
+            try { nextAudio.volume = 0; } catch (_) {}
+            const playPromise = (typeof nextAudio.play === "function") ? nextAudio.play() : null;
+            if (playPromise && typeof playPromise.catch === "function") {
+                playPromise.catch((err) => {
+                    if (err && err.name === "NotAllowedError") {
+                        // 等待下次使用者點擊／按鍵觸發 unlock() 再續播
+                        return;
+                    }
+                    this.bgmFailed[key] = true;
+                    if (this.bgmCurrentKey === key) {
+                        this.bgmCurrentKey = "";
+                        if (this.bgmStarted && !this.muted && !this.bgmMuted) {
+                            this._startSynthBGM(this.bgmZone || "zone1");
+                        }
+                    }
+                });
+            }
+
+            const prevStartVol = prevAudio ? clampVol(prevAudio.volume) : 0;
+            if (typeof setInterval !== "function") {
+                if (prevAudio) {
+                    try { prevAudio.volume = 0; prevAudio.pause(); } catch (_) {}
+                    if (prevKey === "boss") { try { prevAudio.currentTime = 0; } catch (_) {} }
+                }
+                try { nextAudio.volume = clampVol(targetVol); } catch (_) {}
+                return;
+            }
+
+            const steps = 15; // 15 * 40ms = 600ms crossfade
+            let i = 0;
+            this.bgmFadeTimer = setInterval(() => {
+                i++;
+                const t = Math.min(1, i / steps);
+                if (prevAudio) {
+                    try { prevAudio.volume = clampVol(prevStartVol * (1 - t)); } catch (_) {}
+                }
+                try { nextAudio.volume = clampVol(this._getTargetBgmVol() * t); } catch (_) {}
+                if (t >= 1) {
+                    this._clearFade();
+                    if (prevAudio) {
+                        try { prevAudio.pause(); } catch (_) {}
+                        if (prevKey === "boss") { try { prevAudio.currentTime = 0; } catch (_) {} }
+                    }
+                }
+            }, 40);
+        },
         unlock() {
             if (this.ctx) {
                 if (this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
-                return;
+            } else {
+                const AC = window.AudioContext || window.webkitAudioContext;
+                if (AC) this.ctx = new AC();
             }
-            const AC = window.AudioContext || window.webkitAudioContext;
-            if (AC) this.ctx = new AC();
+            if (this.bgmStarted && !this.muted && !this.bgmMuted) {
+                const key = this.bgmBossActive ? "boss" : (this.bgmZone || "zone1");
+                const cur = this.bgmAudios[key];
+                if (!cur || cur.paused) this._playActiveTrack();
+            }
         },
         toggleMute() {
             this.muted = !this.muted;
-            if (this.muted) this.stopBGM();
-            else if (this.bgmZone && !this.bgmMuted) this.startBGM(this.bgmZone);
+            try { localStorage.setItem("dse_quest_sfx_mute", this.muted ? "1" : "0"); } catch (_) {}
+            if (this.muted) {
+                this._clearFade();
+                this._stopSynthBGM();
+                this._pauseAllAudios(false);
+                this.bgmCurrentKey = "";
+            } else if (this.bgmStarted && !this.bgmMuted) {
+                this._playActiveTrack();
+            }
             return this.muted;
         },
-        stopBGM() {
+        _stopSynthBGM() {
             if (this.bgmTimer) {
                 try { clearInterval(this.bgmTimer); } catch (_) {}
                 this.bgmTimer = null;
             }
         },
-        startBGM(zoneId) {
-            this.bgmZone = zoneId || "zone1";
-            this.stopBGM();
-            if (this.muted || this.bgmMuted || typeof setInterval !== "function") return;
+        _startSynthBGM(zoneId) {
+            this._stopSynthBGM();
+            if (this.muted || this.bgmMuted || !this.bgmStarted || typeof setInterval !== "function") return;
+            const z = zoneId || this.bgmZone || "zone1";
             const SCALES = {
                 zone1: [261.6, 293.7, 329.6, 392.0, 440.0, 392.0, 329.6, 293.7],
                 zone2: [220.0, 233.1, 277.2, 293.7, 329.6, 293.7, 277.2, 233.1],
@@ -490,20 +692,49 @@
                 zone4: [146.8, 164.8, 174.6, 220.0, 174.6, 155.6, 146.8, 130.8],
                 zone5: [220.0, 261.6, 329.6, 311.1, 293.7, 261.6, 246.9, 220.0]
             };
-            const notes = SCALES[this.bgmZone] || SCALES.zone1;
-            const wave = this.bgmZone === "zone4" ? "triangle" : this.bgmZone === "zone3" ? "sine" : "triangle";
+            const notes = SCALES[z] || SCALES.zone1;
+            const wave = z === "zone4" ? "triangle" : z === "zone3" ? "sine" : "triangle";
             this.bgmStep = 0;
             this.bgmTimer = setInterval(() => {
                 if (this.muted || this.bgmMuted || !this.ctx || (typeof document !== "undefined" && document.hidden)) return;
                 const f = notes[this.bgmStep % notes.length];
-                this._tone(f, f * 0.998, 0.56, wave, this.bgmZone === "zone3" ? 0.018 : 0.024);
+                const vol = this.bgmDucked ? 0.008 : (z === "zone3" ? 0.018 : 0.024);
+                this._tone(f, f * 0.998, 0.56, wave, vol);
                 this.bgmStep++;
             }, 680);
         },
+        stopBGM() {
+            this.bgmStarted = false;
+            this._stopSynthBGM();
+            this._clearFade();
+            this._pauseAllAudios(true);
+            this.bgmCurrentKey = "";
+        },
+        startBGM(zoneId) {
+            this.bgmZone = zoneId || "zone1";
+            this.bgmStarted = true;
+            this._playActiveTrack();
+        },
+        setBossBattle(active) {
+            const next = !!active;
+            if (next === this.bgmBossActive) return;
+            this.bgmBossActive = next;
+            if (this.bgmStarted) this._playActiveTrack();
+        },
+        duckBGM(duck) {
+            const next = !!duck;
+            if (next === this.bgmDucked) return;
+            this.bgmDucked = next;
+            if (!this.bgmStarted || this.muted || this.bgmMuted) return;
+            const cur = this.bgmCurrentKey ? this.bgmAudios[this.bgmCurrentKey] : null;
+            if (cur && !cur.paused) {
+                this._fadeSingleVolume(cur, this._getTargetBgmVol(), 280);
+            }
+        },
         toggleBGM() {
             this.bgmMuted = !this.bgmMuted;
-            if (this.bgmMuted) this.stopBGM();
-            else if (this.bgmZone && !this.muted) this.startBGM(this.bgmZone);
+            try { localStorage.setItem("dse_quest_bgm_mute", this.bgmMuted ? "1" : "0"); } catch (_) {}
+            this._playActiveTrack();
             return this.bgmMuted;
         },
         _tone(freqStart, freqEnd, dur, type, gainPeak) {

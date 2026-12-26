@@ -96,6 +96,129 @@
         notes.forEach((n, idx) => tone(n, n * 0.92, 0.28, "sawtooth", 0.09, idx * 0.14));
     }
 
+    const BGM_URL = "./audio/bgm.mp3";
+    const BGM_BASE_VOL = 0.30;
+    const BGM_DUCK_VOL = 0.10;
+    const clampVol = (v) => Math.max(0, Math.min(1, Number(v) || 0));
+
+    let bgmMuted = false;
+    try { bgmMuted = localStorage.getItem("math8_bgm_mute") === "1"; } catch (_) {}
+    let bgmAudio = null;
+    let bgmPlaying = false;
+    let bgmDucked = false;
+    let bgmFadeTimer = null;
+    let visBound = false;
+
+    function clearBgmFade() {
+        if (bgmFadeTimer) {
+            try { clearInterval(bgmFadeTimer); } catch (_) {}
+            bgmFadeTimer = null;
+        }
+    }
+
+    function targetBgmVol() {
+        return bgmDucked ? BGM_DUCK_VOL : BGM_BASE_VOL;
+    }
+
+    function bindVisibility() {
+        if (visBound || typeof document === "undefined" || typeof document.addEventListener !== "function") return;
+        visBound = true;
+        document.addEventListener("visibilitychange", () => {
+            if (!bgmAudio) return;
+            if (document.hidden) {
+                if (!bgmAudio.paused) {
+                    try { bgmAudio.pause(); } catch (_) {}
+                }
+            } else if (bgmPlaying && !bgmMuted) {
+                try { bgmAudio.volume = clampVol(targetBgmVol()); } catch (_) {}
+                const p = bgmAudio.play();
+                if (p && typeof p.catch === "function") p.catch(() => {});
+            }
+        });
+    }
+
+    function ensureBgm() {
+        if (bgmAudio || typeof Audio !== "function") return bgmAudio;
+        const a = new Audio(BGM_URL);
+        a.loop = true;
+        a.preload = "auto";
+        a.volume = 0;
+        try { a.playsInline = true; } catch (_) {}
+        bgmAudio = a;
+        return bgmAudio;
+    }
+
+    function fadeTo(targetVol, pauseAtZero, resetTime) {
+        clearBgmFade();
+        if (!bgmAudio) return;
+        const target = clampVol(targetVol);
+        if (typeof setInterval !== "function") {
+            try { bgmAudio.volume = target; } catch (_) {}
+            if (pauseAtZero && target === 0) {
+                try { bgmAudio.pause(); } catch (_) {}
+                if (resetTime) { try { bgmAudio.currentTime = 0; } catch (_) {} }
+            }
+            return;
+        }
+        const start = clampVol(bgmAudio.volume);
+        const steps = 8; // 8 * 40ms = 320ms
+        let i = 0;
+        bgmFadeTimer = setInterval(() => {
+            i++;
+            const t = Math.min(1, i / steps);
+            if (!bgmAudio) { clearBgmFade(); return; }
+            try { bgmAudio.volume = clampVol(start + (target - start) * t); } catch (_) {}
+            if (t >= 1) {
+                clearBgmFade();
+                if (pauseAtZero && target === 0) {
+                    try { bgmAudio.pause(); } catch (_) {}
+                    if (resetTime) { try { bgmAudio.currentTime = 0; } catch (_) {} }
+                }
+            }
+        }, 40);
+    }
+
+    function startBGM() {
+        bgmPlaying = true;
+        bindVisibility();
+        if (bgmMuted) return;
+        const a = ensureBgm();
+        if (!a) return;
+        try { a.volume = a.paused ? 0 : clampVol(a.volume); } catch (_) {}
+        const p = (typeof a.play === "function") ? a.play() : null;
+        if (p && typeof p.catch === "function") p.catch(() => {});
+        fadeTo(targetBgmVol(), false, false);
+    }
+
+    function stopBGM() {
+        bgmPlaying = false;
+        bgmDucked = false;
+        if (!bgmAudio) return;
+        fadeTo(0, true, true);
+    }
+
+    function duckBGM(duck) {
+        bgmDucked = !!duck;
+        if (bgmAudio && !bgmAudio.paused && !bgmMuted) {
+            fadeTo(targetBgmVol(), false, false);
+        }
+    }
+
+    function isBgmMuted() { return bgmMuted; }
+    function toggleBGM() {
+        bgmMuted = !bgmMuted;
+        try { localStorage.setItem("math8_bgm_mute", bgmMuted ? "1" : "0"); } catch (_) {}
+        if (bgmMuted) {
+            clearBgmFade();
+            if (bgmAudio && !bgmAudio.paused) {
+                try { bgmAudio.pause(); } catch (_) {}
+            }
+        } else if (bgmPlaying) {
+            startBGM();
+        }
+        return bgmMuted;
+    }
+
     function isMuted() { return muted; }
     function toggleMute() {
         muted = !muted;
@@ -106,6 +229,7 @@
     global.Math8 = global.Math8 || {};
     global.Math8.SFX = {
         keyClick, fire, graze, wrong, bossBreak, playerHurt,
-        bulletTime, rescue, stageClear, gameOver, isMuted, toggleMute
+        bulletTime, rescue, stageClear, gameOver, isMuted, toggleMute,
+        startBGM, stopBGM, duckBGM, toggleBGM, isBgmMuted
     };
 })(window);

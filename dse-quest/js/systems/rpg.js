@@ -22,6 +22,7 @@
         let clearedCitadel = false;
         let currentZoneId = "zone1";
         let previewStyleId = null;
+        let savedStyleBeforePreview = null;
         let tutorialStep = 0; // 0: 斬教學史萊姆2下 -> 1: F破防答淺題 -> 2: 開新手寶箱 -> 3: 開鐵匠舖 -> 4: 完成
         let stats = { kills: 0, quizCorrect: 0, quizTotal: 0, linkTimeHits: 0 };
         let topicStats = {};
@@ -56,16 +57,30 @@
         function setModalOpen(name) {
             activeModal = name || "";
             if (dialogModal) dialogModal.classList.toggle("hidden", activeModal !== "dialog");
-            if (shopModal) shopModal.classList.toggle("hidden", activeModal !== "shop");
+            if (shopModal) {
+                shopModal.classList.toggle("hidden", activeModal !== "shop");
+                shopModal.classList.toggle("style-preview-mode", activeModal === "shop" && currentShopTab === "styles");
+            }
             onModalChange(!!activeModal);
         }
 
-        function closeAllModals() { setModalOpen(""); }
+        function revertUnconfirmedStyle() {
+            if (savedStyleBeforePreview && player && player.getStats().heroStyleId !== savedStyleBeforePreview) {
+                player.switchHeroStyle(savedStyleBeforePreview);
+            }
+            savedStyleBeforePreview = null;
+            previewStyleId = null;
+        }
+
+        function closeAllModals() { revertUnconfirmedStyle(); setModalOpen(""); }
         if (dlgClose) dlgClose.addEventListener("click", closeAllModals);
         if (shopClose) shopClose.addEventListener("click", closeAllModals);
         shopTabs.forEach((btn) => {
             btn.addEventListener("click", () => {
-                currentShopTab = btn.getAttribute("data-shop-tab") || "weapons";
+                const nextTab = btn.getAttribute("data-shop-tab") || "weapons";
+                if (currentShopTab === "styles" && nextTab !== "styles") revertUnconfirmedStyle();
+                currentShopTab = nextTab;
+                if (shopModal) shopModal.classList.toggle("style-preview-mode", currentShopTab === "styles");
                 renderShop();
             });
         });
@@ -81,8 +96,8 @@
 
         const ZONE_NPCS = {
             zone1: [
-                { id: "blacksmith", name: "鐵匠巴克", role: "鍛造師 · 裝備強化", avatar: "🔨", file: P.HERO + "Barbarian.glb", x: 5.6, z: 7.0, rotY: -0.55, r: 4.4 },
-                { id: "elder", name: "村長歐幾里得", role: "草原長老 · 主線指引", avatar: "🧙", file: P.HERO + "Mage.glb", x: -5.2, z: 5.8, rotY: 0.45, r: 4.2 },
+                { id: "blacksmith", name: "鐵匠巴克", role: "鍛造師 · 裝備強化", avatar: "🔨", file: P.HERO + "Barbarian.glb", x: 5.4, z: 10.2, rotY: -1.35, r: 5.2 },
+                { id: "elder", name: "村長歐幾里得", role: "草原長老 · 主線指引", avatar: "🧙", file: P.HERO + "Mage.glb", x: -5.0, z: 11.8, rotY: 1.35, r: 5.4 },
                 { id: "scout", name: "斥候阿朗", role: "先鋒斥候 · 破盾教學", avatar: "🏹", file: P.HERO + "Ranger.glb", x: 3.6, z: -13.5, rotY: Math.PI * 0.9, r: 4.6 }
             ],
             zone2: [{ id: "sage", name: "遺跡探險家・萊拉", role: "回血補給 · 鍛造傳送", avatar: "🧭", file: P.HERO + "Ranger.glb", x: -33.0, z: 29.5, rotY: 0.65, r: 5.2 }],
@@ -373,18 +388,20 @@
                     shopBodyEl.appendChild(row);
                 });
             } else if (currentShopTab === "styles") {
+                if (!savedStyleBeforePreview) savedStyleBeforePreview = st.heroStyleId || "knight";
+                if (shopModal) shopModal.classList.add("style-preview-mode");
                 const heroShort = DQ.getHeroShortName ? DQ.getHeroShortName() : "柏霖";
                 const STYLE_META = [
-                    { id: "knight", icon: "🛡️", name: "王國騎士", color: "linear-gradient(135deg,#38bdf8,#6366f1)", swatch: "#60a5fa", role: "均衡冒險者", desc: `${heroShort}預設造型 · 銀甲披風均衡冒險者`, req: "初始解鎖", unlocked: true },
-                    { id: "ranger", icon: "🏹", name: "翡翠遊俠", color: "linear-gradient(135deg,#10b981,#0f766e)", swatch: "#34d399", role: "遠程斥候", desc: "森林斥候披風 · 適合草原與遺跡探索", req: "初始解鎖", unlocked: true },
-                    { id: "mage", icon: "🧙", name: "星輝法師", color: "linear-gradient(135deg,#a855f7,#ec4899)", swatch: "#e879f9", role: "奧術學者", desc: "奧術學徒長袍 · 擊倒 5 隻魔物解鎖", req: "擊倒 5 隻魔物", unlocked: stats.kills >= 5 || !!(window.DSE_QUEST_UNLOCK_ALL_ZONES) },
-                    { id: "rogue", icon: "🗡️", name: "暗影刺客", color: "linear-gradient(135deg,#334155,#f59e0b)", swatch: "#fbbf24", role: "夜行先鋒", desc: "兜帽夜行衣 · 獲得 1 枚賢者徽章解鎖", req: "1 枚賢者徽章", unlocked: badges.length >= 1 || !!(window.DSE_QUEST_UNLOCK_ALL_ZONES) }
+                    { id: "knight", icon: "🛡️", name: "王國騎士", color: "linear-gradient(135deg,#38bdf8,#6366f1)", swatch: "#60a5fa", role: "均衡冒險者", desc: `${heroShort}預設造型 · 銀甲披風均衡冒險者（左側即時 3D 預覽）`, req: "初始解鎖", unlocked: true },
+                    { id: "ranger", icon: "🏹", name: "翡翠遊俠", color: "linear-gradient(135deg,#10b981,#0f766e)", swatch: "#34d399", role: "遠程斥候", desc: "森林斥候披風 · 左側顯示真實 3D 角色", req: "初始解鎖", unlocked: true },
+                    { id: "mage", icon: "🧙", name: "星輝法師", color: "linear-gradient(135deg,#a855f7,#ec4899)", swatch: "#e879f9", role: "奧術學者", desc: "奧術學徒長袍 · 左側顯示真實 3D 角色", req: "擊倒 5 隻魔物", unlocked: stats.kills >= 5 || !!(window.DSE_QUEST_UNLOCK_ALL_ZONES) },
+                    { id: "rogue", icon: "🗡️", name: "暗影刺客", color: "linear-gradient(135deg,#334155,#f59e0b)", swatch: "#fbbf24", role: "夜行先鋒", desc: "兜帽夜行衣 · 左側顯示真實 3D 角色", req: "1 枚賢者徽章", unlocked: badges.length >= 1 || !!(window.DSE_QUEST_UNLOCK_ALL_ZONES) }
                 ];
                 if (!previewStyleId || !STYLE_META.some((x) => x.id === previewStyleId)) {
                     previewStyleId = st.heroStyleId || "knight";
                 }
                 const sel = STYLE_META.find((x) => x.id === previewStyleId) || STYLE_META[0];
-                const isEq = st.heroStyleId === sel.id;
+                const isCommitted = savedStyleBeforePreview === sel.id;
 
                 const previewCard = document.createElement("div");
                 previewCard.className = "style-preview-card";
@@ -392,11 +409,12 @@
                 const confirmWrap = document.createElement("div");
                 confirmWrap.className = "sp-confirm";
                 confirmWrap.appendChild(makeBtn(
-                    isEq ? "已穿戴中" : sel.unlocked ? "✅ 確認換裝" : "🔒 未解鎖",
-                    sel.unlocked && !isEq ? "gold" : "",
-                    isEq || !sel.unlocked,
+                    isCommitted ? "已穿戴中" : sel.unlocked ? "✅ 確認換裝" : "🔒 未解鎖",
+                    sel.unlocked && !isCommitted ? "gold" : "",
+                    isCommitted || !sel.unlocked,
                     async () => {
                         await player.switchHeroStyle(sel.id);
+                        savedStyleBeforePreview = sel.id;
                         SFX.equip();
                         onSaveRequest(false);
                         renderShop();
@@ -406,7 +424,7 @@
                 shopBodyEl.appendChild(previewCard);
 
                 STYLE_META.forEach((sm) => {
-                    const equipped = st.heroStyleId === sm.id;
+                    const equipped = savedStyleBeforePreview === sm.id;
                     const selected = previewStyleId === sm.id;
                     const row = document.createElement("div");
                     row.className = "shop-item" + (selected ? " equipped" : "");
@@ -416,11 +434,13 @@
                     info.innerHTML = `<div class="si-title"><span class="sp-dot" style="background:${sm.swatch};margin-right:5px;"></span>${sm.icon} ${sm.name} ${equipped ? `<span class="si-lv">穿戴中</span>` : sm.unlocked ? `<span class="si-lv">已解鎖</span>` : `<span class="si-lock">未解鎖</span>`}</div><div class="si-sub">${sm.role}｜${sm.req}</div>`;
                     const acts = document.createElement("div");
                     acts.className = "si-acts";
-                    acts.appendChild(makeBtn(selected ? "預覽中" : "預覽", selected ? "" : "primary", false, () => {
+                    const doPreview = async () => {
                         previewStyleId = sm.id;
+                        if (player && player.switchHeroStyle) await player.switchHeroStyle(sm.id);
                         renderShop();
-                    }));
-                    row.addEventListener("click", () => { previewStyleId = sm.id; renderShop(); });
+                    };
+                    acts.appendChild(makeBtn(selected ? "預覽中" : "3D 預覽", selected ? "" : "primary", false, doPreview));
+                    row.addEventListener("click", doPreview);
                     row.append(info, acts);
                     shopBodyEl.appendChild(row);
                 });
@@ -504,14 +524,13 @@
                     best = { kind: "npc", obj: n, title: `${n.avatar} ${n.name}`, sub: n.role, btnLabel: n.id === "blacksmith" ? "打開鐵匠舖" : "對話" };
                 }
             }
+            if (best) return best;
             if (currentZoneId === "zone1") {
                 const df = Math.hypot(pos.x - -4.2, pos.z - 6.4);
-                if (df < 4.5 && df < bestD) {
-                    bestD = df;
-                    best = { kind: "campfire", title: "🔥 旅人營火", sub: "休息回滿 HP / SP，並立即同步進度至雲端", btnLabel: "休息並存檔" };
+                if (df < 3.2) {
+                    return { kind: "campfire", title: "🔥 旅人營火", sub: "休息回滿 HP / SP，並立即同步進度至雲端", btnLabel: "休息並存檔" };
                 }
             }
-            if (best) return best;
             const zCfg = DQ.ZONES && DQ.ZONES[currentZoneId];
             if (zCfg && zCfg.id !== "zone5" && Math.hypot(pos.x - zCfg.shrinePos.x, pos.z - zCfg.shrinePos.z) < 9.5) {
                 return { kind: "shrine", title: `🏛️ ${zCfg.name}神廟`, sub: "完成 1 題試煉，全滿回復 HP/SP ＋ 送 💡×1", btnLabel: "開啟試煉" };

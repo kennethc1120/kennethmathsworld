@@ -1958,3 +1958,27 @@ body.is-touch .poi-banner {
 .load-retry-btn.low {
     background: linear-gradient(135deg, #f59e0b, #ec4899);
 }
+
+/* ===== M9: 造型即時 3D 預覽靠右停靠 + 可摺疊任務卡 ===== */
+#shop-modal.style-preview-mode {
+    justify-content: flex-end;
+    background: linear-gradient(90deg, rgba(6, 10, 22, 0.08) 0%, rgba(6, 10, 22, 0.55) 62%, rgba(6, 10, 22, 0.72) 100%);
+    backdrop-filter: none;
+    padding-right: 18px;
+}
+
+#shop-modal.style-preview-mode .shop-card {
+    max-width: 440px;
+}
+
+.quest-tracker {
+    cursor: pointer;
+    pointer-events: auto;
+}
+
+.quest-tracker.collapsed {
+    max-width: 140px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}

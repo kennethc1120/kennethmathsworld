@@ -9,6 +9,15 @@
         const onStatus = o.onStatus || (() => {});
 
         function getSessionInfo() {
+            if (window.DSE_QUEST_LV1_DEMO) {
+                return {
+                    email: "demo_lv1_fresh",
+                    name: (DQ.getHeroShortName ? DQ.getHeroShortName() : "柏霖") + "（LV1試玩）",
+                    cls: "",
+                    type: "demo",
+                    isCloud: false
+                };
+            }
             if (window.DSE_QUEST_INVITE_TESTER) {
                 const codeTag = String(window.DSE_QUEST_INVITE_CODE || "beta").replace(/[^a-z0-9]/gi, "").slice(-6).toLowerCase() || "beta";
                 const testerRaw = String(window.DSE_QUEST_TESTER_NAME || "").trim();
@@ -98,6 +107,11 @@
         }
 
         async function loadInitial() {
+            if (window.DSE_QUEST_LV1_DEMO) {
+                const demoSess = getSessionInfo();
+                onStatus("fresh", "🧪 LV1 試玩槽（不影響舊存檔）");
+                return { save: null, source: "demo_lv1", session: demoSess };
+            }
             const sess = getSessionInfo();
             const localSave = readLocal(sess.email);
             const ep = getEndpoint();

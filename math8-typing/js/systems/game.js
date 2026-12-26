@@ -315,6 +315,8 @@
 
         syncPadVisibility();
         updateHud();
+        if (SFX.duckBGM) SFX.duckBGM(false);
+        if (SFX.startBGM) SFX.startBGM();
         loadNextWave();
     }
 
@@ -743,6 +745,7 @@
 
         if (cleared) SFX.stageClear();
         else SFX.gameOver();
+        if (SFX.duckBGM) SFX.duckBGM(true);
 
         const acc = runStats.attempts > 0 ? Math.round((runStats.correct / runStats.attempts) * 100) : 0;
         const avgSec = runStats.correct > 0 ? (runStats.totalMs / runStats.correct / 1000).toFixed(1) + "s" : "-";
@@ -895,6 +898,7 @@
         const ent = getLockedEntity();
         if (!ent) return;
         paused = true;
+        if (SFX.duckBGM) SFX.duckBGM(true);
         const step = ent.problem.steps[ent.stepIdx];
         $("sol-prompt").innerHTML = formatPromptText(step);
         $("sol-ans").textContent = "參考答案：" + (step.displayAnswer || String(step.answer));
@@ -1073,6 +1077,15 @@
             updateConsoleForLocked();
             activeEntities.forEach((e) => refreshEnemyCard(e));
         });
+        const bgmBtn = $("btn-hud-bgm");
+        if (bgmBtn && SFX.toggleBGM) {
+            const syncBgmBtn = () => { bgmBtn.textContent = SFX.isBgmMuted() ? "🎵關" : "🎵"; };
+            syncBgmBtn();
+            bgmBtn.addEventListener("click", () => {
+                SFX.toggleBGM();
+                syncBgmBtn();
+            });
+        }
         $("btn-hud-mute").addEventListener("click", () => {
             const m = SFX.toggleMute();
             $("btn-hud-mute").textContent = m ? "🔇" : "🔊";
@@ -1088,6 +1101,7 @@
         $("btn-sol-close").addEventListener("click", () => {
             $("solution-modal").classList.add("hidden");
             paused = false;
+            if (SFX.duckBGM) SFX.duckBGM(false);
             focusInputSafe();
         });
         $("btn-sol-fill").addEventListener("click", () => {
@@ -1099,6 +1113,7 @@
             }
             $("solution-modal").classList.add("hidden");
             paused = false;
+            if (SFX.duckBGM) SFX.duckBGM(false);
             focusInputSafe();
         });
         $("btn-skip-q").addEventListener("click", () => {
@@ -1122,6 +1137,7 @@
         if (!playing) return;
         paused = !paused;
         $("pause-modal").classList.toggle("hidden", !paused);
+        if (SFX.duckBGM) SFX.duckBGM(paused);
         if (!paused) focusInputSafe();
     }
 
@@ -1129,6 +1145,7 @@
         playing = false;
         paused = false;
         clearActive();
+        if (SFX.stopBGM) SFX.stopBGM();
         $("pause-modal").classList.add("hidden");
         $("result-modal").classList.add("hidden");
         $("hud").classList.add("hidden");

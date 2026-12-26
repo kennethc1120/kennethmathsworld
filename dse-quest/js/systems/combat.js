@@ -38,7 +38,13 @@
 
         let lockedEnemy = null;
         let linkTimeTimer = 0;
+        let spawnSafeTimer = 5.0;
+        let bossEngaged = false;
         let time = 0;
+
+        function setSpawnGrace(sec) {
+            spawnSafeTimer = Math.max(0, Number(sec) || 0);
+        }
 
         function clearEnemies() {
             while (group.children.length > 0) group.remove(group.children[0]);
@@ -47,6 +53,10 @@
             });
             enemies = [];
             lockedEnemy = null;
+            if (bossEngaged) {
+                bossEngaged = false;
+                if (cb.onBossEngage) cb.onBossEngage(false);
+            }
             if (bossBar) bossBar.classList.add("hidden");
             if (lockMarker) lockMarker.classList.add("hidden");
         }
@@ -160,6 +170,7 @@
 
         function loadZone(zoneId) {
             clearEnemies();
+            spawnSafeTimer = 5.0;
             const list = (DQ.ZONE_SPAWNS && DQ.ZONE_SPAWNS[zoneId]) || [];
             const tutDone = cb.getTutorialStep ? cb.getTutorialStep() >= 2 : false;
             list.forEach((sp) => {
@@ -479,6 +490,7 @@
 
         function update(dt, rawDt, pPos) {
             time += rawDt;
+            if (spawnSafeTimer > 0) spawnSafeTimer = Math.max(0, spawnSafeTimer - rawDt);
             if (linkTimeTimer > 0) {
                 linkTimeTimer = Math.max(0, linkTimeTimer - rawDt);
                 if (linkTimeTimer <= 0 && linkVignette) linkVignette.classList.add("hidden");
@@ -486,6 +498,7 @@
             if (lockedEnemy && (!lockedEnemy.alive || Math.hypot(lockedEnemy.x - pPos.x, lockedEnemy.z - pPos.z) > 28)) lockedEnemy = null;
 
             let activeBoss = null;
+            let nearBossForMusic = false;
             for (let i = 0; i < enemies.length; i++) {
                 const e = enemies[i];
                 if (!e.alive) {
@@ -505,11 +518,21 @@
                 if (e.mixer) e.mixer.update(dt);
                 const dx = pPos.x - e.x, dz = pPos.z - e.z, dist = Math.hypot(dx, dz);
                 if (e.tpl.kind === "boss" && dist < 30) activeBoss = e;
+                if (e.tpl.kind === "boss" && dist < (bossEngaged ? 34 : 28)) nearBossForMusic = true;
 
                 e.x += e.vx * dt; e.z += e.vz * dt;
                 e.vx *= Math.pow(0.015, dt); e.vz *= Math.pow(0.015, dt);
 
-                if (e.stunTimer > 0) {
+                // 出生／傳送後首 5 秒安全保護：敵人保持距離、絕不偷襲
+                if (spawnSafeTimer > 0 && dist < 4.2 && dist > 0.05) {
+                    const push = (4.2 - dist) * Math.min(1, dt * 8);
+                    e.x -= (dx / dist) * push;
+                    e.z -= (dz / dist) * push;
+                    e.state = "patrol";
+                    e.warnRing.visible = false;
+                    e.warnFlash = false;
+                    e.playAnim("idle", 1, false);
+                } else if (e.stunTimer > 0) {
                     e.stunTimer -= dt; e.state = "stunned";
                     if (e.stunTimer <= 0) e.state = "chase";
                 } else if (e.state === "windup") {
@@ -526,7 +549,7 @@
                     e.stateTimer -= dt;
                     if (!e.hitDone && e.stateTimer < 0.26) {
                         e.hitDone = true;
-                        if (dist < e.tpl.attackRange + CFG.PLAYER.RADIUS) {
+                        if (spawnSafeTimer <= 0 && dist < e.tpl.attackRange + CFG.PLAYER.RADIUS) {
                             const dmgRes = player.takeDamage(e.tpl.atk, { x: dx, z: dz });
                             if (dmgRes === "dodge") triggerLinkTime(e, 0.9);
                         }
@@ -534,13 +557,16 @@
                     if (e.stateTimer <= 0) { e.state = "recover"; e.stateTimer = 0.95; e.playAnim("idle", 1, false); }
                 } else if (e.state === "recover") {
                     e.stateTimer -= dt; if (e.stateTimer <= 0) e.state = "chase";
-                } else if (dist < e.tpl.aggroRange && !e.friendly) {
+                } else if (spawnSafeTimer <= 0 && dist < e.tpl.aggroRange && !e.friendly) {
+                    const keepDist = e.tpl.id === "tutorial_slime" ? 3.2 : e.tpl.attackRange * 0.92;
                     e.state = "chase"; e.yaw = Math.atan2(dx, dz);
-                    if (dist <= e.tpl.attackRange * 0.92) {
+                    if (dist <= e.tpl.attackRange * 0.92 && (e.tpl.id !== "tutorial_slime" || e.hp < e.maxHp)) {
                         e.state = "windup"; e.stateTimer = 0.68; e.playAnim("idle", 1, false); SFX.warn();
-                    } else if (dist > 0.2) {
+                    } else if (dist > keepDist) {
                         e.x += (dx / dist) * e.tpl.speed * dt; e.z += (dz / dist) * e.tpl.speed * dt;
                         e.playAnim("walk", 1.15, false);
+                    } else {
+                        e.playAnim("idle", 1, false);
                     }
                 } else {
                     e.state = "patrol"; e.stateTimer -= dt;
@@ -589,6 +615,11 @@
                 }
             }
 
+            if (nearBossForMusic !== bossEngaged) {
+                bossEngaged = nearBossForMusic;
+                if (cb.onBossEngage) cb.onBossEngage(bossEngaged);
+            }
+
             if (bossBar) {
                 if (activeBoss) {
                     bossBar.classList.remove("hidden");
@@ -623,6 +654,7 @@
             get enemies() { return enemies; },
             loadZone,
             update,
+            setSpawnGrace,
             handlePlayerAttack,
             triggerMathSkill,
             toggleLock,
