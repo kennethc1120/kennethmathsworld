@@ -225,16 +225,43 @@
         return s;
     }
 
+    function addReadableSpacing(raw) {
+        // 僅在二元關係／運算符兩側加微距，避免 x^{-2} 或 (-1,-4) 被誤加空白
+        return String(raw == null ? "" : raw)
+            .replace(/\s*=\s*/g, " = ")
+            .replace(/\s*≤\s*/g, " ≤ ")
+            .replace(/\s*≥\s*/g, " ≥ ")
+            .replace(/\s*≠\s*/g, " ≠ ")
+            .replace(/([a-zA-Z0-9\)}'])\s*\+\s*/g, "$1 + ")
+            .replace(/([a-zA-Z0-9\)}'])\s*-\s*(?=[a-zA-Z0-9\\(])/g, "$1 - ")
+            .replace(/([a-zA-Z0-9\)}'])\s*<\s*(?=[a-zA-Z0-9\\(-])/g, "$1 < ")
+            .replace(/([a-zA-Z0-9\)}'])\s*>\s*(?=[a-zA-Z0-9\\(-])/g, "$1 > ");
+    }
+
     function renderMath(expr) {
         const s = String(expr == null ? "" : expr).trim();
         if (!s) return "";
         const pre = s.includes("\\frac") ? s : convertSimpleFractions(s);
-        const rendered = renderTexCore(pre).replace(/\\Box/g, '<span class="m-box"></span>');
+        const spaced = addReadableSpacing(pre);
+        const rendered = renderTexCore(spaced).replace(/\\Box/g, '<span class="m-box"></span>');
         return `<span class="m-math">${rendered}</span>`;
     }
 
+    function renderProse(str) {
+        return escapeHtml(str)
+            .replace(/\*\*([^*]+)\*\*/g, '<strong class="m-em">$1</strong>')
+            .replace(/\n/g, "<br>");
+    }
+
     function renderPrompt(text) {
-        const s = String(text == null ? "" : text);
+        let s = String(text == null ? "" : text);
+        // 保護明確貨幣符號（\$、HK$、（$）、($)），切勿誤傷以數字開頭的數學式如 $9x^2 - 4y^2$！
+        const DOLLAR_TOKEN = "\u0000CUR\u0000";
+        s = s
+            .replace(/\\\$/g, DOLLAR_TOKEN)
+            .replace(/HK\$/gi, "HK" + DOLLAR_TOKEN)
+            .replace(/([（(])\s*\$\s*([）)])/g, "$1" + DOLLAR_TOKEN + "$2");
+
         const parts = s.split(/(\$[^$]+\$)/g);
         let html = "";
         for (let i = 0; i < parts.length; i++) {
@@ -245,7 +272,9 @@
                 html += escapeHtml(p).replace(/\n/g, "<br>");
             }
         }
-        return html;
+        // 在數學片段轉換後再渲染 **...**，以支援如 **$x$ 軸反射**
+        html = html.replace(/\*\*([\s\S]+?)\*\*/g, '<strong class="m-em">$1</strong>');
+        return html.replace(/\u0000CUR\u0000/g, "$");
     }
 
     function renderInputPreview(raw, answerType) {

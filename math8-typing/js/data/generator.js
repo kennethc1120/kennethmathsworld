@@ -240,8 +240,8 @@
             return {
                 id: uid("pct"), flavour: "percent", isVariant: true, enemyTier: "boss", vars: [],
                 steps: [
-                    { label: "(a) 成本", answerType: "number", answer: cost, promptZh: `貨品標價 $${marked}，較成本高 ${markup}%。(a) 求成本（$）：`, promptEn: `Marked price $${marked} (${markup}% above cost). (a) Find cost ($):`, placeholder: "數字", displayAnswer: `$${cost}` },
-                    { label: `(b) ${label}`, answerType: "number", answer: absPct, unit: "percent", promptZh: `(b) 若以 $${sell} 售出，求${label}（%）：`, promptEn: `(b) If sold at $${sell}, find ${labelEn} (%):`, placeholder: "例：20%", displayAnswer: `${absPct}%` }
+                    { label: "(a) 成本", answerType: "number", answer: cost, promptZh: `貨品標價 HK$${marked}，較成本高 ${markup}%。(a) 求成本（港元）：`, promptEn: `Marked price HK$${marked} (${markup}% above cost). (a) Find cost (HK$):`, placeholder: "數字", displayAnswer: `HK$${cost}` },
+                    { label: `(b) ${label}`, answerType: "number", answer: absPct, unit: "percent", promptZh: `(b) 若以 HK$${sell} 售出（已知成本 HK$${cost}），求${label}（%）：`, promptEn: `(b) If sold at HK$${sell} (cost HK$${cost}), find ${labelEn} (%):`, placeholder: "例：20%", displayAnswer: `${absPct}%` }
                 ],
                 solutionZh: `(a) 成本 = ${marked} ÷ (1+${markup}%) = $${cost} [1M+1A]\n(b) ${label} = |${sell}-${cost}|/${cost} × 100% = ${absPct}% [1M+1A]`
             };
@@ -255,8 +255,8 @@
         return {
             id: uid("pct"), flavour: "percent", isVariant: true, enemyTier: "boss", vars: [],
             steps: [
-                { label: "(a) 售價", answerType: "number", answer: sell, promptZh: `書包成本 $${cost}，盈利百分率 ${profit}%。(a) 求售價（$）：`, promptEn: `Bag cost $${cost}, profit ${profit}%. (a) Find selling price ($):`, placeholder: "數字", displayAnswer: `$${sell}` },
-                { label: "(b) 標價", answerType: "number", answer: marked, promptZh: `(b) 若以標價減 ${disc}% 售出，求標價（$）：`, promptEn: `(b) Sold at ${disc}% discount. Find marked price ($):`, placeholder: "數字", displayAnswer: `$${marked}` }
+                { label: "(a) 售價", answerType: "number", answer: sell, promptZh: `書包成本 HK$${cost}，盈利百分率 ${profit}%。(a) 求售價（港元）：`, promptEn: `Bag cost HK$${cost}, profit ${profit}%. (a) Find selling price (HK$):`, placeholder: "數字", displayAnswer: `HK$${sell}` },
+                { label: "(b) 標價", answerType: "number", answer: marked, promptZh: `(b) 若以標價減 ${disc}% 售出（售價 HK$${sell}），求標價（港元）：`, promptEn: `(b) Sold at ${disc}% discount (selling price HK$${sell}). Find marked price (HK$):`, placeholder: "數字", displayAnswer: `HK$${marked}` }
             ],
             solutionZh: `(a) 售價 = ${cost} × (1+${profit}%) = $${sell} [1M+1A]\n(b) 標價 = ${sell} ÷ (1-${disc}%) = $${marked} [1M+1A]`
         };

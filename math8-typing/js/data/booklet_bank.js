@@ -561,14 +561,14 @@
             steps: [
                 {
                     label: "(a) 成本", answerType: "number", answer: 165,
-                    promptZh: "音樂盒標價 $264，較成本高 60%。(a) 求成本（$）：",
-                    promptEn: "Marked price of a music box is $264 (60% above cost). (a) Find cost ($):",
-                    placeholder: "例：165", displayAnswer: "$165"
+                    promptZh: "音樂盒標價 HK$264，較成本高 60%。(a) 求成本（港元）：",
+                    promptEn: "Marked price of a music box is HK$264 (60% above cost). (a) Find the cost (HK$):",
+                    placeholder: "例：165", displayAnswer: "HK$165"
                 },
                 {
                     label: "(b) 虧蝕%", answerType: "number", answer: 40, unit: "percent",
-                    promptZh: "(b) 若以 $99 售出，求虧蝕百分率（%）：",
-                    promptEn: "(b) If sold at $99, find percentage loss (%):",
+                    promptZh: "(b) 若以 HK$99 售出（已知成本 HK$165），求虧蝕百分率（%）：",
+                    promptEn: "(b) If sold at HK$99 (cost HK$165), find the percentage loss (%):",
                     placeholder: "例：40%", displayAnswer: "40%"
                 }
             ],
@@ -579,15 +579,15 @@
             steps: [
                 {
                     label: "(a) 售價", answerType: "number", answer: 525,
-                    promptZh: "水晶球標價 $750，七折（減 30%）出售。(a) 求售價（$）：",
-                    promptEn: "Marked price $750, sold at 30% discount. (a) Find selling price ($):",
-                    placeholder: "例：525", displayAnswer: "$525"
+                    promptZh: "水晶球標價 HK$750，七折（減 30%）出售。(a) 求售價（港元）：",
+                    promptEn: "Marked price HK$750, sold at 30% discount. (a) Find the selling price (HK$):",
+                    placeholder: "例：525", displayAnswer: "HK$525"
                 },
                 {
                     label: "(b) 成本", answerType: "number", answer: 500,
-                    promptZh: "(b) 若盈利百分率為 5%，求成本（$）：",
-                    promptEn: "(b) If profit is 5%, find the cost ($):",
-                    placeholder: "例：500", displayAnswer: "$500"
+                    promptZh: "(b) 若盈利百分率為 5%（已知售價 HK$525），求成本（港元）：",
+                    promptEn: "(b) If profit is 5% (selling price HK$525), find the cost (HK$):",
+                    placeholder: "例：500", displayAnswer: "HK$500"
                 }
             ],
             solutionZh: "(a) 售價 = 750 × (1-30%) = $525  [1M+1A]\n(b) 成本 = 525 ÷ (1+5%) = $500  [1M+1A]"
@@ -597,15 +597,15 @@
             steps: [
                 {
                     label: "(a) 售價", answerType: "number", answer: 96,
-                    promptZh: "工具箱成本 $60，盈利百分率 60%。(a) 求售價（$）：",
-                    promptEn: "Cost $60, profit 60%. (a) Find selling price ($):",
-                    placeholder: "例：96", displayAnswer: "$96"
+                    promptZh: "工具箱成本 HK$60，盈利百分率 60%。(a) 求售價（港元）：",
+                    promptEn: "Cost HK$60, profit 60%. (a) Find the selling price (HK$):",
+                    placeholder: "例：96", displayAnswer: "HK$96"
                 },
                 {
                     label: "(b) 標價", answerType: "number", answer: 120,
-                    promptZh: "(b) 若以標價八折（減 20%）售出，求標價（$）：",
-                    promptEn: "(b) If sold at 20% discount, find marked price ($):",
-                    placeholder: "例：120", displayAnswer: "$120"
+                    promptZh: "(b) 若以標價八折（減 20%）售出（售價 HK$96），求標價（港元）：",
+                    promptEn: "(b) If sold at 20% discount (selling price HK$96), find the marked price (HK$):",
+                    placeholder: "例：120", displayAnswer: "HK$120"
                 }
             ],
             solutionZh: "(a) 售價 = 60 × (1+60%) = $96  [1M+1A]\n(b) x × 80% = 96 => x = $120  [1M+1A]"
@@ -615,15 +615,15 @@
             steps: [
                 {
                     label: "(a) 售價", answerType: "number", answer: 435,
-                    promptZh: "手錶成本 $300，盈利百分率 45%。(a) 求售價（$）：",
-                    promptEn: "Watch cost $300, profit 45%. (a) Find selling price ($):",
-                    placeholder: "例：435", displayAnswer: "$435"
+                    promptZh: "手錶成本 HK$300，盈利百分率 45%。(a) 求售價（港元）：",
+                    promptEn: "Watch cost HK$300, profit 45%. (a) Find the selling price (HK$):",
+                    placeholder: "例：435", displayAnswer: "HK$435"
                 },
                 {
                     label: "(b) 標價", answerType: "number", answer: 580,
-                    promptZh: "(b) 若以標價七五折（減 25%）售出，求標價（$）：",
-                    promptEn: "(b) If sold at 25% discount, find marked price ($):",
-                    placeholder: "例：580", displayAnswer: "$580"
+                    promptZh: "(b) 若以標價七五折（減 25%）售出（售價 HK$435），求標價（港元）：",
+                    promptEn: "(b) If sold at 25% discount (selling price HK$435), find the marked price (HK$):",
+                    placeholder: "例：580", displayAnswer: "HK$580"
                 }
             ],
             solutionZh: "(a) 售價 = 300 × (1+45%) = $435  [1M+1A]\n(b) x × 75% = 435 => x = $580  [1M+1A]"
@@ -632,9 +632,9 @@
             id: "b_pct_7", flavour: "percent", qNo: 7, enemyTier: "elite", vars: [],
             steps: [{
                 label: "標價", answerType: "number", answer: 1080,
-                promptZh: "書架成本 $600，標價七五折（減 25%）出售後盈利 35%。求標價（$）：",
-                promptEn: "Cost $600. Sold at 25% discount with 35% profit. Find marked price ($):",
-                placeholder: "例：1080", displayAnswer: "$1080"
+                promptZh: "書架成本 HK$600，標價七五折（減 25%）出售後盈利 35%。求標價（港元）：",
+                promptEn: "Cost HK$600. Sold at 25% discount with 35% profit. Find the marked price (HK$):",
+                placeholder: "例：1080", displayAnswer: "HK$1080"
             }],
             solutionZh: "x(1-25%) = 600(1+35%)  [1M+1M+1A]\nx = 810 / 0.75 = $1080  [1A]"
         },
@@ -642,9 +642,9 @@
             id: "b_pct_8", flavour: "percent", qNo: 8, enemyTier: "elite", vars: [],
             steps: [{
                 label: "標價", answerType: "number", answer: 1625,
-                promptZh: "手錶標價較成本高 30%，以標價六折售出並虧蝕 $275。求標價（$）：",
-                promptEn: "Marked price is 30% above cost. Sold at 40% discount, losing $275. Find marked price ($):",
-                placeholder: "例：1625", displayAnswer: "$1625"
+                promptZh: "手錶標價較成本高 30%，以標價六折售出並虧蝕 HK$275。求標價（港元）：",
+                promptEn: "Marked price is 30% above cost. Sold at 40% discount, losing HK$275. Find the marked price (HK$):",
+                placeholder: "例：1625", displayAnswer: "HK$1625"
             }],
             solutionZh: "成本 = 10x/13  [1M]，售價 = 3x/5  [1M]\n10x/13 - 3x/5 = 275 => 11x/65 = 275 => x = $1625  [1M+1A]"
         },
@@ -816,49 +816,49 @@
         {
             id: "b_var_1", flavour: "variation", qNo: 1, enemyTier: "boss", vars: ["x"],
             steps: [
-                { label: "(a)", answerType: "equation", vars: ["x"], answer: "(2/3)*sqrt(x)", promptZh: "已知 $y$ 隨 $\\sqrt{x}$ 正變；當 $x=36$ 時 $y=4$。(a) 以 $x$ 表 $y$：", promptEn: "$y$ varies directly as $\\sqrt{x}$. When $x=36, y=4$. (a) Express $y$ in terms of $x$:", placeholder: "例：y=(2/3)sqrt(x)", displayAnswer: "y = (2/3)√x" },
-                { label: "(b)", answerType: "number", answer: 2, promptZh: "(b) 若 $x$ 由 36 增加至 81，求 $y$ 值的改變（增加量）：", promptEn: "(b) If $x$ increases from 36 to 81, find the change in $y$:", placeholder: "數字", displayAnswer: "2" }
+                { label: "(a)", answerType: "equation", vars: ["x"], answer: "(2/3)*sqrt(x)", promptZh: "已知 $y$ 隨 $\\sqrt{x}$ 正變。當 $x=36$ 時，$y=4$。\n(a) 以 $x$ 表示 $y$：", promptEn: "$y$ varies directly as $\\sqrt{x}$. When $x=36$, $y=4$.\n(a) Express $y$ in terms of $x$:", placeholder: "例：y=(2/3)sqrt(x)", displayAnswer: "y = (2/3)√x" },
+                { label: "(b)", answerType: "number", answer: 2, promptZh: "（已得 $y=\\frac{2}{3}\\sqrt{x}$）\n(b) 若 $x$ 由 36 增加至 81，求 $y$ 值的增加量：", promptEn: "(From (a): $y=\\frac{2}{3}\\sqrt{x}$)\n(b) If $x$ increases from 36 to 81, find the change in $y$:", placeholder: "數字", displayAnswer: "2" }
             ],
             solutionZh: "(a) y = k√x => 4 = 6k => k = 2/3 [1M+1A] => y = (2/3)√x\n(b) 新值 = (2/3)√81 = 6 [1M]，增加 = 6 - 4 = 2 [1A]"
         },
         {
             id: "b_var_2", flavour: "variation", qNo: 2, enemyTier: "boss", vars: [],
             steps: [
-                { label: "(a)", answerType: "number", answer: 25.5, promptZh: "賀卡成本 $C = as + bs^2$；$(40,13), (80,42)$。(a) 求周界 60 cm 的成本（$）：", promptEn: "Cost $C = as + bs^2$, $(40,13)$ and $(80,42)$. (a) Find cost when $s=60$:", placeholder: "例：25.5", displayAnswer: "$25.5" },
-                { label: "(b)", answerType: "number", answer: 100, promptZh: "(b) 若成本為 $62.5，求賀卡周界（cm）：", promptEn: "(b) If cost is $62.5, find perimeter $s$ (cm):", placeholder: "數字", displayAnswer: "100" }
+                { label: "(a)", answerType: "number", answer: 25.5, promptZh: "賀卡製作成本 $C = as + bs^2$（$s$ 為周界）。\n當 $s=40$ 時 $C=13$；當 $s=80$ 時 $C=42$。\n(a) 求周界 60 cm 的成本（港元）：", promptEn: "Production cost $C = as + bs^2$ (perimeter $s$ cm).\nWhen $s=40$, $C=13$; when $s=80$, $C=42$.\n(a) Find the cost when $s=60$ (HK$):", placeholder: "例：25.5", displayAnswer: "HK$25.5" },
+                { label: "(b)", answerType: "number", answer: 100, promptZh: "（已得 $C = \\frac{1}{8}s + \\frac{1}{200}s^2$）\n(b) 若成本為 HK$62.5，求賀卡周界（cm）：", promptEn: "(From (a): $C = \\frac{1}{8}s + \\frac{1}{200}s^2$)\n(b) If the cost is HK$62.5, find the perimeter $s$ (cm):", placeholder: "數字", displayAnswer: "100" }
             ],
             solutionZh: "(a) 解聯立方程得 a=1/8, b=1/200，C(60) = 60/8 + 3600/200 = $25.5\n(b) s^2 + 25s - 12500 = 0 => (s-100)(s+125)=0 => s = 100（捨去負值）"
         },
         {
             id: "b_var_3", flavour: "variation", qNo: 3, enemyTier: "boss", vars: [],
             steps: [
-                { label: "(a)", answerType: "number", answer: 10000, promptZh: "月薪 $S = a + bn$；$n=3$ 時 $9040$，$n=30$ 時 $22000$。(a) 售 5 枚的收入（$）：", promptEn: "Income $S = a + bn$; $(3,9040), (30,22000)$. (a) Find $S$ when $n=5$:", placeholder: "數字", displayAnswer: "$10000" },
-                { label: "(b1)", answerType: "number", answer: 42.5, promptZh: "(b) 設收入為 $28000，求對應的 $n$ 值：", promptEn: "(b) Set $S=28000$ and solve for $n$:", placeholder: "例：42.5", displayAnswer: "42.5" },
-                { label: "(b2)", answerType: "verdict", answer: "不可能", accept: ["不可能", "沒有可能", "no", "impossible", "否", "false"], quickChoices: ["可能", "不可能"], promptZh: "(b) 該月收入有沒有可能是 $28000？", promptEn: "(b) Is an income of $28000 possible?", placeholder: "可能 / 不可能", displayAnswer: "不可能 (No)" }
+                { label: "(a)", answerType: "number", answer: 10000, promptZh: "保民售賣 $n$ 枚手錶的月收入為 HK$S（$S = a + bn$）。\n當 $n=3$ 時 $S=9040$；當 $n=30$ 時 $S=22000$。\n(a) 求售出 5 枚手錶的收入（港元）：", promptEn: "David's monthly income is HK$S for selling $n$ watches ($S = a + bn$).\nWhen $n=3$, $S=9040$; when $n=30$, $S=22000$.\n(a) Find his income when $n=5$ (HK$):", placeholder: "數字", displayAnswer: "HK$10000" },
+                { label: "(b1)", answerType: "number", answer: 42.5, promptZh: "（已得 $S = 7600 + 480n$）\n(b) 設收入為 HK$28000，求對應的 $n$ 值：", promptEn: "(From (a): $S = 7600 + 480n$)\n(b) Set $S = 28000$ and solve for $n$:", placeholder: "例：42.5", displayAnswer: "42.5" },
+                { label: "(b2)", answerType: "verdict", answer: "不可能", accept: ["不可能", "沒有可能", "no", "impossible", "否", "false"], quickChoices: ["可能", "不可能"], promptZh: "（求得 $n = 42.5$）\n(b) 該月收入有沒有可能是 HK$28000？", promptEn: "(Since $n = 42.5$)\n(b) Is an income of HK$28000 possible?", placeholder: "可能 / 不可能", displayAnswer: "不可能 (No)" }
             ],
             solutionZh: "(a) a=7600, b=480 => S(5) = 7600 + 480(5) = $10000\n(b) 7600 + 480n = 28000 => n = 42.5（不是整數）=> 沒有可能！"
         },
         {
             id: "b_var_4", flavour: "variation", qNo: 4, enemyTier: "boss", vars: [],
             steps: [
-                { label: "(a)", answerType: "number", answer: 67, promptZh: "髹漆成本 $C = r + sA^2$；$(2,19), (5,103)$。(a) 求表面積 $4 m^2$ 的成本（$）：", promptEn: "Cost $C = r + sA^2$; $(2,19), (5,103)$. (a) Find cost when $A=4$:", placeholder: "數字", displayAnswer: "$67" },
-                { label: "(b)", answerType: "number", answer: 7, promptZh: "(b) 相似小容器體積為 (a) 的 $1/8$ 倍，求髹漆成本（$）：", promptEn: "(b) Similar smaller vessel has $1/8$ the volume of (a). Find its painting cost ($):", placeholder: "提示：面積比為體積比開立方再平方", displayAnswer: "$7" }
+                { label: "(a)", answerType: "number", answer: 67, promptZh: "容器髹漆成本 $C = r + sA^2$（$A$ 為表面積）。\n當 $A=2$ 時 $C=19$；當 $A=5$ 時 $C=103$。\n(a) 求表面積 $4 m^2$ 的成本（港元）：", promptEn: "Painting cost $C = r + sA^2$ (surface area $A$ m²).\nWhen $A=2$, $C=19$; when $A=5$, $C=103$.\n(a) Find the cost when $A=4$ (HK$):", placeholder: "數字", displayAnswer: "HK$67" },
+                { label: "(b)", answerType: "number", answer: 7, promptZh: "（已得 $C = 3 + 4A^2$）\n(b) 相似小容器體積為 (a) 的 $\\frac{1}{8}$ 倍，求其髹漆成本（港元）：", promptEn: "(From (a): $C = 3 + 4A^2$)\n(b) A similar smaller vessel has $\\frac{1}{8}$ the volume of (a). Find its painting cost (HK$):", placeholder: "提示：面積比為體積比開立方再平方", displayAnswer: "HK$7" }
             ],
             solutionZh: "(a) r=3, s=4 => C(4) = 3 + 4(16) = $67\n(b) 體積比 1/8 => 長度比 1/2 => 表面積比 1/4 => A = 1 => C = 3 + 4(1) = $7"
         },
         {
             id: "b_var_5", flavour: "variation", qNo: 5, enemyTier: "boss", vars: ["x"],
             steps: [
-                { label: "(a)", answerType: "equation", vars: ["x"], answer: "7x+x^2", promptZh: "$f(x) = hx + kx^2$，$f(5)=60, f(8)=120$。(a) 求 $f(x)$：", promptEn: "$f(x) = hx + kx^2$, $f(5)=60, f(8)=120$. (a) Find $f(x)$:", placeholder: "例：7x+x^2", displayAnswer: "f(x) = 7x + x^2" },
-                { label: "(b)", answerType: "equation", mode: "roots", answer: [3, -10], promptZh: "(b) 解方程 $f(x) = 30$（以逗號輸入兩個根）：", promptEn: "(b) Solve $f(x) = 30$ (enter both roots separated by comma):", placeholder: "例：3, -10", displayAnswer: "3, -10" }
+                { label: "(a)", answerType: "equation", vars: ["x"], answer: "7x+x^2", promptZh: "已知 $f(x) = hx + kx^2$。\n當 $x=5$ 時 $f(5)=60$；當 $x=8$ 時 $f(8)=120$。\n(a) 求 $f(x)$：", promptEn: "Given $f(x) = hx + kx^2$, with $f(5)=60$ and $f(8)=120$.\n(a) Find $f(x)$:", placeholder: "例：7x+x^2", displayAnswer: "f(x) = 7x + x^2" },
+                { label: "(b)", answerType: "equation", mode: "roots", answer: [3, -10], promptZh: "（已得 $f(x) = 7x + x^2$）\n(b) 解方程 $f(x) = 30$（以逗號輸入兩個根）：", promptEn: "(From (a): $f(x) = 7x + x^2$)\n(b) Solve $f(x) = 30$ (enter both roots separated by a comma):", placeholder: "例：3, -10", displayAnswer: "3, -10" }
             ],
             solutionZh: "(a) h=7, k=1 => f(x) = 7x + x^2\n(b) x^2 + 7x - 30 = 0 => (x-3)(x+10)=0 => x = 3 或 -10"
         },
         {
             id: "b_var_6", flavour: "variation", qNo: 6, enemyTier: "boss", vars: [],
             steps: [
-                { label: "(a)", answerType: "number", answer: 30, promptZh: "$f(x) = rx^2 + s$，$f(-3)=9, f(6)=90$。(a) 求 $f(4)$：", promptEn: "$f(x) = rx^2 + s$, $f(-3)=9, f(6)=90$. (a) Find $f(4)$:", placeholder: "數字", displayAnswer: "30" },
-                { label: "(b)", answerType: "number", answer: 120, promptZh: "(b) $P(4,p), Q(-4,q)$ 在圖像上，$R$ 在 $x$ 軸上。求 $\\triangle PQR$ 面積：", promptEn: "(b) $P(4,p), Q(-4,q)$ lie on graph, $R$ on $x$-axis. Find area of $\\triangle PQR$:", placeholder: "數字", displayAnswer: "120" }
+                { label: "(a)", answerType: "number", answer: 30, promptZh: "已知 $f(x) = rx^2 + s$。\n當 $x=-3$ 時 $f(-3)=9$；當 $x=6$ 時 $f(6)=90$。\n(a) 求 $f(4)$：", promptEn: "Given $f(x) = rx^2 + s$, with $f(-3)=9$ and $f(6)=90$.\n(a) Find $f(4)$:", placeholder: "數字", displayAnswer: "30" },
+                { label: "(b)", answerType: "number", answer: 120, promptZh: "（已得 $f(x) = 3x^2 - 18$）\n(b) $P(4,p)$ 及 $Q(-4,q)$ 在圖像上，$R$ 在 $x$ 軸上。求 $\\triangle PQR$ 面積：", promptEn: "(From (a): $f(x) = 3x^2 - 18$)\n(b) $P(4,p)$ and $Q(-4,q)$ lie on the graph; $R$ is on the $x$-axis. Find the area of $\\triangle PQR$:", placeholder: "數字", displayAnswer: "120" }
             ],
             solutionZh: "(a) r=3, s=-18 => f(4) = 3(16)-18 = 30\n(b) p=30, q=30，底 PQ=8，高=30 => 面積 = 8×30/2 = 120"
         },

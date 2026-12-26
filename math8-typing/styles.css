@@ -87,13 +87,13 @@ html, body {
     transform: translate(-50%, -100%);
     pointer-events: auto;
     cursor: pointer;
-    min-width: 156px;
-    max-width: 280px;
-    padding: 7px 11px;
+    min-width: 190px;
+    max-width: 320px;
+    padding: 8px 13px;
     border-radius: 12px;
-    background: rgba(8, 13, 30, 0.88);
-    border: 1.5px solid rgba(148, 163, 184, 0.48);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.52);
+    background: rgba(8, 13, 30, 0.92);
+    border: 1.5px solid rgba(148, 163, 184, 0.5);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.56);
     color: #fff;
     transition: border-color 0.12s, box-shadow 0.12s, transform 0.08s;
 }
@@ -101,13 +101,13 @@ html, body {
 .enemy-card.locked {
     border: 2px solid var(--cyan);
     box-shadow: 0 0 22px rgba(56, 232, 255, 0.55), 0 8px 26px rgba(0, 0, 0, 0.65);
-    background: rgba(10, 22, 46, 0.94);
+    background: rgba(10, 22, 46, 0.95);
     z-index: 8;
 }
 
 .enemy-card.boss {
     border-color: var(--magenta);
-    max-width: 340px;
+    max-width: 400px;
 }
 
 .enemy-card.boss.locked {
@@ -147,9 +147,9 @@ html, body {
 
 .ec-body {
     font-size: 13.5px;
-    line-height: 1.38;
-    font-weight: 700;
-    color: #f8fafc;
+    line-height: 1.52;
+    font-weight: 500;
+    color: #f1f5f9;
     word-break: break-word;
 }
 
@@ -701,15 +701,16 @@ html, body {
 .mini-btn:hover { border-color: var(--cyan); color: #fff; }
 
 .active-prompt-bar {
-    padding: 6px 10px;
+    padding: 8px 12px;
     border-radius: 10px;
-    background: rgba(255, 255, 255, 0.045);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    font-size: 14px;
-    line-height: 1.45;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    font-size: 15.5px;
+    line-height: 1.62;
+    font-weight: 500;
     color: #f8fafc;
     margin-bottom: 5px;
-    max-height: 76px;
+    max-height: 115px;
     overflow-y: auto;
     user-select: text;
     -webkit-user-select: text;
@@ -859,6 +860,15 @@ html, body {
     gap: 1px;
     vertical-align: middle;
     font-size: 1.08em;
+    font-weight: 500;
+    color: #fef08a;
+    padding: 0 2px;
+    letter-spacing: 0.3px;
+}
+
+.m-em {
+    color: #67e8f9;
+    font-weight: 800;
 }
 
 .m-frac {
