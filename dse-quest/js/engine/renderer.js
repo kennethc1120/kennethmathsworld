@@ -12,9 +12,12 @@
         renderer.outputEncoding = THREE.sRGBEncoding;
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
         // 降低曝光避免洗白，令色彩更濃厚電影感
-        renderer.toneMappingExposure = 0.96;
+        renderer.toneMappingExposure = 0.98;
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        if (DQ.Assets.setMaxAnisotropy && renderer.capabilities && typeof renderer.capabilities.getMaxAnisotropy === "function") {
+            DQ.Assets.setMaxAnisotropy(Math.min(8, renderer.capabilities.getMaxAnisotropy()));
+        }
 
         const scene = new THREE.Scene();
         scene.background = new THREE.Color(0x6daee2);
@@ -75,11 +78,17 @@
                 envScene.add(new THREE.Mesh(new THREE.SphereGeometry(20, 16, 12), skyMat.clone()));
                 const groundBounce = new THREE.Mesh(
                     new THREE.PlaneGeometry(40, 40),
-                    new THREE.MeshBasicMaterial({ color: 0x3b6935 })
+                    new THREE.MeshBasicMaterial({ color: 0x4b6278 })
                 );
                 groundBounce.rotation.x = -Math.PI / 2;
                 groundBounce.position.y = -4;
                 envScene.add(groundBounce);
+                const sunDisc = new THREE.Mesh(
+                    new THREE.SphereGeometry(2.2, 8, 8),
+                    new THREE.MeshBasicMaterial({ color: 0xfff3c4 })
+                );
+                sunDisc.position.copy(sunDir).multiplyScalar(14);
+                envScene.add(sunDisc);
                 scene.environment = pmrem.fromScene(envScene, 0.04).texture;
                 pmrem.dispose();
             } catch (_) {}
@@ -117,14 +126,14 @@
         sunLight.castShadow = true;
         sunLight.shadow.mapSize.set(2048, 2048);
         sunLight.shadow.bias = -0.0004;
-        sunLight.shadow.normalBias = 0.035;
+        sunLight.shadow.normalBias = 0.028;
         const sc = sunLight.shadow.camera;
         sc.near = 10;
         sc.far = 190;
-        sc.left = -42;
-        sc.right = 42;
-        sc.top = 42;
-        sc.bottom = -42;
+        sc.left = -30;
+        sc.right = 30;
+        sc.top = 30;
+        sc.bottom = -30;
         scene.add(sunLight);
         scene.add(sunLight.target);
 
@@ -132,7 +141,41 @@
         rimLight.position.set(-52, 24, -56);
         scene.add(rimLight);
 
+        // 選擇性暖金柔光後期管線（僅桌面高／中畫質啟用，手機及流暢模式自動關閉）
+        let composer = null;
+        let bloomPass = null;
+        let bloomEnabled = false;
+        if (!CFG.IS_MOBILE && THREE.EffectComposer && THREE.RenderPass && THREE.UnrealBloomPass && THREE.ShaderPass && THREE.GammaCorrectionShader) {
+            try {
+                composer = new THREE.EffectComposer(renderer);
+                composer.addPass(new THREE.RenderPass(scene, camera));
+                bloomPass = new THREE.UnrealBloomPass(
+                    new THREE.Vector2(window.innerWidth, Math.max(1, window.innerHeight)),
+                    0.15,
+                    0.46,
+                    0.94
+                );
+                composer.addPass(bloomPass);
+                composer.addPass(new THREE.ShaderPass(THREE.GammaCorrectionShader));
+            } catch (_) {
+                composer = null;
+                bloomPass = null;
+            }
+        }
+
         let currentQuality = CFG.DEFAULT_QUALITY;
+
+        function syncComposerSize() {
+            if (!composer) return;
+            const w = window.innerWidth;
+            const h = Math.max(1, window.innerHeight);
+            const pr = Math.min(window.devicePixelRatio || 1, (CFG.QUALITY_PRESETS[currentQuality] || CFG.QUALITY_PRESETS.medium).pixelRatio);
+            try {
+                composer.setPixelRatio(pr);
+                composer.setSize(w, h);
+                if (bloomPass) bloomPass.setSize(w, h);
+            } catch (_) {}
+        }
 
         function applyQuality(key) {
             const preset = CFG.QUALITY_PRESETS[key] || CFG.QUALITY_PRESETS.medium;
@@ -148,6 +191,7 @@
                     sunLight.shadow.map = null;
                 }
             }
+            bloomEnabled = Boolean(composer && currentQuality !== "low");
             scene.fog.density = preset.fogDensity;
             camera.far = preset.far;
             camera.updateProjectionMatrix();
@@ -163,6 +207,12 @@
             camera.aspect = aspect;
             camera.fov = aspect < 1 ? Math.min(72, 54 + (1 - aspect) * 28) : 56;
             camera.updateProjectionMatrix();
+            syncComposerSize();
+        }
+
+        function render() {
+            if (bloomEnabled && composer) composer.render();
+            else renderer.render(scene, camera);
         }
 
         function updateAtmosphere(dt, focusPos) {
@@ -206,6 +256,7 @@
             applyQuality,
             applyZoneAtmosphere,
             resize,
+            render,
             updateAtmosphere,
             getQuality: () => currentQuality
         };

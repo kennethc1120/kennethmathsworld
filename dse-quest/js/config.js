@@ -81,7 +81,7 @@
                 shadows: true,
                 shadowSize: 2048,
                 grassCount: 1800,
-                fogDensity: 0.0031,
+                fogDensity: 0.0021,
                 particleScale: 1.0,
                 far: 380
             },
@@ -92,7 +92,7 @@
                 shadows: true,
                 shadowSize: 1024,
                 grassCount: 700,
-                fogDensity: 0.0036,
+                fogDensity: 0.0026,
                 particleScale: 0.65,
                 far: 290
             },
@@ -103,7 +103,7 @@
                 shadows: false,
                 shadowSize: 512,
                 grassCount: 550,
-                fogDensity: 0.0046,
+                fogDensity: 0.0035,
                 particleScale: 0.45,
                 far: 230
             }

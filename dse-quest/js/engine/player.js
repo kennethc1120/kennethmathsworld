@@ -175,7 +175,7 @@
             bones = {};
             restQuats = {};
 
-            const rig = Assets.cloneSkinned(P.HERO + spec.file);
+            const rig = Assets.cloneSkinned(P.HERO + spec.file, { rimLight: true });
             if (rig) {
                 visualModel = Assets.normalizeToGround(rig.scene, CFG.PLAYER.HEIGHT, 0);
                 rigWrap.add(visualModel);

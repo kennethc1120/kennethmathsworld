@@ -37,6 +37,7 @@
         let usedIds = new Set();
         let active = false;
         let answered = false;
+        let isReviewMode = false;
         let currentQ = null;
         let currentDisplayOpts = [];
         let correctDisplayIdx = 0;
@@ -205,12 +206,39 @@
         function finish(result) {
             stopTimer();
             active = false;
+            const wasReview = isReviewMode;
+            isReviewMode = false;
             if (modal) modal.classList.add("hidden");
             const cb = currentCb;
             currentCb = null;
             currentQ = null;
-            onClose(result);
-            if (cb) cb(result);
+            const payload = Object.assign({}, result, { isReview: wasReview });
+            onClose(payload);
+            if (cb) cb(payload);
+        }
+
+        function cancelReview() {
+            if (!active || !isReviewMode) return false;
+            stopTimer();
+            active = false;
+            isReviewMode = false;
+            currentCb = null;
+            currentQ = null;
+            if (modal) modal.classList.add("hidden");
+            onClose({ cancelled: true });
+            return true;
+        }
+
+        function getQuestionSummary(qId) {
+            const bank = getBank();
+            const q = bank.find((item) => item && String(item.id) === String(qId));
+            if (!q) return null;
+            return {
+                id: q.id,
+                topic: q.topic,
+                diff: Number(q.diff) || 1,
+                text: getQText(q)
+            };
         }
 
         function selectAnswer(idx) {
@@ -326,9 +354,15 @@
             if (active) return false;
             const c = cfg || {};
             lastQuizCfg = c;
-            const q = pickQuestion(c.topics, c.minDiff, c.maxDiff);
+            isReviewMode = !!c.isReview;
+            let q = null;
+            if (c.questionId) {
+                q = getBank().find((item) => item && String(item.id) === String(c.questionId)) || null;
+            }
+            if (!q) q = pickQuestion(c.topics, c.minDiff, c.maxDiff);
             if (!q) {
-                if (cb) cb({ correct: true, linkTime: false, timeUsed: 0, q: null });
+                isReviewMode = false;
+                if (cb) cb({ correct: true, linkTime: false, timeUsed: 0, q: null, isReview: false });
                 return false;
             }
             currentQ = q;
@@ -353,6 +387,9 @@
         return {
             openQuiz,
             isOpen: () => active,
+            isReviewOpen: () => active && isReviewMode,
+            cancelReview,
+            getQuestionSummary,
             getCount: () => getBank().length,
             pickQuestion
         };

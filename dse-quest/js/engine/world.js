@@ -236,12 +236,17 @@
                 P.HERO + "Ranger.glb",
                 P.NATURE + "DeadTree_1.gltf", P.NATURE + "DeadTree_2.gltf", P.NATURE + "TwistedTree_1.gltf",
                 P.DUNGEON + "wall_broken.gltf", P.DUNGEON + "rubble_large.gltf",
+                P.DUNGEON + "barrel_large_decorated.gltf", P.DUNGEON + "crates_stacked.gltf",
                 P.CHAR + "animal-eagle.glb", P.CHAR + "animal-crab.glb"
             );
         } else if (zoneId === "zone3") {
             zExtras.push(
                 P.HERO + "Barbarian.glb",
                 P.NATURE + "Pine_1.gltf", P.NATURE + "Pine_2.gltf", P.NATURE + "Pine_3.gltf", P.NATURE + "Pine_4.gltf",
+                P.TOWN + "Wall_Plaster_Door_Flat.gltf", P.TOWN + "Door_1_Flat.gltf",
+                P.TOWN + "Wall_Plaster_Window_Wide_Flat.gltf", P.TOWN + "Wall_Plaster_WoodGrid.gltf",
+                P.TOWN + "Wall_Plaster_Straight.gltf", P.TOWN + "Roof_RoundTiles_4x4.gltf",
+                P.TOWN + "Prop_Chimney.gltf",
                 P.DUNGEON + "barrel_large_decorated.gltf", P.DUNGEON + "crates_stacked.gltf",
                 P.CHAR + "animal-polar.glb", P.CHAR + "animal-penguin.glb"
             );
@@ -249,7 +254,8 @@
             zExtras.push(
                 P.HERO + "Rogue_Hooded.glb",
                 P.NATURE + "DeadTree_1.gltf", P.NATURE + "DeadTree_2.gltf", P.NATURE + "DeadTree_3.gltf",
-                P.DUNGEON + "wall_broken.gltf", P.DUNGEON + "wall_cracked.gltf", P.DUNGEON + "rubble_large.gltf"
+                P.DUNGEON + "wall_broken.gltf", P.DUNGEON + "wall_cracked.gltf", P.DUNGEON + "rubble_large.gltf",
+                P.DUNGEON + "barrel_large_decorated.gltf", P.DUNGEON + "crates_stacked.gltf"
             );
         } else if (zoneId === "zone5") {
             zExtras.push(P.HERO + "Mage.glb");
@@ -302,6 +308,10 @@
         let fireSprites = [];
         let lanterns = [];
         let castleRings = [];
+        let buntingGroups = [];
+        let spinningProps = [];
+        let waterfallMeshes = [];
+        let auroraMeshes = [];
         let campfirePos = null;
         let grassUniforms = null;
         let grassMesh = null;
@@ -328,6 +338,20 @@
             colliders.push({ x, z, r });
         }
 
+        function addContactAO(x, z, rx, rz, opacity) {
+            if (!procTex || !procTex.aoMap) return null;
+            const mat = new THREE.MeshBasicMaterial({
+                map: procTex.aoMap,
+                transparent: true,
+                opacity: opacity !== undefined ? opacity : 0.45,
+                depthWrite: false
+            });
+            const disc = new THREE.Mesh(new THREE.PlaneGeometry(rx || 2.0, rz || rx || 2.0).rotateX(-Math.PI / 2), mat);
+            disc.position.set(x, getTerrainHeight(x, z) + 0.03, z);
+            zoneGroup.add(trackDyn(disc));
+            return disc;
+        }
+
         function placeProp(url, x, z, targetH, rotY, yOffset, colliderR, opts) {
             const raw = Assets.cloneStatic(url, opts);
             if (!raw) return null;
@@ -338,7 +362,10 @@
             if (colliderR && colliderR > 0) {
                 addCollider(x, z, colliderR);
                 const occR = Math.max(colliderR, targetH >= 4.2 ? targetH * 0.34 : colliderR * 1.15);
-                if (colliderR >= 0.55) occluderMeshes.push({ root: g, x, z, r: occR });
+                if (colliderR >= 0.55) {
+                    occluderMeshes.push({ root: g, x, z, r: occR });
+                    addContactAO(x, z, colliderR * 3.0, colliderR * 3.0, 0.38);
+                }
             }
             return g;
         }
@@ -364,6 +391,10 @@
             fireSprites = [];
             lanterns = [];
             castleRings = [];
+            buntingGroups = [];
+            spinningProps = [];
+            waterfallMeshes = [];
+            auroraMeshes = [];
             campfirePos = null;
             shrineRune = null;
             shrineBeam = null;
@@ -548,8 +579,8 @@
 
             const beamCol = zCfg.biome === "desert" ? 0xfbbf24 : zCfg.biome === "volcano" ? 0xff5a1f : zCfg.biome === "citadel" ? 0xd946ef : 0x38e8ff;
             shrineBeam = new THREE.Mesh(
-                new THREE.CylinderGeometry(1.05, 2.1, 68, 20, 1, true),
-                new THREE.MeshBasicMaterial({ color: beamCol, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })
+                new THREE.CylinderGeometry(0.72, 1.45, 68, 20, 1, true),
+                new THREE.MeshBasicMaterial({ color: beamCol, transparent: true, opacity: 0.11, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })
             );
             shrineBeam.position.set(0, 34, -2.2);
             shrGroup.add(trackDyn(shrineBeam));
@@ -557,7 +588,7 @@
             const runeGeo = new THREE.RingGeometry(2.6, 3.18, 40).rotateX(-Math.PI / 2);
             shrineRune = new THREE.Mesh(
                 runeGeo,
-                new THREE.MeshBasicMaterial({ color: beamCol, transparent: true, opacity: 0.82, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+                new THREE.MeshBasicMaterial({ color: beamCol, transparent: true, opacity: 0.82, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })
             );
             shrineRune.position.set(0, 0.35, -2.2);
             shrGroup.add(trackDyn(shrineRune));
@@ -614,7 +645,7 @@
             for (let ri = 0; ri < 2; ri++) {
                 const ring = new THREE.Mesh(
                     new THREE.TorusGeometry(9.5 + ri * 4.5, 0.75 + ri * 0.35, 8, 32),
-                    new THREE.MeshBasicMaterial({ color: ri === 0 ? 0xc026d3 : 0x7e22ce, transparent: true, opacity: 0.34 - ri * 0.08, blending: THREE.AdditiveBlending, depthWrite: false })
+                    new THREE.MeshBasicMaterial({ color: ri === 0 ? 0xc026d3 : 0x7e22ce, transparent: true, opacity: 0.34 - ri * 0.08, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })
                 );
                 ring.rotation.x = Math.PI / 2 + (ri === 0 ? 0.16 : -0.18);
                 ring.position.y = 42 + ri * 7;
@@ -623,7 +654,7 @@
             }
             const evilGlow = new THREE.Mesh(
                 new THREE.CylinderGeometry(0.9, 2.1, 74, 12, 1, true),
-                new THREE.MeshBasicMaterial({ color: 0xc026d3, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+                new THREE.MeshBasicMaterial({ color: 0xc026d3, transparent: true, opacity: 0.15, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })
             );
             evilGlow.position.y = 58;
             castleGroup.add(evilGlow);
@@ -637,6 +668,81 @@
             const rand = mulberry32(20261225 + activeZoneId.charCodeAt(4) * 97);
             clearZoneGroup();
 
+            // 共用：條紋布篷市集補給攤（供第 1、2、4 關使用）
+            function buildMarketStall(sx, sz, rotY, colorA, colorB) {
+                const st = new THREE.Group();
+                const woodMat = new THREE.MeshStandardMaterial({ color: 0x7c4a21, roughness: 0.85 });
+                const matA = new THREE.MeshStandardMaterial({ color: colorA, roughness: 0.62 });
+                const matB = new THREE.MeshStandardMaterial({ color: colorB, roughness: 0.62 });
+                const counter = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.02, 1.55), woodMat);
+                counter.position.set(0, 0.51, 0); counter.castShadow = true; counter.receiveShadow = true; st.add(counter);
+                [[-1.55, -0.65], [1.55, -0.65], [-1.55, 0.65], [1.55, 0.65]].forEach(([px, pz]) => {
+                    const ph = pz < 0 ? 2.85 : 2.35;
+                    const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, ph, 0.14), woodMat);
+                    post.position.set(px, ph * 0.5, pz); post.castShadow = true; st.add(post);
+                });
+                const strips = 7;
+                const sw = 3.85 / strips;
+                for (let i = 0; i < strips; i++) {
+                    const m = i % 2 === 0 ? matA : matB;
+                    const plank = new THREE.Mesh(new THREE.BoxGeometry(sw, 0.09, 2.05), m);
+                    plank.position.set(-1.925 + sw * (i + 0.5), 2.58, 0.08);
+                    plank.rotation.x = 0.28; plank.castShadow = true; st.add(plank);
+                    const val = new THREE.Mesh(new THREE.ConeGeometry(sw * 0.56, 0.36, 3), m);
+                    val.rotation.x = Math.PI;
+                    val.position.set(-1.925 + sw * (i + 0.5), 2.18, 1.05);
+                    st.add(val);
+                }
+                const jarColors = [0x38bdf8, 0xfbbf24, 0xf43f5e, 0x34d399];
+                for (let j = 0; j < 4; j++) {
+                    const jar = new THREE.Mesh(
+                        new THREE.CylinderGeometry(0.12, 0.15, 0.34, 8),
+                        new THREE.MeshStandardMaterial({ color: jarColors[j], emissive: jarColors[j], emissiveIntensity: 0.35, roughness: 0.25 })
+                    );
+                    jar.position.set(-0.95 + j * 0.62, 1.2, 0.15); st.add(jar);
+                }
+                const lnt = new THREE.Mesh(
+                    new THREE.OctahedronGeometry(0.17, 0),
+                    new THREE.MeshStandardMaterial({ color: 0xffe49e, emissive: 0xffb703, emissiveIntensity: 1.4 })
+                );
+                lnt.position.set(1.42, 1.98, 0.85); st.add(lnt);
+                const gPos = getTerrainHeight(sx, sz);
+                st.rotation.y = rotY;
+                st.position.set(sx, gPos, sz);
+                zoneGroup.add(trackDyn(st));
+                addCollider(sx, sz, 1.45);
+                addContactAO(sx, sz, 4.4, 2.8, 0.44);
+                occluderMeshes.push({ root: st, x: sx, z: sz, r: 1.8 });
+            }
+
+            // 共用：暖琥珀石環營火（供第 1–4 關營地使用，含碰撞與 Contact AO）
+            function buildCampfireRing(cx, cz, lightHex, intensity) {
+                campfirePos = new THREE.Vector3(cx, getTerrainHeight(cx, cz), cz);
+                for (let i = 0; i < 6; i++) {
+                    const a = (i / 6) * Math.PI * 2;
+                    placeProp(P.NATURE + "Pebble_Round_2.gltf", campfirePos.x + Math.cos(a) * 0.68, campfirePos.z + Math.sin(a) * 0.68, 0.32, a, 0, 0);
+                }
+                addCollider(campfirePos.x, campfirePos.z, 0.9);
+                addContactAO(campfirePos.x, campfirePos.z, 2.4, 2.4, 0.42);
+                fireLight = new THREE.PointLight(lightHex || 0xff9b3e, intensity || 1.95, 16, 1.4);
+                fireLight.position.set(campfirePos.x, campfirePos.y + 1.35, campfirePos.z);
+                zoneGroup.add(fireLight);
+                for (let k = 0; k < 2; k++) {
+                    const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+                        map: procTex.glowSprite,
+                        color: k === 0 ? 0xffbe55 : 0xff7b29,
+                        transparent: true,
+                        opacity: k === 0 ? 0.76 : 0.46,
+                        blending: THREE.AdditiveBlending,
+                        depthWrite: false
+                    }));
+                    sp.position.set(campfirePos.x, campfirePos.y + 0.62 + k * 0.25, campfirePos.z);
+                    sp.scale.set(1.25 + k * 0.45, 1.45 + k * 0.55, 1);
+                    zoneGroup.add(sp);
+                    fireSprites.push(sp);
+                }
+            }
+
             // ===== Zone 5：終極 5** 魔王城星穹大殿 =====
             if (activeZoneId === "zone5") {
                 const abyss = new THREE.Mesh(
@@ -645,6 +751,95 @@
                 );
                 abyss.position.y = -18;
                 zoneGroup.add(trackDyn(abyss));
+
+                // 320 顆紫白星穹星空粒子
+                const starPos = new Float32Array(320 * 3);
+                for (let si = 0; si < 320; si++) {
+                    const sr = 75 + rand() * 80;
+                    const sa = rand() * Math.PI * 2;
+                    starPos[si * 3] = Math.cos(sa) * sr;
+                    starPos[si * 3 + 1] = -12 + rand() * 90;
+                    starPos[si * 3 + 2] = Math.sin(sa) * sr - 18;
+                }
+                const starGeo = new THREE.BufferGeometry();
+                starGeo.setAttribute("position", new THREE.BufferAttribute(starPos, 3));
+                const stars = new THREE.Points(
+                    starGeo,
+                    new THREE.PointsMaterial({ color: 0xe9d5ff, size: 0.55, transparent: true, opacity: 0.82, depthWrite: false, fog: false })
+                );
+                zoneGroup.add(trackDyn(stars));
+
+                // 6 座環繞虛空的浮空結晶尖塔島
+                const rockMat5 = new THREE.MeshStandardMaterial({ color: 0x2a1b42, roughness: 0.88, metalness: 0.12 });
+                const cryMat5 = new THREE.MeshStandardMaterial({ color: 0xe879f9, emissive: 0xa855f7, emissiveIntensity: 1.1, roughness: 0.2, metalness: 0.3 });
+                [[-28, -10, 6], [28, -8, 8], [-34, -36, 10], [34, -38, 9], [-22, -62, 13], [24, -60, 12]].forEach(([ix, iz, py]) => {
+                    const grp = new THREE.Group();
+                    const base = new THREE.Mesh(new THREE.ConeGeometry(3.2, 5.5, 7), rockMat5);
+                    base.rotation.x = Math.PI;
+                    base.position.y = -2.2;
+                    grp.add(base);
+                    const cry = new THREE.Mesh(new THREE.OctahedronGeometry(1.15, 0), cryMat5);
+                    cry.position.y = 1.65;
+                    grp.add(cry);
+                    grp.position.set(ix, py, iz);
+                    zoneGroup.add(trackDyn(grp));
+                    spinningProps.push({ obj: grp, rx: 0, ry: 0.18, rz: 0, bob: true, baseY: py });
+                });
+
+                // 終極 5** 歌德魔王城主殿立面（位於王座圓陣後方 z = -58）
+                const citGroup = new THREE.Group();
+                const citStone = new THREE.MeshStandardMaterial({ color: 0x2d1f47, roughness: 0.86, metalness: 0.12 });
+                const citRoof = new THREE.MeshStandardMaterial({ color: 0x4c1d95, roughness: 0.72, metalness: 0.2 });
+                const citWinMat = new THREE.MeshBasicMaterial({ color: 0xf0abfc, fog: false });
+                const keep5 = new THREE.Mesh(new THREE.BoxGeometry(18, 24, 8), citStone);
+                keep5.position.y = 12;
+                citGroup.add(keep5);
+                [-11, 11].forEach((tx) => {
+                    const tw = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.3, 32, 10), citStone);
+                    tw.position.set(tx, 16, 1.5);
+                    citGroup.add(tw);
+                    const sp5 = new THREE.Mesh(new THREE.ConeGeometry(3.5, 11, 10), citRoof);
+                    sp5.position.set(tx, 37.5, 1.5);
+                    citGroup.add(sp5);
+                });
+                [-5, 0, 5].forEach((wx) => {
+                    const win5 = new THREE.Mesh(new THREE.BoxGeometry(1.8, 5.5, 0.35), citWinMat);
+                    win5.position.set(wx, 14.5, 4.1);
+                    citGroup.add(win5);
+                });
+                const starEmblem = new THREE.Mesh(
+                    new THREE.OctahedronGeometry(2.1, 0),
+                    new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xf59e0b, emissiveIntensity: 1.15, metalness: 0.8, roughness: 0.2 })
+                );
+                starEmblem.position.set(0, 29, 4.0);
+                citGroup.add(starEmblem);
+                spinningProps.push({ obj: starEmblem, rx: 0, ry: 0.75, rz: 0.15, bob: true, baseY: 29 });
+                citGroup.position.set(0, 0.4, -58);
+                zoneGroup.add(trackDyn(citGroup));
+
+                // 星穹聖火盆（與莊子Kaka對稱，按 E 回滿 HP/SP 並存檔）
+                const brazier = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.85, 0.9, 8), new THREE.MeshStandardMaterial({ color: 0x4c1d95, roughness: 0.65, metalness: 0.25 }));
+                brazier.position.set(4.4, 0.87, 18.2);
+                zoneGroup.add(trackDyn(brazier));
+                addCollider(4.4, 18.2, 0.85);
+                campfirePos = new THREE.Vector3(4.4, 0.42, 18.2);
+                fireLight = new THREE.PointLight(0xd946ef, 2.0, 14, 1.4);
+                fireLight.position.set(4.4, 1.8, 18.2);
+                zoneGroup.add(fireLight);
+                [0xf0abfc, 0xfbbf24].forEach((hex, k) => {
+                    const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+                        map: procTex.glowSprite,
+                        color: hex,
+                        transparent: true,
+                        opacity: k === 0 ? 0.78 : 0.48,
+                        blending: THREE.AdditiveBlending,
+                        depthWrite: false
+                    }));
+                    sp.position.set(4.4, 1.55 + k * 0.25, 18.2);
+                    sp.scale.set(1.2 + k * 0.4, 1.4 + k * 0.45, 1);
+                    zoneGroup.add(sp);
+                    fireSprites.push(sp);
+                });
 
                 // 空中石橋大道 + 終極魔龍王座圓陣
                 for (let iz = 6; iz >= -3; iz--) {
@@ -687,23 +882,19 @@
                 for (let ri = 0; ri < 2; ri++) {
                     const ring = new THREE.Mesh(
                         new THREE.TorusGeometry(22 + ri * 7, 1.1, 8, 40),
-                        new THREE.MeshBasicMaterial({ color: ri === 0 ? 0xd946ef : 0x7e22ce, transparent: true, opacity: 0.42 - ri * 0.1, blending: THREE.AdditiveBlending, depthWrite: false })
+                        new THREE.MeshBasicMaterial({ color: ri === 0 ? 0xd946ef : 0x7e22ce, transparent: true, opacity: 0.42 - ri * 0.1, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })
                     );
                     ring.rotation.x = Math.PI / 2 + (ri === 0 ? 0.1 : -0.12);
                     ring.position.set(0, 26 + ri * 6, -34);
                     zoneGroup.add(trackDyn(ring));
                     castleRings.push(ring);
                 }
-                // 熔岩護城河紅橙火光映照與火山口輝光
-                [[0, -20], [0, 28], [-24, 4], [24, 4]].forEach(([lx, lz]) => {
-                    const lp = new THREE.PointLight(0xff4500, 2.3, 34, 1.5);
-                    lp.position.set(lx, 2.5, lz);
+                // 終極 5** 魔王城紫金星雲映照
+                [[0, -34], [-14, -22], [14, -22]].forEach(([lx, lz]) => {
+                    const lp = new THREE.PointLight(0xc084fc, 2.1, 34, 1.5);
+                    lp.position.set(lx, 4.5, lz);
                     zoneGroup.add(lp);
                     lanterns.push(lp);
-                    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: procTex.glowSprite, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false }));
-                    sp.position.set(lx, 0.9, lz);
-                    sp.scale.set(6.5, 4.2, 1);
-                    zoneGroup.add(sp);
                 });
                 buildWeather(zCfg.weather);
                 pointsOfInterest.push(
@@ -828,26 +1019,48 @@
 
             buildShrine(zCfg);
 
-            // 遠景環形山脈
-            const mRingGeo = new THREE.RingGeometry(138, 215, 96, 10);
+            // 遠景環形高聳阿爾卑斯山脈（清晰立體岩峰＋雪線，並為魔王城留出山谷隘口）
+            const mRingGeo = new THREE.RingGeometry(94, 206, 128, 16);
             mRingGeo.rotateX(-Math.PI / 2);
             const mrPos = mRingGeo.attributes.position;
             const mrCols = new Float32Array(mrPos.count * 3);
-            const cMB = new THREE.Color(zCfg.terrain.cliff);
-            const cMT = new THREE.Color(zCfg.biome === "snow" ? 0xf8fafc : zCfg.biome === "desert" ? 0xdba96b : zCfg.biome === "volcano" ? 0x7c2d12 : 0xeef5fc);
+            const cMB = new THREE.Color(activeZoneId === "zone1" ? 0x4d6b57 : zCfg.terrain.cliff);
+            const cMM = new THREE.Color(activeZoneId === "zone1" ? 0x7b8ea3 : zCfg.terrain.cliff);
+            const cMT = new THREE.Color(zCfg.biome === "snow" ? 0xffffff : zCfg.biome === "desert" ? 0xdca86a : zCfg.biome === "volcano" ? 0x7c2814 : 0xe8f1fa);
+            if (activeZoneId !== "zone1") cMM.lerp(cMT, 0.35);
             for (let i = 0; i < mrPos.count; i++) {
                 const x = mrPos.getX(i), z = mrPos.getZ(i);
                 const r = Math.hypot(x, z), ang = Math.atan2(z, x);
-                const profile = Math.sin(((r - 138) / 77) * Math.PI);
-                const ridge = Math.abs(Math.sin(ang * 3 + 0.4)) * 14 + Math.abs(Math.cos(ang * 7 - 0.8)) * 9;
-                const y = Math.max(0, profile * (10 + ridge) - 2);
+                const uR = Math.max(0, Math.min(1, (r - 94) / 112));
+                const sinR = Math.max(0, Math.sin(uR * Math.PI));
+                const profile = Math.pow(sinR, 0.78);
+                const ridge = Math.abs(Math.sin(ang * 3 + 0.4)) * 32 + Math.abs(Math.cos(ang * 7 - 0.8)) * 22 + Math.abs(Math.sin(ang * 13 + 1.1)) * 11;
+                let y = Math.max(0, profile * (28 + ridge) - 1.2);
+                if (activeZoneId === "zone1") {
+                    const dCas = Math.hypot(x + 8, z + 138);
+                    if (dCas < 28) {
+                        const tCas = smoothstep(9, 28, dCas);
+                        y = 11.5 * (1 - tCas) + y * tCas;
+                    }
+                }
+                if (!Number.isFinite(y)) y = 0;
                 mrPos.setY(i, y);
-                tmp.copy(cMB).lerp(cMT, smoothstep(12, 26, y));
+                tmp.copy(cMB).lerp(cMM, smoothstep(6, 36, y));
+                tmp.lerp(cMT, smoothstep(48, 74, y));
                 mrCols[i * 3] = tmp.r; mrCols[i * 3 + 1] = tmp.g; mrCols[i * 3 + 2] = tmp.b;
             }
             mRingGeo.setAttribute("color", new THREE.BufferAttribute(mrCols, 3));
             mRingGeo.computeVertexNormals();
-            zoneGroup.add(trackDyn(new THREE.Mesh(mRingGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96 }))));
+            zoneGroup.add(trackDyn(new THREE.Mesh(
+                mRingGeo,
+                new THREE.MeshStandardMaterial({
+                    vertexColors: true,
+                    roughness: 0.9,
+                    metalness: 0.02,
+                    emissive: activeZoneId === "zone1" ? 0x1e2f42 : 0x000000,
+                    emissiveIntensity: activeZoneId === "zone1" ? 0.22 : 0.0
+                })
+            )));
 
             // 生態物件
             const bz = getStreamZ(0);
@@ -876,14 +1089,36 @@
                     const curveX = z > -24 ? Math.sin((z + 24) * 0.06) * 2.2 : 0;
                     placeProp(rand() > 0.4 ? P.NATURE + "RockPath_Round_Wide.gltf" : P.NATURE + "RockPath_Round_Small_1.gltf", curveX + (rand() - 0.5) * 0.6, z, 0.14, rand() * Math.PI * 2, 0.02, 0, { castShadow: false });
                 }
-                for (let ix = -2; ix <= 2; ix++) {
-                    for (let iz = -2; iz <= 2; iz++) {
-                        if (Math.hypot(ix, iz) > 2.2) continue;
+                // 寬闊慶典石板廣場（-8..8, 3..21）＋ 直通木橋石板大道（-2..2, -19..2）
+                for (let ix = -4; ix <= 4; ix++) {
+                    for (let iz = -5; iz <= 3; iz++) {
+                        if (Math.hypot(ix * 0.85, iz) > 4.6) continue;
+                        const tx = ix * 2.02, tz = 13.5 + iz * 2.02;
                         const tile = Assets.cloneStatic(P.TOWN + "Floor_UnevenBrick.gltf", { castShadow: false });
-                        if (tile) { tile.position.set(ix * 2.02, getTerrainHeight(ix * 2.02, 14 + iz * 2.02) + 0.03, 14 + iz * 2.02); zoneGroup.add(tile); }
+                        if (tile) { tile.position.set(tx, getTerrainHeight(tx, tz) + 0.03, tz); zoneGroup.add(tile); }
                     }
                 }
-                function buildCottage(cx, cz, rotY) {
+                for (let ix = -1; ix <= 1; ix++) {
+                    for (let z = 2; z >= -18; z -= 2.02) {
+                        if (Math.abs(z - bz) < 4.5) continue;
+                        const tx = ix * 2.02;
+                        const tile = Assets.cloneStatic(P.TOWN + "Floor_UnevenBrick.gltf", { castShadow: false });
+                        if (tile) { tile.position.set(tx, getTerrainHeight(tx, z) + 0.03, z); zoneGroup.add(tile); }
+                    }
+                }
+                // 兩側微抬高暖石灰石路緣石壆
+                const curbMat = new THREE.MeshStandardMaterial({ color: 0xded3bd, roughness: 0.86 });
+                for (let z = 2; z >= -18; z -= 2.6) {
+                    for (const side of [-3.55, 3.55]) {
+                        const curb = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.18, 2.4), curbMat);
+                        curb.position.set(side, getTerrainHeight(side, z) + 0.09, z);
+                        curb.receiveShadow = true;
+                        zoneGroup.add(trackDyn(curb));
+                    }
+                }
+
+                // 雙層木結構奇幻小鎮連排房屋（石牆底＋木格二樓＋小露台＋花槽＋Contact AO）
+                function buildCottage(cx, cz, rotY, twoStory) {
                     const house = new THREE.Group();
                     [
                         ["Wall_Plaster_Door_Flat.gltf", -1, 2, 0], ["Wall_Plaster_Window_Wide_Flat.gltf", 1, 2, 0],
@@ -895,60 +1130,232 @@
                         if (m) { m.position.set(x, 0, z); m.rotation.y = ry; house.add(m); }
                     });
                     const door = Assets.cloneStatic(P.TOWN + "Door_1_Flat.gltf"); if (door) { door.position.set(-1.5, 0, 2.02); house.add(door); }
-                    const roof = Assets.cloneStatic(P.TOWN + "Roof_RoundTiles_4x4.gltf"); if (roof) { roof.position.set(0, 3.05, 0); house.add(roof); }
-                    const ch = Assets.cloneStatic(P.TOWN + "Prop_Chimney.gltf"); if (ch) { ch.position.set(1.15, 3.8, -0.8); house.add(ch); }
+                    if (twoStory) {
+                        const upper = new THREE.Group();
+                        upper.position.y = 2.95;
+                        upper.scale.setScalar(1.04);
+                        [
+                            ["Wall_Plaster_WoodGrid.gltf", -1, 2, 0], ["Wall_Plaster_Window_Wide_Flat.gltf", 1, 2, 0],
+                            ["Wall_Plaster_Window_Wide_Flat.gltf", -1, -2, Math.PI], ["Wall_Plaster_WoodGrid.gltf", 1, -2, Math.PI],
+                            ["Wall_Plaster_WoodGrid.gltf", -2, -1, -Math.PI / 2], ["Wall_Plaster_Window_Wide_Flat.gltf", -2, 1, -Math.PI / 2],
+                            ["Wall_Plaster_Window_Wide_Flat.gltf", 2, -1, Math.PI / 2], ["Wall_Plaster_WoodGrid.gltf", 2, 1, Math.PI / 2]
+                        ].forEach(([f, x, z, ry]) => {
+                            const m = Assets.cloneStatic(P.TOWN + f);
+                            if (m) { m.position.set(x, 0, z); m.rotation.y = ry; upper.add(m); }
+                        });
+                        house.add(upper);
+                        // 正面木質小露台
+                        const balDeck = Assets.cloneStatic(P.TOWN + "Floor_WoodDark.gltf", { castShadow: false });
+                        if (balDeck) { balDeck.position.set(0.8, 3.02, 2.55); balDeck.scale.set(1.1, 1, 0.52); house.add(balDeck); }
+                        const balRail = Assets.cloneStatic(P.TOWN + "Prop_WoodenFence_Single.gltf");
+                        if (balRail) { balRail.position.set(0.8, 3.05, 3.0); balRail.scale.set(1.15, 0.85, 0.85); house.add(balRail); }
+                        const flw = Assets.cloneStatic(P.NATURE + "Flower_3_Group.gltf", { castShadow: false });
+                        if (flw) { flw.position.set(0.8, 3.12, 2.65); flw.scale.setScalar(1.25); house.add(flw); }
+                        const roof = Assets.cloneStatic(P.TOWN + "Roof_RoundTiles_4x4.gltf"); if (roof) { roof.position.set(0, 5.88, 0); roof.scale.setScalar(1.06); house.add(roof); }
+                        const ch = Assets.cloneStatic(P.TOWN + "Prop_Chimney.gltf"); if (ch) { ch.position.set(1.15, 6.6, -0.8); house.add(ch); }
+                        const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: procTex.glowSprite, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false }));
+                        glow.position.set(1.0, 4.35, 2.45); glow.scale.set(1.25, 1.25, 1); house.add(glow);
+                    } else {
+                        const roof = Assets.cloneStatic(P.TOWN + "Roof_RoundTiles_4x4.gltf"); if (roof) { roof.position.set(0, 3.05, 0); house.add(roof); }
+                        const ch = Assets.cloneStatic(P.TOWN + "Prop_Chimney.gltf"); if (ch) { ch.position.set(1.15, 3.8, -0.8); house.add(ch); }
+                    }
                     const vn = Assets.cloneStatic(P.TOWN + "Prop_Vine1.gltf"); if (vn) { vn.position.set(1.2, 0.2, 2.18); house.add(vn); }
                     house.rotation.y = rotY; house.scale.setScalar(1.08);
                     house.position.set(cx, getTerrainHeight(cx, cz) - 0.14, cz);
                     zoneGroup.add(house); addCollider(cx, cz, 3.15);
+                    addContactAO(cx, cz, 7.6, 7.6, 0.5);
                     occluderMeshes.push({ root: house, x: cx, z: cz, r: 3.5 });
                 }
-                buildCottage(-13.0, 19.5, 0.52); buildCottage(-13.8, 6.2, 1.38); buildCottage(12.6, 21.6, -0.6);
+                buildCottage(-11.4, 18.8, 0.35, true);
+                buildCottage(-11.2, 8.2, 1.48, true);
+                buildCottage(-11.5, -4.6, 1.55, false);
+                buildCottage(11.6, 19.2, -0.42, true);
+                buildCottage(11.8, 9.8, -1.52, true);
+                buildCottage(11.4, -4.2, -1.48, true);
+
+                // 橫跨街道嘅 5D 聖誕慶典五彩三角掛旗（Bunting Garlands，以繩索中點為樞紐自然微擺）
+                function buildBunting(x1, z1, x2, z2, yBase) {
+                    const bg = new THREE.Group();
+                    const midX = (x1 + x2) * 0.5;
+                    const midZ = (z1 + z2) * 0.5;
+                    bg.position.set(midX, yBase, midZ);
+                    const colors = [0xef4444, 0xfacc15, 0x14b8a6, 0xfffbeb, 0xf97316];
+                    const count = 11;
+                    const ropeMat = new THREE.MeshBasicMaterial({ color: 0x5b4636 });
+                    const flagGeo = new THREE.ConeGeometry(0.32, 0.62, 3);
+                    for (let i = 0; i < count; i++) {
+                        const t = (i + 0.5) / count;
+                        const px = x1 + (x2 - x1) * t - midX;
+                        const pz = z1 + (z2 - z1) * t - midZ;
+                        const sag = Math.sin(t * Math.PI) * 0.82;
+                        const py = -sag;
+                        const flag = new THREE.Mesh(
+                            flagGeo,
+                            new THREE.MeshStandardMaterial({ color: colors[i % colors.length], roughness: 0.65, side: THREE.DoubleSide })
+                        );
+                        flag.rotation.x = Math.PI;
+                        flag.rotation.z = (t - 0.5) * 0.16;
+                        flag.position.set(px, py - 0.28, pz);
+                        bg.add(flag);
+                        if (i < count - 1) {
+                            const segLen = Math.hypot(x2 - x1, z2 - z1) / count;
+                            const seg = new THREE.Mesh(new THREE.BoxGeometry(segLen * 1.05, 0.04, 0.04), ropeMat);
+                            seg.position.set(px + (x2 - x1) / (count * 2), py, pz + (z2 - z1) / (count * 2));
+                            seg.rotation.y = -Math.atan2(z2 - z1, x2 - x1);
+                            bg.add(seg);
+                        }
+                    }
+                    zoneGroup.add(trackDyn(bg));
+                    buntingGroups.push(bg);
+                }
+                buildBunting(-9.2, 16.2, 9.2, 16.2, 8.2);
+                buildBunting(-9.0, 10.0, 9.4, 10.0, 8.0);
+                buildBunting(-9.0, 3.2, 9.0, 3.2, 7.9);
+                buildBunting(-9.2, -3.8, 9.2, -3.8, 7.8);
+
+                buildMarketStall(8.3, 10.2, -Math.PI / 2, 0x0ea5e9, 0xf8fafc); // 鐵匠 Nathan 藍白市集攤
+                buildMarketStall(-8.6, 15.2, Math.PI * 0.38, 0xdc2626, 0xfef3c7); // 紅白果蔬補給攤
+
+                // 廣場左前方地標：金色數學渾天儀水晶噴泉（參考圖 2 右側核心地標）
+                function buildArmillaryFountain(fx, fz) {
+                    const f = new THREE.Group();
+                    const stoneMat = new THREE.MeshStandardMaterial({ color: 0xb5a48b, roughness: 0.9, metalness: 0.02 });
+                    const goldMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.86, roughness: 0.2, emissive: 0x78350f, emissiveIntensity: 0.22 });
+                    const waterDiscMat = new THREE.MeshStandardMaterial({ color: 0x2299d4, normalMap: procTex.waterNormal, roughness: 0.14, metalness: 0.22, emissive: 0x0369a1, emissiveIntensity: 0.16, transparent: true, opacity: 0.84 });
+                    const base1 = new THREE.Mesh(new THREE.CylinderGeometry(2.35, 2.65, 0.65, 8), stoneMat);
+                    base1.position.y = 0.32; base1.castShadow = true; base1.receiveShadow = true; f.add(base1);
+                    const pool1 = new THREE.Mesh(new THREE.CylinderGeometry(2.05, 2.05, 0.12, 8), waterDiscMat);
+                    pool1.position.y = 0.62; f.add(pool1);
+                    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.62, 1.4, 8), stoneMat);
+                    stem.position.y = 1.3; stem.castShadow = true; f.add(stem);
+                    const basin2 = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 0.72, 0.42, 8), stoneMat);
+                    basin2.position.y = 2.05; basin2.castShadow = true; f.add(basin2);
+                    const pool2 = new THREE.Mesh(new THREE.CylinderGeometry(1.08, 1.08, 0.08, 8), waterDiscMat);
+                    pool2.position.y = 2.24; f.add(pool2);
+                    // 4 道半透明流動水幕
+                    const wfMat = new THREE.MeshBasicMaterial({ color: 0x93ddfd, transparent: true, opacity: 0.46, side: THREE.DoubleSide, depthWrite: false });
+                    for (let i = 0; i < 4; i++) {
+                        const ang = (i / 4) * Math.PI * 2;
+                        const wf = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 1.65), wfMat.clone());
+                        wf.position.set(Math.cos(ang) * 1.15, 1.4, Math.sin(ang) * 1.15);
+                        wf.rotation.y = -ang + Math.PI / 2;
+                        f.add(wf);
+                        waterfallMeshes.push(wf);
+                    }
+                    // 三層旋轉金色渾天儀圓環 + 中央發光藍水晶（配合 Bloom 超吸睛）
+                    const armPivot = new THREE.Group();
+                    armPivot.position.y = 4.25;
+                    [[1.38, 0.08, 0.2, 0.3], [1.1, 0.065, -0.5, 0.9], [0.82, 0.055, 0.85, -0.4]].forEach(([rad, tube, rx, ry], idx) => {
+                        const ring = new THREE.Mesh(new THREE.TorusGeometry(rad, tube, 10, 32), goldMat);
+                        ring.rotation.x = rx; ring.rotation.y = ry;
+                        armPivot.add(ring);
+                        spinningProps.push({ obj: ring, rx: idx === 1 ? 0.45 : 0.15, ry: idx === 0 ? 0.55 : -0.75, rz: 0.25 });
+                    });
+                    const crystal = new THREE.Mesh(
+                        new THREE.OctahedronGeometry(0.52, 0),
+                        new THREE.MeshStandardMaterial({ color: 0x7dd3fc, emissive: 0x38bdf8, emissiveIntensity: 1.15, roughness: 0.12, metalness: 0.25 })
+                    );
+                    armPivot.add(crystal);
+                    spinningProps.push({ obj: crystal, rx: 0, ry: 1.1, rz: 0, bob: true, baseY: 0 });
+                    f.add(armPivot);
+                    const fLight = new THREE.PointLight(0x7dd3fc, 0.5, 12, 1.6);
+                    fLight.position.y = 4.0; f.add(fLight);
+                    f.position.set(fx, getTerrainHeight(fx, fz), fz);
+                    zoneGroup.add(trackDyn(f));
+                    addCollider(fx, fz, 2.15);
+                    addContactAO(fx, fz, 6.2, 6.2, 0.46);
+                    occluderMeshes.push({ root: f, x: fx, z: fz, r: 2.3 });
+                    pointsOfInterest.push({ x: fx, z: fz, r: 5.5, title: "⛲ 星象水晶噴泉", sub: "5D 班聖誕天才匯演廣場地標・金色數學渾天儀！" });
+                }
+                buildArmillaryFountain(-6.6, 0.4);
+
+                // 北面溪流旁旋轉大木水車（參考圖 2 背景靈魂物件）
+                function buildWatermill(wx, wz) {
+                    const wm = new THREE.Group();
+                    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x8b8680, roughness: 0.9 });
+                    const woodMat = new THREE.MeshStandardMaterial({ color: 0x6b3f1d, roughness: 0.85 });
+                    const pier = new THREE.Mesh(new THREE.BoxGeometry(1.5, 4.2, 2.2), stoneMat);
+                    pier.position.set(-1.35, 1.8, 0); pier.castShadow = true; wm.add(pier);
+                    const wheel = new THREE.Group();
+                    wheel.position.set(0, 2.6, 0);
+                    const rim1 = new THREE.Mesh(new THREE.TorusGeometry(2.85, 0.14, 8, 24), woodMat);
+                    rim1.rotation.y = Math.PI / 2; rim1.position.x = -0.35; wheel.add(rim1);
+                    const rim2 = rim1.clone(); rim2.position.x = 0.35; wheel.add(rim2);
+                    for (let i = 0; i < 12; i++) {
+                        const a = (i / 12) * Math.PI * 2;
+                        const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.14, 5.7, 0.14), woodMat);
+                        spoke.rotation.x = a; wheel.add(spoke);
+                        const paddle = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.12, 0.58), woodMat);
+                        paddle.position.set(0, Math.cos(a) * 2.85, Math.sin(a) * 2.85);
+                        paddle.rotation.x = -a; wheel.add(paddle);
+                    }
+                    wm.add(wheel);
+                    spinningProps.push({ obj: wheel, rx: 0.55, ry: 0, rz: 0 });
+                    wm.position.set(wx, getTerrainHeight(wx, wz) - 0.6, wz);
+                    zoneGroup.add(trackDyn(wm));
+                    addCollider(wx, wz, 2.0);
+                    occluderMeshes.push({ root: wm, x: wx, z: wz, r: 2.6 });
+                }
+                buildWatermill(-9.5, -22.2);
+
                 placeProp(P.TOWN + "Prop_Wagon.gltf", 7.8, 17.5, 1.95, -0.68, 0, 1.75);
                 placeProp(P.DUNGEON + "barrel_large_decorated.gltf", -8.2, 12.6, 1.15, 0.3, 0, 0.65);
                 placeProp(P.DUNGEON + "crates_stacked.gltf", 7.6, 12.2, 1.65, 0.4, 0, 0.95);
                 placeProp(P.DUNGEON + "sword_shield_gold.gltf", -6.2, 16.2, 2.25, 0.55, 0.55, 0.95);
                 placeProp(P.DUNGEON + "pillar_decorated.gltf", -6.2, 16.2, 0.85, 0, 0, 1.0);
 
-                campfirePos = new THREE.Vector3(-4.2, getTerrainHeight(-4.2, 6.4), 6.4);
-                for (let i = 0; i < 6; i++) {
-                    const a = (i / 6) * Math.PI * 2;
-                    placeProp(P.NATURE + "Pebble_Round_2.gltf", campfirePos.x + Math.cos(a) * 0.68, campfirePos.z + Math.sin(a) * 0.68, 0.32, a, 0, 0);
-                }
-                addCollider(campfirePos.x, campfirePos.z, 0.9);
-                fireLight = new THREE.PointLight(0xff9b3e, 2.6, 15, 1.4);
-                fireLight.position.set(campfirePos.x, campfirePos.y + 1.35, campfirePos.z);
-                zoneGroup.add(fireLight);
-                for (let k = 0; k < 2; k++) {
-                    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: procTex.glowSprite, transparent: true, opacity: k === 0 ? 0.95 : 0.62, blending: THREE.AdditiveBlending, depthWrite: false }));
-                    sp.position.set(campfirePos.x, campfirePos.y + 0.62 + k * 0.25, campfirePos.z);
-                    sp.scale.set(1.25 + k * 0.45, 1.45 + k * 0.55, 1);
-                    zoneGroup.add(sp); fireSprites.push(sp);
-                }
-                [[-3.8, 2.5], [3.8, 2.5], [-4.2, -14.5], [4.2, -14.5], [-3.8, -33.5], [3.8, -33.5]].forEach(([lx, lz]) => {
-                    placeProp(P.DUNGEON + "column.gltf", lx, lz, 2.25, 0, 0, 0.72);
-                    const fl = new THREE.Sprite(new THREE.SpriteMaterial({ map: procTex.glowSprite, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
-                    fl.position.set(lx, getTerrainHeight(lx, lz) + 2.48, lz); fl.scale.set(0.72, 0.85, 1);
+                buildCampfireRing(-4.2, 6.4, 0xff9b3e, 1.95);
+
+                // 弧形鍛鐵暖光街燈 ＋ 花槽（取代單調石柱）
+                const ironMat = new THREE.MeshStandardMaterial({ color: 0x2a313c, metalness: 0.68, roughness: 0.42 });
+                const bulbMat = new THREE.MeshStandardMaterial({ color: 0xfff3c4, emissive: 0xffb703, emissiveIntensity: 1.5, roughness: 0.2 });
+                [[-4.1, 2.6], [4.1, 2.6], [-4.1, -6.8], [4.1, -6.8], [-4.1, -15.8], [4.1, -15.8]].forEach(([lx, lz]) => {
+                    const lamp = new THREE.Group();
+                    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.14, 3.4, 8), ironMat);
+                    post.position.y = 1.7; post.castShadow = true; lamp.add(post);
+                    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.08, 0.08), ironMat);
+                    const dirIn = lx < 0 ? 1 : -1;
+                    arm.position.set(dirIn * 0.38, 3.35, 0); lamp.add(arm);
+                    const lantern = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), bulbMat);
+                    lantern.position.set(dirIn * 0.72, 3.12, 0); lamp.add(lantern);
+                    lamp.position.set(lx, getTerrainHeight(lx, lz), lz);
+                    zoneGroup.add(trackDyn(lamp));
+                    addCollider(lx, lz, 0.4);
+                    addContactAO(lx, lz, 1.4, 1.4, 0.38);
+                    const fl = new THREE.Sprite(new THREE.SpriteMaterial({ map: procTex.glowSprite, color: 0xffcf75, transparent: true, opacity: 0.58, blending: THREE.AdditiveBlending, depthWrite: false }));
+                    fl.position.set(lx + dirIn * 0.72, getTerrainHeight(lx, lz) + 3.12, lz); fl.scale.set(0.85, 0.85, 1);
                     zoneGroup.add(fl); fireSprites.push(fl);
-                    const pt = new THREE.PointLight(0xffb85c, 1.1, 12, 1.6);
-                    pt.position.set(lx, getTerrainHeight(lx, lz) + 2.68, lz); zoneGroup.add(pt); lanterns.push(pt);
+                    const pt = new THREE.PointLight(0xffc978, 1.15, 13, 1.6);
+                    pt.position.set(lx + dirIn * 0.72, getTerrainHeight(lx, lz) + 3.1, lz); zoneGroup.add(pt); lanterns.push(pt);
+                    placeProp(P.NATURE + "Flower_3_Group.gltf", lx - dirIn * 0.55, lz, 0.55, rand() * Math.PI * 2, 0, 0, { castShadow: false });
                 });
+
                 buildDistantCastle();
+                // 遠景山腳層疊松林剪影（參考圖 1 山谷氛圍）
+                const fPines = [P.NATURE + "Pine_1.gltf", P.NATURE + "Pine_2.gltf"];
+                for (let pi = 0; pi < 28; pi++) {
+                    const ang = (pi / 28) * Math.PI * 2 + (rand() - 0.5) * 0.1;
+                    const rr = 82 + rand() * 18;
+                    const px = Math.cos(ang) * rr, pz = Math.sin(ang) * rr;
+                    if (pz > 20 && Math.abs(px) < 25) continue;
+                    placeProp(fPines[pi % fPines.length], px, pz, 11 + rand() * 6, rand() * Math.PI * 2, -0.5, 0, { castShadow: false });
+                }
+
                 const treeUrls = [P.NATURE + "CommonTree_1.gltf", P.NATURE + "CommonTree_2.gltf", P.NATURE + "CommonTree_3.gltf", P.NATURE + "TwistedTree_1.gltf", P.NATURE + "TwistedTree_2.gltf", P.NATURE + "Pine_1.gltf", P.NATURE + "Pine_2.gltf"];
                 for (let i = 0; i < 58; i++) {
                     const x = (rand() - 0.5) * 140, z = (rand() - 0.5) * 140;
-                    if (Math.hypot(x, z) > 72 || Math.hypot(x, z - 14) < 17.5 || Math.hypot(x - 20, z - 4) < 9.5 || Math.hypot(x, z + 56) < 13.8 || getPathDist(x, z) < 5.4 || Math.abs(z - getStreamZ(x)) < 6.0) continue;
+                    if (Math.hypot(x, z) > 72 || Math.hypot(x, z - 14) < 19.5 || (Math.abs(x) < 16.5 && z > -10 && z < 24) || Math.hypot(x - 20, z - 4) < 9.5 || Math.hypot(x, z + 56) < 13.8 || getPathDist(x, z) < 5.4 || Math.abs(z - getStreamZ(x)) < 6.0) continue;
                     placeProp(treeUrls[Math.floor(rand() * treeUrls.length)], x, z, 6.2 + rand() * 4.2, rand() * Math.PI * 2, -0.22, 0.78);
                 }
                 for (let i = 0; i < 24; i++) {
                     const x = (rand() - 0.5) * 142, z = (rand() - 0.5) * 142;
-                    if (Math.hypot(x, z) > 72 || Math.hypot(x, z - 14) < 17.5 || getPathDist(x, z) < 5.4 || Math.abs(z - getStreamZ(x)) < 6.0) continue;
+                    if (Math.hypot(x, z) > 72 || Math.hypot(x, z - 14) < 19.5 || (Math.abs(x) < 15.5 && z > -9 && z < 24) || getPathDist(x, z) < 5.4 || Math.abs(z - getStreamZ(x)) < 6.0) continue;
                     const h = 1.4 + rand() * 2.2;
                     placeProp(P.NATURE + `Rock_Medium_${1 + (i % 3)}.gltf`, x, z, h, rand() * Math.PI * 2, -0.18, h * 0.58);
                 }
                 for (let i = 0; i < 42; i++) {
                     const x = (rand() - 0.5) * 124, z = (rand() - 0.5) * 124;
-                    if (Math.hypot(x, z) > 68 || Math.hypot(x, z - 14) < 16 || getPathDist(x, z) < 4.5 || Math.abs(z - getStreamZ(x)) < 5.5) continue;
+                    if (Math.hypot(x, z) > 68 || Math.hypot(x, z - 14) < 17.5 || getPathDist(x, z) < 4.5 || Math.abs(z - getStreamZ(x)) < 5.5) continue;
                     placeProp(rand() > 0.45 ? P.NATURE + "Bush_Common_Flowers.gltf" : P.NATURE + "Bush_Common.gltf", x, z, 1.15 + rand() * 0.5, rand() * Math.PI * 2, -0.06, 0);
                 }
                 spawnZoneAnimals([
@@ -957,14 +1364,43 @@
                 buildGrass(currentGrassCount);
             } else if (activeZoneId === "zone2") {
                 // ===== Zone 2：幾何古代遺跡（西南綠洲營地 + 中央圓形鬥獸場 + 東方太陽神廟大道） =====
-                // 西南營地營火與燈柱
-                campfirePos = new THREE.Vector3(-34.5, getTerrainHeight(-34.5, 32), 32);
-                fireLight = new THREE.PointLight(0xffb347, 2.5, 16, 1.4);
-                fireLight.position.set(campfirePos.x, campfirePos.y + 1.4, campfirePos.z);
-                zoneGroup.add(fireLight);
-                const cfSp = new THREE.Sprite(new THREE.SpriteMaterial({ map: procTex.glowSprite, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false }));
-                cfSp.position.set(campfirePos.x, campfirePos.y + 0.72, campfirePos.z); cfSp.scale.set(1.35, 1.5, 1);
-                zoneGroup.add(cfSp); fireSprites.push(cfSp);
+                // 西南綠洲探險營地（營火＋琥珀條紋篷＋物資箱）
+                buildCampfireRing(-34.5, 32.0, 0xffb347, 1.95);
+                buildMarketStall(-30.5, 33.4, -2.35, 0xd97706, 0xfef3c7);
+                placeProp(P.DUNGEON + "crates_stacked.gltf", -36.8, 29.6, 1.5, 0.5, 0, 0.9);
+                placeProp(P.DUNGEON + "barrel_large_decorated.gltf", -28.4, 31.2, 1.1, 0.2, 0, 0.6);
+
+                // 中央圓形鬥獸場 (0, 4) — 歐幾里得黃金星晷祭壇
+                const sundial = new THREE.Group();
+                const sdStone = new THREE.MeshStandardMaterial({ color: 0xc89d5c, roughness: 0.88 });
+                const sdGold = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.82, roughness: 0.24 });
+                const sdBase1 = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 2.05, 0.55, 6), sdStone);
+                sdBase1.position.y = 0.28; sdBase1.receiveShadow = true; sundial.add(sdBase1);
+                const sdBase2 = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.35, 0.9, 6), sdStone);
+                sdBase2.position.y = 0.95; sdBase2.castShadow = true; sundial.add(sdBase2);
+                const sdRing = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.08, 10, 32), sdGold);
+                sdRing.position.y = 3.4; sundial.add(sdRing);
+                const sdCore = new THREE.Mesh(
+                    new THREE.IcosahedronGeometry(0.72, 0),
+                    new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 1.05, roughness: 0.15, metalness: 0.3 })
+                );
+                sdCore.position.y = 3.4; sundial.add(sdCore);
+                sundial.position.set(0, getTerrainHeight(0, 4), 4);
+                zoneGroup.add(trackDyn(sundial));
+                addCollider(0, 4, 1.65);
+                addContactAO(0, 4, 4.8, 4.8, 0.45);
+                spinningProps.push({ obj: sdRing, rx: 0.35, ry: 0.55, rz: 0.18 });
+                spinningProps.push({ obj: sdCore, rx: 0, ry: -0.9, rz: 0, bob: true, baseY: 3.4 });
+                pointsOfInterest.push({ x: 0, z: 4, r: 5.5, title: "📐 歐幾里得星晷祭壇", sub: "幾何古代遺跡中樞・黃金多面體日晷！" });
+
+                // 遠景雙子砂岩金字塔天際線
+                const pyrMat = new THREE.MeshStandardMaterial({ color: 0xc6924e, roughness: 0.92, metalness: 0.02 });
+                [[-66, -68, 18, 24], [70, -60, 22, 30]].forEach(([px, pz, rad, ht]) => {
+                    const pyr = new THREE.Mesh(new THREE.ConeGeometry(rad, ht, 4), pyrMat);
+                    pyr.rotation.y = Math.PI / 4;
+                    pyr.position.set(px, ht * 0.44, pz);
+                    zoneGroup.add(trackDyn(pyr));
+                });
 
                 // 中央圓形鬥獸場 (0, 4)
                 for (let ix = -2; ix <= 2; ix++) {
@@ -1014,28 +1450,46 @@
                 spawnZoneAnimals([
                     [P.CHAR + "animal-eagle.glb", -14, -18, 1.5, 4.2], [P.CHAR + "animal-crab.glb", -27, 25, 0.85, 3.2]
                 ]);
-                // 熔岩護城河紅橙火光映照與火山口輝光
-                [[0, -20], [0, 28], [-24, 4], [24, 4]].forEach(([lx, lz]) => {
-                    const lp = new THREE.PointLight(0xff4500, 2.3, 34, 1.5);
-                    lp.position.set(lx, 2.5, lz);
+                // 幾何遺跡夕陽暖金與綠洲波光補光
+                [[0, 4], [-34, 22]].forEach(([lx, lz], idx) => {
+                    const lp = new THREE.PointLight(idx === 0 ? 0xfbbf24 : 0x2dd4bf, 1.6, 28, 1.5);
+                    lp.position.set(lx, 3.5, lz);
                     zoneGroup.add(lp);
                     lanterns.push(lp);
-                    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: procTex.glowSprite, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false }));
-                    sp.position.set(lx, 0.9, lz);
-                    sp.scale.set(6.5, 4.2, 1);
-                    zoneGroup.add(sp);
                 });
                 buildWeather(zCfg.weather);
             } else if (activeZoneId === "zone3") {
                 // ===== Zone 3：三角與函數雪山（東南木營 + 中央冰晶湖泊 + 雙線雪道登西北極光峰） =====
-                // 東南雪山木營（道具靠側邊放置，保持出生點 (34, 30) 背後鏡頭開闊無遮擋）
-                campfirePos = new THREE.Vector3(38.0, getTerrainHeight(38.0, 27.5), 27.5);
-                fireLight = new THREE.PointLight(0xff9b3e, 2.7, 17, 1.35);
-                fireLight.position.set(campfirePos.x, campfirePos.y + 1.4, campfirePos.z);
-                zoneGroup.add(fireLight);
-                const cfSp3 = new THREE.Sprite(new THREE.SpriteMaterial({ map: procTex.glowSprite, transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending, depthWrite: false }));
-                cfSp3.position.set(campfirePos.x, campfirePos.y + 0.72, campfirePos.z); cfSp3.scale.set(1.35, 1.5, 1);
-                zoneGroup.add(cfSp3); fireSprites.push(cfSp3);
+                // 東南雪山木營（營火＋覆雪高山研究木屋）
+                buildCampfireRing(37.6, 27.2, 0xff9b3e, 2.0);
+                const lodge = new THREE.Group();
+                [
+                    ["Wall_Plaster_Door_Flat.gltf", -1, 2, 0], ["Wall_Plaster_Window_Wide_Flat.gltf", 1, 2, 0],
+                    ["Wall_Plaster_WoodGrid.gltf", -1, -2, Math.PI], ["Wall_Plaster_Window_Wide_Flat.gltf", 1, -2, Math.PI],
+                    ["Wall_Plaster_Window_Wide_Flat.gltf", -2, -1, -Math.PI / 2], ["Wall_Plaster_Straight.gltf", -2, 1, -Math.PI / 2],
+                    ["Wall_Plaster_WoodGrid.gltf", 2, -1, Math.PI / 2], ["Wall_Plaster_Window_Wide_Flat.gltf", 2, 1, Math.PI / 2]
+                ].forEach(([f, x, z, ry]) => {
+                    const m = Assets.cloneStatic(P.TOWN + f);
+                    if (m) { m.position.set(x, 0, z); m.rotation.y = ry; lodge.add(m); }
+                });
+                const lDoor = Assets.cloneStatic(P.TOWN + "Door_1_Flat.gltf"); if (lDoor) { lDoor.position.set(-1.5, 0, 2.02); lodge.add(lDoor); }
+                const lRoof = Assets.cloneStatic(P.TOWN + "Roof_RoundTiles_4x4.gltf"); if (lRoof) { lRoof.position.set(0, 3.02, 0); lodge.add(lRoof); }
+                const lChim = Assets.cloneStatic(P.TOWN + "Prop_Chimney.gltf"); if (lChim) { lChim.position.set(1.15, 3.78, -0.8); lodge.add(lChim); }
+                const snowCap = new THREE.Mesh(
+                    new THREE.ConeGeometry(3.45, 1.55, 4),
+                    new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.85 })
+                );
+                snowCap.rotation.y = Math.PI / 4;
+                snowCap.position.set(0, 4.18, 0);
+                lodge.add(snowCap);
+                const lGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: procTex.glowSprite, color: 0xffcf75, transparent: true, opacity: 0.56, blending: THREE.AdditiveBlending, depthWrite: false }));
+                lGlow.position.set(1.0, 1.75, 2.25); lGlow.scale.set(1.35, 1.35, 1); lodge.add(lGlow);
+                lodge.rotation.y = 0.58;
+                lodge.position.set(24.8, getTerrainHeight(24.8, 32.6) - 0.14, 32.6);
+                zoneGroup.add(lodge);
+                addCollider(24.8, 32.6, 3.1);
+                addContactAO(24.8, 32.6, 7.2, 7.2, 0.44);
+                occluderMeshes.push({ root: lodge, x: 24.8, z: 32.6, r: 3.5 });
                 placeProp(P.DUNGEON + "crates_stacked.gltf", 41.5, 25.0, 1.6, 0.4, 0, 0.95);
                 placeProp(P.DUNGEON + "barrel_large_decorated.gltf", 41.0, 22.8, 1.15, 0.2, 0, 0.65);
                 for (let fi = 0; fi < 3; fi++) placeProp(P.TOWN + "Prop_WoodenFence_Single.gltf", 38 + fi * 3.0, 29.5, 1.25, 0.2, 0, 0.8);
@@ -1043,9 +1497,26 @@
                     { x: 4, z: 2, r: 14, title: "❄️ 冰晶鏡湖", sub: "湖面已完全結冰，可安心步行滑行！湖心雪島藏有秘寶箱！" }
                 );
 
-                // 冰湖中心小雪島 (4, 2) 的冰晶紀念柱
-                placeProp(P.DUNGEON + "pillar_decorated.gltf", 4, -0.5, 4.4, 0, 0, 0.75);
-                placeProp(P.DUNGEON + "torch_lit.gltf", 6.2, 1.5, 2.1, 0, 0, 0);
+                // 冰湖中心小雪島 (4, -1.2) 的三角函數冰晶星盤尖塔（保留 (4, 2) 寶箱空間）
+                const astro = new THREE.Group();
+                const astroSpire = new THREE.Mesh(
+                    new THREE.OctahedronGeometry(0.95, 0),
+                    new THREE.MeshStandardMaterial({ color: 0x7dd3fc, emissive: 0x38bdf8, emissiveIntensity: 1.05, roughness: 0.14, metalness: 0.28 })
+                );
+                astroSpire.scale.set(0.75, 1.85, 0.75);
+                astroSpire.position.y = 2.6;
+                astro.add(astroSpire);
+                const ringMat3 = new THREE.MeshStandardMaterial({ color: 0xbae6fd, metalness: 0.78, roughness: 0.22 });
+                const ar1 = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.06, 8, 32), ringMat3);
+                ar1.position.y = 2.6; ar1.rotation.x = 0.55; astro.add(ar1);
+                const ar2 = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.06, 8, 32), ringMat3);
+                ar2.position.y = 2.6; ar2.rotation.y = Math.PI / 2; ar2.rotation.x = -0.45; astro.add(ar2);
+                astro.position.set(4.0, getWalkableHeight(4.0, -1.2), -1.2);
+                zoneGroup.add(trackDyn(astro));
+                addCollider(4.0, -1.2, 0.9);
+                spinningProps.push({ obj: ar1, rx: 0.35, ry: 0.65, rz: 0 });
+                spinningProps.push({ obj: ar2, rx: -0.28, ry: 0, rz: 0.55 });
+                spinningProps.push({ obj: astroSpire, rx: 0, ry: 0.85, rz: 0, bob: true, baseY: 2.6 });
 
                 // 雙線火炬雪道引導登上西北極光峰 (-44, -40)
                 [[-10, -8], [-22, -20], [-30, -28], [16, -12], [2, -26], [-20, -34]].forEach(([tx, tz], idx) => {
@@ -1071,16 +1542,22 @@
                 spawnZoneAnimals([
                     [P.CHAR + "animal-polar.glb", -24, 18, 1.55, 3.2], [P.CHAR + "animal-penguin.glb", 14, 12, 0.9, 3.6]
                 ]);
-                // 熔岩護城河紅橙火光映照與火山口輝光
-                [[0, -20], [0, 28], [-24, 4], [24, 4]].forEach(([lx, lz]) => {
-                    const lp = new THREE.PointLight(0xff4500, 2.3, 34, 1.5);
-                    lp.position.set(lx, 2.5, lz);
+                // 雪山三層弧形極光天幕光帶（翠綠・冰藍・極紫）
+                [0x34d399, 0x38bdf8, 0xa78bfa].forEach((col, idx) => {
+                    const aur = new THREE.Mesh(
+                        new THREE.CylinderGeometry(95, 95, 22, 32, 1, true, -0.55, 1.1),
+                        new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.15, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })
+                    );
+                    aur.position.set((idx - 1) * 14, 48 + idx * 5, -14);
+                    aur.rotation.y = Math.PI + (idx - 1) * 0.24;
+                    zoneGroup.add(trackDyn(aur));
+                    auroraMeshes.push(aur);
+                });
+                [[4, 2], [-34, -32]].forEach(([lx, lz]) => {
+                    const lp = new THREE.PointLight(0x7dd3fc, 1.5, 28, 1.5);
+                    lp.position.set(lx, 3.0, lz);
                     zoneGroup.add(lp);
                     lanterns.push(lp);
-                    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: procTex.glowSprite, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false }));
-                    sp.position.set(lx, 0.9, lz);
-                    sp.scale.set(6.5, 4.2, 1);
-                    zoneGroup.add(sp);
                 });
                 buildWeather(zCfg.weather);
             } else {
@@ -1142,15 +1619,52 @@
                     const h = 1.6 + rand() * 2.6;
                     placeProp(i % 3 === 0 ? P.DUNGEON + "rubble_large.gltf" : P.NATURE + `Rock_Medium_${1 + (i % 3)}.gltf`, x, z, h, rand() * Math.PI * 2, -0.18, h * 0.55);
                 }
+                // 特效師Kenny 火藥前哨營地（營火＋赤黑條紋篷＋物資箱）
+                buildCampfireRing(-4.4, -47.2, 0xff6b2b, 2.05);
+                buildMarketStall(9.4, -47.2, -1.9, 0xb91c1c, 0x27272a);
+                placeProp(P.DUNGEON + "crates_stacked.gltf", 7.5, -49.6, 1.5, 0.35, 0, 0.9);
+                placeProp(P.DUNGEON + "barrel_large_decorated.gltf", 8.8, -50.2, 1.1, 0.1, 0, 0.6);
+
+                // 4 座黑曜石熔岩晶簇地標
+                const obMat4 = new THREE.MeshStandardMaterial({ color: 0x1c1418, roughness: 0.72, metalness: 0.28 });
+                const magMat4 = new THREE.MeshStandardMaterial({ color: 0xff7b29, emissive: 0xff5500, emissiveIntensity: 1.25, roughness: 0.22 });
+                [[-15, -24], [15, -24], [-26, 20], [26, 20]].forEach(([cx, cz]) => {
+                    const cl = new THREE.Group();
+                    [[-0.35, 0.22, 0.2], [0.35, -0.18, -0.25], [0, 0.32, 0.14]].forEach(([ox, rx, rz]) => {
+                        const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.48, 2.6, 6), obMat4);
+                        pil.position.set(ox, 1.1, 0); pil.rotation.set(rx, 0, rz); pil.castShadow = true; cl.add(pil);
+                    });
+                    const shard = new THREE.Mesh(new THREE.OctahedronGeometry(0.58, 0), magMat4);
+                    shard.scale.set(0.7, 1.65, 0.7); shard.position.set(0, 1.9, 0); cl.add(shard);
+                    cl.position.set(cx, getTerrainHeight(cx, cz), cz);
+                    zoneGroup.add(trackDyn(cl));
+                    addCollider(cx, cz, 0.95);
+                });
+
+                // 遠景南方噴發巨型活火山錐
+                const volcCone = new THREE.Mesh(
+                    new THREE.ConeGeometry(34, 62, 16, 1, true),
+                    new THREE.MeshStandardMaterial({ color: 0x24191e, roughness: 0.92 })
+                );
+                volcCone.position.set(0, 29, 128);
+                zoneGroup.add(trackDyn(volcCone));
+                const volcRim = new THREE.Mesh(
+                    new THREE.TorusGeometry(6.8, 1.1, 8, 24),
+                    new THREE.MeshBasicMaterial({ color: 0xff4500, fog: false })
+                );
+                volcRim.rotation.x = Math.PI / 2;
+                volcRim.position.set(0, 58, 128);
+                zoneGroup.add(trackDyn(volcRim));
+
                 // 熔岩護城河紅橙火光映照與火山口輝光
                 [[0, -20], [0, 28], [-24, 4], [24, 4]].forEach(([lx, lz]) => {
-                    const lp = new THREE.PointLight(0xff4500, 2.3, 34, 1.5);
+                    const lp = new THREE.PointLight(0xff4500, 2.5, 36, 1.5);
                     lp.position.set(lx, 2.5, lz);
                     zoneGroup.add(lp);
                     lanterns.push(lp);
-                    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: procTex.glowSprite, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false }));
+                    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: procTex.glowSprite, color: 0xff4500, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false }));
                     sp.position.set(lx, 0.9, lz);
-                    sp.scale.set(6.5, 4.2, 1);
+                    sp.scale.set(7.0, 4.4, 1);
                     zoneGroup.add(sp);
                 });
                 buildWeather(zCfg.weather);
@@ -1181,11 +1695,11 @@
             for (let i = 0; i < fireSprites.length; i++) {
                 const sp = fireSprites[i];
                 const base = i < 2 ? 1.3 + i * 0.45 : 0.72;
-                sp.material.opacity = (i === 1 ? 0.56 : 0.88) + Math.sin(worldTime * 13 + i * 1.9) * 0.1;
+                sp.material.opacity = (i === 0 ? 0.74 : i === 1 ? 0.44 : 0.54) + Math.sin(worldTime * 13 + i * 1.9) * 0.08;
                 sp.scale.set(base, base * (1.1 + Math.sin(worldTime * 15 + i * 2.3) * 0.12), 1);
             }
             if (fireLight && campfirePos) {
-                fireLight.intensity = 2.4 + Math.sin(worldTime * 12) * 0.45;
+                fireLight.intensity = 1.9 + Math.sin(worldTime * 12) * 0.32;
                 emberAcc += dt;
                 if (emberAcc > 0.16 && playerPos.distanceTo(campfirePos) < 42) {
                     emberAcc = 0;
@@ -1194,8 +1708,27 @@
             }
             for (let i = 0; i < lanterns.length; i++) lanterns[i].intensity = 1.0 + Math.sin(worldTime * 7.2 + i * 1.4) * 0.2;
             if (shrineRune) { shrineRune.rotation.z += dt * 0.42; shrineRune.material.opacity = 0.65 + Math.sin(worldTime * 2.6) * 0.2; }
-            if (shrineBeam) shrineBeam.material.opacity = 0.2 + Math.sin(worldTime * 1.9) * 0.06;
+            if (shrineBeam) shrineBeam.material.opacity = 0.10 + Math.sin(worldTime * 1.9) * 0.035;
             for (let i = 0; i < castleRings.length; i++) castleRings[i].rotation.z += dt * (i === 0 ? 0.35 : -0.22);
+            for (let i = 0; i < buntingGroups.length; i++) {
+                buntingGroups[i].rotation.x = Math.sin(worldTime * 1.9 + i * 1.1) * 0.032;
+            }
+            for (let i = 0; i < spinningProps.length; i++) {
+                const sp = spinningProps[i];
+                if (!sp.obj) continue;
+                sp.obj.rotation.x += (sp.rx || 0) * dt;
+                sp.obj.rotation.y += (sp.ry || 0) * dt;
+                sp.obj.rotation.z += (sp.rz || 0) * dt;
+                if (sp.bob) sp.obj.position.y = (sp.baseY || 0) + Math.sin(worldTime * 2.4) * 0.14;
+            }
+            for (let i = 0; i < waterfallMeshes.length; i++) {
+                const wf = waterfallMeshes[i];
+                if (wf && wf.material) wf.material.opacity = 0.42 + Math.sin(worldTime * 9.0 + i * 1.6) * 0.08;
+            }
+            for (let i = 0; i < auroraMeshes.length; i++) {
+                const au = auroraMeshes[i];
+                if (au && au.material) au.material.opacity = 0.12 + Math.sin(worldTime * 0.8 + i * 1.7) * 0.06;
+            }
 
             if (weatherPts) {
                 const pos = weatherPts.geometry.attributes.position;
@@ -1325,6 +1858,7 @@
             loadZone,
             update,
             getCurrentZone: () => activeZoneId,
+            getCampfirePos: () => (campfirePos ? { x: campfirePos.x, y: campfirePos.y, z: campfirePos.z } : null),
             getMinimapMeta,
             getOccluders: () => occluderMeshes,
             get colliders() { return colliders; },

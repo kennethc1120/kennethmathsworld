@@ -26,6 +26,7 @@
         let tutorialStep = 0; // 0: 斬教學史萊姆2下 -> 1: F破防答淺題 -> 2: 開新手寶箱 -> 3: 開鐵匠舖 -> 4: 完成
         let stats = { kills: 0, quizCorrect: 0, quizTotal: 0, linkTimeHits: 0 };
         let topicStats = {};
+        let wrongIds = [];
 
         let npcs = [];
         let chests = [];
@@ -177,7 +178,7 @@
 
             const nDefs = ZONE_NPCS[currentZoneId] || [];
             npcs = nDefs.map((d) => {
-                const rig = Assets.cloneSkinned(d.file);
+                const rig = Assets.cloneSkinned(d.file, { rimLight: true });
                 const root = new THREE.Group();
                 if (rig) {
                     if (DQ.Player && DQ.Player.applyIdlePose) DQ.Player.applyIdlePose(rig.scene);
@@ -214,16 +215,16 @@
 
                 const ring = new THREE.Mesh(
                     new THREE.RingGeometry(0.88, 1.18, 24).rotateX(-Math.PI / 2),
-                    new THREE.MeshBasicMaterial({ color: d.requireBoss ? 0xd946ef : 0xffd166, transparent: true, opacity: 0.78, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+                    new THREE.MeshBasicMaterial({ color: d.requireBoss ? 0xd946ef : 0xf59e0b, transparent: true, opacity: 0.52, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })
                 );
                 ring.position.y = 0.14;
                 root.add(ring);
 
                 const beam = new THREE.Mesh(
-                    new THREE.CylinderGeometry(0.18, 0.44, 15, 10, 1, true),
-                    new THREE.MeshBasicMaterial({ color: d.requireBoss ? 0xd946ef : 0xffd166, transparent: true, opacity: 0.22, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+                    new THREE.CylinderGeometry(0.06, 0.46, 2.4, 12, 1, true),
+                    new THREE.MeshBasicMaterial({ color: d.requireBoss ? 0xd946ef : 0xf59e0b, transparent: true, opacity: 0.09, side: THREE.FrontSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })
                 );
-                beam.position.y = 7.6;
+                beam.position.y = 1.45;
                 root.add(beam);
 
                 const tagEl = createWorldTag("chest", `🎁 ${d.name} [E]`);
@@ -538,13 +539,22 @@
                     best = { kind: "npc", obj: n, title: `${n.avatar} ${n.name}`, sub: n.role, btnLabel: n.id === "blacksmith" ? "打開鐵匠舖" : "對話" };
                 }
             }
-            if (best) return best;
-            if (currentZoneId === "zone1") {
-                const df = Math.hypot(pos.x - -4.2, pos.z - 6.4);
-                if (df < 2.6) {
-                    return { kind: "campfire", title: "🔥 旅人營火", sub: "休息回滿 HP / SP，並立即同步進度至雲端", btnLabel: "休息並存檔" };
+            const cf = typeof world.getCampfirePos === "function"
+                ? world.getCampfirePos()
+                : (currentZoneId === "zone1" ? { x: -4.2, z: 6.4 } : null);
+            if (cf) {
+                const df = Math.hypot(pos.x - cf.x, pos.z - cf.z);
+                if (df < 2.9 && df < bestD) {
+                    bestD = df;
+                    best = {
+                        kind: "campfire",
+                        title: currentZoneId === "zone5" ? "🔮 星穹聖火盆" : "🔥 旅人營火",
+                        sub: "休息回滿 HP / SP，並立即儲存進度",
+                        btnLabel: "休息並存檔"
+                    };
                 }
             }
+            if (best) return best;
             const zCfg = DQ.ZONES && DQ.ZONES[currentZoneId];
             if (zCfg && zCfg.id !== "zone5" && Math.hypot(pos.x - zCfg.shrinePos.x, pos.z - zCfg.shrinePos.z) < 9.5) {
                 return { kind: "shrine", title: `🏛️ ${zCfg.name}神廟`, sub: "完成 1 題試煉，全滿回復 HP/SP ＋ 送 💡×1", btnLabel: "開啟試煉" };
@@ -593,6 +603,17 @@
                 if (!topicStats[tid]) topicStats[tid] = { ok: 0, total: 0 };
                 topicStats[tid].total++;
                 if (res.correct) topicStats[tid].ok++;
+            }
+            if (res && res.q && res.q.id) {
+                const qid = String(res.q.id);
+                if (!res.correct) {
+                    wrongIds = wrongIds.filter((id) => id !== qid);
+                    wrongIds.push(qid);
+                    if (wrongIds.length > 30) wrongIds = wrongIds.slice(-30);
+                } else if (res.isReview && wrongIds.includes(qid)) {
+                    wrongIds = wrongIds.filter((id) => id !== qid);
+                    player.addRewards(15, 10, 0);
+                }
             }
             onSaveRequest(true);
         }
@@ -656,7 +677,8 @@
                 npcGifts: npcGifts.slice(),
                 bossesDefeated: bossesDefeated.slice(),
                 stats: Object.assign({}, stats),
-                topicStats: JSON.parse(JSON.stringify(topicStats))
+                topicStats: JSON.parse(JSON.stringify(topicStats)),
+                wrongIds: wrongIds.slice()
             };
         }
 
@@ -692,6 +714,9 @@
                     }
                 });
                 topicStats = clean;
+            }
+            if (Array.isArray(data.wrongIds)) {
+                wrongIds = Array.from(new Set(data.wrongIds.map(String))).slice(-30);
             }
             syncChestVisuals();
         }
@@ -730,7 +755,9 @@
             isModalOpen: () => !!activeModal,
             isStylePreviewOpen: () => activeModal === "shop" && currentShopTab === "styles",
             getBadges: () => badges.slice(),
-            hasClearedCitadel: () => clearedCitadel
+            hasClearedCitadel: () => clearedCitadel,
+            getWrongIds: () => wrongIds.slice(),
+            getTopicStats: () => JSON.parse(JSON.stringify(topicStats))
         };
     }
 

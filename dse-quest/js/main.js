@@ -165,6 +165,13 @@
     const mapBadgeCount = document.getElementById("map-badge-count");
     const mapZoneList = document.getElementById("map-zone-list");
     const mapCloseBtn = document.getElementById("map-close-btn");
+    const statsModal = document.getElementById("stats-modal");
+    const statsSub = document.getElementById("stats-sub");
+    const statsAccPill = document.getElementById("stats-acc-pill");
+    const statsWrongTab = document.getElementById("stats-wrong-tab");
+    const statsBody = document.getElementById("stats-body");
+    const statsCloseBtn = document.getElementById("stats-close-btn");
+    const statsTabBtns = document.querySelectorAll ? Array.from(document.querySelectorAll("[data-stats-tab]")) : [];
     const wbName = document.getElementById("wb-name");
     const wbHpText = document.getElementById("wb-hp-text");
     const wbHpFill = document.getElementById("wb-hp-fill");
@@ -186,6 +193,8 @@
     let switchingZone = false;
     let signOpen = false;
     let mapOpen = false;
+    let statsOpen = false;
+    let currentStatsTab = "topics";
     let victoryOpen = false;
     let renameOpen = false;
     let lastTime = performance.now();
@@ -200,7 +209,7 @@
     }
 
     function isAnyModalOpen() {
-        return (quiz && quiz.isOpen()) || (rpg && rpg.isModalOpen()) || signOpen || mapOpen || victoryOpen || renameOpen || switchingZone;
+        return (quiz && quiz.isOpen()) || (rpg && rpg.isModalOpen()) || signOpen || mapOpen || statsOpen || victoryOpen || renameOpen || switchingZone;
     }
 
     function updateInputLock() {
@@ -340,6 +349,154 @@
 
     if (mapCloseBtn && mapModal) mapCloseBtn.addEventListener("click", () => { mapOpen = false; mapModal.classList.add("hidden"); updateInputLock(); });
     if (victoryCloseBtn && victoryModal) victoryCloseBtn.addEventListener("click", () => { victoryOpen = false; victoryModal.classList.add("hidden"); updateInputLock(); });
+
+    const DSE_TOPICS_META = [
+        { id: "alg",   icon: "📐", name: "代數與公式" },
+        { id: "vary",  icon: "📈", name: "變分" },
+        { id: "poly",  icon: "🧩", name: "多項式" },
+        { id: "geo",   icon: "🔺", name: "平面幾何" },
+        { id: "mens",  icon: "📦", name: "求積法" },
+        { id: "coord", icon: "📍", name: "直線與圓" },
+        { id: "quad",  icon: "🎯", name: "二次函數" },
+        { id: "log",   icon: "📉", name: "指數與對數" },
+        { id: "trig",  icon: "📏", name: "三角學" },
+        { id: "ineq",  icon: "⚖️", name: "不等式" },
+        { id: "seq",   icon: "🔢", name: "數列" },
+        { id: "stats", icon: "📊", name: "統計學" },
+        { id: "prob",  icon: "🎲", name: "概率" }
+    ];
+
+    function closeStatsModal() {
+        statsOpen = false;
+        if (statsModal) statsModal.classList.add("hidden");
+        updateInputLock();
+    }
+
+    function startPracticeQuiz(opts) {
+        if (!quiz || !rpg) return;
+        closeStatsModal();
+        const o = opts || {};
+        quiz.openQuiz(Object.assign({ isReview: true }, o), (res) => {
+            if (!res || res.cancelled) return;
+            rpg.recordQuizResult(res);
+            if (res.correct) {
+                showActionFeedback(o.questionId ? "✅ 錯題訂正成功！已移出錯題本 (+15 EXP / +10 G)" : "✅ 自主特訓答對！課題熟練度提升！", 3200);
+            } else {
+                showActionFeedback("📘 已更新解題筆記，可隨時再重溫！", 2600);
+            }
+        });
+    }
+
+    function renderStatsModal() {
+        if (!statsBody || !rpg) return;
+        const stAll = rpg.exportState().stats || {};
+        const tStats = rpg.getTopicStats ? rpg.getTopicStats() : (rpg.exportState().topicStats || {});
+        const wrongIds = rpg.getWrongIds ? rpg.getWrongIds() : (rpg.exportState().wrongIds || []);
+        const totalQ = Number(stAll.quizTotal) || 0;
+        const okQ = Number(stAll.quizCorrect) || 0;
+        const acc = totalQ > 0 ? Math.round((okQ / totalQ) * 100) : 100;
+        const linkHits = Number(stAll.linkTimeHits) || 0;
+
+        if (statsAccPill) statsAccPill.textContent = totalQ > 0 ? `🎯 ${acc}%` : "🎯 尚無紀錄";
+        if (statsSub) statsSub.textContent = `答對 ${okQ} / ${totalQ} 題（${totalQ > 0 ? acc + "%" : "—"}）｜⚡ Simon 減速 ${linkHits} 次`;
+        if (statsWrongTab) statsWrongTab.textContent = `📕 錯題重溫 (${wrongIds.length})`;
+        statsTabBtns.forEach((b) => b.classList.toggle("active", b.getAttribute("data-stats-tab") === currentStatsTab));
+
+        statsBody.innerHTML = "";
+        if (currentStatsTab === "topics") {
+            let weakest = null;
+            DSE_TOPICS_META.forEach((t) => {
+                const entry = tStats[t.id] || { ok: 0, total: 0 };
+                if (entry.total > 0) {
+                    const rate = entry.ok / entry.total;
+                    if (!weakest || rate < weakest.rate || (rate === weakest.rate && entry.total > weakest.total)) {
+                        weakest = { meta: t, ok: entry.ok, total: entry.total, rate };
+                    }
+                }
+            });
+            if (weakest) {
+                const wPct = Math.round(weakest.rate * 100);
+                const wRow = document.createElement("div");
+                wRow.className = "shop-item";
+                wRow.style.borderColor = "rgba(251, 113, 133, 0.7)";
+                wRow.style.background = "rgba(88, 28, 48, 0.35)";
+                const wInfo = document.createElement("div");
+                wInfo.className = "shop-item-info";
+                wInfo.innerHTML = `<div class="si-title">⚠️ 最弱課題：${weakest.meta.icon} ${weakest.meta.name} <span class="si-lock">${wPct}%</span></div><div class="si-sub">已答 ${weakest.ok} / ${weakest.total} 題，建議先特訓補強！</div>`;
+                const wBtn = document.createElement("button");
+                wBtn.type = "button";
+                wBtn.className = "shop-btn gold";
+                wBtn.textContent = "🎯 特訓弱項";
+                wBtn.addEventListener("click", () => startPracticeQuiz({ topics: [weakest.meta.id], minDiff: 1, maxDiff: 3, title: `🎯 弱項特訓 · ${weakest.meta.name}` }));
+                wRow.append(wInfo, wBtn);
+                statsBody.appendChild(wRow);
+            }
+            DSE_TOPICS_META.forEach((t) => {
+                const entry = tStats[t.id] || { ok: 0, total: 0 };
+                const pct = entry.total > 0 ? Math.round((entry.ok / entry.total) * 100) : 0;
+                const cls = entry.total === 0 ? "none" : pct >= 75 ? "good" : pct >= 50 ? "mid" : "weak";
+                const row = document.createElement("div");
+                row.className = "shop-item";
+                const info = document.createElement("div");
+                info.className = "shop-item-info";
+                info.innerHTML = `<div class="si-title">${t.icon} ${t.name} <span class="si-lv">${entry.total > 0 ? `${pct}% (${entry.ok}/${entry.total})` : "未挑戰"}</span></div><div class="topic-stat-bar"><div class="topic-stat-fill ${cls}" style="width:${entry.total > 0 ? pct : 0}%"></div></div>`;
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "shop-btn";
+                btn.textContent = "練 1 題";
+                btn.addEventListener("click", () => startPracticeQuiz({ topics: [t.id], minDiff: 1, maxDiff: 3, title: `📘 課題自主特訓 · ${t.name}` }));
+                row.append(info, btn);
+                statsBody.appendChild(row);
+            });
+        } else {
+            if (!wrongIds.length) {
+                const empty = document.createElement("div");
+                empty.className = "shop-item";
+                empty.innerHTML = `<div class="shop-item-info"><div class="si-title">🎉 目前沒有未訂正錯題！</div><div class="si-sub">戰鬥或神廟試煉答錯的題目會自動收錄於此，答對重溫可獲 +15 EXP / +10 G！</div></div>`;
+                statsBody.appendChild(empty);
+            } else {
+                const rev = wrongIds.slice().reverse();
+                rev.forEach((qid) => {
+                    const summary = quiz && quiz.getQuestionSummary ? quiz.getQuestionSummary(qid) : null;
+                    const tMeta = summary ? DSE_TOPICS_META.find((m) => m.id === summary.topic) : null;
+                    const rawText = summary ? String(summary.text || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim() : `題目編號：${qid}`;
+                    const row = document.createElement("div");
+                    row.className = "shop-item";
+                    const info = document.createElement("div");
+                    info.className = "shop-item-info";
+                    info.innerHTML = `<div class="si-title">${tMeta ? tMeta.icon + " " + tMeta.name : "📕 錯題"} <span class="si-lock">${summary ? "★".repeat(Math.min(4, summary.diff)) : ""}</span></div><div class="wrong-q-preview"></div>`;
+                    info.querySelector(".wrong-q-preview").textContent = rawText.slice(0, 140);
+                    const btn = document.createElement("button");
+                    btn.type = "button";
+                    btn.className = "shop-btn gold";
+                    btn.textContent = "⚔️ 重溫訂正";
+                    btn.addEventListener("click", () => startPracticeQuiz({ questionId: qid, title: "📕 錯題重溫訂正" }));
+                    row.append(info, btn);
+                    statsBody.appendChild(row);
+                });
+                if (window.MathJax && typeof window.MathJax.typesetPromise === "function") {
+                    window.MathJax.typesetPromise([statsBody]).catch(() => {});
+                }
+            }
+        }
+    }
+
+    function openStatsModal(tab) {
+        if (!statsModal || !rpg) return;
+        currentStatsTab = tab === "wrong" ? "wrong" : "topics";
+        statsOpen = true;
+        renderStatsModal();
+        statsModal.classList.remove("hidden");
+        updateInputLock();
+    }
+
+    if (statsCloseBtn) statsCloseBtn.addEventListener("click", closeStatsModal);
+    statsTabBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+            currentStatsTab = btn.getAttribute("data-stats-tab") || "topics";
+            renderStatsModal();
+        });
+    });
 
     async function boot() {
         let watchdog = null;
@@ -627,6 +784,44 @@
         const shopBtn = document.getElementById("shop-open-btn");
         if (shopBtn) shopBtn.addEventListener("click", () => { DQ.SFX.unlock(); if (menuDrawer) menuDrawer.classList.add("hidden"); if (rpg) rpg.openShop("weapons"); });
 
+        const statsBtn = document.getElementById("stats-open-btn");
+        if (statsBtn) statsBtn.addEventListener("click", () => { DQ.SFX.unlock(); if (menuDrawer) menuDrawer.classList.add("hidden"); openStatsModal("topics"); });
+
+        // 全域快捷鍵：M 地圖 / B 鐵匠 / N 戰績 / Esc 關閉彈窗（不誤關戰鬥答題）
+        window.addEventListener("keydown", (e) => {
+            if (!started || switchingZone || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+            const tag = (document.activeElement && document.activeElement.tagName) || "";
+            const inInput = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || renameOpen;
+            if (e.code === "Escape") {
+                if (quiz && quiz.isOpen()) {
+                    if (quiz.isReviewOpen && quiz.isReviewOpen()) { e.preventDefault(); quiz.cancelReview(); }
+                    return;
+                }
+                if (statsOpen) { e.preventDefault(); closeStatsModal(); return; }
+                if (mapOpen) { e.preventDefault(); mapOpen = false; if (mapModal) mapModal.classList.add("hidden"); updateInputLock(); return; }
+                if (renameOpen) { e.preventDefault(); renameOpen = false; if (renameModal) renameModal.classList.add("hidden"); updateInputLock(); return; }
+                if (signOpen) { e.preventDefault(); signOpen = false; const sm = document.getElementById("sign-modal"); if (sm) sm.classList.add("hidden"); updateInputLock(); return; }
+                if (victoryOpen) { e.preventDefault(); victoryOpen = false; if (victoryModal) victoryModal.classList.add("hidden"); updateInputLock(); return; }
+                if (rpg && rpg.isModalOpen()) { e.preventDefault(); rpg.closeAllModals(); return; }
+                if (menuDrawer && !menuDrawer.classList.contains("hidden")) { e.preventDefault(); menuDrawer.classList.add("hidden"); }
+                return;
+            }
+            if (inInput) return;
+            if (e.code === "KeyM") {
+                e.preventDefault();
+                if (mapOpen) { mapOpen = false; if (mapModal) mapModal.classList.add("hidden"); updateInputLock(); }
+                else if (!isAnyModalOpen()) { if (menuDrawer) menuDrawer.classList.add("hidden"); openWorldMap(); }
+            } else if (e.code === "KeyB") {
+                e.preventDefault();
+                if (rpg && rpg.isModalOpen()) rpg.closeAllModals();
+                else if (!isAnyModalOpen()) { if (menuDrawer) menuDrawer.classList.add("hidden"); if (rpg) rpg.openShop("weapons"); }
+            } else if (e.code === "KeyN") {
+                e.preventDefault();
+                if (statsOpen) closeStatsModal();
+                else if (!isAnyModalOpen()) { if (menuDrawer) menuDrawer.classList.add("hidden"); openStatsModal("topics"); }
+            }
+        });
+
         const saveBtn = document.getElementById("save-now-btn");
         if (saveBtn) {
             saveBtn.addEventListener("click", async () => {
@@ -863,6 +1058,12 @@
         minimapCtx.fillStyle = "#38e8ff";
         minimapCtx.beginPath(); minimapCtx.arc(toMapX(zCfg.shrinePos.x), toMapY(zCfg.shrinePos.z), 4.5, 0, Math.PI * 2); minimapCtx.fill();
 
+        const cfPos = world.getCampfirePos && world.getCampfirePos();
+        if (cfPos) {
+            minimapCtx.fillStyle = "#fb923c";
+            minimapCtx.beginPath(); minimapCtx.arc(toMapX(cfPos.x), toMapY(cfPos.z), 2.8, 0, Math.PI * 2); minimapCtx.fill();
+        }
+
         if (social) {
             minimapCtx.fillStyle = "#67e8f9";
             social.getSigns().forEach((s) => {
@@ -1037,7 +1238,7 @@
             if (social) social.update(rawDt);
             world.update(dt, player.pos);
             rSys.updateAtmosphere(rawDt, player.pos);
-            rSys.renderer.render(rSys.scene, rSys.camera);
+            if (rSys.render) rSys.render(); else rSys.renderer.render(rSys.scene, rSys.camera);
             return;
         }
 
@@ -1087,7 +1288,7 @@
         world.update(dt, player.pos);
         rSys.updateAtmosphere(rawDt, player.pos);
         updateHUD(rawDt);
-        rSys.renderer.render(rSys.scene, rSys.camera);
+        if (rSys.render) rSys.render(); else rSys.renderer.render(rSys.scene, rSys.camera);
     }
 
     boot();

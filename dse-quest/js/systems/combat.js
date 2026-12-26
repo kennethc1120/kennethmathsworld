@@ -200,18 +200,27 @@
                     target.phase2ShieldDone = true;
                     target.shields = 1;
                     setShieldVisual(target);
+                    vfx.addShake(0.3);
+                    SFX.warn();
                     vfx.spawnFloatText(new THREE.Vector3(tp.x, tp.y + 1.8, tp.z), "🔥 第 2 階段：魔龍展開烈焰結界！", "crit");
+                    if (cb.onActionFeedback) cb.onActionFeedback("🔥 魔龍第 2 階段：烈焰結界展開！快按 F 答題破盾！", 4000);
                 } else if (!target.phase3ShieldDone && target.hp <= target.maxHp * 0.33) {
                     target.phase3ShieldDone = true;
                     target.shields = 1;
                     setShieldVisual(target);
+                    vfx.addShake(0.3);
+                    SFX.warn();
                     vfx.spawnFloatText(new THREE.Vector3(tp.x, tp.y + 1.8, tp.z), "⚡ 終極階段：5** 終焉結界降臨！", "crit");
+                    if (cb.onActionFeedback) cb.onActionFeedback("⚡ 魔龍終極階段：5** 終焉結界降臨！最後一擊！", 4200);
                 }
             } else if (!target.phase2ShieldDone && target.hp <= target.maxHp * 0.5) {
                 target.phase2ShieldDone = true;
                 target.shields = 1;
                 setShieldVisual(target);
+                vfx.addShake(0.3);
+                SFX.warn();
                 vfx.spawnFloatText(new THREE.Vector3(tp.x, tp.y + 1.5, tp.z), "⚠️ 魔王展開第二層結界！", "info");
+                if (cb.onActionFeedback) cb.onActionFeedback(`⚠️ 【${target.tpl.name}】半血狂暴：第二層結界展開！按 F 破盾！`, 3800);
             }
         }
 
@@ -536,7 +545,7 @@
                     if (e.respawnTimer <= 0) {
                         e.alive = true; e.hp = e.maxHp;
                         e.shields = e.tpl.id === "dragon_final" ? 1 : e.tpl.shields;
-                        e.phase2ShieldDone = false; e.phase3ShieldDone = false; e.shieldHits = 0;
+                        e.phase2ShieldDone = false; e.phase3ShieldDone = false; e.bossIntroShown = false; e.shieldHits = 0;
                         e.x = e.homeX; e.z = e.homeZ; e.vx = 0; e.vz = 0;
                         e.state = "patrol"; e.stunTimer = 0;
                         setShieldVisual(e); e.playAnim("idle", 1, false);
@@ -547,6 +556,10 @@
                 if (e.mixer) e.mixer.update(dt);
                 const dx = pPos.x - e.x, dz = pPos.z - e.z, dist = Math.hypot(dx, dz);
                 if (e.tpl.kind === "boss" && dist < 30) activeBoss = e;
+                if (e.tpl.kind === "boss" && spawnSafeTimer <= 0 && !e.bossIntroShown && dist < 24) {
+                    e.bossIntroShown = true;
+                    if (cb.onActionFeedback) cb.onActionFeedback(`👹 首領戰：【${e.tpl.name}】登場！先按 F 答題擊破護盾結界！`, 3600);
+                }
                 if (e.tpl.kind === "boss" && dist < (bossEngaged ? 34 : 28)) nearBossForMusic = true;
 
                 e.x += e.vx * dt; e.z += e.vz * dt;

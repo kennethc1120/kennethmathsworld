@@ -10,6 +10,14 @@
     let procTexCache = null;
 
     const TEX_SLOTS = ["map", "normalMap", "roughnessMap", "metalnessMap", "aoMap", "emissiveMap"];
+    let maxAniso = 8;
+    function setMaxAnisotropy(n) { maxAniso = Math.max(1, Math.min(16, Number(n) || 1)); }
+    function applyTexQuality(t) {
+        if (t && typeof t === "object") {
+            t.anisotropy = maxAniso;
+        }
+        return t;
+    }
 
     // 貼圖去重：多個 GLTF 參照同一張 PNG 時共用單一 GPU Texture，大幅減低 iPhone VRAM
     function deduplicateTextures(root) {
@@ -24,6 +32,7 @@
                     const slot = TEX_SLOTS[s];
                     const t = m[slot];
                     if (!t || !t.image) continue;
+                    applyTexQuality(t);
                     const src = t.image.src || t.image.currentSrc || t.name || "";
                     if (!src || src.startsWith("data:")) continue;
                     const key = src + "|" + (t.flipY ? 1 : 0) + "|" + (t.encoding || 0);
@@ -63,29 +72,52 @@
         const castShadow = opts && opts.castShadow !== undefined ? opts.castShadow : true;
         const receiveShadow = opts && opts.receiveShadow !== undefined ? opts.receiveShadow : true;
         const keepTransparent = !!(opts && opts.keepTransparent);
+        const wantRim = !!(opts && opts.rimLight);
 
         root.traverse((obj) => {
             if (!obj.isMesh) return;
             obj.castShadow = castShadow;
             obj.receiveShadow = receiveShadow;
-            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+            const isArr = Array.isArray(obj.material);
+            const mats = isArr ? obj.material : [obj.material];
             for (let i = 0; i < mats.length; i++) {
-                const m = mats[i];
+                let m = mats[i];
                 if (!m) continue;
-                if (m.map && THREE.sRGBEncoding) {
-                    m.map.encoding = THREE.sRGBEncoding;
+                if (m.map) {
+                    if (THREE.sRGBEncoding) m.map.encoding = THREE.sRGBEncoding;
+                    applyTexQuality(m.map);
                 }
+                if (m.normalMap) applyTexQuality(m.normalMap);
+                if (m.roughnessMap) applyTexQuality(m.roughnessMap);
                 if (m.emissiveMap && THREE.sRGBEncoding) {
                     m.emissiveMap.encoding = THREE.sRGBEncoding;
                 }
                 if (m.isMeshStandardMaterial) {
                     // 保留 Quaternius/KayKit 原裝 PBR 法線與粗糙度貼圖質感，不再硬拉高 roughness
-                    m.envMapIntensity = 0.78;
+                    m.envMapIntensity = 0.92;
                     if (!m.roughnessMap) {
-                        m.roughness = Math.max(0.35, Math.min(0.9, m.roughness !== undefined ? m.roughness : 0.72));
+                        m.roughness = Math.max(0.32, Math.min(0.88, m.roughness !== undefined ? m.roughness : 0.7));
                     }
                     if (!m.metalnessMap && m.metalness !== undefined) {
-                        m.metalness = Math.min(0.65, m.metalness);
+                        m.metalness = Math.min(0.7, m.metalness);
+                    }
+                    if (wantRim && (!m.userData || !m.userData._dqRim) && typeof m.clone === "function") {
+                        m = m.clone();
+                        m.userData = Object.assign({}, m.userData, { _dqRim: true });
+                        m.onBeforeCompile = (shader) => {
+                            if (shader && shader.fragmentShader && shader.fragmentShader.includes("#include <dithering_fragment>")) {
+                                shader.fragmentShader = shader.fragmentShader.replace(
+                                    "#include <dithering_fragment>",
+                                    `{
+                                        float _dqRim = pow(1.0 - clamp(abs(dot(normalize(vNormal), normalize(vViewPosition))), 0.0, 1.0), 3.0);
+                                        gl_FragColor.rgb += vec3(1.0, 0.90, 0.68) * _dqRim * 0.22;
+                                    }
+                                    #include <dithering_fragment>`
+                                );
+                            }
+                        };
+                        if (isArr) mats[i] = m;
+                        else obj.material = m;
                     }
                 }
                 const foliage = !keepTransparent && (isFoliageMaterial(m) || FOLIAGE_NAME_RE.test(obj.name || ""));
@@ -145,6 +177,7 @@
                 url,
                 (tex) => {
                     if (srgb && THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
+                    applyTexQuality(tex);
                     resolve(tex);
                 },
                 undefined,
@@ -347,10 +380,12 @@
         const grassMap = new THREE.CanvasTexture(gCanvas);
         grassMap.wrapS = grassMap.wrapT = THREE.RepeatWrapping;
         grassMap.repeat.set(22, 22);
+        applyTexQuality(grassMap);
         if (THREE.sRGBEncoding) grassMap.encoding = THREE.sRGBEncoding;
 
         const grassNormal = heightCanvasToNormalTexture(gCanvas, 1.8);
         grassNormal.repeat.set(22, 22);
+        applyTexQuality(grassNormal);
 
         // 2. 256x256 水面波紋高度圖 → 法線貼圖（無縫週期三角函數疊加）
         const ww = 256;
@@ -379,6 +414,7 @@
         wCtx.putImageData(wImg, 0, 0);
         const waterNormal = heightCanvasToNormalTexture(wCanvas, 2.4);
         waterNormal.repeat.set(14, 3);
+        applyTexQuality(waterNormal);
 
         // 3. 256x128 柔邊手繪雲彩精靈
         const cCanvas = document.createElement("canvas");
@@ -447,7 +483,20 @@
         const grassTuftMap = new THREE.CanvasTexture(tCanvas);
         if (THREE.sRGBEncoding) grassTuftMap.encoding = THREE.sRGBEncoding;
 
-        procTexCache = { grassMap, grassNormal, waterNormal, cloudMap, glowSprite, grassTuftMap };
+        // 6. 128x128 柔和貼地接觸暗影（Contact AO）貼圖
+        const aoCanvas = document.createElement("canvas");
+        aoCanvas.width = 128;
+        aoCanvas.height = 128;
+        const aoCtx = aoCanvas.getContext("2d");
+        const aoGrad = aoCtx.createRadialGradient(64, 64, 8, 64, 64, 60);
+        aoGrad.addColorStop(0, "rgba(14, 22, 42, 0.48)");
+        aoGrad.addColorStop(0.58, "rgba(18, 28, 52, 0.22)");
+        aoGrad.addColorStop(1, "rgba(18, 28, 52, 0)");
+        aoCtx.fillStyle = aoGrad;
+        aoCtx.fillRect(0, 0, 128, 128);
+        const aoMap = new THREE.CanvasTexture(aoCanvas);
+
+        procTexCache = { grassMap, grassNormal, waterNormal, cloudMap, glowSprite, grassTuftMap, aoMap };
         return procTexCache;
     }
 
@@ -835,6 +884,7 @@
         stylizeObject,
         normalizeToGround,
         createProceduralTextures,
+        setMaxAnisotropy,
         has: (url) => cache.has(url)
     };
     DQ.SFX = SFX;
