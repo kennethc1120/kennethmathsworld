@@ -114,8 +114,8 @@
     async function switchZone(zoneId) {
         if (switchingZone || !DQ.ZONES[zoneId]) return;
         const zCfg = DQ.ZONES[zoneId];
-        const isAdmin = !!(window.MathslandAuth && MathslandAuth.isAdmin && MathslandAuth.isAdmin());
-        if (zCfg.requiresAllBadges && rpg.getBadges().length < 4 && !isAdmin) {
+        const unlockAll = !!(window.DSE_QUEST_UNLOCK_ALL_ZONES) || !!(window.MathslandAuth && MathslandAuth.isAdmin && MathslandAuth.isAdmin());
+        if (zCfg.requiresAllBadges && rpg.getBadges().length < 4 && !unlockAll) {
             DQ.SFX.warn();
             vfx.spawnFloatText(new THREE.Vector3(player.pos.x, player.pos.y + 2.5, player.pos.z), "🔒 需集齊 4 枚賢者徽章！", "info");
             return;
@@ -147,7 +147,7 @@
     function openWorldMap() {
         if (!mapModal || !mapZoneList || !rpg) return;
         const gotBadges = rpg.getBadges();
-        const isAdmin = !!(window.MathslandAuth && MathslandAuth.isAdmin && MathslandAuth.isAdmin());
+        const unlockAll = !!(window.DSE_QUEST_UNLOCK_ALL_ZONES) || !!(window.MathslandAuth && MathslandAuth.isAdmin && MathslandAuth.isAdmin());
         if (mapBadgeCount) mapBadgeCount.textContent = `🏅 ${gotBadges.length} / 4`;
 
         if (social) {
@@ -163,7 +163,7 @@
         const curZ = world.getCurrentZone();
         DQ.ZONE_ORDER.forEach((zid) => {
             const z = DQ.ZONES[zid];
-            const unlocked = !z.requiresAllBadges || gotBadges.length >= 4 || isAdmin;
+            const unlocked = !z.requiresAllBadges || gotBadges.length >= 4 || unlockAll;
             const hasBadge = z.badgeId && gotBadges.includes(z.badgeId);
             const row = document.createElement("div");
             row.className = "shop-item" + (curZ === zid ? " equipped" : "");
@@ -189,6 +189,17 @@
     if (victoryCloseBtn && victoryModal) victoryCloseBtn.addEventListener("click", () => { victoryOpen = false; victoryModal.classList.add("hidden"); updateInputLock(); });
 
     async function boot() {
+        if (window.DSE_QUEST_GATE_READY) {
+            const gate = await window.DSE_QUEST_GATE_READY;
+            if (!gate || !gate.ok) return;
+        }
+        if (window.DSE_QUEST_INVITE_TESTER) {
+            const tb = document.querySelector(".title-badge");
+            if (tb) tb.textContent = "🔑 專屬封測邀請體驗 · 全 5 大王國開放";
+            if (window.DSE_QUEST_TESTER_NAME && hudHeroEl) {
+                hudHeroEl.textContent = `柏霖 (${String(window.DSE_QUEST_TESTER_NAME).slice(0, 8)})`;
+            }
+        }
         saveSys = DQ.createSaveSystem({
             onStatus: (state, label) => {
                 if (!cloudStatus) return;

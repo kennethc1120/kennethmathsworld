@@ -260,6 +260,7 @@
         const p = (global.location && global.location.pathname || "").toLowerCase();
         if (p.includes("/mc/")) return "🎯 DSE MC 競技場";
         if (p.includes("/arena/")) return "⚔️ 數學家大亂鬥";
+        if (p.includes("/dse-quest/")) return "🗡️ DSE 討伐戰";
         if (p.includes("/notes/")) return "📖 S6 五色魔法筆記館";
         if (p.includes("/m2/")) return "🌌 M2 歷屆公開試武器庫";
         if (p.includes("/admin")) return "🛠️ 教師後台";

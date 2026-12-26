@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>⚔️ DSE 討伐戰 · Legend of DSE</title>
-    <link rel="stylesheet" href="./styles.css?v=20261226m5">
+    <link rel="stylesheet" href="./styles.css?v=20261226m5b">
     <script>
         window.MathJax = {
             tex: { inlineMath: [["\\(", "\\)"]] },
@@ -13,7 +13,70 @@
     </script>
     <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
     <script src="../shared/mathsland-auth.js"></script>
-    <script>MathslandAuth.requireAdmin("../index.html?locked=dsequest");</script>
+    <script>
+        (function () {
+            if (window.MathslandAuth && MathslandAuth.isAdmin()) {
+                window.DSE_QUEST_UNLOCK_ALL_ZONES = true;
+                window.DSE_QUEST_GATE_READY = Promise.resolve({ ok: true, mode: "admin" });
+                return;
+            }
+            const qs = new URLSearchParams(window.location.search);
+            const rawCode = (qs.get("invite") || "").trim().toUpperCase();
+            const rawTester = (qs.get("tester") || "").trim().slice(0, 20);
+            let storedCode = "", storedTester = "";
+            try {
+                storedCode = (sessionStorage.getItem("dq_invite_code") || "").trim().toUpperCase();
+                storedTester = (sessionStorage.getItem("dq_invite_tester") || "").trim().slice(0, 20);
+            } catch (_) {}
+            const code = rawCode || storedCode;
+            const tester = rawTester || storedTester;
+            if (!code) {
+                window.location.replace("../index.html?locked=dsequest");
+                window.DSE_QUEST_GATE_READY = Promise.resolve({ ok: false });
+                return;
+            }
+            const ep = (window.MATHSLAND_AUTH_CONFIG && window.MATHSLAND_AUTH_CONFIG.logEndpoint) || "";
+            if (!ep) {
+                window.location.replace("../index.html?locked=dsequest_invite");
+                window.DSE_QUEST_GATE_READY = Promise.resolve({ ok: false });
+                return;
+            }
+            window.DSE_QUEST_INVITE_PENDING = true;
+            window.DSE_QUEST_GATE_READY = fetch(ep + "?action=dse_quest_invite_check&code=" + encodeURIComponent(code))
+                .then((r) => r.json())
+                .then((data) => {
+                    if (data && data.ok && data.valid) {
+                        try {
+                            sessionStorage.setItem("dq_invite_code", code);
+                            if (tester) sessionStorage.setItem("dq_invite_tester", tester);
+                        } catch (_) {}
+                        if (window.history && window.history.replaceState && (qs.has("invite") || qs.has("tester"))) {
+                            qs.delete("invite");
+                            qs.delete("tester");
+                            const qStr = qs.toString();
+                            window.history.replaceState(null, "", window.location.pathname + (qStr ? "?" + qStr : "") + window.location.hash);
+                        }
+                        window.DSE_QUEST_INVITE_TESTER = true;
+                        window.DSE_QUEST_UNLOCK_ALL_ZONES = Boolean(data.unlockAllZones !== false);
+                        window.DSE_QUEST_TESTER_NAME = tester;
+                        window.DSE_QUEST_INVITE_PENDING = false;
+                        const gateEl = document.getElementById("invite-gate-overlay");
+                        if (gateEl) gateEl.classList.add("hidden");
+                        return { ok: true, mode: "invite" };
+                    }
+                    try {
+                        sessionStorage.removeItem("dq_invite_code");
+                        sessionStorage.removeItem("dq_invite_tester");
+                    } catch (_) {}
+                    window.location.replace("../index.html?locked=dsequest_invite");
+                    return { ok: false };
+                })
+                .catch(() => {
+                    window.location.replace("../index.html?locked=dsequest_invite");
+                    return { ok: false };
+                });
+        })();
+    </script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/utils/SkeletonUtils.js"></script>
@@ -26,6 +89,14 @@
     <div id="floating-layer"></div>
 
     <!-- 開場標題畫面 -->
+    <div id="invite-gate-overlay" class="overlay hidden" style="z-index:120;">
+        <div class="title-card" style="max-width:420px;text-align:center;">
+            <div class="title-badge">🔑 專屬封測通道驗證中</div>
+            <p class="zone-desc" style="margin:14px 0 0;">正在向伺服器確認你的免登入測試邀請碼，請稍候…</p>
+        </div>
+    </div>
+    <script>if (window.DSE_QUEST_INVITE_PENDING) { document.getElementById("invite-gate-overlay").classList.remove("hidden"); }</script>
+
     <div id="title-overlay" class="overlay">
         <div class="title-card">
             <div class="title-badge">M4 五大王國完整版 · 1,560 題</div>
@@ -341,22 +412,22 @@
     </div>
 
     <!-- 依序載入引擎與系統模組 -->
-    <script src="./js/config.js?v=20261226m5"></script>
-    <script src="./js/data/zones.js?v=20261226m5"></script>
-    <script src="./js/data/monsters.js?v=20261226m5"></script>
-    <script src="./js/data/items.js?v=20261226m5"></script>
-    <script src="./js/engine/assets.js?v=20261226m5"></script>
-    <script src="./js/engine/renderer.js?v=20261226m5"></script>
-    <script src="./js/engine/vfx.js?v=20261226m5"></script>
-    <script src="./js/engine/world.js?v=20261226m5"></script>
-    <script src="./js/engine/player.js?v=20261226m5"></script>
-    <script src="./js/engine/camera.js?v=20261226m5"></script>
-    <script src="./js/engine/input.js?v=20261226m5"></script>
-    <script src="./js/systems/save.js?v=20261226m5"></script>
-    <script src="./js/systems/social.js?v=20261226m5"></script>
-    <script src="./js/systems/quiz.js?v=20261226m5"></script>
-    <script src="./js/systems/combat.js?v=20261226m5"></script>
-    <script src="./js/systems/rpg.js?v=20261226m5"></script>
-    <script src="./js/main.js?v=20261226m5"></script>
+    <script src="./js/config.js?v=20261226m5b"></script>
+    <script src="./js/data/zones.js?v=20261226m5b"></script>
+    <script src="./js/data/monsters.js?v=20261226m5b"></script>
+    <script src="./js/data/items.js?v=20261226m5b"></script>
+    <script src="./js/engine/assets.js?v=20261226m5b"></script>
+    <script src="./js/engine/renderer.js?v=20261226m5b"></script>
+    <script src="./js/engine/vfx.js?v=20261226m5b"></script>
+    <script src="./js/engine/world.js?v=20261226m5b"></script>
+    <script src="./js/engine/player.js?v=20261226m5b"></script>
+    <script src="./js/engine/camera.js?v=20261226m5b"></script>
+    <script src="./js/engine/input.js?v=20261226m5b"></script>
+    <script src="./js/systems/save.js?v=20261226m5b"></script>
+    <script src="./js/systems/social.js?v=20261226m5b"></script>
+    <script src="./js/systems/quiz.js?v=20261226m5b"></script>
+    <script src="./js/systems/combat.js?v=20261226m5b"></script>
+    <script src="./js/systems/rpg.js?v=20261226m5b"></script>
+    <script src="./js/main.js?v=20261226m5b"></script>
 </body>
 </html>

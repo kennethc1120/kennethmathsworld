@@ -363,9 +363,31 @@ function buildAdminSummary(ss) {
       saves: dseQuestSaves,
       worldBoss: dseQuestWorldBoss,
       signsCount: dseQuestSignsCount,
-      signs: dseQuestSigns
+      signs: dseQuestSigns,
+      invite: getDseQuestInviteState()
     }
   });
+}
+
+// 🔑 《DSE 討伐戰》免登入專屬封測邀請碼（僅存 Script Properties，可隨時重抽／撤銷）
+function generateDseQuestInviteCode() {
+  var chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  var code = "DQ";
+  for (var i = 0; i < 10; i++) {
+    code += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  return code;
+}
+
+function getDseQuestInviteState() {
+  var props = PropertiesService.getScriptProperties();
+  var code = String(props.getProperty("DSE_QUEST_INVITE_CODE") || "").trim().toUpperCase();
+  var enabled = props.getProperty("DSE_QUEST_INVITE_ENABLED") === "1";
+  return {
+    code: code,
+    enabled: Boolean(code && enabled),
+    unlockAllZones: true
+  };
 }
 
 // 從姓名尾端（如 "5D16"、"6A21"）自動解析班別（如 "5D"、"6A"）
@@ -703,6 +725,26 @@ function doGet(e) {
   }
 
   // 1) 數學家大亂鬥：讀取個人跨裝置雲端卡庫（含暗狼狀態與被搶通知）
+  if (action === "dse_quest_invite_check") {
+    var invCache = CacheService.getScriptCache();
+    var invFailKey = "DQ_INV_FAIL_CNT";
+    var invFails = Number(invCache.get(invFailKey) || 0);
+    if (invFails >= 30) {
+      return jsonOut({ ok: false, error: "too_many_attempts" });
+    }
+    var givenCode = String((e && e.parameter && e.parameter.code) || "").trim().toUpperCase();
+    var stInv = getDseQuestInviteState();
+    var isValid = Boolean(givenCode && stInv.enabled && stInv.code && givenCode === stInv.code);
+    if (!isValid) {
+      invCache.put(invFailKey, String(invFails + 1), 60);
+    }
+    return jsonOut({
+      ok: true,
+      valid: isValid,
+      unlockAllZones: isValid ? true : false
+    });
+  }
+
   if (action === "arena_load") {
     var targetEmail = String((e && e.parameter && e.parameter.email) || "").toLowerCase();
     var ssLoad = SpreadsheetApp.getActiveSpreadsheet();
@@ -1492,6 +1534,38 @@ function doPost(e) {
       } finally {
         wLock.releaseLock();
       }
+    }
+
+    // 分流 3H：教師後台管理《DSE 討伐戰》免登入封測邀請連結（須管理員授權）
+    if (data.action === "dse_quest_invite_config") {
+      var authInv = verifyAdminRequest(data.idToken, data.adminKey, ss);
+      if (!authInv.ok) return jsonOut(authInv);
+      var invProps = PropertiesService.getScriptProperties();
+      var curInv = getDseQuestInviteState();
+      var nextCode = curInv.code;
+      var nextEnabled = curInv.enabled;
+      if (data.regenerate) {
+        nextCode = generateDseQuestInviteCode();
+        nextEnabled = true;
+      } else if (typeof data.customCode === "string" && data.customCode.trim()) {
+        var cleaned = data.customCode.trim().toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 32);
+        if (cleaned.length < 6) {
+          return jsonOut({ ok: false, error: "code_too_short" });
+        }
+        nextCode = cleaned;
+        if (typeof data.enabled !== "boolean") nextEnabled = true;
+      }
+      if (typeof data.enabled === "boolean") {
+        nextEnabled = data.enabled;
+      }
+      if (!nextCode && nextEnabled) {
+        nextCode = generateDseQuestInviteCode();
+      }
+      invProps.setProperty("DSE_QUEST_INVITE_CODE", nextCode);
+      invProps.setProperty("DSE_QUEST_INVITE_ENABLED", nextEnabled ? "1" : "0");
+      var updatedInv = getDseQuestInviteState();
+      logAdminAudit(ss, authInv.actor, data.regenerate ? "重新生成討伐戰免登入邀請連結" : ("更新討伐戰邀請連結狀態：" + updatedInv.enabled));
+      return jsonOut({ ok: true, invite: updatedInv });
     }
 
     // 分流 3G：教師後台重置／更新《DSE 討伐戰》全校世界王（須管理員授權）

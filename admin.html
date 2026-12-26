@@ -394,6 +394,26 @@
             </div>
         </div>
 
+        <div class="panel" style="border-color:rgba(78,204,163,0.58);background:linear-gradient(135deg,rgba(16,48,42,0.45),rgba(20,28,58,0.92));">
+            <div class="panel-head">
+                <h2>🔑 免登入專屬封測邀請連結（可隨時生成／撤銷）</h2>
+                <span id="dq-invite-status" style="font-size:12.5px;color:var(--mint);font-weight:800;">未建立</span>
+            </div>
+            <div style="font-size:12.5px;color:var(--muted);margin-bottom:10px;line-height:1.55;">
+                將連結發送給特定測試者即可<strong>免 Google 登入直接遊玩</strong>，並自動開放<strong>全部 5 大王國自由傳送</strong>（進度僅存對方本機，不會污染學校雲端戰績表）。試完隨時按「停用」或「生成新連結」，舊連結即刻失效！
+            </div>
+            <div class="filter-row" style="margin-bottom:10px;">
+                <input id="dq-invite-tester" class="field" placeholder="選填：測試者暱稱（例如：朋友A）" style="width:200px;" oninput="renderDseQuestInvite()">
+                <input id="dq-invite-url" class="field" readonly placeholder="按下方「生成新連結」建立專屬免登入網址" style="flex:1;min-width:260px;font-family:monospace;font-size:12.5px;">
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                <button type="button" class="btn btn-mint" onclick="copyDseQuestInviteLink()">📋 複製免登入連結</button>
+                <button type="button" class="btn btn-gold" onclick="updateDseQuestInvite({ regenerate: true })">🎲 生成新連結（舊連結即時失效）</button>
+                <button type="button" id="dq-invite-toggle-btn" class="btn btn-pink" onclick="toggleDseQuestInvite()">🚫 停用／撤銷連結</button>
+                <span id="dq-invite-msg" style="font-size:12.5px;color:var(--sky);font-weight:700;"></span>
+            </div>
+        </div>
+
         <div class="panel" style="border-color:rgba(232,121,249,0.55);">
             <div class="panel-head">
                 <h2>🔥 討伐戰全校世界王控制台 (DSEQuestWorldBoss)</h2>
@@ -1282,6 +1302,7 @@ function renderDseQuestTab() {
     const wbHpIn = document.getElementById("dq-wb-hp");
     if (wbNameIn && wb.name) wbNameIn.value = wb.name;
     if (wbHpIn && wb.maxHp) wbHpIn.value = wb.maxHp;
+    renderDseQuestInvite();
 
     // 聚合全班 13 課題正確率
     const tAgg = {};
@@ -1363,6 +1384,93 @@ function renderDseQuestTable() {
         }
     });
     tbody.innerHTML = html;
+}
+
+function getDseQuestBaseUrl() {
+    try {
+        return new URL("./dse-quest/", window.location.href).href;
+    } catch (_) {
+        return "./dse-quest/";
+    }
+}
+
+function renderDseQuestInvite() {
+    const inv = (adminData.dseQuest && adminData.dseQuest.invite) || { code: "", enabled: false };
+    const stEl = document.getElementById("dq-invite-status");
+    const urlEl = document.getElementById("dq-invite-url");
+    const togBtn = document.getElementById("dq-invite-toggle-btn");
+    const tester = ((document.getElementById("dq-invite-tester") || {}).value || "").trim();
+    if (stEl) {
+        if (!inv.code) {
+            stEl.textContent = "⚪ 尚未建立邀請連結";
+            stEl.style.color = "var(--muted)";
+        } else if (inv.enabled) {
+            stEl.textContent = "✅ 啟用中（全 5 區開放）";
+            stEl.style.color = "var(--mint)";
+        } else {
+            stEl.textContent = "🚫 已停用／撤銷";
+            stEl.style.color = "#fca5a5";
+        }
+    }
+    if (urlEl) {
+        if (inv.code) {
+            const params = new URLSearchParams({ invite: inv.code });
+            if (tester) params.set("tester", tester);
+            urlEl.value = getDseQuestBaseUrl() + "?" + params.toString();
+        } else {
+            urlEl.value = "";
+        }
+    }
+    if (togBtn) {
+        togBtn.textContent = inv.enabled ? "🚫 停用／撤銷連結" : "✅ 重新啟用連結";
+        togBtn.disabled = !inv.code;
+    }
+}
+
+async function copyDseQuestInviteLink() {
+    const urlEl = document.getElementById("dq-invite-url");
+    const msgEl = document.getElementById("dq-invite-msg");
+    const val = urlEl ? urlEl.value.trim() : "";
+    if (!val) {
+        if (msgEl) msgEl.textContent = "⚠️ 請先按「生成新連結」";
+        return;
+    }
+    try {
+        await navigator.clipboard.writeText(val);
+        if (msgEl) msgEl.textContent = "✅ 已複製免登入連結，可直接發送給測試者！";
+    } catch (_) {
+        if (urlEl) { urlEl.select(); document.execCommand("copy"); }
+        if (msgEl) msgEl.textContent = "✅ 已選取並複製連結！";
+    }
+}
+
+async function updateDseQuestInvite(opts) {
+    const msgEl = document.getElementById("dq-invite-msg");
+    if (msgEl) msgEl.textContent = "☁️ 正在更新後端邀請碼…";
+    try {
+        const resp = await fetch(MATHSLAND_AUTH_CONFIG.logEndpoint, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain" },
+            body: JSON.stringify({ action: "dse_quest_invite_config", ...(opts || {}), ...getAdminAuthPayload() })
+        });
+        const j = await resp.json();
+        if (j && String(j.error || "").startsWith("unauthorized_admin")) {
+            showAdminAuthBox(true, j.reason);
+            throw new Error("管理員憑證未通過驗證");
+        }
+        if (!j || !j.ok) throw new Error((j && j.error) || "後端尚未支援 dse_quest_invite_config（請先部署新版 GAS）");
+        if (!adminData.dseQuest) adminData.dseQuest = { saves: [], signsCount: 0, worldBoss: {} };
+        adminData.dseQuest.invite = j.invite;
+        renderDseQuestInvite();
+        if (msgEl) msgEl.textContent = (opts && opts.regenerate) ? "🎉 已生成新連結，舊連結已即時失效！" : (j.invite.enabled ? "✅ 已重新啟用邀請連結！" : "🚫 已停用並撤銷邀請連結！");
+    } catch (e) {
+        if (msgEl) msgEl.textContent = "⚠️ 更新失敗：" + e.message;
+    }
+}
+
+function toggleDseQuestInvite() {
+    const inv = (adminData.dseQuest && adminData.dseQuest.invite) || { enabled: false };
+    updateDseQuestInvite({ enabled: !inv.enabled });
 }
 
 async function resetDseQuestWorldBoss() {
