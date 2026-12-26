@@ -65,11 +65,13 @@
         }
 
         function revertUnconfirmedStyle() {
-            if (savedStyleBeforePreview && player && player.getStats().heroStyleId !== savedStyleBeforePreview) {
-                player.switchHeroStyle(savedStyleBeforePreview);
-            }
+            const revertId = savedStyleBeforePreview;
             savedStyleBeforePreview = null;
             previewStyleId = null;
+            if (revertId && player && player.switchHeroStyle) {
+                // 無條件呼叫以遞增序號並取消任何尚未完成的非同步預覽載入
+                player.switchHeroStyle(revertId);
+            }
         }
 
         function closeAllModals() { revertUnconfirmedStyle(); setModalOpen(""); }
@@ -96,9 +98,9 @@
 
         const ZONE_NPCS = {
             zone1: [
-                { id: "blacksmith", name: "鐵匠巴克", role: "鍛造師 · 裝備強化", avatar: "🔨", file: P.HERO + "Barbarian.glb", x: 5.4, z: 10.2, rotY: -1.35, r: 5.2 },
-                { id: "elder", name: "村長歐幾里得", role: "草原長老 · 主線指引", avatar: "🧙", file: P.HERO + "Mage.glb", x: -5.0, z: 11.8, rotY: 1.35, r: 5.4 },
-                { id: "scout", name: "斥候阿朗", role: "先鋒斥候 · 破盾教學", avatar: "🏹", file: P.HERO + "Ranger.glb", x: 3.6, z: -13.5, rotY: Math.PI * 0.9, r: 4.6 }
+                { id: "blacksmith", name: "鐵匠巴克", role: "鍛造師 · 裝備強化", avatar: "🔨", file: P.HERO + "Barbarian.glb", x: 5.4, z: 10.2, rotY: -1.35, r: 3.8 },
+                { id: "elder", name: "村長歐幾里得", role: "草原長老 · 主線指引", avatar: "🧙", file: P.HERO + "Mage.glb", x: -5.0, z: 11.8, rotY: 1.35, r: 3.8 },
+                { id: "scout", name: "斥候阿朗", role: "先鋒斥候 · 破盾教學", avatar: "🏹", file: P.HERO + "Ranger.glb", x: 3.6, z: -13.5, rotY: Math.PI * 0.9, r: 4.0 }
             ],
             zone2: [{ id: "sage", name: "遺跡探險家・萊拉", role: "回血補給 · 鍛造傳送", avatar: "🧭", file: P.HERO + "Ranger.glb", x: -33.0, z: 29.5, rotY: 0.65, r: 5.2 }],
             zone3: [{ id: "sage", name: "雪山守衛・奧拉夫", role: "回血補給 · 鍛造傳送", avatar: "🪓", file: P.HERO + "Barbarian.glb", x: 29.0, z: 25.5, rotY: -0.65, r: 5.2 }],
@@ -108,7 +110,7 @@
 
         const ZONE_CHESTS = {
             zone1: [
-                { id: "starter_chest", name: "新手補給寶箱", x: -1.8, z: 5.2, rotY: 0.35, r: 5.5, rewards: { gold: 45, potions: 1, hints: 2 } },
+                { id: "starter_chest", name: "新手補給寶箱", x: -1.6, z: 4.6, rotY: 0.35, r: 3.7, rewards: { gold: 45, potions: 1, hints: 2 } },
                 { id: "shrine_alg", name: "代數神廟黃金寶箱", x: 3.8, z: -57.8, rotY: -0.5, r: 5.5, requireBoss: "orc_boss", rewards: { gold: 150, hints: 2, potions: 2, badge: "alg" } },
                 { id: "east_forest", name: "東林秘寶箱", x: 33.5, z: -7.5, rotY: -1.1, r: 5.5, rewards: { gold: 50, potions: 1 } },
                 { id: "west_stream", name: "西溪秘寶箱", x: -31.5, z: -31.5, rotY: 0.8, r: 5.5, rewards: { gold: 60, hints: 1 } }
@@ -245,11 +247,11 @@
                     ? "\n\n（🔑 目前為封測預覽模式，已開放全部 5 區供測試；正式版需集齊 4 枚賢者徽章才可進入魔王城。）"
                     : "";
                 if (!hasBossKill) {
-                    message = `${heroShort}，歡迎來到「代數翠綠草原」！\n\n北面神廟前的【代數巨獸酋長】正守住「代數賢者徽章」。集齊四大王國的 4 枚賢者徽章，即可開啟【🏰 終極 5** 魔王城】！${betaNote}`;
+                    message = `${heroShort}，歡迎來到「代數翠綠草原」！\n\n🎄 呢場勇者冒險係獻給「2026–27 年度 5D 班聖誕天才匯演」嘅精彩演出！北面神廟前的【代數巨獸酋長】正守住「代數賢者徽章」。集齊四大王國的 4 枚賢者徽章，即可開啟【🏰 終極 5** 魔王城】！${betaNote}`;
                 } else if (!hasAlgBadge) {
-                    message = `太叻啦 ${heroShort}！你已經擊敗【代數巨獸酋長】！\n\n快去神廟右邊開啟【黃金寶箱】領取「🌿 代數賢者徽章」，然後點右上「🗺️ 世界地圖」前往其餘三大王國！${betaNote}`;
+                    message = `太叻啦 ${heroShort}！你已經擊敗【代數巨獸酋長】，為 5D 班聖誕天才匯演打響頭炮！\n\n快去神廟右邊開啟【黃金寶箱】領取「🌿 代數賢者徽章」，然後點右上「🗺️ 世界地圖」前往其餘三大王國！${betaNote}`;
                 } else {
-                    message = `目前賢者徽章進度：${badges.length} / 4！\n\n點右上角「🗺️ 世界地圖」即可自由傳送去幾何遺跡、三角雪山、概率火山或終極魔王城！${betaNote}`;
+                    message = `目前賢者徽章進度：${badges.length} / 4！5D 班聖誕天才匯演勇者團全力進發！\n\n點右上角「🗺️ 世界地圖」即可自由傳送去幾何遺跡、三角雪山、概率火山或終極魔王城！${betaNote}`;
                 }
             } else if (npc.id === "scout") {
                 if (!npcGifts.includes("scout_starter")) {
@@ -259,14 +261,17 @@
                     onSaveRequest(true);
                     message = "前面過咗木橋就有藍色護盾嘅【結界菇王】！\n\n砍護盾 2 下（或按 F / ✨破防）彈出 DSE 數學題，20 秒內答中觸發「⚡ Simon 減速」2.5 倍暴擊！\n\n🎁 首次見面禮：🪙 30 G · 🧪 藥水 ×1 · 💡 提示卡 ×1！";
                 } else {
-                    message = "遇到敵人紅光預告時翻滾閃避會觸發完美閃避（SP+20）！草原東林同西溪仲藏住秘寶箱！";
+                    message = "遇到敵人紅光預告時翻滾閃避會觸發完美閃避（SP+20）！草原東林同西溪仲藏住秘寶箱——5D 班聖誕天才匯演嘅舞台靠你點燃全場啦！";
                 }
             } else {
                 const zCfg = DQ.ZONES && DQ.ZONES[currentZoneId];
                 const isBetaCitadel = currentZoneId === "zone5" && badges.length < 4;
-                message = isBetaCitadel
+                const finaleDedication = currentZoneId === "zone5"
+                    ? "\n\n🎄 2026–27 年度 5D 班聖誕天才匯演最終章——一齊見證摘星 5** 嘅奇蹟吧！"
+                    : "";
+                message = (isBetaCitadel
                     ? `歡迎來到終極 5** 魔王城（🔑 封測預覽模式，目前徽章 ${badges.length}/4）！\n\n正式版需先集齊四大王國賢者徽章才可挑戰魔龍。我可隨時幫你回血存檔與強化裝備！`
-                    : `歡迎踏入【${(zCfg && zCfg.name) || "試煉領域"}】！\n\n目前賢者徽章進度：${badges.length} / 4（推薦 ${zCfg && zCfg.recLevel ? zCfg.recLevel : "LV 1+"}）。我隨時幫你補滿狀態、存檔同鍛造強化裝備！`;
+                    : `歡迎踏入【${(zCfg && zCfg.name) || "試煉領域"}】！\n\n目前賢者徽章進度：${badges.length} / 4（推薦 ${zCfg && zCfg.recLevel ? zCfg.recLevel : "LV 1+"}）。我隨時幫你補滿狀態、存檔同鍛造強化裝備！`) + finaleDedication;
                 actions.push({
                     label: "🔨 打開遠程鐵匠舖",
                     cls: "",
@@ -405,7 +410,10 @@
 
                 const previewCard = document.createElement("div");
                 previewCard.className = "style-preview-card";
-                previewCard.innerHTML = `<div class="sp-avatar" style="background:${sel.color};">${sel.icon}</div><div class="sp-meta"><div class="sp-title">${sel.name} <span class="si-lv">${sel.role}</span></div><div class="sp-desc">${sel.desc}</div><div class="sp-req">解鎖條件：${sel.req} ｜ 主色系：<span class="sp-dot" style="background:${sel.swatch};"></span></div></div>`;
+                const statusBadge = isCommitted
+                    ? `<span class="si-lv">✅ 目前穿戴中</span>`
+                    : `<span class="si-lock" style="background:rgba(56,189,248,0.22);color:#7dd3fc;">👁️ 3D 預覽中（關閉將還原）</span>`;
+                previewCard.innerHTML = `<div class="sp-avatar" style="background:${sel.color};">${sel.icon}</div><div class="sp-meta"><div class="sp-title">${sel.name} ${statusBadge}</div><div class="sp-desc">${sel.desc}</div><div class="sp-req">${sel.role} · 解鎖條件：${sel.req} ｜ 主色系：<span class="sp-dot" style="background:${sel.swatch};"></span></div></div>`;
                 const confirmWrap = document.createElement("div");
                 confirmWrap.className = "sp-confirm";
                 confirmWrap.appendChild(makeBtn(
@@ -417,6 +425,7 @@
                         savedStyleBeforePreview = sel.id;
                         SFX.equip();
                         onSaveRequest(false);
+                        vfx.spawnFloatText(new THREE.Vector3(player.pos.x, player.pos.y + 2.4, player.pos.z), `✨ 已換裝為「${sel.name}」！`, "crit");
                         renderShop();
                     }
                 ));
@@ -457,6 +466,11 @@
 
         function openShop(tab) {
             if (tab) currentShopTab = tab;
+            if (currentShopTab === "styles" && !savedStyleBeforePreview && player && player.getStats) {
+                const curId = player.getStats().heroStyleId || "knight";
+                savedStyleBeforePreview = curId;
+                previewStyleId = curId;
+            }
             if (tutorialStep === 3) {
                 tutorialStep = 4;
                 showBadgeCelebration("🎉", "新手試煉完成！", "北上過木橋討伐「代數巨獸酋長」，奪取第一枚賢者徽章！");
@@ -527,7 +541,7 @@
             if (best) return best;
             if (currentZoneId === "zone1") {
                 const df = Math.hypot(pos.x - -4.2, pos.z - 6.4);
-                if (df < 3.2) {
+                if (df < 2.6) {
                     return { kind: "campfire", title: "🔥 旅人營火", sub: "休息回滿 HP / SP，並立即同步進度至雲端", btnLabel: "休息並存檔" };
                 }
             }
@@ -596,14 +610,15 @@
                 if (n.ring) n.ring.material.opacity = 0.45 + Math.sin(time * 3 + i) * 0.18;
                 if (n.tagEl && cam && pPos) {
                     const d = Math.hypot(pPos.x - n.x, pPos.z - n.z);
-                    if (d > 22) n.tagEl.classList.add("hidden");
+                    if (d > 22 || !n.root || !n.root.visible) n.tagEl.classList.add("hidden");
                     else {
-                        tagProj.set(n.x, n.baseY + 2.55, n.z).project(cam);
-                        if (tagProj.z > 1) n.tagEl.classList.add("hidden");
-                        else {
+                        tagProj.set(n.x, n.root.position.y + 2.45, n.z).project(cam);
+                        if (tagProj.z < -1 || tagProj.z > 1 || tagProj.x < -0.98 || tagProj.x > 0.98 || tagProj.y < -0.95 || tagProj.y > 0.98) {
+                            n.tagEl.classList.add("hidden");
+                        } else {
                             n.tagEl.classList.remove("hidden");
                             n.tagEl.style.left = (tagProj.x * 0.5 + 0.5) * winW + "px";
-                            n.tagEl.style.top = Math.max(52, Math.min(winH - 90, (-tagProj.y * 0.5 + 0.5) * winH)) + "px";
+                            n.tagEl.style.top = (-tagProj.y * 0.5 + 0.5) * winH + "px";
                         }
                     }
                 }
@@ -614,15 +629,16 @@
                 if (c.tagEl && cam && pPos) {
                     if (chestsOpened.includes(c.id)) { c.tagEl.classList.add("hidden"); continue; }
                     const d = Math.hypot(pPos.x - c.x, pPos.z - c.z);
-                    if (d > 22) c.tagEl.classList.add("hidden");
+                    if (d > 22 || !c.root || !c.root.visible) c.tagEl.classList.add("hidden");
                     else {
-                        const baseY = c.baseY !== undefined ? c.baseY : world.getWalkableHeight(c.x, c.z);
-                        tagProj.set(c.x, baseY + 2.05, c.z).project(cam);
-                        if (tagProj.z > 1) c.tagEl.classList.add("hidden");
-                        else {
+                        const baseY = c.root.position ? c.root.position.y : (c.baseY !== undefined ? c.baseY : world.getWalkableHeight(c.x, c.z));
+                        tagProj.set(c.x, baseY + 1.95, c.z).project(cam);
+                        if (tagProj.z < -1 || tagProj.z > 1 || tagProj.x < -0.98 || tagProj.x > 0.98 || tagProj.y < -0.95 || tagProj.y > 0.98) {
+                            c.tagEl.classList.add("hidden");
+                        } else {
                             c.tagEl.classList.remove("hidden");
                             c.tagEl.style.left = (tagProj.x * 0.5 + 0.5) * winW + "px";
-                            c.tagEl.style.top = Math.max(52, Math.min(winH - 90, (-tagProj.y * 0.5 + 0.5) * winH)) + "px";
+                            c.tagEl.style.top = (-tagProj.y * 0.5 + 0.5) * winH + "px";
                         }
                     }
                 }
@@ -712,6 +728,7 @@
                 return { opened, total };
             },
             isModalOpen: () => !!activeModal,
+            isStylePreviewOpen: () => activeModal === "shop" && currentShopTab === "styles",
             getBadges: () => badges.slice(),
             hasClearedCitadel: () => clearedCitadel
         };

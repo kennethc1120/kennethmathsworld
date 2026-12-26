@@ -13,22 +13,22 @@
         // ===== Zone 1：代數翠綠草原 =====
         green_blob: {
             id: "green_blob", name: "草原史萊姆", file: "Green Blob.glb",
-            height: 1.45, radius: 0.85, hp: 55, atk: 8, speed: 3.1, aggroRange: 9.5, attackRange: 2.35,
+            height: 1.45, radius: 0.85, hp: 55, atk: 6, speed: 3.1, aggroRange: 7.2, attackRange: 2.35,
             exp: 15, gold: 10, shields: 0, respawnSec: 22, topics: ["alg", "vary", "poly"], kind: "normal", mapColor: "#62ff9b"
         },
         pink_blob: {
             id: "pink_blob", name: "彈跳粉紅怪", file: "Pink Blob.glb",
-            height: 1.55, radius: 0.9, hp: 72, atk: 11, speed: 3.6, aggroRange: 10.5, attackRange: 2.5,
+            height: 1.55, radius: 0.9, hp: 72, atk: 8, speed: 3.6, aggroRange: 7.8, attackRange: 2.5,
             exp: 22, gold: 15, shields: 0, respawnSec: 22, topics: ["alg", "vary", "poly"], kind: "normal", mapColor: "#ff7eb6"
         },
         mushnub: {
             id: "mushnub", name: "毒菇小妖", file: "Mushnub.glb",
-            height: 1.75, radius: 0.92, hp: 88, atk: 13, speed: 3.3, aggroRange: 11.0, attackRange: 2.65,
+            height: 1.75, radius: 0.92, hp: 88, atk: 10, speed: 3.3, aggroRange: 8.2, attackRange: 2.65,
             exp: 28, gold: 18, shields: 0, respawnSec: 24, topics: ["alg", "vary", "poly"], kind: "normal", mapColor: "#ff6b6b"
         },
         mushnub_elite: {
             id: "mushnub_elite", name: "結界菇王", file: "Mushnub Evolved.glb",
-            height: 2.5, radius: 1.25, hp: 170, atk: 18, speed: 3.0, aggroRange: 13.5, attackRange: 3.1,
+            height: 2.5, radius: 1.25, hp: 170, atk: 15, speed: 3.0, aggroRange: 10.5, attackRange: 3.1,
             exp: 65, gold: 45, shields: 1, respawnSec: 32, topics: ["alg", "vary", "poly"], kind: "elite", mapColor: "#38e8ff"
         },
         orc_boss: {
@@ -144,7 +144,7 @@
             { type: "pink_blob",  x: 15.0,  z: -12.0 },
             { type: "pink_blob",  x: -22.0, z: -14.5 },
             { type: "mushnub",    x: 24.5,  z: -13.0 },
-            { type: "mushnub",    x: -10.5, z: -12.5 },
+            { type: "mushnub",    x: -14.5, z: -13.5 },
             { type: "mushnub_elite", x: -12.0, z: -38.0 },
             { type: "mushnub_elite", x: 13.0,  z: -39.0 },
             { type: "orc_boss", x: 0.0, z: -48.5 }

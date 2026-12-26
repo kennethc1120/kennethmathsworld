@@ -137,12 +137,12 @@
     let quizBannerTimer = 0;
     let lastObjText = "";
 
-    function showActionFeedback(msg) {
+    function showActionFeedback(msg, durationMs) {
         if (!actionToast || !msg) return;
         actionToast.textContent = msg;
         actionToast.classList.remove("hidden");
         if (actionToastTimer) clearTimeout(actionToastTimer);
-        actionToastTimer = setTimeout(() => actionToast.classList.add("hidden"), 2000);
+        actionToastTimer = setTimeout(() => actionToast.classList.add("hidden"), durationMs || 2000);
     }
 
     function showQuizSummary(info) {
@@ -294,7 +294,11 @@
             if (wbName) wbName.textContent = `🔥 ${wb.name}`;
             if (wbHpText) wbHpText.textContent = `${pct.toFixed(1)}% (${wb.hp}/${wb.maxHp})`;
             if (wbHpFill) wbHpFill.style.width = pct + "%";
-            if (wbSub) wbSub.textContent = `本機累積貢獻：${wb.myDmg || 0} 傷｜答對每題自動扣減全校共同血量！`;
+            if (wbSub) {
+                wbSub.textContent = wb.isDemo
+                    ? `🧪 試玩模式本場貢獻：${wb.sessionDmg || 0} 傷｜世界王血量為全校／本機共用進度（不影響原有存檔）`
+                    : `本機累積貢獻：${wb.myDmg || 0} 傷｜答對每題自動扣減全校共同血量！`;
+            }
         }
 
         mapZoneList.innerHTML = "";
@@ -412,7 +416,10 @@
             onTutorialEvent: (ev) => {
                 if (!rpg) return;
                 if (ev === "shield_up") rpg.advanceTutorial(1);
-                if (ev === "slime_defeated") rpg.advanceTutorial(2);
+                if (ev === "slime_defeated") {
+                    rpg.advanceTutorial(2);
+                    showActionFeedback("🎯 實戰技巧：Tab 鎖定目標 · 敵人出紅圈按 K 閃避（Simon 減速）· 按 L 舉盾格擋！", 4500);
+                }
             },
             onActionFeedback: (msg) => showActionFeedback(msg),
             onQuizSummary: (info) => showQuizSummary(info),
@@ -424,7 +431,10 @@
                 if (social) {
                     social.contributeWorldBoss(dmg);
                     const wb = social.getWorldBoss();
-                    vfx.spawnFloatText(new THREE.Vector3(player.pos.x, player.pos.y + 3.0, player.pos.z), `🌍 全校世界王貢獻 -${dmg}（累計 -${wb.myDmg || dmg}）`, "info");
+                    const msg = wb.isDemo
+                        ? `🌍 世界王試玩貢獻 -${dmg}（本場累計 -${wb.sessionDmg || dmg}）`
+                        : `🌍 全校世界王貢獻 -${dmg}（累計 -${wb.myDmg || dmg}）`;
+                    vfx.spawnFloatText(new THREE.Vector3(player.pos.x, player.pos.y + 3.0, player.pos.z), msg, "info");
                 }
             },
             onFinalVictory: () => {
@@ -452,6 +462,14 @@
                 comboHideTimer = 1.6;
             } else if (hc === 0) prevHitCount = 0;
         });
+
+        if (player.setReviveCallback) {
+            player.setReviveCallback(() => {
+                if (combat && combat.setSpawnGrace) combat.setSpawnGrace(4.5);
+                if (camCtrl && camCtrl.snapBehind) camCtrl.snapBehind(player.getYaw(), player.pos);
+                showActionFeedback("🔥 已於安全營地復活！HP/SP 已回滿，裝備、金幣與寶箱進度全部保留", 4200);
+            });
+        }
 
         if (loadFill) loadFill.style.width = "96%";
         if (loadText) loadText.textContent = "階段 3/3：載入存檔與初始化 (96%)…";
@@ -485,7 +503,10 @@
         if (poiActionBtn) {
             poiActionBtn.addEventListener("click", (e) => {
                 e.stopPropagation();
-                if (currentInteract && rpg) rpg.interactWith(currentInteract, () => combat.triggerMathSkill());
+                if (currentInteract && rpg) {
+                    rpg.interactWith(currentInteract, () => combat.triggerMathSkill());
+                    refreshCurrentInteract();
+                }
             });
         }
 
@@ -885,7 +906,12 @@
         minimapCtx.restore();
     }
 
-    let lastPoiTitle = "";
+    let lastPoiKey = "";
+
+    function refreshCurrentInteract() {
+        currentInteract = (rpg ? rpg.findNearestInteractable(player.pos) : null) || (social ? social.findNearestSign(player.pos) : null);
+        return currentInteract;
+    }
 
     function updateHUD(dt) {
         if (!started || !player) return;
@@ -962,19 +988,28 @@
             }
         }
         const busy = isAnyModalOpen();
-        const inter = (rpg ? rpg.findNearestInteractable(player.pos) : null) || (social ? social.findNearestSign(player.pos) : null);
-        currentInteract = inter;
+        const inter = refreshCurrentInteract();
         if (inter && poiBanner && !busy) {
+            const key = `${inter.kind}|${inter.title}|${inter.btnLabel}`;
             poiBanner.classList.remove("hidden");
-            if (inter.title !== lastPoiTitle) { lastPoiTitle = inter.title; poiTitle.textContent = inter.title; poiSub.textContent = inter.sub; }
+            if (key !== lastPoiKey) {
+                lastPoiKey = key;
+                poiTitle.textContent = inter.title;
+                poiSub.textContent = inter.sub;
+            }
             if (poiActionBtn) { poiActionBtn.classList.remove("hidden"); poiActionBtn.textContent = CFG.IS_MOBILE ? `👆 ${inter.btnLabel}` : `E · ${inter.btnLabel}`; }
         } else {
             const poi = world.findNearestPOI(player.pos);
             if (poi && poiBanner && !busy) {
+                const key = `poi|${poi.title}|${poi.sub}`;
                 poiBanner.classList.remove("hidden");
-                if (poi.title !== lastPoiTitle) { lastPoiTitle = poi.title; poiTitle.textContent = poi.title; poiSub.textContent = poi.sub; }
+                if (key !== lastPoiKey) {
+                    lastPoiKey = key;
+                    poiTitle.textContent = poi.title;
+                    poiSub.textContent = poi.sub;
+                }
                 if (poiActionBtn) poiActionBtn.classList.add("hidden");
-            } else if (poiBanner) { poiBanner.classList.add("hidden"); lastPoiTitle = ""; }
+            } else if (poiBanner) { poiBanner.classList.add("hidden"); lastPoiKey = ""; }
         }
         drawMinimap();
     }
@@ -997,6 +1032,7 @@
             const r = 24;
             rSys.camera.position.set(Math.sin(titleOrbit) * r, 9.5 + Math.sin(titleOrbit * 1.3) * 1.6, 8 + Math.cos(titleOrbit) * r);
             rSys.camera.lookAt(0, 2.2, -16);
+            if (typeof rSys.camera.updateMatrixWorld === "function") rSys.camera.updateMatrixWorld(true);
             if (rpg) rpg.update(rawDt);
             if (social) social.update(rawDt);
             world.update(dt, player.pos);
@@ -1007,10 +1043,13 @@
 
         const inp = input.sample();
         if (!isAnyModalOpen()) {
-            currentInteract = (rpg ? rpg.findNearestInteractable(player.pos) : null) || (social ? social.findNearestSign(player.pos) : null);
             if (inp.interactJustPressed) {
-                if (currentInteract && rpg) rpg.interactWith(currentInteract, () => combat.triggerMathSkill());
-                else showActionFeedback("💬 附近未有可互動的寶箱或 NPC");
+                if (currentInteract && rpg) {
+                    rpg.interactWith(currentInteract, () => combat.triggerMathSkill());
+                    refreshCurrentInteract();
+                } else {
+                    showActionFeedback("💬 附近未有可互動的寶箱或 NPC");
+                }
             } else if (inp.mathJustPressed && combat) combat.triggerMathSkill();
             if (inp.lockJustPressed && combat) combat.toggleLock();
             if (inp.potionJustPressed) {
@@ -1037,6 +1076,8 @@
                 }
             }
             camCtrl.update(rawDt, player.pos, player.getYaw(), Math.hypot(inp.moveX, inp.moveY) > 0.1, inp.keyTurn, locked && locked.alive ? { x: locked.x, z: locked.z } : null, dynOcc);
+        } else if (rpg && rpg.isStylePreviewOpen && rpg.isStylePreviewOpen() && camCtrl && camCtrl.focusStylePreview) {
+            camCtrl.focusStylePreview(rawDt, player.pos, player.getYaw());
         }
         input.clearEdges();
 

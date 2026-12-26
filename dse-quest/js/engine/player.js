@@ -74,6 +74,7 @@
         let restHipsY = 0;
 
         let heroStyleId = "knight";
+        let styleReqSeq = 0;
         let weaponId = "sword";
         let shieldId = "round";
         let unlockedWeapons = ["sword"];
@@ -211,10 +212,12 @@
 
         async function switchHeroStyle(id) {
             const spec = CFG.HERO_STYLES[id] || CFG.HERO_STYLES.knight;
+            const reqId = ++styleReqSeq;
             const url = P.HERO + spec.file;
             if (!Assets.has(url)) {
                 await Assets.loadModel(url);
             }
+            if (reqId !== styleReqSeq) return null;
             return applyHeroRig(spec);
         }
 
@@ -267,9 +270,14 @@
         let dustTimer = 0;
         let wasShielding = false;
         let onAttackHitCallback = null;
+        let onReviveCb = null;
 
         function setAttackCallback(fn) {
             onAttackHitCallback = fn;
+        }
+
+        function setReviveCallback(fn) {
+            onReviveCb = fn;
         }
 
         function triggerAttack() {
@@ -618,6 +626,7 @@
             if (hp <= 0) {
                 hp = maxHp;
                 sp = 100;
+                invulnTimer = 3.0;
                 const zId = world.getCurrentZone ? world.getCurrentZone() : "zone1";
                 const zCfg = DQ.ZONES && DQ.ZONES[zId];
                 const rx = (zCfg && zCfg.spawn) ? zCfg.spawn.x : -1.5;
@@ -625,6 +634,7 @@
                 pos.set(rx, world.getWalkableHeight(rx, rz), rz);
                 if (zCfg && zCfg.spawn && zCfg.spawn.yaw !== undefined) yaw = zCfg.spawn.yaw;
                 vfx.spawnFloatText(new THREE.Vector3(pos.x, pos.y + 2.5, pos.z), "🔥 於營火安全復活！", "crit");
+                if (onReviveCb) onReviveCb(zId);
             }
             return "hit";
         }
@@ -812,6 +822,7 @@
             attachShield,
             switchHeroStyle,
             setAttackCallback,
+            setReviveCallback,
             setLockTarget,
             takeDamage,
             takeGentleQuizDamage,

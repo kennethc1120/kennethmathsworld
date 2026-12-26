@@ -140,6 +140,20 @@ html, body {
     font-weight: 700;
 }
 
+.dedication-banner {
+    display: inline-block;
+    margin: 0 auto 12px;
+    padding: 6px 15px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 0.6px;
+    color: #fff6d6;
+    background: linear-gradient(135deg, rgba(185, 28, 28, 0.42), rgba(21, 128, 61, 0.42));
+    border: 1px solid rgba(253, 224, 71, 0.62);
+    box-shadow: 0 4px 14px rgba(245, 208, 97, 0.2);
+}
+
 .hero-pill {
     display: inline-flex;
     align-items: center;
@@ -1968,7 +1982,20 @@ body.is-touch .poi-banner {
 }
 
 #shop-modal.style-preview-mode .shop-card {
-    max-width: 440px;
+    max-width: 390px;
+}
+
+@media (max-width: 720px) {
+    #shop-modal.style-preview-mode {
+        align-items: flex-end;
+        justify-content: center;
+        padding: 0 10px 10px;
+        background: linear-gradient(180deg, rgba(6, 10, 22, 0.05) 0%, rgba(6, 10, 22, 0.25) 42%, rgba(6, 10, 22, 0.82) 100%);
+    }
+    #shop-modal.style-preview-mode .shop-card {
+        max-width: 100%;
+        max-height: 52vh;
+    }
 }
 
 .quest-tracker {

@@ -20,8 +20,13 @@
         const target = new THREE.Vector3(0, 2.2, 10.5);
         const desired = new THREE.Vector3();
         const fadedMats = new Map();
+        const hiddenRoots = new Set();
 
         function restoreFaded() {
+            hiddenRoots.forEach((root) => {
+                if (root) root.visible = true;
+            });
+            hiddenRoots.clear();
             fadedMats.forEach((orig, mat) => {
                 if (mat) {
                     mat.opacity = orig.opacity;
@@ -31,6 +36,12 @@
                 }
             });
             fadedMats.clear();
+        }
+
+        function hideRoot(root) {
+            if (!root || root.visible === false) return;
+            root.visible = false;
+            hiddenRoots.add(root);
         }
 
         function rotate(dx, dy) {
@@ -109,8 +120,9 @@
             camera.position.x += shake.x;
             camera.position.y += shake.y;
             camera.lookAt(target.x + shake.x * 0.4, target.y + shake.y * 0.4, target.z);
+            if (typeof camera.updateMatrixWorld === "function") camera.updateMatrixWorld(true);
 
-            // 遮擋主角視線嘅靜態石柱／樹木及貼近鏡頭嘅 NPC／近戰怪自動半透明淡出（獨立複製材質 + needsUpdate 確保 Three.js r147 即時生效）
+            // 遮擋主角視線嘅靜態石柱／樹木／房屋及貼近鏡頭嘅 NPC／近戰怪：極近鏡頭直接隱藏，中距離半透明淡出
             restoreFaded();
             const fadeRoot = (root, opacityVal) => {
                 if (!root) return;
@@ -135,9 +147,12 @@
             for (let i = 0; i < occs.length; i++) {
                 const oc = occs[i];
                 if (!oc || !oc.root) continue;
+                const occR = oc.r || 1;
                 const dCam = Math.hypot(oc.x - camera.position.x, oc.z - camera.position.z);
-                if (dCam < (oc.r || 1) + 2.2 || segmentHitT(target.x, target.z, camera.position.x, camera.position.z, oc.x, oc.z, oc.r + 0.75) !== null) {
-                    fadeRoot(oc.root, 0.22);
+                if (dCam < occR + 1.45) {
+                    hideRoot(oc.root);
+                } else if (segmentHitT(target.x, target.z, camera.position.x, camera.position.z, oc.x, oc.z, occR + 0.85) !== null) {
+                    fadeRoot(oc.root, 0.16);
                 }
             }
             if (Array.isArray(dynamicOccluders)) {
@@ -146,7 +161,9 @@
                     if (!dy || !dy.root) continue;
                     const r = dy.r || 1.0;
                     const dCam = Math.hypot(dy.x - camera.position.x, dy.z - camera.position.z);
-                    if (dCam < 2.8 + r * 0.5 || segmentHitT(target.x, target.z, camera.position.x, camera.position.z, dy.x, dy.z, r + 0.55) !== null) {
+                    if (dCam < 2.6 + r * 0.65) {
+                        hideRoot(dy.root);
+                    } else if (segmentHitT(target.x, target.z, camera.position.x, camera.position.z, dy.x, dy.z, r + 0.65) !== null) {
                         fadeRoot(dy.root, 0.16);
                     }
                 }
@@ -174,11 +191,38 @@
             }
         }
 
+        function focusStylePreview(dt, playerPos, playerYaw) {
+            restoreFaded();
+            if (!playerPos) return;
+            const isWide = (camera.aspect || 1.6) >= 1;
+            const frontYaw = playerYaw + 0.32;
+            const dist = isWide ? 4.2 : 4.5;
+            const lookShiftRight = isWide ? 1.15 : 0;
+            // 在主角前方右前側取景，寬螢幕向右偏移焦點令角色企正左側無遮擋空位；直度手機向上抬高角色避開底部抽屜
+            const rightX = Math.cos(frontYaw);
+            const rightZ = -Math.sin(frontYaw);
+            const lookX = playerPos.x + rightX * lookShiftRight;
+            const lookY = playerPos.y + (isWide ? 1.18 : 0.62);
+            const lookZ = playerPos.z + rightZ * lookShiftRight;
+            const camX = lookX + Math.sin(frontYaw) * dist;
+            const camY = playerPos.y + 1.65;
+            const camZ = lookZ + Math.cos(frontYaw) * dist;
+            const a = Math.min(1, Math.max(0.08, (dt || 0.016) * 8));
+            desired.set(camX, camY, camZ);
+            camera.position.lerp(desired, a);
+            target.x += (lookX - target.x) * a;
+            target.y += (lookY - target.y) * a;
+            target.z += (lookZ - target.z) * a;
+            camera.lookAt(target.x, target.y, target.z);
+            if (typeof camera.updateMatrixWorld === "function") camera.updateMatrixWorld(true);
+        }
+
         return {
             rotate,
             zoom,
             update,
             snapBehind,
+            focusStylePreview,
             getYaw: () => yaw
         };
     }

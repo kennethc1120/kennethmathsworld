@@ -46,6 +46,11 @@
             spawnSafeTimer = Math.max(0, Number(sec) || 0);
         }
 
+        function isInVillageSafeZone(px, pz) {
+            const zid = world.getCurrentZone ? world.getCurrentZone() : "zone1";
+            return zid === "zone1" && pz > -1.5 && Math.abs(px) < 16.5;
+        }
+
         function clearEnemies() {
             while (group.children.length > 0) group.remove(group.children[0]);
             enemies.forEach((e) => {
@@ -361,38 +366,49 @@
                     e.shieldHits++;
                     e.flash = 0.16;
                     vfx.spawnBurst(hpPos, { color: 0x38e8ff, count: 10, speed: 5.5 });
-                    vfx.spawnFloatText(hpPos, `護盾 ${chip}`, "info");
+                    vfx.spawnFloatText(hpPos, `🛡️ 藍盾減傷 -${chip}（按 F 破盾）`, "info");
+                    if (e.shieldHits === 1 && cb.onActionFeedback) {
+                        cb.onActionFeedback("🛡️ 藍盾會大幅減傷！按 F（或 ✨破防）答數學題即可破盾暴擊", 3200);
+                    }
                     if (e.shieldHits >= 2 && !breakTarget) { e.shieldHits = 0; breakTarget = e; }
                 } else {
                     const mult = e.state === "stunned" ? 1.5 : 1.0;
                     const dmg = Math.round(rawDmg * mult);
                     e.hp -= dmg;
                     e.flash = 0.22;
-                    // 新手教學史萊姆：斬滿 2 下強制展開藍色護盾引導按 F 答第一題
+                    // 新手教學史萊姆：需 2 次明確揮擊（真實遊玩加入 0.35s 防連點去抖）展開藍色護盾引導按 F 答第一題
                     if (e.tpl.id === "tutorial_slime" && !e.tutShieldShown) {
-                        e.shieldHits = (e.shieldHits || 0) + 1;
+                        const debounced = time > 0 && e.tutLastHitTime > 0 && (time - e.tutLastHitTime) < 0.35;
                         if (e.hp < Math.ceil(e.maxHp * 0.45)) e.hp = Math.ceil(e.maxHp * 0.45);
-                        if (e.shieldHits >= 2) {
-                            e.tutShieldShown = true;
-                            e.shieldHits = 0;
-                            e.shields = 1;
-                            if (!e.shieldMesh) {
-                                e.shieldMesh = new THREE.Mesh(
-                                    new THREE.IcosahedronGeometry(e.tpl.radius * 1.38, 1),
-                                    new THREE.MeshBasicMaterial({ color: 0x38e8ff, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false })
-                                );
-                                e.shieldMesh.position.y = e.tpl.height * 0.52;
-                                e.root.add(e.shieldMesh);
-                                e.shieldRing = new THREE.Mesh(
-                                    new THREE.RingGeometry(e.tpl.radius * 1.25, e.tpl.radius * 1.5, 24).rotateX(-Math.PI / 2),
-                                    new THREE.MeshBasicMaterial({ color: 0x5ef2ff, transparent: true, opacity: 0.78, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
-                                );
-                                e.shieldRing.position.y = 0.25;
-                                e.root.add(e.shieldRing);
+                        if (!debounced) {
+                            e.tutLastHitTime = time;
+                            e.shieldHits = (e.shieldHits || 0) + 1;
+                            if (e.shieldHits === 1) {
+                                vfx.spawnFloatText(hpPos, "⚔️ 教學擊中 1/2！再斬 1 下！", "info");
+                                if (cb.onActionFeedback) cb.onActionFeedback("⚔️ 教學擊中 1/2！再按 J 斬 1 下會觸發藍色數學結界", 2600);
+                            } else if (e.shieldHits >= 2) {
+                                e.tutShieldShown = true;
+                                e.shieldHits = 0;
+                                e.shields = 1;
+                                if (!e.shieldMesh) {
+                                    e.shieldMesh = new THREE.Mesh(
+                                        new THREE.IcosahedronGeometry(e.tpl.radius * 1.38, 1),
+                                        new THREE.MeshBasicMaterial({ color: 0x38e8ff, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false })
+                                    );
+                                    e.shieldMesh.position.y = e.tpl.height * 0.52;
+                                    e.root.add(e.shieldMesh);
+                                    e.shieldRing = new THREE.Mesh(
+                                        new THREE.RingGeometry(e.tpl.radius * 1.25, e.tpl.radius * 1.5, 24).rotateX(-Math.PI / 2),
+                                        new THREE.MeshBasicMaterial({ color: 0x5ef2ff, transparent: true, opacity: 0.78, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+                                    );
+                                    e.shieldRing.position.y = 0.25;
+                                    e.root.add(e.shieldRing);
+                                }
+                                setShieldVisual(e);
+                                vfx.spawnFloatText(hpPos, "🛡️ 藍盾展開！按 F 答數學題破盾！", "crit");
+                                if (cb.onActionFeedback) cb.onActionFeedback("🛡️ 藍盾會大幅減傷！普通斬擊難傷佢，請按 F（或 ✨破防）答題破盾！", 3800);
+                                if (cb.onTutorialEvent) cb.onTutorialEvent("shield_up");
                             }
-                            setShieldVisual(e);
-                            vfx.spawnFloatText(hpPos, "🛡️ 按 F / ✨破防 解答數學結界！", "crit");
-                            if (cb.onTutorialEvent) cb.onTutorialEvent("shield_up");
                         }
                     }
                     const push = (step === 3 ? 11.0 : 5.8) / (e.tpl.kind === "boss" ? 3.2 : e.tpl.kind === "elite" ? 1.8 : 1);
@@ -497,6 +513,19 @@
             }
             if (lockedEnemy && (!lockedEnemy.alive || Math.hypot(lockedEnemy.x - pPos.x, lockedEnemy.z - pPos.z) > 28)) lockedEnemy = null;
 
+            const curZoneId = world.getCurrentZone ? world.getCurrentZone() : "zone1";
+            const playerInSafeZone = isInVillageSafeZone(pPos.x, pPos.z);
+            const maxConcurrentAttacks = curZoneId === "zone1" ? 1 : 2;
+            const maxConcurrentChasers = curZoneId === "zone1" ? 2 : 3;
+            let attackingCount = 0;
+            let chasingCount = 0;
+            for (let i = 0; i < enemies.length; i++) {
+                const ce = enemies[i];
+                if (!ce.alive) continue;
+                if (ce.state === "windup" || ce.state === "attack") attackingCount++;
+                if (ce.tpl.kind !== "boss" && !ce.tpl.tutorial && (ce.state === "chase" || ce.state === "windup" || ce.state === "attack")) chasingCount++;
+            }
+
             let activeBoss = null;
             let nearBossForMusic = false;
             for (let i = 0; i < enemies.length; i++) {
@@ -532,6 +561,22 @@
                     e.warnRing.visible = false;
                     e.warnFlash = false;
                     e.playAnim("idle", 1, false);
+                } else if (playerInSafeZone && !e.tpl.tutorial && !e.friendly) {
+                    // 村莊安全區：非教學敵人不得追入村莊或發動攻擊，溫和撤回巡邏點
+                    e.warnRing.visible = false;
+                    e.warnFlash = false;
+                    if (e.state === "windup" || e.state === "attack") attackingCount = Math.max(0, attackingCount - 1);
+                    if (e.tpl.kind !== "boss" && (e.state === "chase" || e.state === "windup" || e.state === "attack")) chasingCount = Math.max(0, chasingCount - 1);
+                    e.state = "patrol";
+                    const hdx = e.homeX - e.x, hdz = e.homeZ - e.z, hd = Math.hypot(hdx, hdz);
+                    if (hd > 1.2) {
+                        e.x += (hdx / hd) * e.tpl.speed * 0.55 * dt;
+                        e.z += (hdz / hd) * e.tpl.speed * 0.55 * dt;
+                        e.yaw = Math.atan2(hdx, hdz);
+                        e.playAnim("walk", 0.9, false);
+                    } else {
+                        e.playAnim("idle", 1, false);
+                    }
                 } else if (e.stunTimer > 0) {
                     e.stunTimer -= dt; e.state = "stunned";
                     if (e.stunTimer <= 0) e.state = "chase";
@@ -554,19 +599,49 @@
                             if (dmgRes === "dodge") triggerLinkTime(e, 0.9);
                         }
                     }
-                    if (e.stateTimer <= 0) { e.state = "recover"; e.stateTimer = 0.95; e.playAnim("idle", 1, false); }
+                    if (e.stateTimer <= 0) {
+                        e.state = "recover";
+                        e.stateTimer = (curZoneId === "zone1" && e.tpl.kind === "normal") ? 1.25 : 0.95;
+                        attackingCount = Math.max(0, attackingCount - 1);
+                        e.playAnim("idle", 1, false);
+                    }
                 } else if (e.state === "recover") {
                     e.stateTimer -= dt; if (e.stateTimer <= 0) e.state = "chase";
                 } else if (spawnSafeTimer <= 0 && dist < e.tpl.aggroRange && !e.friendly) {
-                    const keepDist = e.tpl.id === "tutorial_slime" ? 3.2 : e.tpl.attackRange * 0.92;
-                    e.state = "chase"; e.yaw = Math.atan2(dx, dz);
-                    if (dist <= e.tpl.attackRange * 0.92 && (e.tpl.id !== "tutorial_slime" || e.hp < e.maxHp)) {
-                        e.state = "windup"; e.stateTimer = 0.68; e.playAnim("idle", 1, false); SFX.warn();
-                    } else if (dist > keepDist) {
-                        e.x += (dx / dist) * e.tpl.speed * dt; e.z += (dz / dist) * e.tpl.speed * dt;
-                        e.playAnim("walk", 1.15, false);
+                    const isSpecial = e.tpl.kind === "boss" || e.tpl.tutorial;
+                    const canChase = e.state === "chase" || isSpecial || chasingCount < maxConcurrentChasers;
+                    if (!canChase) {
+                        e.state = "patrol"; e.stateTimer -= dt;
+                        if (e.stateTimer <= 0) {
+                            e.stateTimer = 2.4 + Math.random() * 2.6;
+                            const ang = Math.random() * Math.PI * 2, r = Math.random() * 5.2;
+                            e.patrolTargetX = e.homeX + Math.sin(ang) * r; e.patrolTargetZ = e.homeZ + Math.cos(ang) * r;
+                        }
+                        const pdx = e.patrolTargetX - e.x, pdz = e.patrolTargetZ - e.z, pd = Math.hypot(pdx, pdz);
+                        if (pd > 0.5) {
+                            e.x += (pdx / pd) * e.tpl.speed * 0.35 * dt; e.z += (pdz / pd) * e.tpl.speed * 0.35 * dt;
+                            e.yaw = Math.atan2(pdx, pdz); e.playAnim("walk", 0.75, false);
+                        } else e.playAnim("idle", 1, false);
                     } else {
-                        e.playAnim("idle", 1, false);
+                        if (e.state !== "chase" && !isSpecial) chasingCount++;
+                        const keepDist = e.tpl.id === "tutorial_slime" ? 3.2 : e.tpl.attackRange * 0.92;
+                        e.state = "chase"; e.yaw = Math.atan2(dx, dz);
+                        if (dist <= e.tpl.attackRange * 0.92 && (e.tpl.id !== "tutorial_slime" || e.hp < e.maxHp)) {
+                            if (attackingCount < maxConcurrentAttacks) {
+                                attackingCount++;
+                                e.state = "windup";
+                                e.stateTimer = (curZoneId === "zone1" && e.tpl.kind === "normal") ? 0.84 : 0.68;
+                                e.playAnim("idle", 1, false);
+                                SFX.warn();
+                            } else {
+                                e.playAnim("idle", 1, false);
+                            }
+                        } else if (dist > keepDist) {
+                            e.x += (dx / dist) * e.tpl.speed * dt; e.z += (dz / dist) * e.tpl.speed * dt;
+                            e.playAnim("walk", 1.15, false);
+                        } else {
+                            e.playAnim("idle", 1, false);
+                        }
                     }
                 } else {
                     e.state = "patrol"; e.stateTimer -= dt;
@@ -599,15 +674,16 @@
                 });
 
                 if (e.barEl) {
-                    const show = dist < 18 || e.hp < e.maxHp;
+                    const show = (dist < 18 || e.hp < e.maxHp) && e.root && e.root.visible;
                     if (!show) e.barEl.classList.add("hidden");
                     else {
                         projVec.set(e.x, gy + e.tpl.height + 0.55, e.z).project(vfx.camera || window.__dqCam);
-                        if (projVec.z > 1) e.barEl.classList.add("hidden");
-                        else {
+                        if (projVec.z < -1 || projVec.z > 1 || projVec.x < -0.98 || projVec.x > 0.98 || projVec.y < -0.95 || projVec.y > 0.98) {
+                            e.barEl.classList.add("hidden");
+                        } else {
                             e.barEl.classList.remove("hidden");
                             e.barEl.style.left = (projVec.x * 0.5 + 0.5) * window.innerWidth + "px";
-                            e.barEl.style.top = Math.max(54, Math.min(window.innerHeight - 80, (-projVec.y * 0.5 + 0.5) * window.innerHeight)) + "px";
+                            e.barEl.style.top = (-projVec.y * 0.5 + 0.5) * window.innerHeight + "px";
                             if (e.hpFillEl) e.hpFillEl.style.width = Math.max(0, Math.round((e.hp / e.maxHp) * 100)) + "%";
                             if (e.shieldTagEl) e.shieldTagEl.textContent = e.shields > 0 ? `🛡️×${e.shields}` : e.state === "stunned" ? "💫" : "";
                         }
@@ -640,11 +716,11 @@
                 if (lockedEnemy && lockedEnemy.alive) {
                     const lDist = Math.round(Math.hypot(lockedEnemy.x - pPos.x, lockedEnemy.z - pPos.z));
                     projVec.set(lockedEnemy.x, world.getWalkableHeight(lockedEnemy.x, lockedEnemy.z) + lockedEnemy.tpl.height * 0.6, lockedEnemy.z).project(vfx.camera || window.__dqCam);
-                    if (projVec.z <= 1) {
+                    if (projVec.z >= -1 && projVec.z <= 1 && Math.abs(projVec.x) <= 0.98 && Math.abs(projVec.y) <= 0.96) {
                         lockMarker.classList.remove("hidden");
                         lockMarker.textContent = `◆ ${lockedEnemy.tpl.name} · ${lDist}m`;
                         lockMarker.style.left = (projVec.x * 0.5 + 0.5) * window.innerWidth + "px";
-                        lockMarker.style.top = Math.max(54, Math.min(window.innerHeight - 90, (-projVec.y * 0.5 + 0.5) * window.innerHeight)) + "px";
+                        lockMarker.style.top = (-projVec.y * 0.5 + 0.5) * window.innerHeight + "px";
                     } else lockMarker.classList.add("hidden");
                 } else lockMarker.classList.add("hidden");
             }

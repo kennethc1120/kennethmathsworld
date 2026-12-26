@@ -337,7 +337,8 @@
             zoneGroup.add(g);
             if (colliderR && colliderR > 0) {
                 addCollider(x, z, colliderR);
-                if (colliderR >= 0.55) occluderMeshes.push({ root: g, x, z, r: colliderR });
+                const occR = Math.max(colliderR, targetH >= 4.2 ? targetH * 0.34 : colliderR * 1.15);
+                if (colliderR >= 0.55) occluderMeshes.push({ root: g, x, z, r: occR });
             }
             return g;
         }
@@ -900,6 +901,7 @@
                     house.rotation.y = rotY; house.scale.setScalar(1.08);
                     house.position.set(cx, getTerrainHeight(cx, cz) - 0.14, cz);
                     zoneGroup.add(house); addCollider(cx, cz, 3.15);
+                    occluderMeshes.push({ root: house, x: cx, z: cz, r: 3.5 });
                 }
                 buildCottage(-13.0, 19.5, 0.52); buildCottage(-13.8, 6.2, 1.38); buildCottage(12.6, 21.6, -0.6);
                 placeProp(P.TOWN + "Prop_Wagon.gltf", 7.8, 17.5, 1.95, -0.68, 0, 1.75);

@@ -26,6 +26,7 @@
         let currentZoneId = "zone1";
         let signs = [];
         let ghostMeshes = [];
+        let sessionDemoDmg = 0;
         let worldBoss = {
             name: "期終考・微積分魔龍 Leviathan",
             hp: 10000,
@@ -217,6 +218,10 @@
         function contributeWorldBoss(dmg) {
             const amount = Math.max(10, Math.min(500, Math.round(dmg || 40)));
             worldBoss.hp = Math.max(0, worldBoss.hp - amount);
+            if (window.DSE_QUEST_LV1_DEMO) {
+                sessionDemoDmg += amount;
+                return amount;
+            }
             worldBoss.myDmg = (worldBoss.myDmg || 0) + amount;
             saveLocalWB();
 
@@ -291,7 +296,7 @@
             findNearestSign,
             update,
             getSigns: () => signs.slice(),
-            getWorldBoss: () => Object.assign({}, worldBoss)
+            getWorldBoss: () => Object.assign({}, worldBoss, { sessionDmg: sessionDemoDmg, isDemo: !!window.DSE_QUEST_LV1_DEMO })
         };
     }
 
