@@ -8,6 +8,36 @@
         return /iPhone|iPad|iPod|Android|Mobile/i.test(ua) || (coarse && Math.min(window.innerWidth, window.innerHeight) < 900);
     })();
 
+    const DQ = window.DSEQuest;
+    const HERO_NAME_KEY = "dse_quest_hero_name";
+
+    function sanitizeHeroName(raw) {
+        return String(raw == null ? "" : raw).replace(/[<>]/g, "").trim().slice(0, 12);
+    }
+
+    let customHeroName = "";
+    try { customHeroName = sanitizeHeroName(localStorage.getItem(HERO_NAME_KEY) || ""); } catch (_) {}
+
+    DQ.getHeroName = function () {
+        return customHeroName || DQ.CONFIG.HERO_NAME;
+    };
+    DQ.getHeroShortName = function () {
+        return customHeroName || "柏霖";
+    };
+    DQ.getCustomHeroName = function () {
+        return customHeroName;
+    };
+    DQ.setHeroName = function (raw, persist) {
+        customHeroName = sanitizeHeroName(raw);
+        if (persist !== false) {
+            try {
+                if (customHeroName) localStorage.setItem(HERO_NAME_KEY, customHeroName);
+                else localStorage.removeItem(HERO_NAME_KEY);
+            } catch (_) {}
+        }
+        return customHeroName;
+    };
+
     window.DSEQuest.CONFIG = {
         GAME_TITLE: "DSE 討伐戰",
         HERO_NAME: "柏霖（Simon）",

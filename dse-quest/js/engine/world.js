@@ -1316,6 +1316,7 @@
             getTerrainHeight,
             getWalkableHeight,
             getStreamZ,
+            addCollider,
             resolveColliders,
             findNearestPOI,
             buildGrass,

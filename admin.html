@@ -391,7 +391,7 @@
             <div class="kpi">
                 <div class="kpi-label">⚡ 討伐戰平均正確率</div>
                 <div class="kpi-val mint" id="dq-kpi-acc">-</div>
-                <div class="kpi-sub" id="dq-kpi-link">林克時間暴擊：0 次</div>
+                <div class="kpi-sub" id="dq-kpi-link">Simon 減速暴擊：0 次</div>
             </div>
         </div>
 
@@ -451,7 +451,7 @@
                     <button class="btn btn-mint" onclick="exportDseQuestCsv()">📥 匯出 CSV</button>
                 </div>
             </div>
-            <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">💡 點擊任意學生資料列，可展開查看該學生的 13 課題正確率明細、擊倒魔物數、林克時間暴擊與開啟寶箱數。</div>
+            <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">💡 點擊任意學生資料列，可展開查看該學生的 13 課題正確率明細、擊倒魔物數、Simon 減速暴擊與開啟寶箱數。</div>
             <div class="table-wrap">
                 <table>
                     <thead>
@@ -1368,7 +1368,7 @@ function renderDseQuestTab() {
     document.getElementById("dq-kpi-wb").textContent = `${wbPct}%`;
     document.getElementById("dq-kpi-wb-sub").textContent = `${wb.name} (${wb.hp}/${wb.maxHp})`;
     document.getElementById("dq-kpi-acc").textContent = totQ ? `${Math.round((totOk / totQ) * 100)}%` : "-";
-    document.getElementById("dq-kpi-link").textContent = `林克時間暴擊：${totLink} 次（共 ${totQ} 題）`;
+    document.getElementById("dq-kpi-link").textContent = `Simon 減速暴擊：${totLink} 次（共 ${totQ} 題）`;
 
     const wbNameIn = document.getElementById("dq-wb-name");
     const wbHpIn = document.getElementById("dq-wb-hp");
@@ -1447,7 +1447,7 @@ function renderDseQuestTable() {
                 <tr style="background:rgba(9,14,34,0.65);">
                     <td colspan="8" style="white-space:normal;padding:12px 14px;line-height:1.6;">
                         <div style="margin-bottom:6px;font-size:12.5px;color:var(--sky);font-weight:700;">
-                            📧 ${escHtml(s.email)} ｜ 👹 擊倒魔物 ${s.kills} 隻 ｜ ⚡ 林克時間暴擊 ${s.linkTimeHits} 次 ｜ 🎁 開啟寶箱 ${s.chestsCount} 個 ｜ 🪙 ${s.gold} G
+                            📧 ${escHtml(s.email)} ｜ 👹 擊倒魔物 ${s.kills} 隻 ｜ ⚡ Simon 減速暴擊 ${s.linkTimeHits} 次 ｜ 🎁 開啟寶箱 ${s.chestsCount} 個 ｜ 🪙 ${s.gold} G
                         </div>
                         <div>${chips}</div>
                     </td>
@@ -1582,7 +1582,7 @@ function exportDseQuestCsv() {
         const acc = s.quizTotal ? Math.round((s.quizCorrect / s.quizTotal) * 100) + "%" : "";
         return [s.name, s.cls, s.email, s.level, s.badgesCount, s.clearedCitadel ? "是" : "否", s.currentZone, s.quizCorrect, s.quizTotal, acc, s.kills, s.linkTimeHits, s.chestsCount, s.totalScore, fmtTime(s.updatedAt)];
     });
-    downloadCsv("mathsland_dse_quest.csv", ["姓名", "班別", "電郵", "等級", "賢者徽章數", "5**全破", "目前王國", "答對", "總題數", "正確率", "擊倒數", "林克時間", "寶箱數", "總討伐分數", "最後同步"], rows);
+    downloadCsv("mathsland_dse_quest.csv", ["姓名", "班別", "電郵", "等級", "賢者徽章數", "5**全破", "目前王國", "答對", "總題數", "正確率", "擊倒數", "Simon 減速", "寶箱數", "總討伐分數", "最後同步"], rows);
 }
 
 // ⌨️ 數學 8 味（數式除魔特攻隊）後台報表

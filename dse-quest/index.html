@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>⚔️ DSE 討伐戰 · Legend of DSE</title>
-    <link rel="stylesheet" href="./styles.css?v=20261226m6">
+    <link rel="stylesheet" href="./styles.css?v=20261226m7">
     <script>
         window.MathJax = {
             tex: { inlineMath: [["\\(", "\\)"]] },
@@ -103,9 +103,11 @@
             <div class="title-badge">M4 五大王國完整版 · 1,560 題</div>
             <h1 class="game-title">DSE 討伐戰</h1>
             <div class="game-subtitle">LEGEND OF DSE</div>
-            <div class="hero-pill">
+            <div class="hero-pill hero-rename-pill">
                 <span class="hero-icon">🛡️</span>
                 <span>主角：<strong id="hero-title-name">柏霖（Simon）</strong></span>
+                <input id="hero-name-input" class="hero-name-input" type="text" maxlength="12" placeholder="輸入自訂名（預設：柏霖）" aria-label="自訂主角名稱">
+                <button type="button" id="hero-name-reset" class="hero-name-reset" title="還原預設名稱">↺</button>
             </div>
 
             <div class="zone-preview">
@@ -161,7 +163,10 @@
                     <span class="hero-name" id="hud-hero-name">柏霖 Simon</span>
                     <span class="hero-lv" id="hud-lv">LV 1</span>
                 </div>
-                <div class="hearts-row" id="hearts-row" aria-label="HP"></div>
+                <div class="hearts-row-wrap">
+                    <span class="hearts-row" id="hearts-row" aria-label="HP"></span>
+                    <span class="hp-num" id="hp-num">100/100</span>
+                </div>
                 <div class="bar-wrap sp-wrap" title="數學能量 SP">
                     <div class="bar-fill sp-fill" id="sp-fill" style="width: 100%"></div>
                 </div>
@@ -187,20 +192,21 @@
                 <div class="minimap-north">N</div>
             </div>
             <div class="toolbar">
-                <div class="tool-group" title="武器外觀試換">
-                    <button class="tool-btn active" data-weapon="sword">⚔️ 劍</button>
-                    <button class="tool-btn" data-weapon="spear">🔱 矛</button>
-                    <button class="tool-btn" data-weapon="bow">🏹 弓</button>
-                    <button class="tool-btn" id="shield-toggle-btn" title="切換圓盾 / 方盾">🛡️ 圓</button>
-                </div>
                 <div class="tool-group">
                     <button class="tool-btn gold-btn" id="map-open-btn" title="開啟五大王國世界地圖與世界王血條">🗺️ 地圖</button>
                     <button class="tool-btn gold-btn" id="shop-open-btn" title="開啟鐵匠舖與裝備強化">🔨 鐵匠</button>
                     <button class="tool-btn" id="menu-toggle-btn" title="更多功能與設定">⚙️ 選單</button>
                 </div>
                 <div id="menu-drawer" class="menu-drawer hidden">
+                    <div class="drawer-weapon-row" title="武器與盾牌切換">
+                        <button class="tool-btn active" data-weapon="sword">⚔️ 劍</button>
+                        <button class="tool-btn" data-weapon="spear">🔱 矛</button>
+                        <button class="tool-btn" data-weapon="bow">🏹 弓</button>
+                        <button class="tool-btn" id="shield-toggle-btn" title="切換圓盾 / 方盾">🛡️ 圓</button>
+                    </div>
+                    <button class="tool-btn" id="rename-hero-btn" title="更改主角名稱">✏️ 改主角名</button>
                     <button class="tool-btn" id="sign-open-btn" title="留下安全預設符文路標">🪧 放路標</button>
-                    <button class="tool-btn" id="hero-style-btn" title="瀏覽並更換柏霖造型">🎭 騎士</button>
+                    <button class="tool-btn" id="hero-style-btn" title="預覽並更換主角造型">🎭 騎士</button>
                     <button class="tool-btn" id="save-now-btn" title="立即儲存進度">💾 存檔</button>
                     <button class="tool-btn" id="quality-btn">畫質：高</button>
                     <button class="tool-btn" id="bgm-btn" title="開關背景音樂">🎵 音樂</button>
@@ -209,6 +215,12 @@
                 </div>
             </div>
             <div class="cam-hint-mobile">滑動空白處轉視角</div>
+        </div>
+
+        <!-- 螢幕邊緣任務方向箭頭 -->
+        <div id="quest-arrow" class="quest-arrow hidden" aria-hidden="true">
+            <span id="qa-dir" class="qa-dir">➤</span>
+            <span id="qa-dist" class="qa-dist"></span>
         </div>
 
         <!-- 薩爾達風格耐力圓環 -->
@@ -273,7 +285,7 @@
         </div>
     </div>
 
-    <!-- DSE 數學破防答題彈窗（林克時間＋解題筆記） -->
+    <!-- DSE 數學破防答題彈窗（Simon 減速＋解題筆記） -->
     <div id="quiz-modal" class="overlay qz-overlay hidden">
         <div class="qz-card">
             <div class="qz-header">
@@ -289,7 +301,7 @@
 
             <div class="qz-timer-wrap">
                 <div class="qz-timer-track"><div class="qz-timer-fill" id="qz-timer-fill"></div></div>
-                <div class="qz-timer-text" id="qz-timer-text">⚡ 林克時間暴擊倒數：20.0s</div>
+                <div class="qz-timer-text" id="qz-timer-text">⚡ Simon 減速暴擊倒數：20.0s</div>
             </div>
 
             <div id="qz-svg" class="qz-svg hidden"></div>
@@ -415,11 +427,29 @@
         </div>
     </div>
 
+    <!-- 自訂主角名稱彈窗 -->
+    <div id="rename-modal" class="overlay qz-overlay hidden">
+        <div class="dlg-card" style="max-width:400px;">
+            <div class="dlg-head">
+                <div class="dlg-avatar">✏️</div>
+                <div>
+                    <div class="dlg-name">更改主角名稱</div>
+                    <div class="dlg-role">最多 12 字，留空可還原預設「柏霖（Simon）」</div>
+                </div>
+            </div>
+            <input id="rename-input" class="rename-modal-input" type="text" maxlength="12" placeholder="輸入你的主角名稱">
+            <div style="display:flex;gap:8px;margin-top:12px;">
+                <button type="button" id="rename-save-btn" class="start-btn" style="flex:1;margin:0;padding:10px;">確認改名</button>
+                <button type="button" id="rename-cancel-btn" class="dlg-close-btn" style="margin:0;width:auto;padding:10px 16px;">取消</button>
+            </div>
+        </div>
+    </div>
+
     <!-- 終極 5** 通關慶典彈窗 -->
     <div id="victory-modal" class="overlay qz-overlay hidden">
         <div class="dlg-card victory-card">
             <div class="victory-crown">👑</div>
-            <h2 class="victory-title">恭喜柏霖！DSE 討伐戰全破！</h2>
+            <h2 class="victory-title" id="victory-title">恭喜柏霖！DSE 討伐戰全破！</h2>
             <p class="victory-sub">你已集齊四大賢者徽章，在浮空魔王城斬破三階段魔龍護盾，守護了 Kenneth Mathsland！</p>
             <div class="victory-stats" id="victory-stats"></div>
             <button type="button" id="victory-close-btn" class="start-btn">繼續自由探索五大王國</button>
@@ -427,22 +457,22 @@
     </div>
 
     <!-- 依序載入引擎與系統模組 -->
-    <script src="./js/config.js?v=20261226m6"></script>
-    <script src="./js/data/zones.js?v=20261226m6"></script>
-    <script src="./js/data/monsters.js?v=20261226m6"></script>
-    <script src="./js/data/items.js?v=20261226m6"></script>
-    <script src="./js/engine/assets.js?v=20261226m6"></script>
-    <script src="./js/engine/renderer.js?v=20261226m6"></script>
-    <script src="./js/engine/vfx.js?v=20261226m6"></script>
-    <script src="./js/engine/world.js?v=20261226m6"></script>
-    <script src="./js/engine/player.js?v=20261226m6"></script>
-    <script src="./js/engine/camera.js?v=20261226m6"></script>
-    <script src="./js/engine/input.js?v=20261226m6"></script>
-    <script src="./js/systems/save.js?v=20261226m6"></script>
-    <script src="./js/systems/social.js?v=20261226m6"></script>
-    <script src="./js/systems/quiz.js?v=20261226m6"></script>
-    <script src="./js/systems/combat.js?v=20261226m6"></script>
-    <script src="./js/systems/rpg.js?v=20261226m6"></script>
-    <script src="./js/main.js?v=20261226m6"></script>
+    <script src="./js/config.js?v=20261226m7"></script>
+    <script src="./js/data/zones.js?v=20261226m7"></script>
+    <script src="./js/data/monsters.js?v=20261226m7"></script>
+    <script src="./js/data/items.js?v=20261226m7"></script>
+    <script src="./js/engine/assets.js?v=20261226m7"></script>
+    <script src="./js/engine/renderer.js?v=20261226m7"></script>
+    <script src="./js/engine/vfx.js?v=20261226m7"></script>
+    <script src="./js/engine/world.js?v=20261226m7"></script>
+    <script src="./js/engine/player.js?v=20261226m7"></script>
+    <script src="./js/engine/camera.js?v=20261226m7"></script>
+    <script src="./js/engine/input.js?v=20261226m7"></script>
+    <script src="./js/systems/save.js?v=20261226m7"></script>
+    <script src="./js/systems/social.js?v=20261226m7"></script>
+    <script src="./js/systems/quiz.js?v=20261226m7"></script>
+    <script src="./js/systems/combat.js?v=20261226m7"></script>
+    <script src="./js/systems/rpg.js?v=20261226m7"></script>
+    <script src="./js/main.js?v=20261226m7"></script>
 </body>
 </html>

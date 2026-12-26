@@ -7,8 +7,51 @@
 
     const heroNameEl = document.getElementById("hero-title-name");
     const hudHeroEl = document.getElementById("hud-hero-name");
-    if (heroNameEl) heroNameEl.textContent = CFG.HERO_NAME;
-    if (hudHeroEl) hudHeroEl.textContent = CFG.HERO_SHORT;
+    const hpNumEl = document.getElementById("hp-num");
+    const heroNameInput = document.getElementById("hero-name-input");
+    const heroNameReset = document.getElementById("hero-name-reset");
+    const renameModal = document.getElementById("rename-modal");
+    const renameInput = document.getElementById("rename-input");
+    const renameSaveBtn = document.getElementById("rename-save-btn");
+    const renameCancelBtn = document.getElementById("rename-cancel-btn");
+    const victoryTitleEl = document.getElementById("victory-title");
+    const questArrowEl = document.getElementById("quest-arrow");
+    const qaDirEl = document.getElementById("qa-dir");
+    const qaDistEl = document.getElementById("qa-dist");
+    const arrowProj = new THREE.Vector3();
+
+    function applyHeroNameUI() {
+        const fullName = DQ.getHeroName ? DQ.getHeroName() : CFG.HERO_NAME;
+        const shortName = DQ.getHeroShortName ? DQ.getHeroShortName() : "柏霖";
+        if (heroNameEl) {
+            heroNameEl.textContent = window.DSE_QUEST_TESTER_NAME
+                ? `${fullName} · 測試者：${String(window.DSE_QUEST_TESTER_NAME).slice(0, 12)}`
+                : fullName;
+        }
+        if (hudHeroEl) hudHeroEl.textContent = shortName;
+        if (victoryTitleEl) victoryTitleEl.textContent = `恭喜 ${shortName}！DSE 討伐戰全破！`;
+        if (heroNameInput && document.activeElement !== heroNameInput) {
+            heroNameInput.value = DQ.getCustomHeroName ? DQ.getCustomHeroName() : "";
+        }
+        if (startBtn && !startBtn.disabled) {
+            startBtn.textContent = hasLoadedSave ? `⚔️ 繼續 ${shortName} 的冒險` : "⚔️ 踏上討伐之旅";
+        }
+    }
+    let hasLoadedSave = false;
+    applyHeroNameUI();
+    if (heroNameInput) {
+        heroNameInput.addEventListener("input", () => {
+            if (DQ.setHeroName) DQ.setHeroName(heroNameInput.value, true);
+            applyHeroNameUI();
+        });
+    }
+    if (heroNameReset) {
+        heroNameReset.addEventListener("click", () => {
+            if (DQ.setHeroName) DQ.setHeroName("", true);
+            if (heroNameInput) heroNameInput.value = "";
+            applyHeroNameUI();
+        });
+    }
 
     const canvas = document.getElementById("gl");
     const rSys = DQ.createRenderer(canvas);
@@ -55,7 +98,7 @@
 
     function showQuizSummary(info) {
         if (!quizResultBanner || !info) return;
-        const mult = info.linkTime ? "⚡ 2.5× Link Time" : "1.0× 破防";
+        const mult = info.linkTime ? "⚡ 2.5× Simon 減速" : "1.0× 破防";
         quizResultBanner.textContent = `${mult} · ${info.timeUsed.toFixed(1)}s · 傷害 ${info.dmg} · 世界王 -${info.worldBossDmg}`;
         quizResultBanner.classList.remove("hidden");
         if (quizBannerTimer) clearTimeout(quizBannerTimer);
@@ -95,6 +138,7 @@
     let signOpen = false;
     let mapOpen = false;
     let victoryOpen = false;
+    let renameOpen = false;
     let lastTime = performance.now();
     let comboHideTimer = 0;
     let prevHitCount = 0;
@@ -107,7 +151,7 @@
     }
 
     function isAnyModalOpen() {
-        return (quiz && quiz.isOpen()) || (rpg && rpg.isModalOpen()) || signOpen || mapOpen || victoryOpen || switchingZone;
+        return (quiz && quiz.isOpen()) || (rpg && rpg.isModalOpen()) || signOpen || mapOpen || victoryOpen || renameOpen || switchingZone;
     }
 
     function updateInputLock() {
@@ -210,13 +254,15 @@
             const hasBadge = z.badgeId && gotBadges.includes(z.badgeId);
             const tagHtml = hasBadge
                 ? `<span class="si-lv">🏅 已獲徽章</span>`
-                : z.id === "zone5" && rpg.hasClearedCitadel()
+                : z.id === "zone5" && rpg.hasClearedCitadel() && gotBadges.length >= 4
                     ? `<span class="si-lv">👑 已全破</span>`
-                    : z.id === "zone5" && gotBadges.length < 4 && unlockAll
-                        ? `<span class="si-lv">🔑 封測解鎖</span>`
-                        : !unlocked
-                            ? `<span class="si-lock">需 4 徽章</span>`
-                            : "";
+                    : z.id === "zone5" && rpg.hasClearedCitadel() && gotBadges.length < 4
+                        ? `<span class="si-lv">🔑 封測已試破（尚缺 ${4 - gotBadges.length} 徽章）</span>`
+                        : z.id === "zone5" && gotBadges.length < 4 && unlockAll
+                            ? `<span class="si-lv">🔑 封測解鎖</span>`
+                            : !unlocked
+                                ? `<span class="si-lock">需 4 徽章</span>`
+                                : "";
             const row = document.createElement("div");
             row.className = "shop-item" + (curZ === zid ? " equipped" : "");
             const info = document.createElement("div");
@@ -249,7 +295,7 @@
             const tb = document.querySelector(".title-badge");
             if (tb) tb.textContent = "🔑 專屬封測邀請體驗 · 全 5 大王國開放";
             if (window.DSE_QUEST_TESTER_NAME && heroNameEl) {
-                heroNameEl.textContent = `柏霖（Simon）· 測試者：${String(window.DSE_QUEST_TESTER_NAME).slice(0, 12)}`;
+                applyHeroNameUI();
             }
             if (window.DSE_QUEST_TESTER_NAME && hudHeroEl) {
                 hudHeroEl.textContent = `柏霖 (${String(window.DSE_QUEST_TESTER_NAME).slice(0, 8)})`;
@@ -323,7 +369,7 @@
                     const st = player.getStats();
                     const rs = rpg.exportState().stats || {};
                     const acc = rs.quizTotal ? Math.round((rs.quizCorrect / rs.quizTotal) * 100) : 100;
-                    victoryStats.textContent = `等級 LV ${st.level}｜擊倒魔物 ${rs.kills || 0} 隻｜答題正確率 ${acc}%｜林克時間暴擊 ${rs.linkTimeHits || 0} 次`;
+                    victoryStats.textContent = `等級 LV ${st.level}｜擊倒魔物 ${rs.kills || 0} 隻｜答題正確率 ${acc}%｜Simon 減速暴擊 ${rs.linkTimeHits || 0} 次`;
                 }
                 victoryOpen = true;
                 if (victoryModal) victoryModal.classList.remove("hidden");
@@ -345,12 +391,11 @@
 
         const loaded = await saveSys.loadInitial();
         if (loaded && loaded.save) {
+            hasLoadedSave = true;
             player.applySaveData(loaded.save);
             rpg.importState(loaded.save);
-            if (loaded.session && loaded.session.name && loaded.session.type === "tcss" && hudHeroEl) {
-                hudHeroEl.textContent = `柏霖 (${loaded.session.name.slice(0, 8)})`;
-            }
         }
+        applyHeroNameUI();
         await social.loadZone("zone1");
 
         if (poiActionBtn) {
@@ -381,7 +426,7 @@
         if (loadText) loadText.textContent = `準備就緒！${srcTag} · ${qCount} 條雙語 DSE 題庫`;
         if (startBtn) {
             startBtn.disabled = false;
-            startBtn.textContent = loaded && loaded.save ? "⚔️ 繼續柏霖的冒險" : "⚔️ 踏上討伐之旅";
+            applyHeroNameUI();
             startBtn.addEventListener("click", startGame);
         }
         if (resetDemoBtn && loaded && loaded.save) {
@@ -469,6 +514,37 @@
             });
         }
 
+        const renameBtn = document.getElementById("rename-hero-btn");
+        if (renameBtn && renameModal && renameInput) {
+            renameBtn.addEventListener("click", () => {
+                DQ.SFX.unlock();
+                if (menuDrawer) menuDrawer.classList.add("hidden");
+                renameInput.value = DQ.getCustomHeroName ? DQ.getCustomHeroName() : "";
+                renameModal.classList.remove("hidden");
+                renameOpen = true;
+                updateInputLock();
+                setTimeout(() => { try { renameInput.focus(); } catch (_) {} }, 40);
+            });
+        }
+        if (renameCancelBtn && renameModal) {
+            renameCancelBtn.addEventListener("click", () => {
+                renameModal.classList.add("hidden");
+                renameOpen = false;
+                updateInputLock();
+            });
+        }
+        if (renameSaveBtn && renameModal && renameInput) {
+            renameSaveBtn.addEventListener("click", () => {
+                if (DQ.setHeroName) DQ.setHeroName(renameInput.value, true);
+                applyHeroNameUI();
+                triggerSave(false);
+                renameModal.classList.add("hidden");
+                renameOpen = false;
+                updateInputLock();
+                showActionFeedback(`✏️ 主角已改名為「${DQ.getHeroShortName ? DQ.getHeroShortName() : "柏霖"}」`);
+            });
+        }
+
         const styleBtn = document.getElementById("hero-style-btn");
         if (styleBtn) {
             styleBtn.addEventListener("click", () => {
@@ -551,7 +627,7 @@
             }
             if (tutStep === 1 && tutSlime) {
                 const d = Math.round(Math.hypot(tutSlime.x - player.pos.x, tutSlime.z - player.pos.z));
-                return { text: `② 新手 2/4：按 F / ✨破防 答 1 題觸發 Link Time！ · ${d}m`, targetX: tutSlime.x, targetZ: tutSlime.z };
+                return { text: `② 新手 2/4：按 F / ✨破防 答 1 題觸發 Simon 減速！ · ${d}m`, targetX: tutSlime.x, targetZ: tutSlime.z };
             }
             if (tutStep === 2) {
                 const sc = rpg.chests.find((c) => c.id === "starter_chest" && !opened.includes(c.id));
@@ -569,7 +645,8 @@
         }
 
         if (zId === "zone5") {
-            if (rpg.hasClearedCitadel()) return { text: "👑 已全破五大王國！自由探索與挑戰世界王！", targetX: null, targetZ: null };
+            if (rpg.hasClearedCitadel() && gotBadges.length >= 4) return { text: "👑 已全破五大王國！自由探索與挑戰世界王！", targetX: null, targetZ: null };
+            if (rpg.hasClearedCitadel() && gotBadges.length < 4) return { text: `🔑 封測已試破魔龍（正式全破尚缺 ${4 - gotBadges.length} 枚徽章）`, targetX: null, targetZ: null };
             const dragon = combat && combat.enemies.find((e) => e.tpl.id === "dragon_final" && e.alive);
             if (dragon) {
                 const d = Math.round(Math.hypot(dragon.x - player.pos.x, dragon.z - player.pos.z));
@@ -724,9 +801,10 @@
         if (invHint) invHint.textContent = `💡 ${stats.hints}`;
         if (heartsRow) {
             const totalHearts = Math.max(5, Math.ceil(stats.maxHp / 20));
-            const filled = Math.max(0, Math.ceil(stats.hp / 20));
-            heartsRow.textContent = "❤️".repeat(Math.min(filled, totalHearts)) + "🖤".repeat(Math.max(0, totalHearts - filled));
+            const filled = stats.hp >= stats.maxHp ? totalHearts : Math.max(0, Math.min(totalHearts - 1, Math.floor(stats.hp / 20)));
+            heartsRow.textContent = "❤️".repeat(filled) + "🖤".repeat(Math.max(0, totalHearts - filled));
         }
+        if (hpNumEl) hpNumEl.textContent = `${stats.hp}/${stats.maxHp}`;
         if (comboHideTimer > 0) {
             comboHideTimer -= dt;
             if (comboHideTimer <= 0 && comboBadge) comboBadge.classList.add("hidden");
@@ -746,6 +824,35 @@
                 questTracker.textContent = obj.text;
             } else {
                 questTracker.classList.add("hidden");
+            }
+            if (questArrowEl && qaDirEl && qaDistEl) {
+                if (obj && obj.targetX !== null && obj.targetZ !== null && !isAnyModalOpen()) {
+                    const ty = world.getWalkableHeight(obj.targetX, obj.targetZ) + 2.2;
+                    arrowProj.set(obj.targetX, ty, obj.targetZ).project(rSys.camera);
+                    const winW = window.innerWidth, winH = window.innerHeight;
+                    let sx = (arrowProj.x * 0.5 + 0.5) * winW;
+                    let sy = (-arrowProj.y * 0.5 + 0.5) * winH;
+                    const behind = arrowProj.z > 1;
+                    if (behind) { sx = winW - sx; sy = winH - 96; }
+                    const pad = 44;
+                    const onScreen = !behind && sx >= pad && sx <= winW - pad && sy >= 74 && sy <= winH - 130;
+                    const dist = Math.round(Math.hypot(obj.targetX - player.pos.x, obj.targetZ - player.pos.z));
+                    if (dist < 6 || onScreen) {
+                        questArrowEl.classList.add("hidden");
+                    } else {
+                        const cx = winW * 0.5, cy = winH * 0.48;
+                        const ang = Math.atan2(sy - cy, sx - cx);
+                        const rx = Math.max(pad, Math.min(winW - pad, sx));
+                        const ry = Math.max(82, Math.min(winH - 140, sy));
+                        questArrowEl.style.left = rx + "px";
+                        questArrowEl.style.top = ry + "px";
+                        qaDirEl.style.transform = `rotate(${ang * 180 / Math.PI}deg)`;
+                        qaDistEl.textContent = `${dist}m`;
+                        questArrowEl.classList.remove("hidden");
+                    }
+                } else {
+                    questArrowEl.classList.add("hidden");
+                }
             }
         }
         const busy = isAnyModalOpen();
@@ -803,7 +910,7 @@
             if (inp.potionJustPressed) {
                 const pStats = player.getStats();
                 if (pStats.potions <= 0) showActionFeedback("🧪 回血藥水已用完，可到鐵匠舖購買");
-                else if (pStats.hp >= pStats.maxHp) showActionFeedback("❤️ HP 已滿，無需使用藥水");
+                else if (pStats.hp >= pStats.maxHp) showActionFeedback("❤️ 生命已滿，未消耗藥水");
                 else player.usePotion();
             }
 

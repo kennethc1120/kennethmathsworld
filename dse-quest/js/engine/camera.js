@@ -27,6 +27,7 @@
                     mat.opacity = orig.opacity;
                     mat.transparent = orig.transparent;
                     mat.depthWrite = orig.depthWrite;
+                    mat.needsUpdate = true;
                 }
             });
             fadedMats.clear();
@@ -109,22 +110,27 @@
             camera.position.y += shake.y;
             camera.lookAt(target.x + shake.x * 0.4, target.y + shake.y * 0.4, target.z);
 
-            // 遮擋主角視線嘅石柱／岩石自動半透明淡出
+            // 遮擋主角視線嘅石柱／岩石自動半透明淡出（獨立複製材質 + needsUpdate 確保 Three.js r147 即時生效）
             restoreFaded();
             const occs = world.getOccluders ? world.getOccluders() : [];
             for (let i = 0; i < occs.length; i++) {
                 const oc = occs[i];
                 if (!oc || !oc.root) continue;
-                if (segmentHitT(target.x, target.z, camera.position.x, camera.position.z, oc.x, oc.z, oc.r + 0.65) !== null) {
+                if (segmentHitT(target.x, target.z, camera.position.x, camera.position.z, oc.x, oc.z, oc.r + 0.75) !== null) {
                     oc.root.traverse((obj) => {
                         if (!obj.isMesh || !obj.material) return;
+                        if (!obj.userData._dqOccCloned) {
+                            obj.material = Array.isArray(obj.material) ? obj.material.map((mm) => (mm ? mm.clone() : mm)) : obj.material.clone();
+                            obj.userData._dqOccCloned = true;
+                        }
                         const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
                         mats.forEach((m) => {
                             if (!m || fadedMats.has(m)) return;
                             fadedMats.set(m, { opacity: m.opacity !== undefined ? m.opacity : 1, transparent: !!m.transparent, depthWrite: m.depthWrite !== undefined ? m.depthWrite : true });
                             m.transparent = true;
-                            m.opacity = 0.28;
+                            m.opacity = 0.24;
                             m.depthWrite = false;
+                            m.needsUpdate = true;
                         });
                     });
                 }

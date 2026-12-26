@@ -636,12 +636,14 @@
 
         function usePotion() {
             if (potions <= 0 || hp >= maxHp) return false;
+            const healCap = Math.round(maxHp * 0.5);
+            const actualHeal = Math.min(maxHp - hp, healCap);
+            if (actualHeal <= 0) return false;
             potions--;
-            const heal = Math.round(maxHp * 0.5);
-            hp = Math.min(maxHp, hp + heal);
+            hp = Math.min(maxHp, hp + actualHeal);
             SFX.heal();
             vfx.spawnBurst(new THREE.Vector3(pos.x, pos.y + 1.1, pos.z), { color: 0x4dff9e, count: 16, speed: 5.2 });
-            vfx.spawnFloatText(new THREE.Vector3(pos.x, pos.y + 2.4, pos.z), `🧪 +${heal} HP`, "crit");
+            vfx.spawnFloatText(new THREE.Vector3(pos.x, pos.y + 2.4, pos.z), `🧪 +${actualHeal} HP`, "crit");
             return true;
         }
 

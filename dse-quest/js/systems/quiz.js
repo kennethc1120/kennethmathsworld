@@ -127,7 +127,14 @@
             const tInfo = topicsMap && topicsMap[currentQ.topic];
             const dLabels = { 1: "★ 基礎", 2: "★★ 核心", 3: "★★★ 進階", 4: "★★★★ 5** 摘星" };
             const dTag = dLabels[Number(currentQ.diff) || 1] || "★ 基礎";
-            if (topicEl) topicEl.textContent = (tInfo ? `${tInfo.icon} ${tInfo.name}` : currentQ.topic.toUpperCase()) + ` · ${dTag}`;
+            let tName = tInfo ? `${tInfo.icon} ${tInfo.name}` : currentQ.topic.toUpperCase();
+            if (currentQ.topic === "alg") {
+                const rawTxt = String((currentQ.q_zh || "") + " " + (currentQ.q || ""));
+                tName = /比例|ratio|:\s*\d/i.test(rawTxt)
+                    ? `${tInfo ? tInfo.icon : "📐"} 代數與比例`
+                    : `${tInfo ? tInfo.icon : "📐"} 指數、因式分解、主項與比例`;
+            }
+            if (topicEl) topicEl.textContent = `${tName} · ${dTag}`;
             if (langBtn) langBtn.textContent = lang === "zh" ? "🌐 繁中" : "🌐 EN";
             if (svgEl) {
                 svgEl.innerHTML = currentQ.svg || "";
@@ -189,7 +196,7 @@
             }
             if (timerText) {
                 timerText.textContent = remaining > 0
-                    ? `⚡ 林克時間暴擊倒數：${remaining.toFixed(1)}s`
+                    ? `⚡ Simon 減速暴擊倒數：${remaining.toFixed(1)}s`
                     : "⏳ 已超時：答對仍可正常攻擊破防！";
                 timerText.classList.toggle("over", remaining <= 0);
             }

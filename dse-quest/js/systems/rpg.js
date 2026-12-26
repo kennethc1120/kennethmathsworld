@@ -21,6 +21,7 @@
         let bossesDefeated = [];
         let clearedCitadel = false;
         let currentZoneId = "zone1";
+        let previewStyleId = null;
         let tutorialStep = 0; // 0: 斬教學史萊姆2下 -> 1: F破防答淺題 -> 2: 開新手寶箱 -> 3: 開鐵匠舖 -> 4: 完成
         let stats = { kills: 0, quizCorrect: 0, quizTotal: 0, linkTimeHits: 0 };
         let topicStats = {};
@@ -80,14 +81,14 @@
 
         const ZONE_NPCS = {
             zone1: [
-                { id: "blacksmith", name: "鐵匠巴克", role: "鍛造師 · 裝備強化", avatar: "🔨", file: P.HERO + "Barbarian.glb", x: 6.0, z: 14.2, rotY: -Math.PI * 0.65, r: 4.4 },
-                { id: "elder", name: "村長歐幾里得", role: "草原長老 · 主線指引", avatar: "🧙", file: P.HERO + "Mage.glb", x: -3.4, z: 13.8, rotY: Math.PI * 0.72, r: 4.2 },
+                { id: "blacksmith", name: "鐵匠巴克", role: "鍛造師 · 裝備強化", avatar: "🔨", file: P.HERO + "Barbarian.glb", x: 5.6, z: 7.0, rotY: -0.55, r: 4.4 },
+                { id: "elder", name: "村長歐幾里得", role: "草原長老 · 主線指引", avatar: "🧙", file: P.HERO + "Mage.glb", x: -5.2, z: 5.8, rotY: 0.45, r: 4.2 },
                 { id: "scout", name: "斥候阿朗", role: "先鋒斥候 · 破盾教學", avatar: "🏹", file: P.HERO + "Ranger.glb", x: 3.6, z: -13.5, rotY: Math.PI * 0.9, r: 4.6 }
             ],
-            zone2: [{ id: "sage", name: "遺跡探險家・萊拉", role: "回血補給 · 鍛造傳送", avatar: "🧭", file: P.HERO + "Ranger.glb", x: -31.0, z: 35.0, rotY: Math.PI * 0.72, r: 5.2 }],
-            zone3: [{ id: "sage", name: "雪山守衛・奧拉夫", role: "回血補給 · 鍛造傳送", avatar: "🪓", file: P.HERO + "Barbarian.glb", x: 27.5, z: 31.5, rotY: -Math.PI * 0.75, r: 5.2 }],
-            zone4: [{ id: "sage", name: "火山影探・影刃", role: "回血補給 · 鍛造傳送", avatar: "🗡️", file: P.HERO + "Rogue_Hooded.glb", x: 6.5, z: -47.5, rotY: -0.25, r: 5.2 }],
-            zone5: [{ id: "sage", name: "星穹引路者", role: "最終決戰補給", avatar: "🔮", file: P.HERO + "Mage.glb", x: -5.2, z: 22.5, rotY: Math.PI * 0.6, r: 5.2 }]
+            zone2: [{ id: "sage", name: "遺跡探險家・萊拉", role: "回血補給 · 鍛造傳送", avatar: "🧭", file: P.HERO + "Ranger.glb", x: -33.0, z: 29.5, rotY: 0.65, r: 5.2 }],
+            zone3: [{ id: "sage", name: "雪山守衛・奧拉夫", role: "回血補給 · 鍛造傳送", avatar: "🪓", file: P.HERO + "Barbarian.glb", x: 29.0, z: 25.5, rotY: -0.65, r: 5.2 }],
+            zone4: [{ id: "sage", name: "火山影探・影刃", role: "回血補給 · 鍛造傳送", avatar: "🗡️", file: P.HERO + "Rogue_Hooded.glb", x: 5.5, z: -46.0, rotY: -0.35, r: 5.2 }],
+            zone5: [{ id: "sage", name: "星穹引路者", role: "最終決戰補給", avatar: "🔮", file: P.HERO + "Mage.glb", x: -4.4, z: 18.2, rotY: 0.45, r: 5.2 }]
         };
 
         const ZONE_CHESTS = {
@@ -192,6 +193,7 @@
                 const y = world.getWalkableHeight(d.x, d.z);
                 root.position.set(d.x, y, d.z);
                 group.add(root);
+                if (typeof world.addCollider === "function") world.addCollider(d.x, d.z, 0.85);
 
                 const ring = new THREE.Mesh(
                     new THREE.RingGeometry(0.88, 1.18, 24).rotateX(-Math.PI / 2),
@@ -221,14 +223,18 @@
             let message = "";
             const actions = [];
             if (npc.id === "elder") {
+                const heroShort = DQ.getHeroShortName ? DQ.getHeroShortName() : "柏霖";
                 const hasBossKill = bossesDefeated.includes("orc_boss");
                 const hasAlgBadge = badges.includes("alg");
+                const betaNote = (window.DSE_QUEST_UNLOCK_ALL_ZONES && badges.length < 4)
+                    ? "\n\n（🔑 目前為封測預覽模式，已開放全部 5 區供測試；正式版需集齊 4 枚賢者徽章才可進入魔王城。）"
+                    : "";
                 if (!hasBossKill) {
-                    message = "柏霖（Simon），歡迎來到「代數翠綠草原」！\n\n北面神廟前的【代數巨獸酋長】正守住「代數賢者徽章」。集齊四大王國的 4 枚賢者徽章，即可開啟【🏰 終極 5** 魔王城】！";
+                    message = `${heroShort}，歡迎來到「代數翠綠草原」！\n\n北面神廟前的【代數巨獸酋長】正守住「代數賢者徽章」。集齊四大王國的 4 枚賢者徽章，即可開啟【🏰 終極 5** 魔王城】！${betaNote}`;
                 } else if (!hasAlgBadge) {
-                    message = "太叻啦柏霖！你已經擊敗【代數巨獸酋長】！\n\n快去神廟右邊開啟【黃金寶箱】領取「🌿 代數賢者徽章」，然後點右上「🗺️ 世界地圖」前往其餘三大王國！";
+                    message = `太叻啦 ${heroShort}！你已經擊敗【代數巨獸酋長】！\n\n快去神廟右邊開啟【黃金寶箱】領取「🌿 代數賢者徽章」，然後點右上「🗺️ 世界地圖」前往其餘三大王國！${betaNote}`;
                 } else {
-                    message = `目前賢者徽章進度：${badges.length} / 4！\n\n點右上角「🗺️ 世界地圖」即可自由傳送去幾何遺跡、三角雪山、概率火山或終極魔王城！`;
+                    message = `目前賢者徽章進度：${badges.length} / 4！\n\n點右上角「🗺️ 世界地圖」即可自由傳送去幾何遺跡、三角雪山、概率火山或終極魔王城！${betaNote}`;
                 }
             } else if (npc.id === "scout") {
                 if (!npcGifts.includes("scout_starter")) {
@@ -236,7 +242,7 @@
                     player.addRewards(0, 30, 1);
                     player.addConsumable("potion", 1);
                     onSaveRequest(true);
-                    message = "前面過咗木橋就有藍色護盾嘅【結界菇王】！\n\n砍護盾 2 下（或按 F / ✨破防）彈出 DSE 數學題，20 秒內答中觸發「⚡ 林克時間」2.5 倍暴擊！\n\n🎁 首次見面禮：🪙 30 G · 🧪 藥水 ×1 · 💡 提示卡 ×1！";
+                    message = "前面過咗木橋就有藍色護盾嘅【結界菇王】！\n\n砍護盾 2 下（或按 F / ✨破防）彈出 DSE 數學題，20 秒內答中觸發「⚡ Simon 減速」2.5 倍暴擊！\n\n🎁 首次見面禮：🪙 30 G · 🧪 藥水 ×1 · 💡 提示卡 ×1！";
                 } else {
                     message = "遇到敵人紅光預告時翻滾閃避會觸發完美閃避（SP+20）！草原東林同西溪仲藏住秘寶箱！";
                 }
@@ -367,27 +373,54 @@
                     shopBodyEl.appendChild(row);
                 });
             } else if (currentShopTab === "styles") {
+                const heroShort = DQ.getHeroShortName ? DQ.getHeroShortName() : "柏霖";
                 const STYLE_META = [
-                    { id: "knight", icon: "🛡️", name: "王國騎士", desc: "柏霖預設造型 · 銀甲披風均衡冒險者", req: "初始解鎖", unlocked: true },
-                    { id: "ranger", icon: "🏹", name: "翡翠遊俠", desc: "森林斥候披風 · 適合草原與遺跡探索", req: "初始解鎖", unlocked: true },
-                    { id: "mage", icon: "🧙", name: "星輝法師", desc: "奧術學徒長袍 · 擊倒 5 隻魔物解鎖", req: "擊倒 5 隻魔物", unlocked: stats.kills >= 5 || !!(window.DSE_QUEST_UNLOCK_ALL_ZONES) },
-                    { id: "rogue", icon: "🗡️", name: "暗影刺客", desc: "兜帽夜行衣 · 獲得 1 枚賢者徽章解鎖", req: "1 枚賢者徽章", unlocked: badges.length >= 1 || !!(window.DSE_QUEST_UNLOCK_ALL_ZONES) }
+                    { id: "knight", icon: "🛡️", name: "王國騎士", color: "linear-gradient(135deg,#38bdf8,#6366f1)", swatch: "#60a5fa", role: "均衡冒險者", desc: `${heroShort}預設造型 · 銀甲披風均衡冒險者`, req: "初始解鎖", unlocked: true },
+                    { id: "ranger", icon: "🏹", name: "翡翠遊俠", color: "linear-gradient(135deg,#10b981,#0f766e)", swatch: "#34d399", role: "遠程斥候", desc: "森林斥候披風 · 適合草原與遺跡探索", req: "初始解鎖", unlocked: true },
+                    { id: "mage", icon: "🧙", name: "星輝法師", color: "linear-gradient(135deg,#a855f7,#ec4899)", swatch: "#e879f9", role: "奧術學者", desc: "奧術學徒長袍 · 擊倒 5 隻魔物解鎖", req: "擊倒 5 隻魔物", unlocked: stats.kills >= 5 || !!(window.DSE_QUEST_UNLOCK_ALL_ZONES) },
+                    { id: "rogue", icon: "🗡️", name: "暗影刺客", color: "linear-gradient(135deg,#334155,#f59e0b)", swatch: "#fbbf24", role: "夜行先鋒", desc: "兜帽夜行衣 · 獲得 1 枚賢者徽章解鎖", req: "1 枚賢者徽章", unlocked: badges.length >= 1 || !!(window.DSE_QUEST_UNLOCK_ALL_ZONES) }
                 ];
-                STYLE_META.forEach((sm) => {
-                    const equipped = st.heroStyleId === sm.id;
-                    const row = document.createElement("div");
-                    row.className = "shop-item" + (equipped ? " equipped" : "");
-                    const info = document.createElement("div");
-                    info.className = "shop-item-info";
-                    info.innerHTML = `<div class="si-title">${sm.icon} ${sm.name} ${sm.unlocked ? `<span class="si-lv">${equipped ? "穿戴中" : "已解鎖"}</span>` : `<span class="si-lock">未解鎖</span>`}</div><div class="si-sub">${sm.desc}｜來源：${sm.req}</div>`;
-                    const acts = document.createElement("div");
-                    acts.className = "si-acts";
-                    acts.appendChild(makeBtn(equipped ? "已裝備" : sm.unlocked ? "立即換裝" : "未達成", sm.unlocked && !equipped ? "gold" : "", equipped || !sm.unlocked, async () => {
-                        await player.switchHeroStyle(sm.id);
+                if (!previewStyleId || !STYLE_META.some((x) => x.id === previewStyleId)) {
+                    previewStyleId = st.heroStyleId || "knight";
+                }
+                const sel = STYLE_META.find((x) => x.id === previewStyleId) || STYLE_META[0];
+                const isEq = st.heroStyleId === sel.id;
+
+                const previewCard = document.createElement("div");
+                previewCard.className = "style-preview-card";
+                previewCard.innerHTML = `<div class="sp-avatar" style="background:${sel.color};">${sel.icon}</div><div class="sp-meta"><div class="sp-title">${sel.name} <span class="si-lv">${sel.role}</span></div><div class="sp-desc">${sel.desc}</div><div class="sp-req">解鎖條件：${sel.req} ｜ 主色系：<span class="sp-dot" style="background:${sel.swatch};"></span></div></div>`;
+                const confirmWrap = document.createElement("div");
+                confirmWrap.className = "sp-confirm";
+                confirmWrap.appendChild(makeBtn(
+                    isEq ? "已穿戴中" : sel.unlocked ? "✅ 確認換裝" : "🔒 未解鎖",
+                    sel.unlocked && !isEq ? "gold" : "",
+                    isEq || !sel.unlocked,
+                    async () => {
+                        await player.switchHeroStyle(sel.id);
                         SFX.equip();
                         onSaveRequest(false);
                         renderShop();
+                    }
+                ));
+                previewCard.appendChild(confirmWrap);
+                shopBodyEl.appendChild(previewCard);
+
+                STYLE_META.forEach((sm) => {
+                    const equipped = st.heroStyleId === sm.id;
+                    const selected = previewStyleId === sm.id;
+                    const row = document.createElement("div");
+                    row.className = "shop-item" + (selected ? " equipped" : "");
+                    row.style.cursor = "pointer";
+                    const info = document.createElement("div");
+                    info.className = "shop-item-info";
+                    info.innerHTML = `<div class="si-title"><span class="sp-dot" style="background:${sm.swatch};margin-right:5px;"></span>${sm.icon} ${sm.name} ${equipped ? `<span class="si-lv">穿戴中</span>` : sm.unlocked ? `<span class="si-lv">已解鎖</span>` : `<span class="si-lock">未解鎖</span>`}</div><div class="si-sub">${sm.role}｜${sm.req}</div>`;
+                    const acts = document.createElement("div");
+                    acts.className = "si-acts";
+                    acts.appendChild(makeBtn(selected ? "預覽中" : "預覽", selected ? "" : "primary", false, () => {
+                        previewStyleId = sm.id;
+                        renderShop();
                     }));
+                    row.addEventListener("click", () => { previewStyleId = sm.id; renderShop(); });
                     row.append(info, acts);
                     shopBodyEl.appendChild(row);
                 });
@@ -580,6 +613,7 @@
         function exportState() {
             return {
                 currentZone: currentZoneId,
+                heroName: DQ.getCustomHeroName ? DQ.getCustomHeroName() : "",
                 clearedCitadel,
                 tutorialStep,
                 badges: badges.slice(),
@@ -593,6 +627,9 @@
 
         function importState(data) {
             if (!data || typeof data !== "object") return;
+            if (typeof data.heroName === "string" && data.heroName.trim() && DQ.setHeroName && !(DQ.getCustomHeroName && DQ.getCustomHeroName())) {
+                DQ.setHeroName(data.heroName, true);
+            }
             if (data.currentZone && DQ.ZONES && DQ.ZONES[data.currentZone]) currentZoneId = data.currentZone;
             if (data.clearedCitadel) clearedCitadel = true;
             if (typeof data.tutorialStep === "number") tutorialStep = Math.max(0, Math.min(4, Math.round(data.tutorialStep)));

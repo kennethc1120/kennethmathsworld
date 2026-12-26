@@ -7,13 +7,13 @@
     // 預設安全快捷語句（禁止自由打字，100% 杜絕不雅文字）
     const SAFE_PHRASES = [
         "⚠️ 前面有藍色護盾精英，記得儲 SP！",
-        "⚡ 20 秒內答中可觸發林克時間 2.5× 暴擊！",
+        "⚡ 20 秒內答中可觸發 Simon 減速 2.5× 暴擊！",
         "💡 遇到難題善用 50/50 提示卡穩過！",
         "🎁 呢區兩側森林藏有隱藏秘寶箱！",
         "🛡️ 首領出紅光預告時翻滾閃避最型！",
         "🔨 記得返村莊搵鐵匠巴克強化武器發光！",
         "🔥 大家一齊加油，擊倒全校世界魔王！",
-        "👑 DSE 5** 加油，柏霖必勝！"
+        "👑 DSE 5** 加油，勇者必勝！"
     ];
 
     function createSocialSystem(scene, world, vfx, saveSys) {
@@ -178,9 +178,9 @@
 
         function postSign(phraseIdx, playerPos) {
             const safeIdx = Math.max(0, Math.min(SAFE_PHRASES.length - 1, Number(phraseIdx) || 0));
-            const sess = saveSys ? saveSys.getSessionInfo() : { name: "柏霖", email: "guest", isCloud: false };
+            const sess = saveSys ? saveSys.getSessionInfo() : { name: DQ.getHeroShortName ? DQ.getHeroShortName() : "柏霖", email: "guest", isCloud: false };
             const sign = {
-                author: sess.name || "柏霖",
+                author: (DQ.getCustomHeroName && DQ.getCustomHeroName()) || sess.name || "柏霖",
                 zoneId: currentZoneId,
                 x: Math.round(playerPos.x * 10) / 10,
                 z: Math.round(playerPos.z * 10) / 10,

@@ -231,7 +231,7 @@
             if (target) {
                 const p = new THREE.Vector3(target.x, world.getWalkableHeight(target.x, target.z) + 1.2, target.z);
                 vfx.spawnBurst(p, { color: 0xffe47a, count: 26, speed: 9.0, size: 0.22 });
-                vfx.spawnFloatText(new THREE.Vector3(p.x, p.y + 1.2, p.z), "⚡ 林克時間暴擊！", "crit");
+                vfx.spawnFloatText(new THREE.Vector3(p.x, p.y + 1.2, p.z), "⚡ Simon 減速暴擊！", "crit");
             }
         }
 
