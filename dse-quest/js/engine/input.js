@@ -15,6 +15,7 @@
             mathJustPressed: false,
             lockJustPressed: false,
             potionJustPressed: false,
+            elixirJustPressed: false,
             interactJustPressed: false,
             keyTurn: 0
         };
@@ -53,6 +54,7 @@
                 if (code === "KeyK") state.rollJustPressed = true;
                 if (code === "KeyF") state.mathJustPressed = true;
                 if (code === "KeyR") state.potionJustPressed = true;
+                if (code === "KeyG") state.elixirJustPressed = true;
                 if (code === "KeyE") state.interactJustPressed = true;
                 if (code === "Tab") state.lockJustPressed = true;
             }
@@ -238,6 +240,7 @@
             state.mathJustPressed = false;
             state.lockJustPressed = false;
             state.potionJustPressed = false;
+            state.elixirJustPressed = false;
             state.interactJustPressed = false;
         }
 

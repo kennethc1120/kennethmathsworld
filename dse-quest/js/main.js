@@ -147,8 +147,11 @@
 
     function showQuizSummary(info) {
         if (!quizResultBanner || !info) return;
-        const mult = info.linkTime ? "⚡ 2.5× Simon 減速" : "1.0× 破防";
-        quizResultBanner.textContent = `${mult} · ${info.timeUsed.toFixed(1)}s · 傷害 ${info.dmg} · 世界王 -${info.worldBossDmg}`;
+        const sTag = info.streak >= 2 ? `🔥 ${info.streak}連對 (+${info.bonusGold || 0}G) · ` : "";
+        const multVal = info.critMult || 2.5;
+        const multStr = Number.isInteger(multVal) ? multVal.toFixed(1) : String(multVal);
+        const mult = info.linkTime ? `⚡ ${multStr}× Simon 減速` : "1.0× 破防";
+        quizResultBanner.textContent = `${sTag}${mult} · ${info.timeUsed.toFixed(1)}s · 傷害 ${info.dmg} · 世界王 -${info.worldBossDmg}`;
         quizResultBanner.classList.remove("hidden");
         if (quizBannerTimer) clearTimeout(quizBannerTimer);
         quizBannerTimer = setTimeout(() => quizResultBanner.classList.add("hidden"), 2800);
@@ -157,7 +160,9 @@
     const hudLv = document.getElementById("hud-lv");
     const invGold = document.getElementById("inv-gold");
     const invPotion = document.getElementById("inv-potion");
+    const invElixir = document.getElementById("inv-elixir");
     const invHint = document.getElementById("inv-hint");
+    const elixirUseBtn = document.getElementById("elixir-use-btn");
     const badgesRow = document.getElementById("badges-row");
     const cloudStatus = document.getElementById("cloud-status");
 
@@ -168,7 +173,10 @@
     const statsModal = document.getElementById("stats-modal");
     const statsSub = document.getElementById("stats-sub");
     const statsAccPill = document.getElementById("stats-acc-pill");
+    const statsOpenBtn = document.getElementById("stats-open-btn");
     const statsWrongTab = document.getElementById("stats-wrong-tab");
+    const statsBountyTab = document.getElementById("stats-bounty-tab");
+    const statsTrialTab = document.getElementById("stats-trial-tab");
     const statsBody = document.getElementById("stats-body");
     const statsCloseBtn = document.getElementById("stats-close-btn");
     const statsTabBtns = document.querySelectorAll ? Array.from(document.querySelectorAll("[data-stats-tab]")) : [];
@@ -190,6 +198,7 @@
     let combat = null;
     let rpg = null;
     let started = false;
+    let touchHudVisible = !!CFG.IS_MOBILE;
     let switchingZone = false;
     let signOpen = false;
     let mapOpen = false;
@@ -281,9 +290,18 @@
         updateInputLock();
     }
 
+    function applyTouchHud(visible) {
+        touchHudVisible = !!visible;
+        document.body.classList.toggle("is-touch", touchHudVisible);
+        if (touchControls && started) touchControls.classList.toggle("hidden", !touchHudVisible);
+        const tBtn = document.getElementById("touch-toggle-btn");
+        if (tBtn) tBtn.textContent = `📱 觸控掣：${touchHudVisible ? "開" : "關"}`;
+    }
+
     function openWorldMap() {
         if (!mapModal || !mapZoneList || !rpg) return;
         const gotBadges = rpg.getBadges();
+        const pLv = player ? player.getStats().level : 1;
         const unlockAll = !!(window.DSE_QUEST_UNLOCK_ALL_ZONES) || !!(window.MathslandAuth && MathslandAuth.isAdmin && MathslandAuth.isAdmin());
         if (mapBadgeCount) mapBadgeCount.textContent = `🏅 ${gotBadges.length} / 4`;
         if (mapSub) {
@@ -327,17 +345,32 @@
                             : !unlocked
                                 ? `<span class="si-lock">需 4 徽章</span>`
                                 : "";
+            const reqLv = z.recLvNum || 1;
+            const underLv = pLv < reqLv && curZ !== zid && unlocked;
+            const lvPillHtml = underLv
+                ? `<span class="si-lock">⚠️ 建議 ${z.recLevel}（目前 LV ${pLv}）</span>`
+                : `<span class="si-lv">${z.recLevel || "LV 1+"}</span>`;
             const row = document.createElement("div");
             row.className = "shop-item" + (curZ === zid ? " equipped" : "");
             const info = document.createElement("div");
             info.className = "shop-item-info";
-            info.innerHTML = `<div class="si-title">${z.icon} ${z.name} <span class="si-lv">${z.recLevel || "LV 1+"}</span> ${tagHtml}</div><div class="si-sub">${z.topicLabel}｜首領：${z.bossName}</div>`;
+            info.innerHTML = `<div class="si-title">${z.icon} ${z.name} ${lvPillHtml} ${tagHtml}</div><div class="si-sub">${z.topicLabel}｜首領：${z.bossName}</div>`;
             const btn = document.createElement("button");
             btn.type = "button";
             btn.className = "shop-btn" + (curZ === zid ? "" : " gold");
             btn.textContent = curZ === zid ? "目前位置" : unlocked ? "傳送前往" : "封印中";
             btn.disabled = curZ === zid || !unlocked;
-            btn.addEventListener("click", () => switchZone(zid));
+            btn.addEventListener("click", () => {
+                if (underLv && !btn.dataset.confirmed) {
+                    btn.dataset.confirmed = "1";
+                    DQ.SFX.warn();
+                    btn.className = "shop-btn warn-confirm";
+                    btn.textContent = "⚠️ 越級？再按確認";
+                    showActionFeedback(`⚠️ 「${z.name}」建議 ${z.recLevel}（你目前 LV ${pLv}），魔物傷害極高！如確定挑戰請再按一次`, 3400);
+                    return;
+                }
+                switchZone(zid);
+            });
             row.append(info, btn);
             mapZoneList.appendChild(row);
         });
@@ -387,6 +420,56 @@
         });
     }
 
+    function syncStatsBadgeHUD() {
+        if (!rpg) return;
+        const ready = rpg.getReadyBountyCount ? rpg.getReadyBountyCount() : 0;
+        if (statsOpenBtn) {
+            statsOpenBtn.textContent = ready > 0 ? `📘 戰績 (${ready}!)` : "📘 戰績";
+        }
+        if (statsBountyTab) {
+            statsBountyTab.textContent = ready > 0 ? `📜 懸賞 (${ready}!)` : "📜 懸賞";
+        }
+    }
+
+    function startStarTrial(course) {
+        if (!quiz || !rpg || !course) return;
+        closeStatsModal();
+        const perks = player && player.getStylePerks ? player.getStylePerks() : null;
+        const bonusSec = perks ? perks.quizBonusSec || 0 : 0;
+        quiz.openTrialGauntlet({
+            tierId: course.tierId,
+            recordKey: course.recordKey,
+            title: course.title,
+            count: 5,
+            topics: course.topics,
+            minDiff: course.minDiff,
+            maxDiff: course.maxDiff,
+            bonusSec,
+            onStepResult: (stepRes) => {
+                rpg.recordQuizResult(stepRes);
+                if (stepRes.correct && social) {
+                    social.contributeWorldBoss(stepRes.linkTime ? 60 : 30);
+                }
+            }
+        }, (res) => {
+            if (!res || !res.completed) return;
+            const summary = rpg.recordTrialResult(res);
+            syncStatsBadgeHUD();
+            if (!summary) return;
+            const rIcon = res.rank === "S" ? "👑" : res.rank === "A" ? "🥇" : res.rank === "B" ? "🥈" : "📘";
+            const bonusStr = summary.firstSBonus ? ` ｜ 🎉 ${summary.firstSBonus.label}` : "";
+            const bestStr = summary.isNewBest ? " · ✨ 新紀錄！" : "";
+            if (rpg.celebrate) {
+                rpg.celebrate(
+                    rIcon,
+                    `${res.rank} 級評定！（${res.correctCount}/${res.total} · ${res.totalTime.toFixed(1)}s）`,
+                    `獲得 🪙 ${summary.goldEarned} G · ✨ ${summary.expEarned} EXP${bestStr}${bonusStr}`
+                );
+            }
+            showActionFeedback(`${rIcon} 試煉完成：${res.rank} 級（${res.correctCount}/${res.total}）+${summary.goldEarned} G${bonusStr}`, 4000);
+        });
+    }
+
     function renderStatsModal() {
         if (!statsBody || !rpg) return;
         const stAll = rpg.exportState().stats || {};
@@ -397,9 +480,11 @@
         const acc = totalQ > 0 ? Math.round((okQ / totalQ) * 100) : 100;
         const linkHits = Number(stAll.linkTimeHits) || 0;
 
+        const sk = rpg.getQuizStreak ? rpg.getQuizStreak() : { current: 0, best: 0 };
         if (statsAccPill) statsAccPill.textContent = totalQ > 0 ? `🎯 ${acc}%` : "🎯 尚無紀錄";
-        if (statsSub) statsSub.textContent = `答對 ${okQ} / ${totalQ} 題（${totalQ > 0 ? acc + "%" : "—"}）｜⚡ Simon 減速 ${linkHits} 次`;
-        if (statsWrongTab) statsWrongTab.textContent = `📕 錯題重溫 (${wrongIds.length})`;
+        if (statsSub) statsSub.textContent = `答對 ${okQ} / ${totalQ} 題（${totalQ > 0 ? acc + "%" : "—"}）｜⚡ Simon 減速 ${linkHits} 次｜🔥 連對 ${sk.current}（最高 ${sk.best}）`;
+        if (statsWrongTab) statsWrongTab.textContent = `📕 錯題 (${wrongIds.length})`;
+        syncStatsBadgeHUD();
         statsTabBtns.forEach((b) => b.classList.toggle("active", b.getAttribute("data-stats-tab") === currentStatsTab));
 
         statsBody.innerHTML = "";
@@ -448,7 +533,7 @@
                 row.append(info, btn);
                 statsBody.appendChild(row);
             });
-        } else {
+        } else if (currentStatsTab === "wrong") {
             if (!wrongIds.length) {
                 const empty = document.createElement("div");
                 empty.className = "shop-item";
@@ -478,12 +563,86 @@
                     window.MathJax.typesetPromise([statsBody]).catch(() => {});
                 }
             }
+        } else if (currentStatsTab === "bounties") {
+            const view = rpg.getBountiesView ? rpg.getBountiesView() : { items: [], readyCount: 0, completedTotal: 0 };
+            const banner = document.createElement("div");
+            banner.className = "stats-banner-card";
+            const bMeta = document.createElement("div");
+            bMeta.innerHTML = `<div class="stats-banner-title">📜 王國懸賞任務板（已完成 ${view.completedTotal} 項）</div><div class="stats-banner-sub">領獎後自動補上新懸賞；換一批會保留已達標未領獎的任務。</div>`;
+            const refreshBtn = document.createElement("button");
+            refreshBtn.type = "button";
+            refreshBtn.className = "shop-btn";
+            refreshBtn.textContent = "🔄 換一批";
+            refreshBtn.addEventListener("click", () => {
+                if (rpg.refreshBounties) rpg.refreshBounties();
+                renderStatsModal();
+            });
+            banner.append(bMeta, refreshBtn);
+            statsBody.appendChild(banner);
+
+            view.items.forEach((it) => {
+                const d = it.def;
+                const pct = Math.min(100, Math.round((it.progress / d.target) * 100));
+                const row = document.createElement("div");
+                row.className = "shop-item" + (it.ready ? " equipped" : "");
+                const info = document.createElement("div");
+                info.className = "shop-item-info";
+                info.innerHTML = `<div class="si-title">${d.icon} ${d.title} <span class="si-lv">${it.progress} / ${d.target}</span></div><div class="si-sub">${d.desc}｜獎勵：${d.rewardLabel}</div><div class="bounty-bar"><div class="bounty-bar-fill${it.ready ? " ready" : ""}" style="width:${pct}%"></div></div>`;
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "shop-btn" + (it.ready ? " gold" : "");
+                btn.textContent = it.ready ? "🎁 領取懸賞" : `進度 ${it.progress}/${d.target}`;
+                btn.disabled = !it.ready;
+                btn.addEventListener("click", () => {
+                    const claimed = rpg.claimBounty ? rpg.claimBounty(it.id) : null;
+                    if (claimed) {
+                        showActionFeedback(`🎁 已領取懸賞【${claimed.def.title}】：${claimed.def.rewardLabel}`, 3400);
+                        renderStatsModal();
+                    }
+                });
+                row.append(info, btn);
+                statsBody.appendChild(row);
+            });
+        } else if (currentStatsTab === "trials") {
+            const courses = rpg.getTrialCourses ? rpg.getTrialCourses() : [];
+            const records = rpg.getTrialRecords ? rpg.getTrialRecords() : {};
+            const crowns = rpg.getTrialCrownStats ? rpg.getTrialCrownStats() : { earned: 0, total: 7 };
+            if (statsTrialTab) statsTrialTab.textContent = crowns.earned > 0 ? `🏆 試煉 (${crowns.earned}/${crowns.total})` : "🏆 摘星試煉";
+
+            const banner = document.createElement("div");
+            banner.className = "stats-banner-card";
+            banner.innerHTML = `<div><div class="stats-banner-title">🏆 5** 摘星限時試煉（S 級皇冠 ${crowns.earned} / ${crowns.total}）</div><div class="stats-banner-sub">連續 5 題不中斷｜S 級：5/5 全對且總耗時 ≤ 65 秒 · A 級：全對或 4/5 (≤80s) · B 級：3/5</div></div>`;
+            statsBody.appendChild(banner);
+
+            courses.forEach((c) => {
+                const rec = records[c.recordKey] || null;
+                const rk = rec && rec.bestRank ? rec.bestRank : "";
+                const badgeHtml = rk
+                    ? `<span class="rank-pill rank-${rk}">${rk === "S" ? "👑 " : ""}${rk} 級 · ${rec.bestTime !== null ? rec.bestTime.toFixed(1) + "s" : ""}</span>`
+                    : `<span class="si-lock">尚未挑戰</span>`;
+                const sDoneHtml = rec && rec.sClaimed
+                    ? `<span class="si-lv">✅ 已奪 S 獎</span>`
+                    : `<span class="si-sub" style="color:#fde68a;">${c.firstSLabel}</span>`;
+                const row = document.createElement("div");
+                row.className = "shop-item" + (rk === "S" ? " equipped" : "");
+                const info = document.createElement("div");
+                info.className = "shop-item-info";
+                info.innerHTML = `<div class="si-title">${c.title} ${badgeHtml}</div><div class="si-sub">${c.desc}</div><div class="si-sub">通關賞：${c.rewardLabel}｜${sDoneHtml}</div>`;
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "shop-btn gold";
+                btn.textContent = rk ? "⚔️ 再戰刷新" : "⚔️ 開始 5 連";
+                btn.addEventListener("click", () => startStarTrial(c));
+                row.append(info, btn);
+                statsBody.appendChild(row);
+            });
         }
     }
 
     function openStatsModal(tab) {
         if (!statsModal || !rpg) return;
-        currentStatsTab = tab === "wrong" ? "wrong" : "topics";
+        const allowedTabs = ["topics", "wrong", "bounties", "trials"];
+        currentStatsTab = allowedTabs.includes(tab) ? tab : "topics";
         statsOpen = true;
         renderStatsModal();
         statsModal.classList.remove("hidden");
@@ -564,8 +723,14 @@
             onSaveRequest: (imm) => {
                 renderBadgesHUD();
                 syncWeaponToolbar();
+                syncStatsBadgeHUD();
                 triggerSave(imm);
-            }
+            },
+            onBountyReady: (def) => {
+                syncStatsBadgeHUD();
+                showActionFeedback(`📜 懸賞達成：【${def.icon} ${def.title}】！按 N 打開戰績書領取獎勵！`, 3800);
+            },
+            onOpenStats: (tab) => openStatsModal(tab)
         });
 
         combat = DQ.createCombatSystem(rSys.scene, world, player, vfx, quiz, {
@@ -580,9 +745,21 @@
             },
             onActionFeedback: (msg) => showActionFeedback(msg),
             onQuizSummary: (info) => showQuizSummary(info),
-            onKill: () => { if (rpg) rpg.recordKill(); },
+            onProjectileHit: () => {
+                if (!player) return;
+                const hc = player.getStats().hitCount;
+                if (hc > prevHitCount && comboBadge) {
+                    prevHitCount = hc;
+                    comboBadge.textContent = `連擊 ×${hc}`;
+                    comboBadge.classList.remove("hidden");
+                    comboHideTimer = 1.6;
+                }
+            },
+            onKill: (enemy) => { if (rpg) rpg.recordKill(enemy); },
+            onCombatFeat: (feat) => { if (rpg && rpg.recordBountyEvent) rpg.recordBountyEvent(feat, 1); },
             onBossDefeated: (bossId) => { if (rpg) rpg.markBossDefeated(bossId); },
             onBossEngage: (active) => { if (DQ.SFX && DQ.SFX.setBossBattle) DQ.SFX.setBossBattle(active); },
+            getStreakCount: () => (rpg && rpg.getQuizStreak ? rpg.getQuizStreak().current : 0),
             onQuizDone: (res) => { if (rpg) rpg.recordQuizResult(res); },
             onWorldBossHit: (dmg) => {
                 if (social) {
@@ -675,6 +852,7 @@
         bindToolbar();
         syncWeaponToolbar();
         renderBadgesHUD();
+        syncStatsBadgeHUD();
         const saveBtnEl = document.getElementById("save-now-btn");
         if (saveBtnEl && saveSys) {
             const isC = saveSys.getSessionInfo().isCloud;
@@ -727,7 +905,7 @@
         if (combat && combat.setSpawnGrace) combat.setSpawnGrace(5.0);
         titleOverlay.classList.add("hidden");
         hud.classList.remove("hidden");
-        if (CFG.IS_MOBILE) touchControls.classList.remove("hidden");
+        applyTouchHud(touchHudVisible);
         updateInputLock();
         showZoneToast(DQ.ZONES.zone1);
     }
@@ -746,7 +924,43 @@
         if (styleBtn && CFG.HERO_STYLES[st.heroStyleId]) styleBtn.textContent = `🎭 ${CFG.HERO_STYLES[st.heroStyleId].name}`;
     }
 
+    function tryUsePotion() {
+        if (!player) return;
+        const pStats = player.getStats();
+        if (pStats.potions <= 0) showActionFeedback("🧪 回血藥水已用完，可按 B 到鐵匠舖購買");
+        else if (pStats.hp >= pStats.maxHp) showActionFeedback("❤️ 生命已滿，未消耗藥水");
+        else { player.usePotion(); triggerSave(false); }
+    }
+
+    function tryUseElixir() {
+        if (!player) return;
+        const pStats = player.getStats();
+        if (pStats.elixirs <= 0) showActionFeedback("⚡ 元氣藥水已用完，可按 B 到鐵匠舖購買");
+        else if (pStats.sp >= 100) showActionFeedback("⚡ 數學能量 SP 已滿，未消耗元氣藥水");
+        else { player.useElixir(); triggerSave(false); }
+    }
+
+    function quickEquipWeapon(wid) {
+        if (!player) return;
+        const st = player.getStats();
+        const itemMeta = DQ.ITEMS && DQ.ITEMS.WEAPONS[wid];
+        if (!st.unlockedWeapons.includes(wid)) {
+            DQ.SFX.warn();
+            showActionFeedback(`🔒 尚未鍛造「${itemMeta ? itemMeta.icon + " " + itemMeta.name : wid}」（${itemMeta ? itemMeta.unlockCost + " G" : ""}），按 B 開鐵匠舖解鎖！`, 2600);
+            return;
+        }
+        if (st.weaponId === wid) return;
+        DQ.SFX.equip();
+        const spec = player.attachWeapon(wid);
+        syncWeaponToolbar();
+        triggerSave(false);
+        vfx.spawnFloatText(new THREE.Vector3(player.pos.x, player.pos.y + 2.4, player.pos.z), `${itemMeta ? itemMeta.icon : "⚔️"} ${spec.name}${st.weaponLevels[wid] ? " +" + st.weaponLevels[wid] : ""}`, "info");
+    }
+
     function bindToolbar() {
+        if (invPotion) invPotion.addEventListener("click", () => { DQ.SFX.unlock(); tryUsePotion(); });
+        if (invElixir) invElixir.addEventListener("click", () => { DQ.SFX.unlock(); tryUseElixir(); });
+        if (elixirUseBtn) elixirUseBtn.addEventListener("click", () => { DQ.SFX.unlock(); if (menuDrawer) menuDrawer.classList.add("hidden"); tryUseElixir(); });
         document.querySelectorAll("[data-weapon]").forEach((btn) => {
             btn.addEventListener("click", () => {
                 DQ.SFX.unlock();
@@ -819,6 +1033,22 @@
                 e.preventDefault();
                 if (statsOpen) closeStatsModal();
                 else if (!isAnyModalOpen()) { if (menuDrawer) menuDrawer.classList.add("hidden"); openStatsModal("topics"); }
+            } else if (!isAnyModalOpen()) {
+                if (e.code === "Digit1") { e.preventDefault(); quickEquipWeapon("sword"); }
+                else if (e.code === "Digit2") { e.preventDefault(); quickEquipWeapon("spear"); }
+                else if (e.code === "Digit3") { e.preventDefault(); quickEquipWeapon("bow"); }
+                else if (e.code === "Digit4") {
+                    e.preventDefault();
+                    const st = player.getStats();
+                    const next = st.shieldId === "round" ? "rect" : "round";
+                    if (!st.unlockedShields.includes(next)) {
+                        DQ.SFX.warn();
+                        showActionFeedback("🔒 尚未鍛造「🧱 堅壁方盾」（70 G），按 B 開鐵匠舖解鎖！", 2600);
+                    } else {
+                        DQ.SFX.equip(); player.attachShield(next); syncWeaponToolbar(); triggerSave(false);
+                        showActionFeedback(`🛡️ 已切換：${next === "rect" ? "堅壁方盾" : "勇者圓盾"}`, 1800);
+                    }
+                }
             }
         });
 
@@ -906,6 +1136,15 @@
                 const preset = rSys.applyQuality(order[(order.indexOf(rSys.getQuality()) + 1) % order.length]);
                 world.buildGrass(preset.grassCount);
                 qBtn.textContent = `畫質：${preset.label}`;
+            });
+        }
+
+        const touchToggleBtn = document.getElementById("touch-toggle-btn");
+        if (touchToggleBtn) {
+            touchToggleBtn.textContent = `📱 觸控掣：${touchHudVisible ? "開" : "關"}`;
+            touchToggleBtn.addEventListener("click", () => {
+                DQ.SFX.unlock();
+                applyTouchHud(!touchHudVisible);
             });
         }
 
@@ -1131,6 +1370,8 @@
         if (hudLv) hudLv.textContent = `LV ${stats.level}`;
         if (invGold) invGold.textContent = `🪙 ${stats.gold}`;
         if (invPotion) invPotion.textContent = `🧪 ${stats.potions}`;
+        if (invElixir) invElixir.textContent = `⚡ ${stats.elixirs}`;
+        if (elixirUseBtn) elixirUseBtn.textContent = `⚡ 飲元氣藥水 (${stats.elixirs})`;
         if (invHint) invHint.textContent = `💡 ${stats.hints}`;
         if (heartsRow) {
             const totalHearts = Math.max(5, Math.ceil(stats.maxHp / 20));
@@ -1253,12 +1494,8 @@
                 }
             } else if (inp.mathJustPressed && combat) combat.triggerMathSkill();
             if (inp.lockJustPressed && combat) combat.toggleLock();
-            if (inp.potionJustPressed) {
-                const pStats = player.getStats();
-                if (pStats.potions <= 0) showActionFeedback("🧪 回血藥水已用完，可到鐵匠舖購買");
-                else if (pStats.hp >= pStats.maxHp) showActionFeedback("❤️ 生命已滿，未消耗藥水");
-                else player.usePotion();
-            }
+            if (inp.potionJustPressed) tryUsePotion();
+            if (inp.elixirJustPressed) tryUseElixir();
 
             const locked = combat ? combat.getLocked() : null;
             player.setLockTarget(locked && locked.alive ? { x: locked.x, z: locked.z } : null);

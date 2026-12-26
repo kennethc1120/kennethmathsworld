@@ -29,7 +29,9 @@
         const expBodyEl = document.getElementById("qz-exp-body");
         const contBtn = document.getElementById("qz-continue-btn");
         const retryBtn = document.getElementById("qz-retry-btn");
+        const DEFAULT_CONT_TEXT = (contBtn && contBtn.textContent) || "明白了，繼續戰鬥！";
         let lastQuizCfg = null;
+        let gauntlet = null;
 
         let lang = "zh";
         try { lang = localStorage.getItem(LANG_KEY) || "zh"; } catch (_) {}
@@ -38,6 +40,7 @@
         let active = false;
         let answered = false;
         let isReviewMode = false;
+        let activeLimit = LINK_TIME_LIMIT;
         let currentQ = null;
         let currentDisplayOpts = [];
         let correctDisplayIdx = 0;
@@ -163,12 +166,13 @@
             if (!hintBtn) return;
             const count = getHints();
             hintBtn.textContent = `💡 50/50 (${count})`;
+            hintBtn.title = "快捷鍵 H";
             hintBtn.disabled = answered || hintUsed || count <= 0;
         }
 
         function startTimer() {
             stopTimer();
-            remaining = LINK_TIME_LIMIT;
+            remaining = activeLimit;
             lastTick = performance.now();
             updateTimerUI();
             timerId = setInterval(() => {
@@ -189,7 +193,7 @@
         }
 
         function updateTimerUI() {
-            const pct = Math.max(0, Math.min(100, (remaining / LINK_TIME_LIMIT) * 100));
+            const pct = Math.max(0, Math.min(100, (remaining / activeLimit) * 100));
             if (timerBar) {
                 timerBar.style.width = pct + "%";
                 timerBar.classList.toggle("warn", remaining > 0 && remaining <= 6);
@@ -203,11 +207,28 @@
             }
         }
 
+        function computeTrialRank(correctCount, total, totalTime) {
+            const n = Math.max(1, Number(total) || 5);
+            const ok = Math.max(0, Number(correctCount) || 0);
+            const t = Math.max(0, Number(totalTime) || 0);
+            if (ok === n && t <= n * 13.0) return "S";
+            if (ok === n || (ok >= n - 1 && t <= n * 16.0)) return "A";
+            if (ok >= Math.ceil(n * 0.6)) return "B";
+            return "C";
+        }
+
+        function restoreSingleQuizButtons() {
+            if (retryBtn && retryBtn.classList) retryBtn.classList.remove("hidden");
+            if (contBtn) contBtn.textContent = DEFAULT_CONT_TEXT;
+        }
+
         function finish(result) {
             stopTimer();
             active = false;
             const wasReview = isReviewMode;
             isReviewMode = false;
+            gauntlet = null;
+            restoreSingleQuizButtons();
             if (modal) modal.classList.add("hidden");
             const cb = currentCb;
             currentCb = null;
@@ -217,11 +238,70 @@
             if (cb) cb(payload);
         }
 
+        function advanceOrFinishGauntlet(stepRes) {
+            if (!gauntlet) {
+                finish(stepRes);
+                return;
+            }
+            const item = {
+                correct: !!stepRes.correct,
+                linkTime: !!stepRes.linkTime,
+                timeUsed: Math.max(0, Number(stepRes.timeUsed) || 0),
+                q: stepRes.q,
+                isReview: true
+            };
+            gauntlet.results.push(item);
+            if (typeof gauntlet.onStepResult === "function") {
+                try { gauntlet.onStepResult(item); } catch (_) {}
+            }
+
+            if (gauntlet.step < gauntlet.total) {
+                const nextQ = pickQuestion(gauntlet.topics, gauntlet.minDiff, gauntlet.maxDiff);
+                if (nextQ) {
+                    gauntlet.step++;
+                    currentQ = nextQ;
+                    const prep = prepareOptions(nextQ);
+                    currentDisplayOpts = prep.displayOpts;
+                    correctDisplayIdx = prep.correctIdx;
+                    answered = false;
+                    hintUsed = false;
+                    if (explainBox) explainBox.classList.add("hidden");
+                    if (retryBtn && retryBtn.classList) retryBtn.classList.add("hidden");
+                    if (titleEl) titleEl.textContent = `${gauntlet.baseTitle}（第 ${gauntlet.step}/${gauntlet.total} 題）`;
+                    if (contBtn) contBtn.textContent = gauntlet.step < gauntlet.total ? "下一題 ➔" : "查看試煉評級 🏆";
+                    renderCurrent();
+                    startTimer();
+                    return;
+                }
+            }
+
+            const gDone = gauntlet;
+            const correctCount = gDone.results.filter((r) => r.correct).length;
+            const linkCount = gDone.results.filter((r) => r.linkTime).length;
+            const totalTime = Math.round(gDone.results.reduce((s, r) => s + r.timeUsed, 0) * 100) / 100;
+            const rank = computeTrialRank(correctCount, gDone.total, totalTime);
+            finish({
+                completed: true,
+                isTrial: true,
+                tierId: gDone.tierId,
+                recordKey: gDone.recordKey,
+                baseTitle: gDone.baseTitle,
+                correctCount,
+                total: gDone.total,
+                linkCount,
+                totalTime,
+                rank,
+                results: gDone.results.slice()
+            });
+        }
+
         function cancelReview() {
             if (!active || !isReviewMode) return false;
             stopTimer();
             active = false;
             isReviewMode = false;
+            gauntlet = null;
+            restoreSingleQuizButtons();
             currentCb = null;
             currentQ = null;
             if (modal) modal.classList.add("hidden");
@@ -248,7 +328,7 @@
             SFX.unlock();
 
             const isCorrect = idx === correctDisplayIdx;
-            const timeUsed = LINK_TIME_LIMIT - remaining;
+            const timeUsed = activeLimit - remaining;
             const linkTime = isCorrect && remaining > 0;
 
             // 自動同步寫入錯題本與能力雷達圖
@@ -269,12 +349,20 @@
             if (isCorrect) {
                 if (linkTime) SFX.linkTime();
                 else SFX.shieldBreak();
-                setTimeout(() => finish({ correct: true, linkTime, timeUsed, q: currentQ }), 380);
+                setTimeout(() => {
+                    const resObj = { correct: true, linkTime, timeUsed, q: currentQ };
+                    if (gauntlet) advanceOrFinishGauntlet(resObj);
+                    else finish(resObj);
+                }, 360);
                 return;
             }
 
             // 答錯：展開「📘 解題筆記」讓學生看懂才繼續
             SFX.wrong();
+            if (gauntlet) {
+                if (retryBtn && retryBtn.classList) retryBtn.classList.add("hidden");
+                if (contBtn) contBtn.textContent = gauntlet.step < gauntlet.total ? "下一題 ➔" : "查看試煉評級 🏆";
+            }
             if (explainBox) {
                 const letters = ["A", "B", "C", "D"];
                 if (expAnsEl) expAnsEl.innerHTML = `正確答案：<strong>${letters[correctDisplayIdx]}</strong> · ${currentDisplayOpts[correctDisplayIdx].text}`;
@@ -288,7 +376,9 @@
         if (contBtn) {
             contBtn.addEventListener("click", () => {
                 if (!answered) return;
-                finish({ correct: false, linkTime: false, timeUsed: LINK_TIME_LIMIT - remaining, q: currentQ });
+                const resObj = { correct: false, linkTime: false, timeUsed: activeLimit - remaining, q: currentQ };
+                if (gauntlet) advanceOrFinishGauntlet(resObj);
+                else finish(resObj);
             });
         }
 
@@ -350,11 +440,55 @@
             });
         }
 
+        // 全鍵盤作答：1–4 / A–D 選答案、H 用 50/50、Space/Enter 繼續、R 再練 1 題
+        if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+            window.addEventListener("keydown", (e) => {
+                if (!active || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+                const tag = (typeof document !== "undefined" && document.activeElement && document.activeElement.tagName) || "";
+                if (tag === "INPUT" || tag === "TEXTAREA") return;
+                const code = e.code;
+                if (!answered) {
+                    const keyMap = {
+                        Digit1: 0, Numpad1: 0, KeyA: 0,
+                        Digit2: 1, Numpad2: 1, KeyB: 1,
+                        Digit3: 2, Numpad3: 2, KeyC: 2,
+                        Digit4: 3, Numpad4: 3, KeyD: 3
+                    };
+                    if (Object.prototype.hasOwnProperty.call(keyMap, code)) {
+                        const idx = keyMap[code];
+                        const btns = optsEl ? optsEl.querySelectorAll(".qz-opt") : [];
+                        const targetBtn = btns && btns[idx];
+                        if (idx < currentDisplayOpts.length && (!targetBtn || (!targetBtn.disabled && (!targetBtn.classList || !targetBtn.classList.contains("eliminated"))))) {
+                            e.preventDefault();
+                            selectAnswer(idx);
+                        }
+                        return;
+                    }
+                    if (code === "KeyH" && hintBtn && !hintBtn.disabled) {
+                        e.preventDefault();
+                        if (typeof hintBtn.click === "function") hintBtn.click();
+                    }
+                } else {
+                    const expVisible = explainBox && explainBox.classList && !explainBox.classList.contains("hidden");
+                    if ((code === "Space" || code === "Enter" || code === "NumpadEnter") && expVisible && contBtn) {
+                        e.preventDefault();
+                        if (typeof contBtn.click === "function") contBtn.click();
+                    } else if (!gauntlet && code === "KeyR" && expVisible && retryBtn) {
+                        e.preventDefault();
+                        if (typeof retryBtn.click === "function") retryBtn.click();
+                    }
+                }
+            });
+        }
+
         function openQuiz(cfg, cb) {
             if (active) return false;
+            gauntlet = null;
+            restoreSingleQuizButtons();
             const c = cfg || {};
             lastQuizCfg = c;
             isReviewMode = !!c.isReview;
+            activeLimit = LINK_TIME_LIMIT + Math.max(0, Number(c.bonusSec) || 0);
             let q = null;
             if (c.questionId) {
                 q = getBank().find((item) => item && String(item.id) === String(c.questionId)) || null;
@@ -384,8 +518,55 @@
             return true;
         }
 
+        function openTrialGauntlet(cfg, cb) {
+            if (active) return false;
+            const c = cfg || {};
+            const total = Math.max(1, Number(c.count) || 5);
+            lastQuizCfg = c;
+            isReviewMode = true;
+            activeLimit = LINK_TIME_LIMIT + Math.max(0, Number(c.bonusSec) || 0);
+            const q = pickQuestion(c.topics, c.minDiff, c.maxDiff);
+            if (!q) {
+                isReviewMode = false;
+                return false;
+            }
+            gauntlet = {
+                tierId: c.tierId || "zone_trial",
+                recordKey: c.recordKey || c.tierId || "zone_trial",
+                baseTitle: c.title || "🏆 5** 摘星限時試煉",
+                total,
+                step: 1,
+                topics: c.topics,
+                minDiff: c.minDiff,
+                maxDiff: c.maxDiff,
+                onStepResult: typeof c.onStepResult === "function" ? c.onStepResult : null,
+                results: []
+            };
+            currentQ = q;
+            const prep = prepareOptions(q);
+            currentDisplayOpts = prep.displayOpts;
+            correctDisplayIdx = prep.correctIdx;
+            currentCb = cb || null;
+            active = true;
+            answered = false;
+            hintUsed = false;
+
+            if (titleEl) titleEl.textContent = `${gauntlet.baseTitle}（第 1/${total} 題）`;
+            if (retryBtn && retryBtn.classList) retryBtn.classList.add("hidden");
+            if (contBtn) contBtn.textContent = total > 1 ? "下一題 ➔" : "查看試煉評級 🏆";
+            if (explainBox) explainBox.classList.add("hidden");
+            if (modal) modal.classList.remove("hidden");
+
+            renderCurrent();
+            startTimer();
+            onOpen();
+            return true;
+        }
+
         return {
             openQuiz,
+            openTrialGauntlet,
+            computeTrialRank,
             isOpen: () => active,
             isReviewOpen: () => active && isReviewMode,
             cancelReview,

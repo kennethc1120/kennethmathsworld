@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>⚔️ DSE 討伐戰 · Legend of DSE</title>
-    <link rel="stylesheet" href="./styles.css?v=20261226m19">
+    <link rel="stylesheet" href="./styles.css?v=20261226m23">
     <script>
         window.MathJax = {
             tex: { inlineMath: [["\\(", "\\)"]] },
@@ -199,7 +199,8 @@
                 </div>
                 <div class="inv-row">
                     <span id="inv-gold">🪙 0</span>
-                    <span id="inv-potion">🧪 3</span>
+                    <span id="inv-potion" class="inv-use-pill" title="點擊或按 R 飲用回血藥水">🧪 3</span>
+                    <span id="inv-elixir" class="inv-use-pill" title="點擊或按 G 飲用元氣藥水補滿 SP">⚡ 1</span>
                     <span id="inv-hint">💡 3</span>
                 </div>
                 <div class="badges-row" id="badges-row" title="四大賢者徽章"></div>
@@ -232,11 +233,13 @@
                         <button class="tool-btn" data-weapon="bow">🏹 弓</button>
                         <button class="tool-btn" id="shield-toggle-btn" title="切換圓盾 / 方盾">🛡️ 圓</button>
                     </div>
+                    <button class="tool-btn" id="elixir-use-btn" title="飲用元氣藥水補滿 SP (快捷鍵 G)">⚡ 飲元氣藥水 (1)</button>
                     <button class="tool-btn" id="rename-hero-btn" title="更改主角名稱">✏️ 改主角名</button>
                     <button class="tool-btn" id="sign-open-btn" title="留下安全預設符文路標">🪧 放路標</button>
                     <button class="tool-btn" id="hero-style-btn" title="預覽並更換主角造型">🎭 騎士</button>
                     <button class="tool-btn" id="save-now-btn" title="立即儲存進度">💾 存檔</button>
                     <button class="tool-btn" id="quality-btn">畫質：高</button>
+                    <button class="tool-btn" id="touch-toggle-btn" title="手動顯示或隱藏螢幕虛擬搖桿與動作掣">📱 觸控掣：自動</button>
                     <button class="tool-btn" id="bgm-btn" title="開關背景音樂">🎵 音樂</button>
                     <button class="tool-btn" id="mute-btn" title="開關全部音效">🔊 音效</button>
                     <a class="tool-btn tool-link" href="../index.html" title="返回樂園">🏠 返回樂園</a>
@@ -286,16 +289,14 @@
         <!-- 右下桌面提示 -->
         <div class="desktop-bar">
             <span><kbd>WASD</kbd> 移</span>
-            <span><kbd>J/左鍵</kbd> 斬</span>
+            <span><kbd>1-3</kbd> 武器</span>
+            <span><kbd>J</kbd> 斬/射</span>
             <span><kbd>K</kbd> 閃</span>
-            <span><kbd>L/右鍵</kbd> 盾</span>
+            <span><kbd>L</kbd> 盾</span>
             <span><kbd>F</kbd> ✨破防</span>
             <span><kbd>E</kbd> 互動</span>
-            <span><kbd>Tab</kbd> 🎯鎖</span>
-            <span><kbd>R</kbd> 🧪藥</span>
-            <span><kbd>M</kbd> 地圖</span>
-            <span><kbd>B</kbd> 鐵匠</span>
-            <span><kbd>N</kbd> 戰績</span>
+            <span><kbd>R/G</kbd> 藥水</span>
+            <span><kbd>M/B/N</kbd> 地圖/鐵匠/戰績</span>
         </div>
     </div>
 
@@ -346,7 +347,7 @@
                 <div class="qz-exp-body" id="qz-exp-body"></div>
                 <div class="qz-exp-actions">
                     <button type="button" id="qz-retry-btn" class="qz-tool-btn">🔁 再練 1 題同課題</button>
-                    <button type="button" id="qz-continue-btn" class="qz-continue-btn">▶ 明白，繼續戰鬥</button>
+                    <button type="button" id="qz-continue-btn" class="qz-continue-btn">▶ 明白，繼續戰鬥 (Space / Enter)</button>
                 </div>
             </div>
         </div>
@@ -448,14 +449,16 @@
         <div class="shop-card">
             <div class="shop-head">
                 <div>
-                    <div class="shop-title">📘 DSE 13 課題戰績 ＆ 錯題本</div>
-                    <div class="shop-sub" id="stats-sub">即時追蹤各課題強弱，隨時重溫答錯題目！</div>
+                    <div class="shop-title">📘 DSE 戰績 · 懸賞 ＆ 摘星試煉</div>
+                    <div class="shop-sub" id="stats-sub">即時追蹤各課題強弱、領取懸賞獎勵與挑戰 5** 摘星限時試煉！</div>
                 </div>
                 <div class="shop-gold" id="stats-acc-pill">🎯 100%</div>
             </div>
-            <div class="shop-tabs" style="grid-template-columns: 1fr 1fr;">
-                <button type="button" class="shop-tab active" data-stats-tab="topics">📊 13 課題強弱</button>
-                <button type="button" class="shop-tab" data-stats-tab="wrong" id="stats-wrong-tab">📕 錯題重溫 (0)</button>
+            <div class="shop-tabs" style="grid-template-columns: repeat(4, 1fr);">
+                <button type="button" class="shop-tab active" data-stats-tab="topics">📊 13 課題</button>
+                <button type="button" class="shop-tab" data-stats-tab="wrong" id="stats-wrong-tab">📕 錯題 (0)</button>
+                <button type="button" class="shop-tab" data-stats-tab="bounties" id="stats-bounty-tab">📜 懸賞</button>
+                <button type="button" class="shop-tab" data-stats-tab="trials" id="stats-trial-tab">🏆 摘星試煉</button>
             </div>
             <div class="shop-body" id="stats-body" style="max-height: 54vh; overflow-y: auto;"></div>
             <button type="button" id="stats-close-btn" class="dlg-close-btn">關閉戰績書</button>
@@ -507,22 +510,22 @@
     </div>
 
     <!-- 依序載入引擎與系統模組 -->
-    <script src="./js/config.js?v=20261226m19"></script>
-    <script src="./js/data/zones.js?v=20261226m19"></script>
-    <script src="./js/data/monsters.js?v=20261226m19"></script>
-    <script src="./js/data/items.js?v=20261226m19"></script>
-    <script src="./js/engine/assets.js?v=20261226m19"></script>
-    <script src="./js/engine/renderer.js?v=20261226m19"></script>
-    <script src="./js/engine/vfx.js?v=20261226m19"></script>
-    <script src="./js/engine/world.js?v=20261226m19"></script>
-    <script src="./js/engine/player.js?v=20261226m19"></script>
-    <script src="./js/engine/camera.js?v=20261226m19"></script>
-    <script src="./js/engine/input.js?v=20261226m19"></script>
-    <script src="./js/systems/save.js?v=20261226m19"></script>
-    <script src="./js/systems/social.js?v=20261226m19"></script>
-    <script src="./js/systems/quiz.js?v=20261226m19"></script>
-    <script src="./js/systems/combat.js?v=20261226m19"></script>
-    <script src="./js/systems/rpg.js?v=20261226m19"></script>
-    <script src="./js/main.js?v=20261226m19"></script>
+    <script src="./js/config.js?v=20261226m23"></script>
+    <script src="./js/data/zones.js?v=20261226m23"></script>
+    <script src="./js/data/monsters.js?v=20261226m23"></script>
+    <script src="./js/data/items.js?v=20261226m23"></script>
+    <script src="./js/engine/assets.js?v=20261226m23"></script>
+    <script src="./js/engine/renderer.js?v=20261226m23"></script>
+    <script src="./js/engine/vfx.js?v=20261226m23"></script>
+    <script src="./js/engine/world.js?v=20261226m23"></script>
+    <script src="./js/engine/player.js?v=20261226m23"></script>
+    <script src="./js/engine/camera.js?v=20261226m23"></script>
+    <script src="./js/engine/input.js?v=20261226m23"></script>
+    <script src="./js/systems/save.js?v=20261226m23"></script>
+    <script src="./js/systems/social.js?v=20261226m23"></script>
+    <script src="./js/systems/quiz.js?v=20261226m23"></script>
+    <script src="./js/systems/combat.js?v=20261226m23"></script>
+    <script src="./js/systems/rpg.js?v=20261226m23"></script>
+    <script src="./js/main.js?v=20261226m23"></script>
 </body>
 </html>

@@ -101,6 +101,33 @@
             });
         }
 
+        function spawnThrust(origin, yaw, step, color) {
+            const len = step === 3 ? 4.4 : 3.6;
+            const geo = new THREE.ConeGeometry(step === 3 ? 0.34 : 0.22, len, 8);
+            const mat = new THREE.MeshBasicMaterial({
+                color: color || 0x62f2ff,
+                transparent: true,
+                opacity: 0.88,
+                depthWrite: false,
+                blending: THREE.AdditiveBlending,
+                fog: false
+            });
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.set(origin.x + Math.sin(yaw) * 2.1, origin.y + 1.1, origin.z + Math.cos(yaw) * 2.1);
+            mesh.rotation.order = "YXZ";
+            mesh.rotation.y = yaw;
+            mesh.rotation.x = Math.PI / 2;
+            scene.add(mesh);
+            slashes.push({
+                mesh,
+                mat,
+                geo,
+                age: 0,
+                life: step === 3 ? 0.25 : 0.20,
+                spinRate: 0
+            });
+        }
+
         function spawnFloatText(worldPos, text, kind) {
             if (!floatLayer) return;
             projVec.copy(worldPos);
@@ -186,6 +213,7 @@
             spawnDust,
             spawnEmber,
             spawnSlash,
+            spawnThrust,
             spawnFloatText,
             triggerHitStop,
             addShake,

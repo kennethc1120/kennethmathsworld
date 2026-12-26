@@ -11,6 +11,22 @@
         const cb = callbacks || {};
         const onModalChange = cb.onModalChange || (() => {});
         const onSaveRequest = cb.onSaveRequest || (() => {});
+        const onBountyReady = cb.onBountyReady || (() => {});
+        const onOpenStats = cb.onOpenStats || null;
+
+        const BOUNTY_POOL = [
+            { id: "kill_3", icon: "⚔️", title: "討伐巡邏", desc: "擊倒任意 3 隻魔物", event: "kill_any", target: 3, reward: { gold: 65, exp: 45 }, rewardLabel: "🪙 65 G · ✨ 45 EXP" },
+            { id: "streak_3", icon: "🔥", title: "學霸連勝", desc: "達成連續答對 3 題 DSE 數學題", event: "streak", target: 3, reward: { gold: 85, hints: 1 }, rewardLabel: "🪙 85 G · 💡 提示卡 ×1" },
+            { id: "parry_2", icon: "⚡", title: "盾反宗師", desc: "成功觸發 2 次完美盾反（反震或彈射法球）", event: "parry", target: 2, reward: { gold: 90, potions: 1 }, rewardLabel: "🪙 90 G · 🧪 回血藥水 ×1" },
+            { id: "ranged_2", icon: "🏹", title: "遠程與長兵試煉", desc: "裝備精靈長弓或草原長矛擊倒 2 隻魔物", event: "ranged_kill", target: 2, reward: { gold: 80, elixirs: 1 }, rewardLabel: "🪙 80 G · ⚡ 元氣藥水 ×1" },
+            { id: "link_2", icon: "⏱️", title: "極速破防", desc: "限時內答對觸發 2 次 Simon 減速暴擊", event: "link_time", target: 2, reward: { gold: 95, elixirs: 1 }, rewardLabel: "🪙 95 G · ⚡ 元氣藥水 ×1" },
+            { id: "evade_2", icon: "💨", title: "身法試煉", desc: "觸發 2 次完美閃避或跳過首領地面震波", event: "evade", target: 2, reward: { gold: 75, potions: 1 }, rewardLabel: "🪙 75 G · 🧪 回血藥水 ×1" },
+            { id: "review_1", icon: "📘", title: "溫故知新", desc: "完成 1 題自主特訓、錯題訂正或摘星試煉並答對", event: "study_ok", target: 1, reward: { gold: 60, hints: 1 }, rewardLabel: "🪙 60 G · 💡 提示卡 ×1" },
+            { id: "elite_1", icon: "👹", title: "強敵獵人", desc: "擊倒 1 隻護盾精英或王國首領", event: "elite_kill", target: 1, reward: { gold: 110, exp: 60, hints: 1 }, rewardLabel: "🪙 110 G · ✨ 60 EXP · 💡×1" }
+        ];
+        const ALL_13_TOPICS = ["alg", "vary", "poly", "geo", "mens", "coord", "quad", "log", "trig", "ineq", "seq", "stats", "prob"];
+        const RANK_WEIGHT = { S: 4, A: 3, B: 2, C: 1 };
+        const TRIAL_RANK_MULT = { S: 1.3, A: 1.1, B: 1.0, C: 0.3 };
 
         const group = new THREE.Group();
         scene.add(group);
@@ -27,6 +43,110 @@
         let stats = { kills: 0, quizCorrect: 0, quizTotal: 0, linkTimeHits: 0 };
         let topicStats = {};
         let wrongIds = [];
+        let quizStreak = 0;
+        let bestStreak = 0;
+        let bounties = [];
+        let bountiesCompleted = 0;
+        let bountyCursor = 0;
+        let trialRecords = {};
+
+        function getBountyDef(id) {
+            return BOUNTY_POOL.find((b) => b.id === id) || null;
+        }
+
+        function ensureBounties() {
+            const seen = new Set();
+            const clean = [];
+            for (let i = 0; i < bounties.length; i++) {
+                const slot = bounties[i];
+                const def = slot && getBountyDef(slot.id);
+                if (!def || seen.has(def.id)) continue;
+                seen.add(def.id);
+                clean.push({
+                    id: def.id,
+                    progress: Math.max(0, Math.min(def.target, Math.round(Number(slot.progress) || 0)))
+                });
+                if (clean.length === 3) break;
+            }
+            let guard = 0;
+            while (clean.length < 3 && guard < BOUNTY_POOL.length * 2) {
+                const cand = BOUNTY_POOL[bountyCursor % BOUNTY_POOL.length];
+                bountyCursor = (bountyCursor + 1) % BOUNTY_POOL.length;
+                guard++;
+                if (!seen.has(cand.id)) {
+                    seen.add(cand.id);
+                    clean.push({ id: cand.id, progress: 0 });
+                }
+            }
+            bounties = clean;
+        }
+
+        function pickNextBounty(excludeSet) {
+            for (let step = 0; step < BOUNTY_POOL.length; step++) {
+                const idx = (bountyCursor + step) % BOUNTY_POOL.length;
+                const cand = BOUNTY_POOL[idx];
+                if (!excludeSet.has(cand.id)) {
+                    bountyCursor = (idx + 1) % BOUNTY_POOL.length;
+                    return cand;
+                }
+            }
+            return BOUNTY_POOL[0];
+        }
+
+        function getTrialCourses(zoneId) {
+            const zid = zoneId || currentZoneId || "zone1";
+            const zCfg = (DQ.ZONES && DQ.ZONES[zid]) || { id: zid, icon: "🌿", name: "代數翠綠草原", topics: ["alg", "vary", "poly"] };
+            return [
+                {
+                    tierId: "zone_trial",
+                    recordKey: "zone_trial_" + zid,
+                    title: `${zCfg.icon} ${zCfg.name} · 王國 5 連試煉`,
+                    desc: `涵蓋此區課題（${zCfg.topicLabel || (zCfg.topics || []).join(", ")}）· 難度 1–3 星`,
+                    topics: Array.isArray(zCfg.topics) && zCfg.topics.length ? zCfg.topics.slice() : ["alg", "vary", "poly"],
+                    minDiff: 1,
+                    maxDiff: 3,
+                    reward: { gold: 70, exp: 50 },
+                    firstSReward: { gold: 100, hints: 1, elixirs: 0 },
+                    rewardLabel: "🪙 70 G · ✨ 50 EXP",
+                    firstSLabel: "👑 首奪 S：+100 G · 💡×1"
+                },
+                {
+                    tierId: "core_trial",
+                    recordKey: "core_trial",
+                    title: "⚔️ 全 13 課題 · Section A 核心試煉",
+                    desc: "橫跨 DSE 全部 13 個必修課題 · 難度 1–2 星基礎核心",
+                    topics: ALL_13_TOPICS.slice(),
+                    minDiff: 1,
+                    maxDiff: 2,
+                    reward: { gold: 90, exp: 65 },
+                    firstSReward: { gold: 120, hints: 0, elixirs: 1 },
+                    rewardLabel: "🪙 90 G · ✨ 65 EXP",
+                    firstSLabel: "👑 首奪 S：+120 G · ⚡×1"
+                },
+                {
+                    tierId: "star_trial",
+                    recordKey: "star_trial",
+                    title: "👑 終極 5** 摘星大師試煉",
+                    desc: "橫跨 DSE 全部 13 個課題 · 難度 3–4 星摘星挑戰",
+                    topics: ALL_13_TOPICS.slice(),
+                    minDiff: 3,
+                    maxDiff: 4,
+                    reward: { gold: 130, exp: 95 },
+                    firstSReward: { gold: 200, hints: 2, elixirs: 1 },
+                    rewardLabel: "🪙 130 G · ✨ 95 EXP",
+                    firstSLabel: "👑 首奪 S：+200 G · 💡×2 · ⚡×1"
+                }
+            ];
+        }
+
+        function getTrialCrownStats() {
+            const keys = ["zone_trial_zone1", "zone_trial_zone2", "zone_trial_zone3", "zone_trial_zone4", "zone_trial_zone5", "core_trial", "star_trial"];
+            let earned = 0;
+            keys.forEach((k) => { if (trialRecords[k] && trialRecords[k].bestRank === "S") earned++; });
+            return { earned, total: keys.length };
+        }
+
+        ensureBounties();
 
         let npcs = [];
         let chests = [];
@@ -103,7 +223,7 @@
                 { id: "elder", name: "村長Hugo", role: "草原長老 · 主線指引", avatar: "🧙", file: P.HERO + "Mage.glb", x: -5.0, z: 11.8, rotY: 1.35, r: 3.8 },
                 { id: "scout", name: "斥候Joyce", role: "先鋒斥候 · 破盾教學", avatar: "🏹", file: P.HERO + "Ranger.glb", x: 3.6, z: -13.5, rotY: Math.PI * 0.9, r: 4.0 }
             ],
-            zone2: [{ id: "sage", name: "探險家 智敏", role: "回血補給 · 鍛造傳送", avatar: "🧭", file: P.HERO + "Ranger.glb", x: -33.0, z: 29.5, rotY: 0.65, r: 5.2 }],
+            zone2: [{ id: "sage", name: "探險家 智敏", role: "回血補給 · 鍛造傳送", avatar: "🧭", file: P.HERO + "Ranger.glb", x: -30.5, z: 34.5, rotY: -0.55, r: 5.2 }],
             zone3: [{ id: "sage", name: "博士・馬田", role: "回血補給 · 鍛造傳送", avatar: "🪓", file: P.HERO + "Barbarian.glb", x: 29.0, z: 25.5, rotY: -0.65, r: 5.2 }],
             zone4: [{ id: "sage", name: "特效師Kenny", role: "回血補給 · 鍛造傳送", avatar: "🗡️", file: P.HERO + "Rogue_Hooded.glb", x: 5.5, z: -46.0, rotY: -0.35, r: 5.2 }],
             zone5: [{ id: "sage", name: "莊子Kaka", role: "最終決戰補給", avatar: "🔮", file: P.HERO + "Mage.glb", x: -4.4, z: 18.2, rotY: 0.45, r: 5.2 }]
@@ -280,6 +400,14 @@
                 });
             }
 
+            if (npc.id !== "scout" && onOpenStats) {
+                actions.push({
+                    label: "🏆 王國懸賞板 ＆ 5** 摘星試煉",
+                    cls: "",
+                    onClick: () => { closeAllModals(); onOpenStats("trials"); }
+                });
+            }
+
             actions.unshift({
                 label: "🔥 休息回滿 HP/SP 並雲端存檔",
                 cls: "primary",
@@ -398,10 +526,10 @@
                 if (shopModal) shopModal.classList.add("style-preview-mode");
                 const heroShort = DQ.getHeroShortName ? DQ.getHeroShortName() : "柏霖";
                 const STYLE_META = [
-                    { id: "knight", icon: "🛡️", name: "王國騎士", color: "linear-gradient(135deg,#38bdf8,#6366f1)", swatch: "#60a5fa", role: "均衡冒險者", desc: `${heroShort}預設造型 · 銀甲披風均衡冒險者（左側即時 3D 預覽）`, req: "初始解鎖", unlocked: true },
-                    { id: "ranger", icon: "🏹", name: "翡翠遊俠", color: "linear-gradient(135deg,#10b981,#0f766e)", swatch: "#34d399", role: "遠程斥候", desc: "森林斥候披風 · 左側顯示真實 3D 角色", req: "初始解鎖", unlocked: true },
-                    { id: "mage", icon: "🧙", name: "星輝法師", color: "linear-gradient(135deg,#a855f7,#ec4899)", swatch: "#e879f9", role: "奧術學者", desc: "奧術學徒長袍 · 左側顯示真實 3D 角色", req: "擊倒 5 隻魔物", unlocked: stats.kills >= 5 || !!(window.DSE_QUEST_UNLOCK_ALL_ZONES) },
-                    { id: "rogue", icon: "🗡️", name: "暗影刺客", color: "linear-gradient(135deg,#334155,#f59e0b)", swatch: "#fbbf24", role: "夜行先鋒", desc: "兜帽夜行衣 · 左側顯示真實 3D 角色", req: "1 枚賢者徽章", unlocked: badges.length >= 1 || !!(window.DSE_QUEST_UNLOCK_ALL_ZONES) }
+                    { id: "knight", icon: "🛡️", name: "王國騎士", color: "linear-gradient(135deg,#38bdf8,#6366f1)", swatch: "#60a5fa", role: "盾反衛士", desc: `${heroShort}預設 · 🛡️ 天賦：盾牌格擋減傷 +6% · 完美盾反視窗放寬`, req: "初始解鎖", unlocked: true },
+                    { id: "ranger", icon: "🏹", name: "翡翠遊俠", color: "linear-gradient(135deg,#10b981,#0f766e)", swatch: "#34d399", role: "疾風射手", desc: "🏹 天賦：移動與衝刺速度 +10% · 精靈長弓傷害 +15%", req: "初始解鎖", unlocked: true },
+                    { id: "mage", icon: "🧙", name: "星輝法師", color: "linear-gradient(135deg,#a855f7,#ec4899)", swatch: "#e879f9", role: "奧術學者", desc: "🧙 天賦：DSE 答題倒數 +4 秒 (24s) · SP 回復 ×2 · 必殺耗氣 28 SP", req: "擊倒 5 隻魔物", unlocked: stats.kills >= 5 || !!(window.DSE_QUEST_UNLOCK_ALL_ZONES) },
+                    { id: "rogue", icon: "🗡️", name: "暗影刺客", color: "linear-gradient(135deg,#334155,#f59e0b)", swatch: "#fbbf24", role: "暴擊先鋒", desc: "🗡️ 天賦：翻滾耐力消耗 -25% · Simon 減速暴擊升至 2.85×", req: "1 枚賢者徽章", unlocked: badges.length >= 1 || !!(window.DSE_QUEST_UNLOCK_ALL_ZONES) }
                 ];
                 if (!previewStyleId || !STYLE_META.some((x) => x.id === previewStyleId)) {
                     previewStyleId = st.heroStyleId || "knight";
@@ -593,10 +721,158 @@
             onSaveRequest(true);
         }
 
-        function recordKill() { stats.kills++; onSaveRequest(false); }
+        function recordBountyEvent(eventType, amount, mode) {
+            ensureBounties();
+            let changed = false;
+            const inc = Number(amount) || 1;
+            for (let i = 0; i < bounties.length; i++) {
+                const slot = bounties[i];
+                const def = getBountyDef(slot.id);
+                if (!def || def.event !== eventType || slot.progress >= def.target) continue;
+                const prev = slot.progress;
+                slot.progress = mode === "max"
+                    ? Math.min(def.target, Math.max(prev, inc))
+                    : Math.min(def.target, prev + inc);
+                if (slot.progress !== prev) {
+                    changed = true;
+                    if (slot.progress >= def.target) {
+                        onBountyReady(def);
+                    }
+                }
+            }
+            if (changed) onSaveRequest(false);
+        }
+
+        function claimBounty(bountyId) {
+            ensureBounties();
+            const idx = bounties.findIndex((b) => b.id === bountyId);
+            if (idx === -1) return null;
+            const slot = bounties[idx];
+            const def = getBountyDef(slot.id);
+            if (!def || slot.progress < def.target) return null;
+            const rw = def.reward || {};
+            player.addRewards(rw.exp || 0, rw.gold || 0, rw.hints || 0);
+            if (rw.potions && player.addConsumable) player.addConsumable("potion", rw.potions);
+            if (rw.elixirs && player.addConsumable) player.addConsumable("elixir", rw.elixirs);
+            bountiesCompleted++;
+            const exclude = new Set(bounties.map((b) => b.id));
+            const nextDef = pickNextBounty(exclude);
+            bounties[idx] = { id: nextDef.id, progress: 0 };
+            SFX.chime();
+            onSaveRequest(true);
+            return { def, nextDef, completedTotal: bountiesCompleted };
+        }
+
+        function refreshBounties() {
+            ensureBounties();
+            const keptIds = new Set();
+            const replaceIdx = [];
+            for (let i = 0; i < bounties.length; i++) {
+                const slot = bounties[i];
+                const def = getBountyDef(slot.id);
+                if (def && slot.progress >= def.target) keptIds.add(slot.id);
+                else replaceIdx.push(i);
+            }
+            const usedNow = new Set(bounties.map((b) => b.id));
+            replaceIdx.forEach((i) => {
+                const nextDef = pickNextBounty(usedNow);
+                usedNow.add(nextDef.id);
+                bounties[i] = { id: nextDef.id, progress: 0 };
+            });
+            SFX.equip();
+            onSaveRequest(false);
+            return getBountiesView();
+        }
+
+        function getBountiesView() {
+            ensureBounties();
+            const items = bounties.map((slot) => {
+                const def = getBountyDef(slot.id);
+                const ready = !!(def && slot.progress >= def.target);
+                return { id: slot.id, progress: slot.progress, ready, def };
+            }).filter((x) => x.def);
+            return {
+                items,
+                readyCount: items.filter((x) => x.ready).length,
+                completedTotal: bountiesCompleted
+            };
+        }
+
+        function getReadyBountyCount() {
+            ensureBounties();
+            return bounties.reduce((acc, slot) => {
+                const def = getBountyDef(slot.id);
+                return acc + (def && slot.progress >= def.target ? 1 : 0);
+            }, 0);
+        }
+
+        function recordTrialResult(res) {
+            if (!res || !res.completed) return null;
+            const courses = getTrialCourses(currentZoneId);
+            const course = courses.find((c) => c.tierId === res.tierId) || courses[0];
+            const recordKey = res.recordKey || course.recordKey;
+            const rank = RANK_WEIGHT[res.rank] ? res.rank : "C";
+            const totalTime = Math.max(0, Math.round((Number(res.totalTime) || 0) * 100) / 100);
+            const correctCount = Math.max(0, Number(res.correctCount) || 0);
+            const mult = TRIAL_RANK_MULT[rank] || 0.3;
+            const goldEarned = Math.round((course.reward.gold || 0) * mult);
+            const expEarned = Math.round((course.reward.exp || 0) * mult);
+            player.addRewards(expEarned, goldEarned, 0);
+
+            const prev = trialRecords[recordKey] || null;
+            const rec = prev ? Object.assign({}, prev) : { bestRank: "", bestTime: null, bestScore: 0, clears: 0, sClaimed: false };
+            rec.clears = (Number(rec.clears) || 0) + 1;
+
+            let firstSBonus = null;
+            if (rank === "S" && !rec.sClaimed) {
+                rec.sClaimed = true;
+                const fr = course.firstSReward || {};
+                player.addRewards(0, fr.gold || 0, fr.hints || 0);
+                if (fr.elixirs && player.addConsumable) player.addConsumable("elixir", fr.elixirs);
+                firstSBonus = Object.assign({}, fr, { label: course.firstSLabel });
+            }
+
+            let isNewBest = false;
+            const prevW = RANK_WEIGHT[rec.bestRank] || 0;
+            const curW = RANK_WEIGHT[rank] || 0;
+            if (!prev || curW > prevW || (curW === prevW && (rec.bestTime === null || totalTime < rec.bestTime))) {
+                rec.bestRank = rank;
+                rec.bestTime = totalTime;
+                rec.bestScore = correctCount;
+                isNewBest = true;
+            }
+            trialRecords[recordKey] = rec;
+            onSaveRequest(true);
+            return { course, recordKey, rank, goldEarned, expEarned, firstSBonus, isNewBest, record: Object.assign({}, rec) };
+        }
+
+        function recordKill(enemy) {
+            stats.kills++;
+            recordBountyEvent("kill_any", 1);
+            const wid = player && player.getStats ? player.getStats().weaponId : "sword";
+            if (wid === "bow" || wid === "spear") recordBountyEvent("ranged_kill", 1);
+            const tpl = enemy && enemy.tpl;
+            if (tpl && (tpl.kind === "elite" || tpl.kind === "boss" || (Number(tpl.shields) || 0) > 0)) {
+                recordBountyEvent("elite_kill", 1);
+            }
+            onSaveRequest(false);
+        }
         function recordQuizResult(res) {
             stats.quizTotal++;
-            if (res && res.correct) stats.quizCorrect++;
+            if (res && res.correct) {
+                stats.quizCorrect++;
+                quizStreak++;
+                if (quizStreak > bestStreak) bestStreak = quizStreak;
+                if (quizStreak >= 2 && !res.isReview) {
+                    const sGold = Math.min(24, quizStreak * 4);
+                    player.addRewards(0, sGold, 0);
+                }
+                recordBountyEvent("streak", quizStreak, "max");
+                if (res.linkTime) recordBountyEvent("link_time", 1);
+                if (res.isReview) recordBountyEvent("study_ok", 1);
+            } else if (res && !res.cancelled) {
+                quizStreak = 0;
+            }
             if (res && res.linkTime) stats.linkTimeHits++;
             if (res && res.q && res.q.topic) {
                 const tid = String(res.q.topic);
@@ -678,7 +954,13 @@
                 bossesDefeated: bossesDefeated.slice(),
                 stats: Object.assign({}, stats),
                 topicStats: JSON.parse(JSON.stringify(topicStats)),
-                wrongIds: wrongIds.slice()
+                wrongIds: wrongIds.slice(),
+                quizStreak,
+                bestStreak,
+                bounties: bounties.map((b) => ({ id: b.id, progress: b.progress })),
+                bountiesCompleted,
+                bountyCursor,
+                trialRecords: JSON.parse(JSON.stringify(trialRecords))
             };
         }
 
@@ -718,6 +1000,34 @@
             if (Array.isArray(data.wrongIds)) {
                 wrongIds = Array.from(new Set(data.wrongIds.map(String))).slice(-30);
             }
+            if (typeof data.quizStreak === "number") quizStreak = Math.max(0, Math.round(data.quizStreak));
+            if (typeof data.bestStreak === "number") bestStreak = Math.max(quizStreak, Math.round(data.bestStreak));
+            if (typeof data.bountiesCompleted === "number") bountiesCompleted = Math.max(0, Math.round(data.bountiesCompleted));
+            if (typeof data.bountyCursor === "number") bountyCursor = Math.max(0, Math.round(data.bountyCursor) % BOUNTY_POOL.length);
+            if (Array.isArray(data.bounties)) {
+                bounties = data.bounties.map((b) => ({
+                    id: b && typeof b.id === "string" ? b.id : "",
+                    progress: b ? Math.max(0, Math.round(Number(b.progress) || 0)) : 0
+                }));
+            }
+            ensureBounties();
+            if (data.trialRecords && typeof data.trialRecords === "object") {
+                const cleanTr = {};
+                Object.keys(data.trialRecords).forEach((k) => {
+                    const r = data.trialRecords[k];
+                    if (r && typeof r === "object") {
+                        const rk = RANK_WEIGHT[r.bestRank] ? r.bestRank : "";
+                        cleanTr[k] = {
+                            bestRank: rk,
+                            bestTime: typeof r.bestTime === "number" && Number.isFinite(r.bestTime) ? Math.max(0, r.bestTime) : null,
+                            bestScore: Math.max(0, Math.round(Number(r.bestScore) || 0)),
+                            clears: Math.max(0, Math.round(Number(r.clears) || 0)),
+                            sClaimed: !!r.sClaimed
+                        };
+                    }
+                });
+                trialRecords = cleanTr;
+            }
             syncChestVisuals();
         }
 
@@ -737,6 +1047,16 @@
             markBossDefeated,
             recordKill,
             recordQuizResult,
+            recordBountyEvent,
+            claimBounty,
+            refreshBounties,
+            getBountiesView,
+            getReadyBountyCount,
+            getTrialCourses,
+            getTrialRecords: () => JSON.parse(JSON.stringify(trialRecords)),
+            getTrialCrownStats,
+            recordTrialResult,
+            celebrate: showBadgeCelebration,
             exportState,
             importState,
             getTutorialStep: () => tutorialStep,
@@ -757,7 +1077,8 @@
             getBadges: () => badges.slice(),
             hasClearedCitadel: () => clearedCitadel,
             getWrongIds: () => wrongIds.slice(),
-            getTopicStats: () => JSON.parse(JSON.stringify(topicStats))
+            getTopicStats: () => JSON.parse(JSON.stringify(topicStats)),
+            getQuizStreak: () => ({ current: quizStreak, best: bestStreak })
         };
     }
 

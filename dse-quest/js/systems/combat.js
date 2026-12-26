@@ -26,7 +26,25 @@
         const group = new THREE.Group();
         scene.add(group);
 
+        const ULT_SP_COST = 35;
+        const RANGED_CASTERS = {
+            armabee:         { color: 0xfacc15, speed: 10.0, cd: 5.4 },
+            armabee_elite:   { color: 0xfbbf24, speed: 11.0, cd: 4.6 },
+            ghost:           { color: 0x7dd3fc, speed: 9.8,  cd: 5.2 },
+            wizard_boss:     { color: 0xff5500, speed: 11.5, cd: 4.0 },
+            ghost_skull_mini:{ color: 0xc084fc, speed: 11.2, cd: 4.5 },
+            dragon_final:    { color: 0xf43f5e, speed: 12.2, cd: 3.8 }
+        };
+        const SHOCKWAVE_BOSSES = {
+            orc_boss:           { color: 0xf97316, maxR: 7.8, cd: 7.5 },
+            crystal_golem_boss: { color: 0x38bdf8, maxR: 8.4, cd: 7.2 },
+            yeti_boss:          { color: 0xbae6fd, maxR: 8.4, cd: 7.0 },
+            dragon_final:       { color: 0xd946ef, maxR: 9.6, cd: 6.5 }
+        };
         let enemies = [];
+        let arrows = [];
+        let enemyOrbs = [];
+        let enemyWaves = [];
         const hudLayer = document.getElementById("enemy-hud-layer");
         const bossBar = document.getElementById("boss-bar");
         const bossNameEl = document.getElementById("boss-name");
@@ -51,7 +69,28 @@
             return zid === "zone1" && pz > -1.5 && Math.abs(px) < 16.5;
         }
 
+        function disposeMeshObj(mesh) {
+            if (!mesh) return;
+            group.remove(mesh);
+            if (mesh.traverse) {
+                mesh.traverse((o) => {
+                    if (o.geometry && o.geometry.dispose) o.geometry.dispose();
+                    if (o.material && o.material.dispose) o.material.dispose();
+                });
+            }
+        }
+
+        function disposeArrowObj(a) {
+            if (a && a.mesh) disposeMeshObj(a.mesh);
+        }
+
         function clearEnemies() {
+            arrows.forEach(disposeArrowObj);
+            arrows = [];
+            enemyOrbs.forEach((o) => disposeMeshObj(o.mesh));
+            enemyOrbs = [];
+            enemyWaves.forEach((w) => disposeMeshObj(w.mesh));
+            enemyWaves = [];
             while (group.children.length > 0) group.remove(group.children[0]);
             enemies.forEach((e) => {
                 if (e.barEl && e.barEl.parentNode) e.barEl.parentNode.removeChild(e.barEl);
@@ -167,7 +206,8 @@
                 phase3ShieldDone: false,
                 shieldHits: 0, friendly: !!specCfg.friendly,
                 state: "patrol", stateTimer: 1.5, patrolTargetX: specCfg.x, patrolTargetZ: specCfg.z,
-                flash: 0, warnFlash: false, stunTimer: 0, respawnTimer: 0, alive: true, hitDone: false
+                flash: 0, warnFlash: false, stunTimer: 0, respawnTimer: 0, alive: true, hitDone: false,
+                rangedCd: 3.0 + (enemies.length % 3) * 1.1, waveCd: 5.2
             };
             enemies.push(ent);
             return ent;
@@ -193,6 +233,65 @@
             if (e.shieldRing) e.shieldRing.visible = has;
         }
 
+        function spawnEnemyOrb(caster, targetPos, cfg) {
+            if (!caster) return null;
+            const rc = cfg || RANGED_CASTERS[caster.tpl.id] || { color: 0xff5500, speed: 10.5 };
+            const dx0 = targetPos.x - caster.x;
+            const dz0 = targetPos.z - caster.z;
+            const len = Math.hypot(dx0, dz0) || 1;
+            const dx = dx0 / len, dz = dz0 / len;
+            const mesh = new THREE.Group();
+            const coreMat = new THREE.MeshBasicMaterial({ color: rc.color, fog: false });
+            const core = new THREE.Mesh(new THREE.SphereGeometry(0.34, 10, 8), coreMat);
+            const haloMat = new THREE.MeshBasicMaterial({ color: rc.color, side: THREE.DoubleSide, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+            const halo = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.56, 16), haloMat);
+            halo.rotation.x = Math.PI / 2;
+            mesh.add(core, halo);
+            const gy = world.getWalkableHeight(caster.x, caster.z);
+            const sx = caster.x + dx * (caster.tpl.radius + 0.35);
+            const sy = gy + Math.max(1.0, caster.tpl.height * 0.58);
+            const sz = caster.z + dz * (caster.tpl.radius + 0.35);
+            mesh.position.set(sx, sy, sz);
+            group.add(mesh);
+            const orb = {
+                mesh, coreMat, haloMat, caster,
+                x: sx, y: sy, z: sz, dx, dz,
+                speed: rc.speed || 10.5,
+                dmg: Math.max(6, Math.round(caster.tpl.atk * 0.78)),
+                traveled: 0, maxDist: 20, reflected: false
+            };
+            enemyOrbs.push(orb);
+            return orb;
+        }
+
+        function spawnBossShockwave(boss, sw) {
+            if (!boss) return null;
+            const cfg = sw || SHOCKWAVE_BOSSES[boss.tpl.id] || { color: 0xf97316, maxR: 8.0 };
+            const mat = new THREE.MeshBasicMaterial({
+                color: cfg.color,
+                transparent: true,
+                opacity: 0.85,
+                side: THREE.DoubleSide,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false,
+                fog: false
+            });
+            const mesh = new THREE.Mesh(new THREE.RingGeometry(0.85, 1.18, 32).rotateX(-Math.PI / 2), mat);
+            const gy = world.getWalkableHeight(boss.x, boss.z);
+            mesh.position.set(boss.x, gy + 0.18, boss.z);
+            group.add(mesh);
+            vfx.spawnFloatText(new THREE.Vector3(boss.x, gy + boss.tpl.height + 0.6, boss.z), "💥 地面震波！（可按 Space 跳過）", "info");
+            const wave = {
+                mesh, mat, boss,
+                x: boss.x, z: boss.z,
+                maxR: cfg.maxR || 8.0,
+                dmg: Math.max(10, Math.round(boss.tpl.atk * 0.85)),
+                age: 0, life: 1.15, hitPlayer: false
+            };
+            enemyWaves.push(wave);
+            return wave;
+        }
+
         function checkBossPhases(target, tp) {
             if (!target || target.tpl.kind !== "boss" || target.hp <= 0) return;
             if (target.tpl.id === "dragon_final") {
@@ -202,6 +301,7 @@
                     setShieldVisual(target);
                     vfx.addShake(0.3);
                     SFX.warn();
+                    spawnBossShockwave(target, SHOCKWAVE_BOSSES.dragon_final);
                     vfx.spawnFloatText(new THREE.Vector3(tp.x, tp.y + 1.8, tp.z), "🔥 第 2 階段：魔龍展開烈焰結界！", "crit");
                     if (cb.onActionFeedback) cb.onActionFeedback("🔥 魔龍第 2 階段：烈焰結界展開！快按 F 答題破盾！", 4000);
                 } else if (!target.phase3ShieldDone && target.hp <= target.maxHp * 0.33) {
@@ -210,6 +310,7 @@
                     setShieldVisual(target);
                     vfx.addShake(0.3);
                     SFX.warn();
+                    spawnBossShockwave(target, SHOCKWAVE_BOSSES.dragon_final);
                     vfx.spawnFloatText(new THREE.Vector3(tp.x, tp.y + 1.8, tp.z), "⚡ 終極階段：5** 終焉結界降臨！", "crit");
                     if (cb.onActionFeedback) cb.onActionFeedback("⚡ 魔龍終極階段：5** 終焉結界降臨！最後一擊！", 4200);
                 }
@@ -219,6 +320,7 @@
                 setShieldVisual(target);
                 vfx.addShake(0.3);
                 SFX.warn();
+                if (SHOCKWAVE_BOSSES[target.tpl.id]) spawnBossShockwave(target, SHOCKWAVE_BOSSES[target.tpl.id]);
                 vfx.spawnFloatText(new THREE.Vector3(tp.x, tp.y + 1.5, tp.z), "⚠️ 魔王展開第二層結界！", "info");
                 if (cb.onActionFeedback) cb.onActionFeedback(`⚠️ 【${target.tpl.name}】半血狂暴：第二層結界展開！按 F 破盾！`, 3800);
             }
@@ -288,10 +390,18 @@
                 minDiff = 1; maxDiff = 2;
             }
 
-            return quiz.openQuiz({ title, topics, minDiff, maxDiff }, (res) => {
+            const perks = player.getStylePerks ? player.getStylePerks() : null;
+            const bonusSec = perks ? perks.quizBonusSec || 0 : 0;
+            const ultCost = perks ? perks.ultSpCost || ULT_SP_COST : ULT_SP_COST;
+
+            const opened = quiz.openQuiz({ title, topics, minDiff, maxDiff, bonusSec }, (res) => {
                 if (cb.onQuizDone) cb.onQuizDone(res);
+                const streak = cb.getStreakCount ? cb.getStreakCount() : 1;
+                const streakMult = streak >= 2 ? (1 + Math.min(0.5, (streak - 1) * 0.1)) : 1.0;
+                const critMult = perks ? perks.linkCritMult || 2.5 : 2.5;
+                const wbDmg = Math.round((res.linkTime ? 95 : 45) * streakMult);
                 if (res.correct && cb.onWorldBossHit) {
-                    cb.onWorldBossHit(res.linkTime ? 95 : 45);
+                    cb.onWorldBossHit(wbDmg);
                 }
                 if (mode === "shrine") {
                     if (res.correct) {
@@ -312,11 +422,13 @@
                     if (target.shields > 0) {
                         target.shields = Math.max(0, target.shields - 1);
                         setShieldVisual(target);
+                        if (player.addSp) player.addSp(15);
                         vfx.spawnBurst(tp, { color: 0x38e8ff, count: 24, speed: 8.5, size: 0.22 });
+                        vfx.spawnFloatText(new THREE.Vector3(player.pos.x, player.pos.y + 2.2, player.pos.z), "⚡ 破盾 +15 SP", "info");
                     }
                     const curWepDmg = player.getWeaponDamage ? player.getWeaponDamage() : (CFG.WEAPONS[player.getStats().weaponId].dmg || 18);
                     const baseDmg = Math.round(curWepDmg * 2.2);
-                    const dmg = res.linkTime ? Math.round(baseDmg * 2.5) : baseDmg;
+                    const dmg = Math.round((res.linkTime ? baseDmg * critMult : baseDmg) * streakMult);
                     target.hp = Math.max(0, target.hp - dmg);
                     target.flash = 0.35;
                     target.stunTimer = res.linkTime ? 3.8 : 2.1;
@@ -334,8 +446,11 @@
                         cb.onQuizSummary({
                             timeUsed: res.timeUsed || 0,
                             linkTime: !!res.linkTime,
+                            critMult,
+                            streak,
+                            bonusGold: streak >= 2 ? Math.min(24, streak * 4) : 0,
                             dmg,
-                            worldBossDmg: res.linkTime ? 95 : 45,
+                            worldBossDmg: wbDmg,
                             targetName: target.tpl.name
                         });
                     }
@@ -348,11 +463,148 @@
                     vfx.spawnFloatText(new THREE.Vector3(player.pos.x, player.pos.y + 2.3, player.pos.z), `結界反震 -${backDmg}`, "info");
                 }
             });
+            if (opened && mode === "ult" && player.consumeSp) {
+                player.consumeSp(ultCost);
+            }
+            return opened;
+        }
+
+        function applyWeaponHitToEnemy(e, step, weaponSpec, knockX, knockZ) {
+            const hpPos = new THREE.Vector3(e.x, world.getWalkableHeight(e.x, e.z) + e.tpl.height * 0.65, e.z);
+            const baseWepDmg = player.getWeaponDamage ? player.getWeaponDamage(weaponSpec.id) : weaponSpec.dmg;
+            const rawDmg = Math.round(baseWepDmg * (step === 3 ? 1.85 : step === 2 ? 1.15 : 1.0));
+            let breakTarget = null;
+
+            if (e.shields > 0) {
+                const chipRatio = weaponSpec.id === "spear" ? 0.25 : 0.15;
+                const chip = Math.max(2, Math.round(rawDmg * chipRatio));
+                e.hp = Math.max(1, e.hp - chip);
+                e.shieldHits++;
+                e.flash = 0.16;
+                vfx.spawnBurst(hpPos, { color: 0x38e8ff, count: 10, speed: 5.5 });
+                vfx.spawnFloatText(hpPos, `🛡️ 藍盾減傷 -${chip}（按 F 破盾）`, "info");
+                if (e.shieldHits === 1 && cb.onActionFeedback) {
+                    cb.onActionFeedback("🛡️ 藍盾會大幅減傷！按 F（或 ✨破防）答數學題即可破盾暴擊", 3200);
+                }
+                if (e.shieldHits >= 2) { e.shieldHits = 0; breakTarget = e; }
+            } else {
+                const mult = e.state === "stunned" ? 1.5 : 1.0;
+                const dmg = Math.round(rawDmg * mult);
+                e.hp -= dmg;
+                e.flash = 0.22;
+                // 新手教學史萊姆：需 2 次明確揮擊（真實遊玩加入 0.35s 防連點去抖）展開藍色護盾引導按 F 答第一題
+                if (e.tpl.id === "tutorial_slime" && !e.tutShieldShown) {
+                    const debounced = time > 0 && e.tutLastHitTime > 0 && (time - e.tutLastHitTime) < 0.35;
+                    if (e.hp < Math.ceil(e.maxHp * 0.45)) e.hp = Math.ceil(e.maxHp * 0.45);
+                    if (!debounced) {
+                        e.tutLastHitTime = time;
+                        e.shieldHits = (e.shieldHits || 0) + 1;
+                        if (e.shieldHits === 1) {
+                            vfx.spawnFloatText(hpPos, "⚔️ 教學擊中 1/2！再斬 1 下！", "info");
+                            if (cb.onActionFeedback) cb.onActionFeedback("⚔️ 教學擊中 1/2！再按 J 斬 1 下會觸發藍色數學結界", 2600);
+                        } else if (e.shieldHits >= 2) {
+                            e.tutShieldShown = true;
+                            e.shieldHits = 0;
+                            e.shields = 1;
+                            if (!e.shieldMesh) {
+                                e.shieldMesh = new THREE.Mesh(
+                                    new THREE.IcosahedronGeometry(e.tpl.radius * 1.38, 1),
+                                    new THREE.MeshBasicMaterial({ color: 0x38e8ff, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false })
+                                );
+                                e.shieldMesh.position.y = e.tpl.height * 0.52;
+                                e.root.add(e.shieldMesh);
+                                e.shieldRing = new THREE.Mesh(
+                                    new THREE.RingGeometry(e.tpl.radius * 1.25, e.tpl.radius * 1.5, 24).rotateX(-Math.PI / 2),
+                                    new THREE.MeshBasicMaterial({ color: 0x5ef2ff, transparent: true, opacity: 0.78, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+                                );
+                                e.shieldRing.position.y = 0.25;
+                                e.root.add(e.shieldRing);
+                            }
+                            setShieldVisual(e);
+                            vfx.spawnFloatText(hpPos, "🛡️ 藍盾展開！按 F 答數學題破盾！", "crit");
+                            if (cb.onActionFeedback) cb.onActionFeedback("🛡️ 藍盾會大幅減傷！普通斬擊難傷佢，請按 F（或 ✨破防）答題破盾！", 3800);
+                            if (cb.onTutorialEvent) cb.onTutorialEvent("shield_up");
+                        }
+                    }
+                }
+                const wMult = weaponSpec.id === "spear" ? 1.55 : weaponSpec.id === "bow" ? 0.75 : 1.0;
+                const push = ((step === 3 ? 11.0 : 5.8) * wMult) / (e.tpl.kind === "boss" ? 3.2 : e.tpl.kind === "elite" ? 1.8 : 1);
+                const kLen = Math.hypot(knockX, knockZ) || 1;
+                e.vx += (knockX / kLen) * push;
+                e.vz += (knockZ / kLen) * push;
+                if (e.state !== "stunned") e.playAnim("hit", 1.4, true);
+
+                vfx.spawnBurst(hpPos, { color: step === 3 || mult > 1 ? 0xffe47a : weaponSpec.arcColor || 0xffbe55, count: step === 3 ? 16 : 9, speed: 6 });
+                vfx.spawnFloatText(hpPos, step === 3 || mult > 1 ? `💥 ${dmg}!` : `${dmg}`, step === 3 || mult > 1 ? "crit" : "");
+                checkBossPhases(e, hpPos);
+                if (e.hp <= 0) killEnemy(e);
+            }
+            player.registerHit();
+            return { hit: true, breakTarget };
+        }
+
+        function spawnArrow(pPos, pYaw, step, weaponSpec) {
+            let aimYaw = pYaw;
+            if (lockedEnemy && lockedEnemy.alive) {
+                aimYaw = Math.atan2(lockedEnemy.x - pPos.x, lockedEnemy.z - pPos.z);
+            } else {
+                const fwdX = Math.sin(pYaw), fwdZ = Math.cos(pYaw);
+                let bestD = 14.5;
+                for (let i = 0; i < enemies.length; i++) {
+                    const e = enemies[i];
+                    if (!e.alive || e.friendly) continue;
+                    const dx = e.x - pPos.x, dz = e.z - pPos.z, d = Math.hypot(dx, dz);
+                    if (d < 0.2 || d >= bestD) continue;
+                    const dot = (dx / d) * fwdX + (dz / d) * fwdZ;
+                    if (dot >= 0.72) {
+                        bestD = d;
+                        aimYaw = Math.atan2(dx, dz);
+                    }
+                }
+            }
+            if (player.setYaw) player.setYaw(aimYaw);
+            const dx = Math.sin(aimYaw), dz = Math.cos(aimYaw);
+            const mesh = new THREE.Group();
+            const arrowColor = step === 3 ? 0x38e8ff : (weaponSpec.arcColor || 0x7dffb3);
+            const shaftMat = new THREE.MeshBasicMaterial({ color: arrowColor, fog: false });
+            const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.25, 6), shaftMat);
+            shaft.rotation.x = Math.PI / 2;
+            mesh.add(shaft);
+            const head = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.34, 6), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }));
+            head.rotation.x = Math.PI / 2;
+            head.position.z = 0.72;
+            mesh.add(head);
+            if (step === 3) mesh.scale.setScalar(1.35);
+
+            const sx = pPos.x + dx * 0.75;
+            const sy = pPos.y + 1.15;
+            const sz = pPos.z + dz * 0.75;
+            mesh.position.set(sx, sy, sz);
+            mesh.rotation.y = aimYaw;
+            group.add(mesh);
+
+            arrows.push({
+                mesh,
+                x: sx, y: sy, z: sz,
+                dx, dz,
+                speed: step === 3 ? 28 : 25,
+                traveled: 0,
+                maxDist: 15.0,
+                step,
+                weaponSpec,
+                pierce: step === 3,
+                hitIds: new Set()
+            });
         }
 
         function handlePlayerAttack(pPos, pYaw, step, weaponSpec) {
+            if (weaponSpec && weaponSpec.id === "bow") {
+                spawnArrow(pPos, pYaw, step, weaponSpec);
+                return;
+            }
             const reach = weaponSpec.reach + (step === 3 ? 1.0 : 0);
             const fwdX = Math.sin(pYaw), fwdZ = Math.cos(pYaw);
+            const isSpear = weaponSpec.id === "spear";
             let hitAny = false, breakTarget = null;
 
             for (let i = 0; i < enemies.length; i++) {
@@ -360,77 +612,15 @@
                 if (!e.alive) continue;
                 const dx = e.x - pPos.x, dz = e.z - pPos.z, dist = Math.hypot(dx, dz);
                 if (dist > reach + e.tpl.radius) continue;
-                if (step < 3 && dist > 1.85 && (!lockedEnemy || lockedEnemy !== e)) {
-                    if ((dx / dist) * fwdX + (dz / dist) * fwdZ < -0.2) continue;
+                if (lockedEnemy !== e && dist > (isSpear ? 1.4 : 1.85)) {
+                    const dot = (dx / dist) * fwdX + (dz / dist) * fwdZ;
+                    const minDot = isSpear ? (step < 3 ? 0.36 : -0.1) : (step < 3 ? -0.2 : -1.1);
+                    if (dot < minDot) continue;
                 }
 
                 hitAny = true;
-                const hpPos = new THREE.Vector3(e.x, world.getWalkableHeight(e.x, e.z) + e.tpl.height * 0.65, e.z);
-                const baseWepDmg = player.getWeaponDamage ? player.getWeaponDamage(weaponSpec.id) : weaponSpec.dmg;
-                const rawDmg = Math.round(baseWepDmg * (step === 3 ? 1.85 : step === 2 ? 1.15 : 1.0));
-
-                if (e.shields > 0) {
-                    const chip = Math.max(2, Math.round(rawDmg * 0.15));
-                    e.hp = Math.max(1, e.hp - chip);
-                    e.shieldHits++;
-                    e.flash = 0.16;
-                    vfx.spawnBurst(hpPos, { color: 0x38e8ff, count: 10, speed: 5.5 });
-                    vfx.spawnFloatText(hpPos, `🛡️ 藍盾減傷 -${chip}（按 F 破盾）`, "info");
-                    if (e.shieldHits === 1 && cb.onActionFeedback) {
-                        cb.onActionFeedback("🛡️ 藍盾會大幅減傷！按 F（或 ✨破防）答數學題即可破盾暴擊", 3200);
-                    }
-                    if (e.shieldHits >= 2 && !breakTarget) { e.shieldHits = 0; breakTarget = e; }
-                } else {
-                    const mult = e.state === "stunned" ? 1.5 : 1.0;
-                    const dmg = Math.round(rawDmg * mult);
-                    e.hp -= dmg;
-                    e.flash = 0.22;
-                    // 新手教學史萊姆：需 2 次明確揮擊（真實遊玩加入 0.35s 防連點去抖）展開藍色護盾引導按 F 答第一題
-                    if (e.tpl.id === "tutorial_slime" && !e.tutShieldShown) {
-                        const debounced = time > 0 && e.tutLastHitTime > 0 && (time - e.tutLastHitTime) < 0.35;
-                        if (e.hp < Math.ceil(e.maxHp * 0.45)) e.hp = Math.ceil(e.maxHp * 0.45);
-                        if (!debounced) {
-                            e.tutLastHitTime = time;
-                            e.shieldHits = (e.shieldHits || 0) + 1;
-                            if (e.shieldHits === 1) {
-                                vfx.spawnFloatText(hpPos, "⚔️ 教學擊中 1/2！再斬 1 下！", "info");
-                                if (cb.onActionFeedback) cb.onActionFeedback("⚔️ 教學擊中 1/2！再按 J 斬 1 下會觸發藍色數學結界", 2600);
-                            } else if (e.shieldHits >= 2) {
-                                e.tutShieldShown = true;
-                                e.shieldHits = 0;
-                                e.shields = 1;
-                                if (!e.shieldMesh) {
-                                    e.shieldMesh = new THREE.Mesh(
-                                        new THREE.IcosahedronGeometry(e.tpl.radius * 1.38, 1),
-                                        new THREE.MeshBasicMaterial({ color: 0x38e8ff, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false })
-                                    );
-                                    e.shieldMesh.position.y = e.tpl.height * 0.52;
-                                    e.root.add(e.shieldMesh);
-                                    e.shieldRing = new THREE.Mesh(
-                                        new THREE.RingGeometry(e.tpl.radius * 1.25, e.tpl.radius * 1.5, 24).rotateX(-Math.PI / 2),
-                                        new THREE.MeshBasicMaterial({ color: 0x5ef2ff, transparent: true, opacity: 0.78, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
-                                    );
-                                    e.shieldRing.position.y = 0.25;
-                                    e.root.add(e.shieldRing);
-                                }
-                                setShieldVisual(e);
-                                vfx.spawnFloatText(hpPos, "🛡️ 藍盾展開！按 F 答數學題破盾！", "crit");
-                                if (cb.onActionFeedback) cb.onActionFeedback("🛡️ 藍盾會大幅減傷！普通斬擊難傷佢，請按 F（或 ✨破防）答題破盾！", 3800);
-                                if (cb.onTutorialEvent) cb.onTutorialEvent("shield_up");
-                            }
-                        }
-                    }
-                    const push = (step === 3 ? 11.0 : 5.8) / (e.tpl.kind === "boss" ? 3.2 : e.tpl.kind === "elite" ? 1.8 : 1);
-                    const ang = Math.atan2(dx, dz);
-                    e.vx += Math.sin(ang) * push; e.vz += Math.cos(ang) * push;
-                    if (e.state !== "stunned") e.playAnim("hit", 1.4, true);
-
-                    vfx.spawnBurst(hpPos, { color: step === 3 || mult > 1 ? 0xffe47a : 0xffbe55, count: step === 3 ? 16 : 9, speed: 6 });
-                    vfx.spawnFloatText(hpPos, step === 3 || mult > 1 ? `💥 ${dmg}!` : `${dmg}`, step === 3 || mult > 1 ? "crit" : "");
-                    checkBossPhases(e, hpPos);
-                    if (e.hp <= 0) killEnemy(e);
-                }
-                player.registerHit();
+                const res = applyWeaponHitToEnemy(e, step, weaponSpec, dx, dz);
+                if (res.breakTarget && !breakTarget) breakTarget = res.breakTarget;
             }
 
             if (hitAny) {
@@ -450,7 +640,19 @@
                 launchMathBreak(null, "shrine"); return;
             }
             if (target && target.shields > 0) { launchMathBreak(target, "shield"); return; }
-            if (target) { launchMathBreak(target, "ult"); return; }
+            if (target) {
+                const ultNeed = player.getStylePerks ? player.getStylePerks().ultSpCost : ULT_SP_COST;
+                const curSp = player.getStats ? player.getStats().sp : 100;
+                if (curSp < ultNeed) {
+                    SFX.warn();
+                    if (cb.onActionFeedback) {
+                        cb.onActionFeedback(`⚡ 數學能量不足（需 ${ultNeed} SP，目前 ${Math.floor(curSp)}）！平砍、閃避或按 G 飲元氣藥水補充`, 3000);
+                    }
+                    return;
+                }
+                launchMathBreak(target, "ult");
+                return;
+            }
             if (cb.onActionFeedback) cb.onActionFeedback("✨ 太遠啦！請行近敵人或神廟再按 F 破防");
             else vfx.spawnFloatText(new THREE.Vector3(player.pos.x, player.pos.y + 2.4, player.pos.z), "附近暫無敵人或神廟", "info");
         }
@@ -546,6 +748,7 @@
                         e.alive = true; e.hp = e.maxHp;
                         e.shields = e.tpl.id === "dragon_final" ? 1 : e.tpl.shields;
                         e.phase2ShieldDone = false; e.phase3ShieldDone = false; e.bossIntroShown = false; e.shieldHits = 0;
+                        e.rangedCd = 3.0; e.waveCd = 5.2;
                         e.x = e.homeX; e.z = e.homeZ; e.vx = 0; e.vz = 0;
                         e.state = "patrol"; e.stunTimer = 0;
                         setShieldVisual(e); e.playAnim("idle", 1, false);
@@ -574,7 +777,7 @@
                     e.warnRing.visible = false;
                     e.warnFlash = false;
                     e.playAnim("idle", 1, false);
-                } else if (playerInSafeZone && !e.tpl.tutorial && !e.friendly) {
+                } else if (playerInSafeZone && e.stunTimer <= 0 && !e.tpl.tutorial && !e.friendly) {
                     // 村莊安全區：非教學敵人不得追入村莊或發動攻擊，溫和撤回巡邏點
                     e.warnRing.visible = false;
                     e.warnFlash = false;
@@ -609,7 +812,29 @@
                         e.hitDone = true;
                         if (spawnSafeTimer <= 0 && dist < e.tpl.attackRange + CFG.PLAYER.RADIUS) {
                             const dmgRes = player.takeDamage(e.tpl.atk, { x: dx, z: dz });
-                            if (dmgRes === "dodge") triggerLinkTime(e, 0.9);
+                            if (dmgRes === "dodge") {
+                                triggerLinkTime(e, 0.9);
+                                if (cb.onCombatFeat) cb.onCombatFeat("evade");
+                            } else if (dmgRes === "parry") {
+                                if (cb.onCombatFeat) cb.onCombatFeat("parry");
+                                e.stunTimer = 2.6;
+                                e.state = "stunned";
+                                e.warnRing.visible = false;
+                                e.warnFlash = false;
+                                e.playAnim("hit", 1.0, true);
+                                const invD = 1 / Math.max(0.1, dist);
+                                const kb = e.tpl.kind === "boss" ? 3.5 : 8.5;
+                                e.vx -= dx * invD * kb;
+                                e.vz -= dz * invD * kb;
+                                const cDmg = Math.round((player.getWeaponDamage ? player.getWeaponDamage() : 18) * (e.shields > 0 ? 0.35 : 1.25));
+                                e.hp = Math.max(e.shields > 0 ? 1 : 0, e.hp - cDmg);
+                                e.flash = 0.3;
+                                const ep = new THREE.Vector3(e.x, world.getWalkableHeight(e.x, e.z) + e.tpl.height * 0.7, e.z);
+                                vfx.spawnFloatText(ep, `⚡ 反震 -${cDmg}`, "crit");
+                                triggerLinkTime(e, 1.1);
+                                checkBossPhases(e, ep);
+                                if (e.hp <= 0) killEnemy(e);
+                            }
                         }
                     }
                     if (e.stateTimer <= 0) {
@@ -654,6 +879,24 @@
                             e.playAnim("walk", 1.15, false);
                         } else {
                             e.playAnim("idle", 1, false);
+                        }
+                        if (RANGED_CASTERS[e.tpl.id] && dist >= 5.0 && dist <= Math.min(16.5, e.tpl.aggroRange)) {
+                            e.rangedCd -= dt;
+                            if (e.rangedCd <= 0) {
+                                const rc = RANGED_CASTERS[e.tpl.id];
+                                e.rangedCd = rc.cd;
+                                e.playAnim("attack", 1.25, true);
+                                spawnEnemyOrb(e, pPos, rc);
+                            }
+                        }
+                        if (SHOCKWAVE_BOSSES[e.tpl.id] && dist < 11.5) {
+                            e.waveCd -= dt;
+                            if (e.waveCd <= 0) {
+                                const sw = SHOCKWAVE_BOSSES[e.tpl.id];
+                                e.waveCd = sw.cd;
+                                SFX.warn();
+                                spawnBossShockwave(e, sw);
+                            }
                         }
                     }
                 } else {
@@ -704,6 +947,152 @@
                 }
             }
 
+            // 更新精靈長弓 3D 飛行能量箭矢（線段碰撞避免穿模！）
+            let arrowBreakTarget = null;
+            for (let ai = arrows.length - 1; ai >= 0; ai--) {
+                const a = arrows[ai];
+                const stepDist = a.speed * dt;
+                const prevX = a.x, prevZ = a.z;
+                a.x += a.dx * stepDist;
+                a.z += a.dz * stepDist;
+                a.traveled += stepDist;
+                a.mesh.position.set(a.x, a.y, a.z);
+
+                let remove = a.traveled >= a.maxDist;
+                if (!remove) {
+                    const cols = world.colliders || [];
+                    for (let ci = 0; ci < cols.length; ci++) {
+                        const c = cols[ci];
+                        if (c && c.r >= 1.25 && segHitsCol(prevX, prevZ, a.x, a.z, c.x, c.z, c.r * 0.85)) {
+                            remove = true;
+                            vfx.spawnBurst(new THREE.Vector3(a.x, a.y, a.z), { color: 0x7dffb3, count: 6, speed: 3.5, size: 0.1 });
+                            break;
+                        }
+                    }
+                }
+                if (!remove) {
+                    for (let ei = 0; ei < enemies.length; ei++) {
+                        const e = enemies[ei];
+                        if (!e.alive || a.hitIds.has(e.id)) continue;
+                        const hitR = e.tpl.radius + 0.45;
+                        const dCur = Math.hypot(e.x - a.x, e.z - a.z);
+                        if (dCur <= hitR || segHitsCol(prevX, prevZ, a.x, a.z, e.x, e.z, hitR)) {
+                            a.hitIds.add(e.id);
+                            const res = applyWeaponHitToEnemy(e, a.step, a.weaponSpec, a.dx, a.dz);
+                            SFX.hit(a.step === 3);
+                            vfx.triggerHitStop(0.03, 0.10);
+                            if (cb.onProjectileHit) cb.onProjectileHit();
+                            if (res.breakTarget && !arrowBreakTarget) arrowBreakTarget = res.breakTarget;
+                            if (!a.pierce) { remove = true; break; }
+                        }
+                    }
+                }
+                if (remove) {
+                    disposeArrowObj(a);
+                    arrows.splice(ai, 1);
+                }
+            }
+            if (arrowBreakTarget && !quiz.isOpen()) launchMathBreak(arrowBreakTarget, "shield");
+
+            // 更新敵方遠程法球（支援完美盾反彈射！）
+            for (let oi = enemyOrbs.length - 1; oi >= 0; oi--) {
+                const orb = enemyOrbs[oi];
+                const stepD = orb.speed * dt;
+                orb.x += orb.dx * stepD;
+                orb.z += orb.dz * stepD;
+                orb.traveled += stepD;
+                orb.y = world.getWalkableHeight(orb.x, orb.z) + 1.1;
+                orb.mesh.position.set(orb.x, orb.y, orb.z);
+                orb.mesh.rotation.y += rawDt * 4.5;
+
+                let removeOrb = orb.traveled >= orb.maxDist;
+                if (!removeOrb && !orb.reflected) {
+                    if (Math.hypot(pPos.x - orb.x, pPos.z - orb.z) <= CFG.PLAYER.RADIUS + 0.45) {
+                        if (player.tryParryProjectile && player.tryParryProjectile()) {
+                            if (cb.onCombatFeat) cb.onCombatFeat("parry");
+                            orb.reflected = true;
+                            orb.traveled = 0;
+                            orb.speed = 18.5;
+                            if (orb.caster && orb.caster.alive) {
+                                const rdx = orb.caster.x - orb.x, rdz = orb.caster.z - orb.z, rl = Math.hypot(rdx, rdz) || 1;
+                                orb.dx = rdx / rl; orb.dz = rdz / rl;
+                            } else {
+                                orb.dx = -orb.dx; orb.dz = -orb.dz;
+                            }
+                            if (orb.coreMat && orb.coreMat.color) orb.coreMat.color.setHex(0xffd166);
+                            if (orb.haloMat && orb.haloMat.color) orb.haloMat.color.setHex(0xffe58f);
+                            orb.mesh.scale.setScalar(1.25);
+                        } else {
+                            const res = player.takeDamage(orb.dmg, { x: orb.dx, z: orb.dz });
+                            if (res === "dodge") {
+                                if (cb.onCombatFeat) cb.onCombatFeat("evade");
+                                if (orb.caster && orb.caster.alive) triggerLinkTime(orb.caster, 0.9);
+                            }
+                            removeOrb = true;
+                        }
+                    }
+                } else if (!removeOrb && orb.reflected) {
+                    for (let ei = 0; ei < enemies.length; ei++) {
+                        const en = enemies[ei];
+                        if (!en.alive) continue;
+                        if (Math.hypot(en.x - orb.x, en.z - orb.z) <= en.tpl.radius + 0.6) {
+                            const rDmg = Math.round((player.getWeaponDamage ? player.getWeaponDamage() : 18) * 2.4);
+                            if (en.shields > 0) {
+                                en.shields = Math.max(0, en.shields - 1);
+                                setShieldVisual(en);
+                                en.hp = Math.max(1, en.hp - Math.round(rDmg * 0.5));
+                            } else {
+                                en.hp = Math.max(0, en.hp - rDmg);
+                            }
+                            en.stunTimer = 2.4;
+                            en.state = "stunned";
+                            en.flash = 0.35;
+                            en.playAnim("hit", 1.0, true);
+                            const ep = new THREE.Vector3(en.x, orb.y, en.z);
+                            vfx.spawnBurst(ep, { color: 0xffd166, count: 20, speed: 7.5 });
+                            vfx.spawnFloatText(new THREE.Vector3(ep.x, ep.y + 0.8, ep.z), `⚡ 盾反重擊 -${rDmg}!`, "crit");
+                            checkBossPhases(en, ep);
+                            if (en.hp <= 0) killEnemy(en);
+                            removeOrb = true;
+                            break;
+                        }
+                    }
+                }
+                if (removeOrb) {
+                    disposeMeshObj(orb.mesh);
+                    enemyOrbs.splice(oi, 1);
+                }
+            }
+
+            // 更新首領擴散地面震波環（可按 Space 跳躍閃開！）
+            for (let wi = enemyWaves.length - 1; wi >= 0; wi--) {
+                const w = enemyWaves[wi];
+                w.age += dt;
+                const t = Math.min(1, w.age / w.life);
+                const curR = 1.0 + (w.maxR - 1.0) * t;
+                w.mesh.scale.setScalar(curR);
+                if (w.mat) w.mat.opacity = (1 - t) * 0.85;
+                if (!w.hitPlayer && Math.abs(Math.hypot(pPos.x - w.x, pPos.z - w.z) - curR) < 0.72) {
+                    w.hitPlayer = true;
+                    const groundY = world.getWalkableHeight(pPos.x, pPos.z);
+                    if ((player.isGrounded && !player.isGrounded()) || pPos.y > groundY + 0.42) {
+                        if (player.addSp) player.addSp(10);
+                        if (cb.onCombatFeat) cb.onCombatFeat("evade");
+                        vfx.spawnFloatText(new THREE.Vector3(pPos.x, pPos.y + 2.3, pPos.z), "⬆️ 跳躍閃開震波！SP+10", "crit");
+                    } else {
+                        const res = player.takeDamage(w.dmg, { x: pPos.x - w.x, z: pPos.z - w.z });
+                        if (res === "dodge") {
+                            if (cb.onCombatFeat) cb.onCombatFeat("evade");
+                            if (w.boss && w.boss.alive) triggerLinkTime(w.boss, 0.9);
+                        }
+                    }
+                }
+                if (w.age >= w.life) {
+                    disposeMeshObj(w.mesh);
+                    enemyWaves.splice(wi, 1);
+                }
+            }
+
             if (nearBossForMusic !== bossEngaged) {
                 bossEngaged = nearBossForMusic;
                 if (cb.onBossEngage) cb.onBossEngage(bossEngaged);
@@ -741,6 +1130,11 @@
 
         return {
             get enemies() { return enemies; },
+            getActiveArrows: () => arrows,
+            getEnemyOrbs: () => enemyOrbs,
+            getEnemyWaves: () => enemyWaves,
+            spawnEnemyOrb,
+            spawnBossShockwave,
             loadZone,
             update,
             setSpawnGrace,

@@ -267,10 +267,23 @@
         let comboResetTimer = 0;
         let hitCount = 0;
         let shielding = false;
+        let shieldParryTimer = 0;
+        let parryCooldown = 0;
         let dustTimer = 0;
         let wasShielding = false;
         let onAttackHitCallback = null;
         let onReviveCb = null;
+
+        const STYLE_PERKS = {
+            knight: { blockBonus: 0.06, parryWindow: 0.34, moveMult: 1.0,  bowDmgMult: 1.0,  spRegenMult: 1.0, ultSpCost: 35, quizBonusSec: 0,   rollCostMult: 1.0,  linkCritMult: 2.5,  label: "格擋減傷 +6% · 完美盾反視窗放寬" },
+            ranger: { blockBonus: 0,    parryWindow: 0.28, moveMult: 1.10, bowDmgMult: 1.15, spRegenMult: 1.0, ultSpCost: 35, quizBonusSec: 0,   rollCostMult: 1.0,  linkCritMult: 2.5,  label: "移動與衝刺 +10% · 長弓傷害 +15%" },
+            mage:   { blockBonus: 0,    parryWindow: 0.28, moveMult: 1.0,  bowDmgMult: 1.0,  spRegenMult: 2.0, ultSpCost: 28, quizBonusSec: 4.0, rollCostMult: 1.0,  linkCritMult: 2.5,  label: "答題倒數 +4 秒 · SP 回復 ×2 · 必殺耗氣 -20%" },
+            rogue:  { blockBonus: 0,    parryWindow: 0.30, moveMult: 1.04, bowDmgMult: 1.0,  spRegenMult: 1.0, ultSpCost: 35, quizBonusSec: 0,   rollCostMult: 0.75, linkCritMult: 2.85, label: "翻滾耗耐 -25% · Simon 減速暴擊升至 2.85×" }
+        };
+
+        function getStylePerks() {
+            return STYLE_PERKS[heroStyleId] || STYLE_PERKS.knight;
+        }
 
         function setAttackCallback(fn) {
             onAttackHitCallback = fn;
@@ -291,18 +304,32 @@
 
         function startAttackStep(step) {
             attackStep = step;
-            attackTimer = step === 3 ? 0.44 : 0.30;
             attackHitDone = false;
             comboQueued = false;
             comboResetTimer = 0.85;
             if (lockPosRef) {
                 yaw = Math.atan2(lockPosRef.x - pos.x, lockPosRef.z - pos.z);
             }
+            const spec = CFG.WEAPONS[weaponId] || CFG.WEAPONS.sword;
             SFX.swing(step);
-            const spec = CFG.WEAPONS[weaponId];
-            vfx.spawnSlash(pos, yaw, step, spec.arcColor);
-            pos.x += Math.sin(yaw) * (step === 3 ? 0.52 : 0.3);
-            pos.z += Math.cos(yaw) * (step === 3 ? 0.52 : 0.3);
+            if (weaponId === "bow") {
+                attackTimer = step === 3 ? 0.38 : 0.28;
+                vfx.spawnBurst(
+                    new THREE.Vector3(pos.x + Math.sin(yaw) * 0.7, pos.y + 1.2, pos.z + Math.cos(yaw) * 0.7),
+                    { color: spec.arcColor, count: step === 3 ? 10 : 5, speed: 3.5, size: 0.1 }
+                );
+            } else if (weaponId === "spear") {
+                attackTimer = step === 3 ? 0.42 : 0.29;
+                if (vfx.spawnThrust) vfx.spawnThrust(pos, yaw, step, spec.arcColor);
+                else vfx.spawnSlash(pos, yaw, step, spec.arcColor);
+                pos.x += Math.sin(yaw) * (step === 3 ? 0.56 : 0.38);
+                pos.z += Math.cos(yaw) * (step === 3 ? 0.56 : 0.38);
+            } else {
+                attackTimer = step === 3 ? 0.44 : 0.30;
+                vfx.spawnSlash(pos, yaw, step, spec.arcColor);
+                pos.x += Math.sin(yaw) * (step === 3 ? 0.52 : 0.3);
+                pos.z += Math.cos(yaw) * (step === 3 ? 0.52 : 0.3);
+            }
         }
 
         function triggerJump() {
@@ -314,8 +341,9 @@
         }
 
         function triggerRoll(moveDir) {
-            if (rollTimer > 0 || exhausted || stamina < CFG.PLAYER.ROLL_COST) return;
-            stamina = Math.max(0, stamina - CFG.PLAYER.ROLL_COST);
+            const rollCost = Math.round(CFG.PLAYER.ROLL_COST * getStylePerks().rollCostMult);
+            if (rollTimer > 0 || exhausted || stamina < rollCost) return;
+            stamina = Math.max(0, stamina - rollCost);
             if (stamina <= 1) exhausted = true;
             rollTimer = CFG.PLAYER.ROLL_DURATION;
             attackTimer = 0;
@@ -346,10 +374,26 @@
             }
 
             if (stateName === "attack1" || stateName === "attack2" || stateName === "attack3") {
-                const dur = stateName === "attack3" ? 0.44 : 0.30;
+                const dur = weaponId === "bow"
+                    ? (stateName === "attack3" ? 0.38 : 0.28)
+                    : weaponId === "spear"
+                        ? (stateName === "attack3" ? 0.42 : 0.29)
+                        : (stateName === "attack3" ? 0.44 : 0.30);
                 const p = 1 - Math.max(0, attackTimer) / dur;
                 const swing = Math.sin(p * Math.PI);
-                if (stateName === "attack1") {
+                if (weaponId === "bow") {
+                    poseBone("chest", 0.04, -0.32, 0, a);
+                    poseBone("upperarml", -1.45, 0.15, -0.05, a);
+                    poseBone("lowerarml", 0, 0, -0.08, a);
+                    poseBone("upperarmr", -1.35, -0.25, 0.35 - p * 0.45, a);
+                    poseBone("lowerarmr", 0, 0, 0.22, a);
+                } else if (weaponId === "spear" && stateName !== "attack3") {
+                    poseBone("chest", 0.14, 0.28, 0, a);
+                    poseBone("upperarmr", -1.42 - swing * 0.35, 0, 0.08, a);
+                    poseBone("lowerarmr", 0, 0, 0.18, a);
+                    poseBone("upperarml", -1.05, 0, 0.25, a);
+                    poseBone("lowerarml", 0, 0, -0.42, a);
+                } else if (stateName === "attack1") {
                     poseBone("chest", 0.12, -0.55 + p * 1.15, 0, a);
                     poseBone("upperarmr", -0.42, 0, -0.65 + p * 2.05, a);
                     poseBone("lowerarmr", 0, 0, 0.32, a);
@@ -474,12 +518,25 @@
             if (inputState.jumpJustPressed) triggerJump();
             if (inputState.rollJustPressed) triggerRoll(moveVec);
 
+            if (shieldParryTimer > 0) shieldParryTimer = Math.max(0, shieldParryTimer - dt);
+            if (parryCooldown > 0) parryCooldown = Math.max(0, parryCooldown - dt);
             shielding = !!inputState.shield && rollTimer <= 0 && attackTimer <= 0;
-            if (shielding && !wasShielding) SFX.shieldUp();
+            if (shielding && !wasShielding) {
+                SFX.shieldUp();
+                if (parryCooldown <= 0) {
+                    shieldParryTimer = getStylePerks().parryWindow;
+                    parryCooldown = 0.62;
+                }
+            }
             wasShielding = shielding;
             shieldDome.visible = shielding;
             if (shielding) {
-                shieldDome.material.opacity = 0.2 + Math.sin(performance.now() * 0.008) * 0.06;
+                if (shieldDome.material.color && shieldDome.material.color.setHex) {
+                    shieldDome.material.color.setHex(shieldParryTimer > 0 ? 0xffd166 : 0x38c8ff);
+                }
+                shieldDome.material.opacity = shieldParryTimer > 0
+                    ? 0.38
+                    : (0.2 + Math.sin(performance.now() * 0.008) * 0.06);
             }
 
             const sprinting = moving && inputState.sprint && !shielding && !exhausted && rollTimer <= 0 && attackTimer <= 0;
@@ -490,6 +547,7 @@
                 stamina = Math.min(CFG.PLAYER.MAX_STAMINA, stamina + CFG.PLAYER.STAMINA_REGEN * dt);
                 if (exhausted && stamina >= 32) exhausted = false;
             }
+            if (sp < 100) sp = Math.min(100, sp + 1.5 * getStylePerks().spRegenMult * dt);
 
             let stateName = "idle";
 
@@ -521,7 +579,8 @@
                         else { attackTimer = 0; comboQueued = false; }
                     }
                 } else if (moving) {
-                    const spd = shielding ? CFG.PLAYER.SHIELD_SPEED : sprinting ? CFG.PLAYER.SPRINT_SPEED : CFG.PLAYER.WALK_SPEED;
+                    const moveMult = getStylePerks().moveMult;
+                    const spd = shielding ? CFG.PLAYER.SHIELD_SPEED : (sprinting ? CFG.PLAYER.SPRINT_SPEED : CFG.PLAYER.WALK_SPEED) * moveMult;
                     pos.x += moveVec.x * spd * dt;
                     pos.z += moveVec.z * spd * dt;
 
@@ -590,6 +649,25 @@
             lockPosRef = t || null;
         }
 
+        function triggerParrySuccess(label) {
+            shieldParryTimer = 0;
+            parryCooldown = 0.15;
+            invulnTimer = Math.max(invulnTimer, 0.65);
+            sp = Math.min(100, sp + 25);
+            if (SFX.shieldBreak) SFX.shieldBreak();
+            if (vfx.triggerHitStop) vfx.triggerHitStop(0.08, 0.28);
+            vfx.spawnBurst(new THREE.Vector3(pos.x, pos.y + 1.15, pos.z), { color: 0xffd166, count: 22, speed: 8.0, size: 0.18 });
+            vfx.spawnFloatText(new THREE.Vector3(pos.x, pos.y + 2.45, pos.z), label || "⚡ 完美盾反！SP+25", "crit");
+        }
+
+        function tryParryProjectile() {
+            if (shielding && shieldParryTimer > 0) {
+                triggerParrySuccess("⚡ 盾反彈射！SP+25");
+                return true;
+            }
+            return false;
+        }
+
         function takeDamage(dmg, fromDir) {
             if (rollTimer > 0) {
                 sp = Math.min(100, sp + 20);
@@ -597,11 +675,16 @@
                 vfx.spawnFloatText(new THREE.Vector3(pos.x, pos.y + 2.4, pos.z), "💨 完美閃避！SP+20", "crit");
                 return "dodge";
             }
+            if (shielding && shieldParryTimer > 0) {
+                triggerParrySuccess("⚡ 完美盾反！SP+25");
+                return "parry";
+            }
             if (invulnTimer > 0) return "invuln";
             if (shielding) {
-                const blockRate = DQ.ITEMS && DQ.ITEMS.getShieldBlockRate
+                const baseBlock = DQ.ITEMS && DQ.ITEMS.getShieldBlockRate
                     ? DQ.ITEMS.getShieldBlockRate(shieldId, shieldLevels[shieldId] || 0)
                     : 0.8;
+                const blockRate = Math.min(0.97, baseBlock + getStylePerks().blockBonus);
                 const blocked = Math.max(1, Math.round(dmg * (1 - blockRate)));
                 hp = Math.max(1, hp - blocked);
                 invulnTimer = 0.45;
@@ -755,10 +838,13 @@
 
         function getWeaponDamage(id) {
             const wid = id || weaponId;
-            if (DQ.ITEMS && DQ.ITEMS.getWeaponDamage) {
-                return DQ.ITEMS.getWeaponDamage(wid, weaponLevels[wid] || 0, level);
+            let dmg = DQ.ITEMS && DQ.ITEMS.getWeaponDamage
+                ? DQ.ITEMS.getWeaponDamage(wid, weaponLevels[wid] || 0, level)
+                : (CFG.WEAPONS[wid] && CFG.WEAPONS[wid].dmg) || 18;
+            if (wid === "bow" && getStylePerks().bowDmgMult > 1) {
+                dmg = Math.round(dmg * getStylePerks().bowDmgMult);
             }
-            return (CFG.WEAPONS[wid] && CFG.WEAPONS[wid].dmg) || 18;
+            return dmg;
         }
 
         function getSaveData() {
@@ -808,9 +894,22 @@
             }
         }
 
+        function consumeSp(amount) {
+            const c = Math.max(0, Number(amount) || 0);
+            if (sp < c) return false;
+            sp = Math.max(0, sp - c);
+            return true;
+        }
+
+        function addSp(amount) {
+            const a = Math.max(0, Number(amount) || 0);
+            sp = Math.min(100, sp + a);
+            return sp;
+        }
+
         function registerHit() {
             hitCount++;
-            sp = Math.min(100, sp + 6);
+            sp = Math.min(100, sp + 8);
             return hitCount;
         }
 
@@ -826,8 +925,14 @@
             setLockTarget,
             takeDamage,
             takeGentleQuizDamage,
+            tryParryProjectile,
+            forceStartParryWindow: (dur) => { shielding = true; shieldParryTimer = dur || 0.34; parryCooldown = 0.62; },
+            getStylePerks,
+            isGrounded: () => grounded,
             usePotion,
             useElixir,
+            consumeSp,
+            addSp,
             healFull,
             addRewards,
             spendGold,

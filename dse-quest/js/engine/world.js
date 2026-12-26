@@ -57,9 +57,9 @@
             // 西南綠洲盆地 (-34, 22)
             const dOasis = Math.hypot(x + 34, z - 22);
             if (dOasis < 15.5) h += (-1.1 - h) * (1 - smoothstep(6.2, 15.5, dOasis));
-            // 出生營地平台 (-38, 34)
-            const dCamp = Math.hypot(x + 38, z - 34);
-            h = h + (0.85 - h) * (1 - smoothstep(5.5, 11.5, dCamp));
+            // 出生營地平台 (-35, 36)
+            const dCamp = Math.hypot(x + 35, z - 36);
+            h = h + (0.85 - h) * (1 - smoothstep(8.0, 15.0, dCamp));
             // 中央圓形鬥獸場 (0, 4)
             const dCol = Math.hypot(x, z - 4);
             h = h + (0.9 - h) * (1 - smoothstep(14.5, 22.0, dCol));
@@ -1364,11 +1364,11 @@
                 buildGrass(currentGrassCount);
             } else if (activeZoneId === "zone2") {
                 // ===== Zone 2：幾何古代遺跡（西南綠洲營地 + 中央圓形鬥獸場 + 東方太陽神廟大道） =====
-                // 西南綠洲探險營地（營火＋琥珀條紋篷＋物資箱）
-                buildCampfireRing(-34.5, 32.0, 0xffb347, 1.95);
-                buildMarketStall(-30.5, 33.4, -2.35, 0xd97706, 0xfef3c7);
-                placeProp(P.DUNGEON + "crates_stacked.gltf", -36.8, 29.6, 1.5, 0.5, 0, 0.9);
-                placeProp(P.DUNGEON + "barrel_large_decorated.gltf", -28.4, 31.2, 1.1, 0.2, 0, 0.6);
+                // 西南綠洲探險營地（開闊乾沙平台，與綠洲水邊保持 ≥3.6m 距離防卡位）
+                buildCampfireRing(-39.5, 34.5, 0xffb347, 1.95);
+                buildMarketStall(-27.2, 37.8, -2.4, 0xd97706, 0xfef3c7);
+                placeProp(P.DUNGEON + "crates_stacked.gltf", -25.0, 36.2, 1.5, 0.5, 0, 0.9);
+                placeProp(P.DUNGEON + "barrel_large_decorated.gltf", -29.2, 39.4, 1.1, 0.2, 0, 0.6);
 
                 // 中央圓形鬥獸場 (0, 4) — 歐幾里得黃金星晷祭壇
                 const sundial = new THREE.Group();
