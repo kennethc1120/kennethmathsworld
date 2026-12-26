@@ -205,6 +205,7 @@
         <button class="tab-btn" onclick="switchTab('scores', this)">🏆 班別與學生成績查詢</button>
         <button class="tab-btn" onclick="switchTab('arena', this)">⚔️ 大亂鬥戰報</button>
         <button class="tab-btn" onclick="switchTab('dsequest', this)">🗡️ DSE 討伐戰戰報</button>
+        <button class="tab-btn" onclick="switchTab('math8', this)">⌨️ 數學 8 味戰報</button>
         <button class="tab-btn" onclick="switchTab('activity', this)">⏱️ 遊玩項目與停留時間</button>
         <button class="tab-btn" onclick="switchTab('logins', this)">👥 登入紀錄 (LoginLogs)</button>
     </div>
@@ -462,6 +463,73 @@
         </div>
     </section>
 
+    <!-- 分頁 3.6：⌨️ 數學 8 味（數式除魔特攻隊）戰報 -->
+    <section id="pane-math8" class="tab-pane">
+        <div class="kpi-grid" style="margin-bottom:14px;">
+            <div class="kpi">
+                <div class="kpi-label">⌨️ 參與特攻學生數</div>
+                <div class="kpi-val sky" id="m8-kpi-players">0</div>
+                <div class="kpi-sub" id="m8-kpi-booklet">平均完成原書題：0 / 77</div>
+            </div>
+            <div class="kpi" style="border-color:rgba(78,204,163,0.55);">
+                <div class="kpi-label">🎯 全級平均正確率</div>
+                <div class="kpi-val mint" id="m8-kpi-acc">-</div>
+                <div class="kpi-sub" id="m8-kpi-att">總作答：0 次</div>
+            </div>
+            <div class="kpi" style="border-color:rgba(244,63,142,0.55);">
+                <div class="kpi-label">⚠️ 目前最弱一味</div>
+                <div class="kpi-val pink" id="m8-kpi-weak" style="font-size:20px;">-</div>
+                <div class="kpi-sub" id="m8-kpi-weak-sub">需重點跟進</div>
+            </div>
+            <div class="kpi" style="border-color:rgba(255,209,102,0.55);">
+                <div class="kpi-label">💥 累計 1M 擦傷次數</div>
+                <div class="kpi-val gold" id="m8-kpi-graze">0</div>
+                <div class="kpi-sub">漏尾零／未拆晒因式／反號</div>
+            </div>
+        </div>
+
+        <div class="panel" style="border-color:rgba(56,232,255,0.52);background:linear-gradient(135deg,rgba(12,32,58,0.48),rgba(20,28,58,0.92));">
+            <div class="panel-head">
+                <h2>🔑 免登入專屬封測邀請連結（可隨時生成／撤銷）</h2>
+                <span id="m8-invite-status" style="font-size:12.5px;color:var(--mint);font-weight:800;">未建立</span>
+            </div>
+            <div class="filter-row" style="margin-bottom:10px;">
+                <input id="m8-invite-tester" class="field" placeholder="選填：測試者暱稱" style="width:200px;" oninput="renderMath8Invite()">
+                <input id="m8-invite-url" class="field" readonly placeholder="按下方「生成新連結」建立專屬免登入網址" style="flex:1;min-width:260px;font-family:monospace;font-size:12.5px;">
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                <button type="button" class="btn btn-mint" onclick="copyMath8InviteLink()">📋 複製免登入連結</button>
+                <button type="button" class="btn btn-gold" onclick="updateMath8Invite({ regenerate: true })">🎲 生成新連結（舊連結即時失效）</button>
+                <button type="button" id="m8-invite-toggle-btn" class="btn btn-pink" onclick="toggleMath8Invite()">🚫 停用／撤銷連結</button>
+                <span id="m8-invite-msg" style="font-size:12.5px;color:var(--sky);font-weight:700;"></span>
+            </div>
+        </div>
+
+        <div class="panel">
+            <div class="panel-head"><h2>📊 數學 8 味正確率與 1M 擦傷率（低於 60% 紅標警示）</h2></div>
+            <div id="m8-flavour-bars" class="bar-list"></div>
+        </div>
+
+        <div class="panel">
+            <div class="panel-head">
+                <h2>🏆 學生街機分數與原書 77 題進度 (Math8TypingSaves)</h2>
+                <div class="filter-row">
+                    <input id="m8-filter-class" class="field" placeholder="班別（例：5A）" style="width:110px;" oninput="renderMath8Table()">
+                    <input id="m8-filter-name" class="field" placeholder="搜尋學生姓名..." style="width:150px;" oninput="renderMath8Table()">
+                    <button class="btn btn-mint" onclick="exportMath8Csv()">📥 匯出 CSV</button>
+                </div>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr><th>姓名</th><th>班別</th><th>街機最高分</th><th>原書制霸</th><th>答題正確率</th><th>1M 擦傷</th><th>最後同步</th></tr>
+                    </thead>
+                    <tbody id="m8-saves-body"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
     <!-- 分頁 4：遊玩項目與停留時間 -->
     <section id="pane-activity" class="tab-pane">
         <div class="panel">
@@ -524,7 +592,7 @@ const TOPIC_NAMES = {
 
 const NON_MC_TOPICS = {
     WorldBoss: 1, trigame: 1, trigameM2: 1, ffs4: 1, ffs4_3d: 1, locus_prelesson: 1,
-    DSEQuestSaves: 1, DSEQuestSigns: 1, DSEQuestWorldBoss: 1
+    DSEQuestSaves: 1, DSEQuestSigns: 1, DSEQuestWorldBoss: 1, Math8TypingSaves: 1
 };
 
 let adminData = { logs: [], scores: [], rawCleanScores: [], scoreMeta: { filteredNoiseCount: 0, dedupedCount: 0, rapidSpamCount: 0 } };
@@ -1517,6 +1585,153 @@ function exportDseQuestCsv() {
     downloadCsv("mathsland_dse_quest.csv", ["姓名", "班別", "電郵", "等級", "賢者徽章數", "5**全破", "目前王國", "答對", "總題數", "正確率", "擊倒數", "林克時間", "寶箱數", "總討伐分數", "最後同步"], rows);
 }
 
+// ⌨️ 數學 8 味（數式除魔特攻隊）後台報表
+const M8_FLAVOUR_LABELS = [
+    ["indices", "1. 指數"], ["subject", "2. 主項變換"], ["factor", "3. 因式分解"], ["percent", "4. 百分比"],
+    ["rounding", "5. 捨入法"], ["ineq", "6. 不等式"], ["variation", "7. 變分"], ["coord", "8. 坐標變換"]
+];
+
+function getMath8SavesFiltered() {
+    const m8 = adminData.math8 || {};
+    const rows = Array.isArray(m8.saves) ? m8.saves.slice() : [];
+    const clsQ = (document.getElementById("m8-filter-class").value || "").trim().toUpperCase();
+    const nameQ = (document.getElementById("m8-filter-name").value || "").trim().toLowerCase();
+    return rows.filter(r => {
+        if (clsQ && String(r.cls || "").toUpperCase().indexOf(clsQ) === -1) return false;
+        if (nameQ && String(r.name || "").toLowerCase().indexOf(nameQ) === -1 && String(r.email || "").toLowerCase().indexOf(nameQ) === -1) return false;
+        return true;
+    }).sort((a, b) => (Number(b.bestArcadeScore) || 0) - (Number(a.bestArcadeScore) || 0));
+}
+
+function renderMath8Tab() {
+    const m8 = adminData.math8 || { saves: [], invite: { code: "", enabled: false } };
+    const saves = Array.isArray(m8.saves) ? m8.saves : [];
+    document.getElementById("m8-kpi-players").textContent = saves.length;
+    const avgBook = saves.length ? Math.round(saves.reduce((a, s) => a + (Number(s.bookletDoneCount) || 0), 0) / saves.length) : 0;
+    document.getElementById("m8-kpi-booklet").textContent = "平均完成原書題：" + avgBook + " / 77";
+    const totOk = saves.reduce((a, s) => a + (Number(s.totalCorrect) || 0), 0);
+    const totAtt = saves.reduce((a, s) => a + (Number(s.totalAttempts) || 0), 0);
+    const totGraze = saves.reduce((a, s) => a + (Number(s.totalGraze1M) || 0), 0);
+    document.getElementById("m8-kpi-acc").textContent = totAtt ? Math.round((totOk / totAtt) * 100) + "%" : "-";
+    document.getElementById("m8-kpi-att").textContent = "總作答：" + totAtt + " 次";
+    document.getElementById("m8-kpi-graze").textContent = totGraze;
+
+    const agg = {};
+    M8_FLAVOUR_LABELS.forEach(([id]) => { agg[id] = { ok: 0, att: 0, graze: 0 }; });
+    saves.forEach(s => {
+        const fs = s.flavourStats || {};
+        M8_FLAVOUR_LABELS.forEach(([id]) => {
+            if (fs[id]) {
+                agg[id].ok += Number(fs[id].ok) || 0;
+                agg[id].att += Number(fs[id].att) || 0;
+                agg[id].graze += Number(fs[id].graze) || 0;
+            }
+        });
+    });
+
+    let weakest = null;
+    const barsEl = document.getElementById("m8-flavour-bars");
+    barsEl.innerHTML = M8_FLAVOUR_LABELS.map(([id, label]) => {
+        const st = agg[id];
+        const pct = st.att ? Math.round((st.ok / st.att) * 100) : 0;
+        const gPct = st.att ? Math.round((st.graze / st.att) * 100) : 0;
+        if (st.att > 0 && (!weakest || pct < weakest.pct)) weakest = { label, pct };
+        const color = st.att === 0 ? "rgba(148,163,184,0.3)" : (pct < 60 ? "linear-gradient(90deg,#f43f8e,#fb7185)" : (pct < 80 ? "linear-gradient(90deg,#f59e0b,#fde047)" : "linear-gradient(90deg,#10b981,#38e8ff)"));
+        return `<div class="bar-row"><div class="bar-label">${esc(label)}</div><div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${color};"></div></div><div class="bar-val">${st.att ? `${pct}% · ${gPct}%傷 (${st.att}題)` : "暫無紀錄"}</div></div>`;
+    }).join("");
+    document.getElementById("m8-kpi-weak").textContent = weakest ? weakest.label : "-";
+    document.getElementById("m8-kpi-weak-sub").textContent = weakest ? `平均正確率 ${weakest.pct}%` : "尚無作答紀錄";
+
+    renderMath8Invite();
+    renderMath8Table();
+}
+
+function renderMath8Table() {
+    const rows = getMath8SavesFiltered();
+    const tbody = document.getElementById("m8-saves-body");
+    if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:16px;">暫時未有符合條件的《數學 8 味》學生紀錄</td></tr>`;
+        return;
+    }
+    tbody.innerHTML = rows.map((s, idx) => {
+        const acc = s.totalAttempts ? Math.round((s.totalCorrect / s.totalAttempts) * 100) + "%" : "-";
+        const detail = M8_FLAVOUR_LABELS.map(([id, label]) => {
+            const st = (s.flavourStats && s.flavourStats[id]) || { ok: 0, att: 0, graze: 0 };
+            if (!st.att) return `<span style="color:var(--muted);margin-right:10px;">${esc(label)}: -</span>`;
+            const p = Math.round((st.ok / st.att) * 100);
+            return `<span style="margin-right:12px;color:${p < 60 ? '#fda4af' : '#a7f3d0'};"><strong>${esc(label)}</strong> ${p}% (${st.graze}傷/${st.att}題)</span>`;
+        }).join("");
+        return `<tr style="cursor:pointer;" onclick="const el=document.getElementById('m8-dt-${idx}');if(el)el.style.display=el.style.display==='none'?'table-row':'none';">
+            <td><strong>${esc(s.name)}</strong></td><td>${esc(s.cls || "-")}</td><td style="color:#fde68a;font-weight:800;">${Number(s.bestArcadeScore || 0).toLocaleString()}</td>
+            <td>${s.bookletDoneCount || 0} / 77</td><td>${acc}</td><td>${s.totalGraze1M || 0}</td><td>${fmtTime(s.updatedAt)}</td></tr>
+            <tr id="m8-dt-${idx}" style="display:none;background:rgba(15,23,42,0.55);"><td colspan="7" style="font-size:12px;line-height:1.8;padding:10px 14px;">${detail}</td></tr>`;
+    }).join("");
+}
+
+function getMath8BaseUrl() {
+    try { return new URL("./math8-typing/", window.location.href).href; } catch (_) { return "./math8-typing/"; }
+}
+
+function renderMath8Invite() {
+    const inv = (adminData.math8 && adminData.math8.invite) || { code: "", enabled: false };
+    const stEl = document.getElementById("m8-invite-status");
+    const urlEl = document.getElementById("m8-invite-url");
+    const btn = document.getElementById("m8-invite-toggle-btn");
+    if (inv.enabled && inv.code) {
+        stEl.textContent = "✅ 啟用中（碼：" + inv.code.slice(0, 4) + "…）";
+        stEl.style.color = "var(--mint)";
+        const tester = (document.getElementById("m8-invite-tester").value || "").trim();
+        const params = new URLSearchParams({ invite: inv.code });
+        if (tester) params.set("tester", tester);
+        urlEl.value = getMath8BaseUrl() + "?" + params.toString();
+        btn.textContent = "🚫 停用／撤銷連結";
+    } else {
+        stEl.textContent = inv.code ? "⛔ 已停用（舊連結失效）" : "未建立";
+        stEl.style.color = "#fda4af";
+        urlEl.value = "";
+        btn.textContent = inv.code ? "▶️ 重新啟用連結" : "🚫 停用／撤銷連結";
+    }
+}
+
+async function copyMath8InviteLink() {
+    const val = document.getElementById("m8-invite-url").value;
+    const msg = document.getElementById("m8-invite-msg");
+    if (!val) { msg.textContent = "請先按「生成新連結」"; return; }
+    try { await navigator.clipboard.writeText(val); msg.textContent = "✅ 已複製！"; } catch (_) { msg.textContent = "請手動複製網址欄。"; }
+}
+
+async function updateMath8Invite(opts) {
+    const msg = document.getElementById("m8-invite-msg");
+    msg.textContent = "更新中…";
+    try {
+        const res = await fetch(MATHSLAND_AUTH_CONFIG.logEndpoint, {
+            method: "POST", headers: { "Content-Type": "text/plain" },
+            body: JSON.stringify({ action: "math8_invite_config", ...getAdminAuthPayload(), ...opts })
+        });
+        const j = await res.json();
+        if (!j || !j.ok) throw new Error((j && j.error) || "更新失敗");
+        if (!adminData.math8) adminData.math8 = { saves: [] };
+        adminData.math8.invite = j.invite;
+        renderMath8Invite();
+        msg.textContent = opts.regenerate ? "✅ 已生成新連結，舊連結即刻失效！" : "✅ 狀態已更新";
+    } catch (e) {
+        msg.textContent = "⚠️ " + e.message;
+    }
+}
+
+function toggleMath8Invite() {
+    const inv = (adminData.math8 && adminData.math8.invite) || { enabled: false };
+    updateMath8Invite({ enabled: !inv.enabled });
+}
+
+function exportMath8Csv() {
+    const rows = getMath8SavesFiltered().map(s => {
+        const acc = s.totalAttempts ? Math.round((s.totalCorrect / s.totalAttempts) * 100) + "%" : "";
+        return [s.name, s.cls, s.email, s.bestArcadeScore, s.bookletDoneCount, s.totalCorrect, s.totalAttempts, acc, s.totalGraze1M, fmtTime(s.updatedAt)];
+    });
+    downloadCsv("mathsland_math8_typing.csv", ["姓名", "班別", "電郵", "街機最高分", "原書制霸數", "答對", "總作答", "正確率", "1M擦傷", "最後同步"], rows);
+}
+
 function exportArenaCsv() {
     const rows = (adminData.arenaGyms || []).map(g => {
         const urNames = Array.isArray(g.urList) ? g.urList.map(id => UR_LABELS[id] || id).join(" / ") : (g.hasUR ? "Kenneth" : "");
@@ -1569,6 +1784,7 @@ async function loadAdminData() {
         renderScoresTable();
         renderArenaTab();
         renderDseQuestTab();
+        renderMath8Tab();
         renderActivityTab();
         renderLoginsTable();
         setStatus("✅ 數據已更新（最後更新：" + new Date().toLocaleTimeString("zh-HK", { hour12: false }) + "）", false);

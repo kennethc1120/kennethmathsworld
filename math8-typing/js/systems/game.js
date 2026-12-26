@@ -1,0 +1,1110 @@
+(function () {
+    "use strict";
+
+    const M8 = window.Math8;
+    const Render = M8.Render;
+    const Grader = M8.Grader;
+    const FLAVOURS = M8.FLAVOURS;
+    const BOOKLET = M8.BOOKLET_BANK;
+    const Gen = M8.Generator;
+    const SFX = M8.SFX;
+
+    const STAGE_DEFS = {
+        stage1_5:   { label: "STAGE 1 · 統測", flavours: ["indices", "subject", "factor", "percent", "rounding"], waves: [
+            { count: 3, maxSim: 2, boss: false, speed: 1.05 },
+            { count: 4, maxSim: 2, boss: false, speed: 1.18 },
+            { count: 2, maxSim: 2, boss: true,  speed: 0.72 }
+        ]},
+        stage2_6:   { label: "STAGE 2 · 上考", flavours: ["indices", "subject", "factor", "percent", "ineq", "variation"], waves: [
+            { count: 3, maxSim: 2, boss: false, speed: 1.0 },
+            { count: 4, maxSim: 2, boss: false, speed: 1.12 },
+            { count: 2, maxSim: 1, boss: true,  speed: 0.65 }
+        ]},
+        stage3_8:   { label: "STAGE 3 · 年終", flavours: ["indices", "subject", "factor", "percent", "rounding", "ineq", "variation", "coord"], waves: [
+            { count: 3, maxSim: 2, boss: false, speed: 1.0 },
+            { count: 4, maxSim: 2, boss: false, speed: 1.15 },
+            { count: 3, maxSim: 2, boss: true,  speed: 0.62 },
+            { count: 1, maxSim: 1, boss: true,  speed: 0.48, finale: true }
+        ]},
+        booklet_77: { label: "📖 全書 77 題", flavours: FLAVOURS.map((f) => f.id), sequential: true }
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function getSaveKey() {
+        if (window.MATH8_INVITE_TESTER && window.MATH8_INVITE_CODE) {
+            const c6 = String(window.MATH8_INVITE_CODE).slice(0, 6);
+            const t = String(window.MATH8_TESTER_NAME || "tester").replace(/[^a-zA-Z0-9_\u4e00-\u9fff]/g, "").slice(0, 12);
+            return `math8_invite_${c6}_${t || "guest"}`;
+        }
+        return "math8_typing_save_v1";
+    }
+
+    function defaultSave() {
+        return {
+            bestScores: {},
+            bookletDone: {},
+            flavourStats: {},
+            totalGraze1M: 0,
+            totalCorrect: 0,
+            totalAttempts: 0,
+            bestArcadeScore: 0,
+            updatedAt: ""
+        };
+    }
+
+    function loadSave() {
+        try {
+            const raw = localStorage.getItem(getSaveKey());
+            if (!raw) return defaultSave();
+            const parsed = JSON.parse(raw);
+            return Object.assign(defaultSave(), parsed);
+        } catch (_) {
+            return defaultSave();
+        }
+    }
+
+    function persistSave() {
+        save.updatedAt = new Date().toISOString();
+        try { localStorage.setItem(getSaveKey(), JSON.stringify(save)); } catch (_) {}
+    }
+
+    const save = loadSave();
+    const isTouch = ("ontouchstart" in window) || (navigator.maxTouchPoints > 0) || window.innerWidth <= 780;
+
+    // 狀態變數
+    let scene3d = null;
+    let assetsReady = false;
+    let mode = "arcade";       // arcade | practice
+    let source = "mixed";      // mixed | booklet | variant
+    let lang = "zh";           // zh | en | bi
+    let padOpen = isTouch;
+
+    let playing = false;
+    let paused = false;
+    let curStageKey = "stage1_5";
+    let curStageFlavours = [];
+    let waveIdx = 0;
+    let waveQueue = [];
+    let maxSim = 2;
+    let spawnCooldown = 0;
+    let rescueSpawnedThisRun = false;
+
+    let hp = 5;
+    const maxHp = 5;
+    let score = 0;
+    let combo = 0;
+    let maxCombo = 0;
+    let fever = 0;
+    let bulletTimeLeft = 0;
+
+    let activeEntities = []; // { id, problem, stepIdx, enemy, startedAt, missed, grazed, isRescue }
+    let lockedId = null;
+    let seqUid = 1;
+    let revengeQueue = [];
+
+    let runStats = null;
+    let lastTs = 0;
+    let graceBannerTimer = null;
+
+    function flavourById(id) {
+        return FLAVOURS.find((f) => f.id === id) || FLAVOURS[0];
+    }
+
+    function shuffle(arr) {
+        const a = arr.slice();
+        for (let i = a.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [a[i], a[j]] = [a[j], a[i]];
+        }
+        return a;
+    }
+
+    function formatPromptText(step) {
+        const zh = Render.renderPrompt(step.promptZh || "");
+        const en = Render.renderPrompt(step.promptEn || "");
+        if (lang === "en") return en || zh;
+        if (lang === "bi") return `${zh}<div style="font-size:0.86em;color:#b7c9e6;margin-top:2px;">${en}</div>`;
+        return zh;
+    }
+
+    // ------------------------------------------------------------------
+    // 大廳渲染
+    // ------------------------------------------------------------------
+    function renderLobby() {
+        const doneCount = Object.keys(save.bookletDone || {}).length;
+        ["stage1_5", "stage2_6", "stage3_8"].forEach((k) => {
+            const el = $("meta-" + k);
+            if (el) el.textContent = `最佳：${(save.bestScores && save.bestScores[k]) || 0}`;
+        });
+        const bEl = $("meta-booklet_77");
+        if (bEl) bEl.textContent = `已制霸：${doneCount} / ${BOOKLET.length}`;
+
+        const badge = $("tester-badge");
+        if (badge) {
+            if (window.MATH8_INVITE_TESTER) {
+                badge.textContent = `🔑 封測邀請：${window.MATH8_TESTER_NAME || "測試員"}`;
+            } else {
+                badge.textContent = "🔒 管理員搶先封測";
+            }
+        }
+
+        const fGrid = $("flavour-grid");
+        fGrid.innerHTML = "";
+        FLAVOURS.forEach((f) => {
+            const st = (save.flavourStats && save.flavourStats[f.id]) || { ok: 0, att: 0, graze: 0 };
+            const totalBook = BOOKLET.filter((q) => q.flavour === f.id).length;
+            const doneBook = BOOKLET.filter((q) => q.flavour === f.id && save.bookletDone[q.id]).length;
+            const acc = st.att > 0 ? Math.round((st.ok / st.att) * 100) + "%" : "未挑戰";
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "flav-chip";
+            btn.disabled = !assetsReady;
+            btn.dataset.stage = "single_" + f.id;
+            btn.innerHTML = `<div class="flav-chip-top">${f.icon} ${f.num}. ${f.zh}</div><div class="flav-chip-sub">原書 ${doneBook}/${totalBook} · 正確率 ${acc}</div>`;
+            btn.addEventListener("click", () => startStage("single_" + f.id));
+            fGrid.appendChild(btn);
+        });
+
+        document.querySelectorAll(".stage-card").forEach((c) => {
+            c.disabled = !assetsReady;
+        });
+    }
+
+    // ------------------------------------------------------------------
+    // 題目隊列建立
+    // ------------------------------------------------------------------
+    function pickProblem(flavourId, preferBoss) {
+        const bookPool = BOOKLET.filter((q) => q.flavour === flavourId);
+        const bossPool = bookPool.filter((q) => q.enemyTier === "boss" || q.steps.length >= 2);
+        const chosenBook = (preferBoss && bossPool.length ? bossPool : bookPool);
+        if (source === "booklet" && chosenBook.length) {
+            return chosenBook[Math.floor(Math.random() * chosenBook.length)];
+        }
+        if (source === "variant") {
+            return Gen.generate(flavourId);
+        }
+        // mixed: 55% 原書 / 45% 無限變體
+        if (Math.random() < 0.55 && chosenBook.length) {
+            return chosenBook[Math.floor(Math.random() * chosenBook.length)];
+        }
+        return Gen.generate(flavourId);
+    }
+
+    function buildWaveQueue(stageKey, wIdx) {
+        if (stageKey === "revenge") {
+            const list = revengeQueue.slice();
+            revengeQueue = [];
+            return { items: list, maxSim: 1, speed: mode === "practice" ? 0.5 : 0.85, label: "🔁 錯題復仇戰" };
+        }
+        if (stageKey === "booklet_77") {
+            // 未完成優先，按原書順序一次 5 題一波
+            const pending = BOOKLET.filter((q) => !save.bookletDone[q.id]);
+            const base = pending.length ? pending : BOOKLET;
+            const start = wIdx * 5;
+            if (start >= base.length) return null;
+            return {
+                items: base.slice(start, start + 5),
+                maxSim: mode === "practice" ? 1 : 2,
+                speed: mode === "practice" ? 0.5 : 0.85,
+                label: `📖 原書制霸 (${Math.min(base.length, start + 5)}/${base.length})`
+            };
+        }
+        if (stageKey.startsWith("single_")) {
+            const fid = stageKey.slice(7);
+            const f = flavourById(fid);
+            if (wIdx >= 3) return null;
+            const cnt = wIdx === 2 ? 2 : 3;
+            const items = [];
+            if (source === "booklet" || source === "mixed") {
+                const b = shuffle(BOOKLET.filter((q) => q.flavour === fid));
+                for (let i = 0; i < cnt; i++) {
+                    items.push(source === "booklet" ? b[i % b.length] : (i % 2 === 0 ? b[i % b.length] : Gen.generate(fid)));
+                }
+            } else {
+                for (let i = 0; i < cnt; i++) items.push(Gen.generate(fid));
+            }
+            return {
+                items,
+                maxSim: mode === "practice" ? 1 : (wIdx === 2 ? 1 : 2),
+                speed: mode === "practice" ? 0.45 : (wIdx === 2 ? 0.65 : 0.92),
+                label: `${f.icon} ${f.zh} · W${wIdx + 1}/3`
+            };
+        }
+        const def = STAGE_DEFS[stageKey];
+        if (!def || wIdx >= def.waves.length) return null;
+        const w = def.waves[wIdx];
+        const items = [];
+        if (w.finale) {
+            // 年終全席終極 Boss：第 8 味坐標或第 7 味變分壓軸！
+            items.push(pickProblem(Math.random() < 0.5 ? "coord" : "variation", true));
+        } else {
+            const pool = shuffle(def.flavours);
+            for (let i = 0; i < w.count; i++) {
+                const fid = pool[i % pool.length];
+                items.push(pickProblem(fid, w.boss));
+            }
+        }
+        return {
+            items,
+            maxSim: mode === "practice" ? 1 : w.maxSim,
+            speed: mode === "practice" ? 0.48 : w.speed,
+            label: `${def.label} · W${wIdx + 1}/${def.waves.length}`
+        };
+    }
+
+    // ------------------------------------------------------------------
+    // 開局與生成敵人
+    // ------------------------------------------------------------------
+    function startStage(stageKey) {
+        if (!assetsReady) return;
+        curStageKey = stageKey;
+        waveIdx = 0;
+        hp = maxHp;
+        score = 0;
+        combo = 0;
+        maxCombo = 0;
+        fever = 0;
+        bulletTimeLeft = 0;
+        lockedId = null;
+        rescueSpawnedThisRun = false;
+        paused = false;
+        playing = true;
+        runStats = {
+            correct: 0, attempts: 0, graze1M: 0, wrong: 0,
+            totalMs: 0, mistakes: [], byFlavour: {}
+        };
+        FLAVOURS.forEach((f) => {
+            runStats.byFlavour[f.id] = { ok: 0, att: 0, graze: 0 };
+        });
+
+        clearActive();
+        $("title-overlay").classList.add("hidden");
+        $("result-modal").classList.add("hidden");
+        $("pause-modal").classList.add("hidden");
+        $("hud").classList.remove("hidden");
+        $("typing-console").classList.remove("hidden");
+        $("hud-practice").classList.toggle("hidden", mode !== "practice");
+        $("btn-show-sol").classList.toggle("hidden", mode !== "practice");
+        $("btn-skip-q").classList.toggle("hidden", mode !== "practice");
+
+        syncPadVisibility();
+        updateHud();
+        loadNextWave();
+    }
+
+    function clearActive() {
+        scene3d.clearAll();
+        activeEntities = [];
+        lockedId = null;
+        $("target-layer").innerHTML = "";
+        $("boss-hud").classList.add("hidden");
+    }
+
+    function loadNextWave() {
+        const w = buildWaveQueue(curStageKey, waveIdx);
+        if (!w || !w.items.length) {
+            finishRun(true);
+            return;
+        }
+        waveQueue = w.items.slice();
+        maxSim = w.maxSim;
+        waveSpeed = w.speed;
+        $("hud-stage").textContent = w.label;
+        spawnCooldown = 0.2;
+        spawnFromQueue();
+    }
+
+    let waveSpeed = 1.0;
+
+    function pickLaneX() {
+        const lanes = [-3.0, 0, 3.0];
+        const used = activeEntities.filter((e) => !e.enemy.dead).map((e) => e.enemy.targetX);
+        const free = lanes.filter((lx) => !used.some((ux) => Math.abs(ux - lx) < 1.2));
+        if (free.length) return free[Math.floor(Math.random() * free.length)];
+        return (Math.random() - 0.5) * 4.4;
+    }
+
+    function spawnRescueHostage() {
+        const q = pickProblem(Math.random() < 0.5 ? "indices" : "rounding", false);
+        const id = "ent_" + (seqUid++);
+        const card = createEnemyCard(id, q, true);
+        const enemy = scene3d.spawnEnemy({
+            id, tier: "rescue", x: pickLaneX(), z: -26, speed: 1.05, cardEl: card, data: { rescue: true }
+        });
+        activeEntities.push({
+            id, problem: q, stepIdx: 0, enemy, startedAt: performance.now(), missed: false, grazed: false, isRescue: true
+        });
+        if (!lockedId) lockEntity(id);
+    }
+
+    function spawnFromQueue() {
+        const alive = activeEntities.filter((a) => !a.enemy.dead);
+        while (alive.length < maxSim && waveQueue.length > 0) {
+            const prob = waveQueue.shift();
+            const id = "ent_" + (seqUid++);
+            const isBoss = prob.enemyTier === "boss";
+            const laneX = isBoss && alive.length === 0 ? 0 : pickLaneX();
+            const card = createEnemyCard(id, prob, false);
+            const enemy = scene3d.spawnEnemy({
+                id,
+                tier: prob.enemyTier || "minion",
+                x: laneX,
+                z: isBoss ? -28 : -29 - Math.random() * 4,
+                speed: isBoss ? waveSpeed * 0.72 : waveSpeed,
+                cardEl: card
+            });
+            const ent = {
+                id, problem: prob, stepIdx: 0, enemy, startedAt: performance.now(),
+                missed: false, grazed: false, isRescue: false
+            };
+            activeEntities.push(ent);
+            alive.push(ent);
+            if (!lockedId || isBoss) lockEntity(id);
+        }
+    }
+
+    function createEnemyCard(id, prob, isRescue) {
+        const el = document.createElement("div");
+        el.className = "enemy-card" + (prob.enemyTier === "boss" ? " boss" : "") + (isRescue ? " rescue" : "");
+        el.dataset.id = id;
+        el.addEventListener("click", () => {
+            lockEntity(id);
+            focusInputSafe();
+        });
+        $("target-layer").appendChild(el);
+        return el;
+    }
+
+    function refreshEnemyCard(ent) {
+        if (!ent || !ent.enemy || !ent.enemy.cardEl) return;
+        const el = ent.enemy.cardEl;
+        const f = flavourById(ent.problem.flavour);
+        const step = ent.problem.steps[ent.stepIdx];
+        const dist = Math.max(0, ent.enemy.root.position.z * -1).toFixed(0);
+        const pips = ent.problem.steps.length > 1
+            ? `<div class="ec-pips">${ent.problem.steps.map((_, i) => `<span class="ec-pip ${i < ent.stepIdx ? "done" : (i === ent.stepIdx ? "active" : "")}"></span>`).join("")}</div>`
+            : "";
+        const prefix = ent.isRescue ? "🆘 救人質 +1❤️" : `${f.icon} ${f.zh}${ent.problem.qNo ? ` Q${ent.problem.qNo}` : " 變體"}`;
+        el.classList.toggle("locked", ent.id === lockedId);
+        el.classList.toggle("danger", !ent.isRescue && mode === "arcade" && ent.enemy.root.position.z > -7.5);
+        el.innerHTML = `<div class="ec-head"><span>${ent.id === lockedId ? '<span class="ec-lock-dot">◆</span>' : ""}${prefix}</span><span class="ec-dist">${dist}m</span></div><div class="ec-body">${formatPromptText(step)}</div>${pips}`;
+    }
+
+    function getLockedEntity() {
+        return activeEntities.find((e) => e.id === lockedId && !e.enemy.dead) || null;
+    }
+
+    function autoLockNearest() {
+        const alive = activeEntities.filter((e) => !e.enemy.dead);
+        if (!alive.length) {
+            lockedId = null;
+            updateConsoleForLocked();
+            return;
+        }
+        alive.sort((a, b) => b.enemy.root.position.z - a.enemy.root.position.z);
+        lockEntity(alive[0].id);
+    }
+
+    function lockEntity(id) {
+        lockedId = id;
+        updateConsoleForLocked();
+        activeEntities.forEach((e) => refreshEnemyCard(e));
+    }
+
+    function cycleTarget() {
+        const alive = activeEntities.filter((e) => !e.enemy.dead);
+        if (alive.length <= 1) return;
+        const idx = alive.findIndex((e) => e.id === lockedId);
+        const next = alive[(idx + 1) % alive.length];
+        lockEntity(next.id);
+        focusInputSafe();
+    }
+
+    function updateConsoleForLocked() {
+        const ent = getLockedEntity();
+        const bossHud = $("boss-hud");
+        if (!ent) {
+            $("active-prompt-bar").textContent = "等待下一波魔物現身…";
+            $("active-flavour-tag").textContent = "備戰中";
+            $("active-step-tag").textContent = "";
+            $("kp-vars").innerHTML = "";
+            $("kp-verdicts").innerHTML = "";
+            bossHud.classList.add("hidden");
+            return;
+        }
+        const f = flavourById(ent.problem.flavour);
+        const step = ent.problem.steps[ent.stepIdx];
+        $("active-flavour-tag").textContent = ent.isRescue ? `🆘 救援Bonus · ${f.zh}` : `${f.icon} 第 ${f.num} 味 · ${f.zh}`;
+        $("active-step-tag").textContent = ent.problem.steps.length > 1
+            ? `弱點 ${ent.stepIdx + 1}/${ent.problem.steps.length} · ${step.label || ""}`
+            : (step.label || "");
+        $("active-prompt-bar").innerHTML = formatPromptText(step);
+        $("math-input").placeholder = step.placeholder || "輸入答案後按 Enter 開火…";
+
+        // 動態更新變數鍵與結論快捷鍵
+        const varWrap = $("kp-vars");
+        varWrap.innerHTML = "";
+        (step.vars || ent.problem.vars || []).forEach((v) => {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = "kp-key var";
+            b.textContent = v;
+            b.addEventListener("click", () => insertText(v));
+            varWrap.appendChild(b);
+        });
+        if (step.answerType === "equation") {
+            const sq = document.createElement("button");
+            sq.type = "button";
+            sq.className = "kp-key op";
+            sq.textContent = "√(";
+            sq.addEventListener("click", () => insertText("sqrt("));
+            varWrap.appendChild(sq);
+        }
+
+        const verdWrap = $("kp-verdicts");
+        verdWrap.innerHTML = "";
+        (step.quickChoices || []).forEach((ch) => {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = "kp-key verdict";
+            b.textContent = ch;
+            b.addEventListener("click", () => {
+                $("math-input").value = ch;
+                updatePreview();
+                submitAnswer();
+            });
+            verdWrap.appendChild(b);
+        });
+
+        // Boss HUD
+        if (ent.enemy.tier === "boss") {
+            bossHud.classList.remove("hidden");
+            $("boss-name").textContent = `🐉 ${f.zh} Boss${ent.problem.qNo ? ` Q${ent.problem.qNo}` : " · 終極變體"}`;
+            const pct = Math.max(0, (1 - ent.stepIdx / ent.problem.steps.length) * 100);
+            $("boss-hp-fill").style.width = pct + "%";
+            $("boss-steps").innerHTML = ent.problem.steps.map((s, i) =>
+                `<span class="boss-step-pill ${i < ent.stepIdx ? "done" : (i === ent.stepIdx ? "active" : "")}">${s.label || (i + 1)}</span>`
+            ).join("");
+        } else {
+            bossHud.classList.add("hidden");
+        }
+        updatePreview();
+    }
+
+    // ------------------------------------------------------------------
+    // 批改與開火
+    // ------------------------------------------------------------------
+    function flashScreen(cls) {
+        const el = $("flash-overlay");
+        el.className = cls;
+        setTimeout(() => { el.className = ""; }, 160);
+    }
+
+    function showFxPop(text, cls, ent) {
+        const pos = ent && ent.enemy ? scene3d.getScreenPos(ent.enemy) : { x: window.innerWidth / 2, y: window.innerHeight * 0.42 };
+        const el = document.createElement("div");
+        el.className = "fx-pop " + cls;
+        el.textContent = text;
+        el.style.left = Math.max(80, Math.min(window.innerWidth - 80, pos.x)) + "px";
+        el.style.top = Math.max(90, Math.min(window.innerHeight - 200, pos.y - 18)) + "px";
+        $("fx-layer").appendChild(el);
+        setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 950);
+    }
+
+    function showBanner(msg, isWrong) {
+        const b = $("graze-banner");
+        b.textContent = msg;
+        b.classList.remove("hidden", "wrong");
+        if (isWrong) b.classList.add("wrong");
+        clearTimeout(graceBannerTimer);
+        graceBannerTimer = setTimeout(() => { b.classList.add("hidden"); }, isWrong ? 2200 : 4800);
+    }
+
+    function recordStat(flavourId, status) {
+        runStats.attempts++;
+        save.totalAttempts++;
+        const rf = runStats.byFlavour[flavourId] || (runStats.byFlavour[flavourId] = { ok: 0, att: 0, graze: 0 });
+        rf.att++;
+        save.flavourStats[flavourId] = save.flavourStats[flavourId] || { ok: 0, att: 0, graze: 0 };
+        save.flavourStats[flavourId].att++;
+
+        if (status === "exact") {
+            runStats.correct++;
+            save.totalCorrect++;
+            rf.ok++;
+            save.flavourStats[flavourId].ok++;
+        } else if (status === "graze") {
+            runStats.graze1M++;
+            save.totalGraze1M++;
+            rf.graze++;
+            save.flavourStats[flavourId].graze++;
+        } else {
+            runStats.wrong++;
+        }
+    }
+
+    function submitAnswer() {
+        if (!playing || paused) return;
+        const ent = getLockedEntity();
+        if (!ent) return;
+        const inputEl = $("math-input");
+        const val = inputEl.value.trim();
+        if (!val) return;
+        const step = ent.problem.steps[ent.stepIdx];
+        const res = Grader.grade(val, step);
+        const fId = ent.problem.flavour;
+
+        if (res.status === "exact") {
+            const elapsedMs = performance.now() - ent.startedAt;
+            runStats.totalMs += elapsedMs;
+            recordStat(fId, "exact");
+            combo++;
+            if (combo > maxCombo) maxCombo = combo;
+            const isCrit = elapsedMs < 9500 || combo >= 3;
+            const btMult = bulletTimeLeft > 0 ? 2 : 1;
+            const comboMult = Math.min(3, 1 + Math.floor(combo / 3) * 0.25);
+            const basePts = ent.enemy.tier === "boss" ? 220 : (ent.enemy.tier === "elite" ? 150 : 100);
+            const gained = Math.round(basePts * (isCrit ? 1.3 : 1) * comboMult * btMult);
+            score += gained;
+            fever = Math.min(100, fever + (isCrit ? 22 : 15));
+
+            $("graze-banner").classList.add("hidden");
+            inputEl.value = "";
+            updatePreview();
+
+            scene3d.fireBeamAt(ent.enemy, isCrit ? 0xfef08a : 0x38e8ff, isCrit);
+            flashScreen(isCrit ? "hit-gold" : "hit-cyan");
+
+            ent.stepIdx++;
+            if (ent.stepIdx >= ent.problem.steps.length) {
+                // 擊倒！
+                if (!ent.problem.isVariant && ent.problem.id) {
+                    save.bookletDone[ent.problem.id] = true;
+                }
+                if (ent.isRescue) {
+                    hp = Math.min(maxHp, hp + 1);
+                    SFX.rescue();
+                    showFxPop(`🆘 +1 ❤️ (+${gained})`, "heal", ent);
+                } else if (ent.enemy.tier === "boss") {
+                    SFX.bossBreak();
+                    showFxPop(`💥 BOSS BREAK! +${gained}`, "boss", ent);
+                } else {
+                    SFX.fire(isCrit, combo);
+                    showFxPop(`${isCrit ? "⚡ CRIT! " : ""}+${gained}`, isCrit ? "crit" : "exact", ent);
+                }
+                scene3d.killEnemy(ent.enemy);
+                activeEntities = activeEntities.filter((e) => e.id !== ent.id);
+                // 低血量時有機率派一次救援精靈
+                if (mode === "arcade" && hp <= 3 && !rescueSpawnedThisRun && Math.random() < 0.45) {
+                    rescueSpawnedThisRun = true;
+                    spawnRescueHostage();
+                }
+                autoLockNearest();
+                spawnFromQueue();
+            } else {
+                // Boss 破一個弱點，擊退並展開下一段
+                SFX.bossBreak();
+                scene3d.knockbackEnemy(ent.enemy, 4.2);
+                ent.startedAt = performance.now();
+                showFxPop(`🔓 弱點破除！+${gained}`, "boss", ent);
+                updateConsoleForLocked();
+                refreshEnemyCard(ent);
+            }
+            persistSave();
+            updateHud();
+        } else if (res.status === "graze") {
+            recordStat(fId, "graze");
+            ent.grazed = true;
+            if (!runStats.mistakes.some((m) => m.id === ent.problem.id)) {
+                runStats.mistakes.push(ent.problem);
+            }
+            SFX.graze();
+            scene3d.fireBeamAt(ent.enemy, 0xfbbf24, false);
+            scene3d.knockbackEnemy(ent.enemy, 3.2);
+            flashScreen("hit-amber");
+            showFxPop("💥 擦傷 1M！補尾刀！", "graze", ent);
+            showBanner(lang === "en" ? res.feedbackEn : res.feedbackZh, false);
+            persistSave();
+            updateHud();
+        } else {
+            recordStat(fId, "wrong");
+            ent.missed = true;
+            if (!runStats.mistakes.some((m) => m.id === ent.problem.id)) {
+                runStats.mistakes.push(ent.problem);
+            }
+            combo = 0;
+            SFX.wrong();
+            inputEl.classList.remove("shake");
+            void inputEl.offsetWidth;
+            inputEl.classList.add("shake");
+            flashScreen("hit-red");
+            showBanner(lang === "en" ? res.feedbackEn : res.feedbackZh, true);
+            persistSave();
+            updateHud();
+        }
+        focusInputSafe();
+    }
+
+    function handleEnemyReached(ent) {
+        if (ent.isRescue) {
+            scene3d.killEnemy(ent.enemy);
+            activeEntities = activeEntities.filter((e) => e.id !== ent.id);
+            autoLockNearest();
+            spawnFromQueue();
+            return;
+        }
+        hp = Math.max(0, hp - 1);
+        combo = 0;
+        if (!runStats.mistakes.some((m) => m.id === ent.problem.id)) {
+            runStats.mistakes.push(ent.problem);
+        }
+        SFX.playerHurt();
+        scene3d.triggerShake(0.45);
+        flashScreen("hit-red");
+        showFxPop("💔 -1 HP！", "hurt", ent);
+        scene3d.knockbackEnemy(ent.enemy, 11);
+        updateHud();
+        if (hp <= 0) finishRun(false);
+    }
+
+    function activateBulletTime() {
+        if (fever < 100 || bulletTimeLeft > 0 || !playing || paused) return;
+        fever = 0;
+        bulletTimeLeft = 6.5;
+        SFX.bulletTime();
+        $("bullet-vignette").classList.add("on");
+        showFxPop("⚡ 子彈時間！分數 2×", "crit", null);
+        updateHud();
+        focusInputSafe();
+    }
+
+    function updateHud() {
+        $("hearts-row").textContent = "❤️".repeat(hp) + "🖤".repeat(Math.max(0, maxHp - hp));
+        $("hud-score").textContent = score.toLocaleString();
+        const cEl = $("hud-combo");
+        if (combo >= 2) {
+            cEl.textContent = `🔥 x${combo}`;
+            cEl.classList.remove("hidden");
+        } else {
+            cEl.classList.add("hidden");
+        }
+        $("fever-fill").style.width = (bulletTimeLeft > 0 ? (bulletTimeLeft / 6.5) * 100 : fever) + "%";
+        const fb = $("btn-bullet-time");
+        if (bulletTimeLeft > 0) {
+            fb.textContent = `⚡ ${bulletTimeLeft.toFixed(1)}s`;
+            fb.disabled = true;
+        } else {
+            fb.textContent = "⚡ 子彈時間";
+            fb.disabled = fever < 100;
+        }
+        $("btn-hud-lang").textContent = lang === "zh" ? "🌐 繁" : (lang === "en" ? "🌐 EN" : "🌐 雙");
+    }
+
+    // ------------------------------------------------------------------
+    // 結算與雲端同步
+    // ------------------------------------------------------------------
+    function finishRun(cleared) {
+        playing = false;
+        paused = false;
+        bulletTimeLeft = 0;
+        $("bullet-vignette").classList.remove("on");
+        $("typing-console").classList.add("hidden");
+        $("hud").classList.add("hidden");
+        $("target-layer").innerHTML = "";
+        $("boss-hud").classList.add("hidden");
+
+        if (cleared) SFX.stageClear();
+        else SFX.gameOver();
+
+        const acc = runStats.attempts > 0 ? Math.round((runStats.correct / runStats.attempts) * 100) : 0;
+        const avgSec = runStats.correct > 0 ? (runStats.totalMs / runStats.correct / 1000).toFixed(1) + "s" : "-";
+        const rank = cleared && acc >= 90 ? "S" : (cleared && acc >= 75 ? "A" : (cleared ? "B" : "C"));
+
+        if (mode === "arcade") {
+            const prev = (save.bestScores && save.bestScores[curStageKey]) || 0;
+            if (score > prev) save.bestScores[curStageKey] = score;
+            if (score > (save.bestArcadeScore || 0)) save.bestArcadeScore = score;
+        }
+        persistSave();
+
+        $("res-badge").textContent = cleared ? "STAGE CLEAR" : "DEFENSE BREACHED";
+        $("res-title").textContent = cleared ? "防線大勝利！" : "防線失守，再接再厲！";
+        $("res-rank").textContent = rank;
+        $("res-score").textContent = score.toLocaleString();
+        $("res-acc").textContent = acc + "%";
+        $("res-combo").textContent = maxCombo;
+        $("res-graze").textContent = runStats.graze1M;
+        $("res-speed").textContent = avgSec;
+
+        const bd = $("res-breakdown");
+        bd.innerHTML = "";
+        FLAVOURS.forEach((f) => {
+            const st = runStats.byFlavour[f.id];
+            if (!st || st.att === 0) return;
+            const pct = Math.round((st.ok / st.att) * 100);
+            const row = document.createElement("div");
+            row.className = "rb-row";
+            row.innerHTML = `<span>${f.icon} ${f.zh}</span><div class="rb-track"><div class="rb-fill" style="width:${pct}%;background:${pct >= 75 ? "#34d399" : (pct >= 50 ? "#fbbf24" : "#f43f8e")};"></div></div><span style="text-align:right;">${pct}% · ${st.graze}傷</span>`;
+            bd.appendChild(row);
+        });
+
+        const revBtn = $("btn-revenge");
+        if (runStats.mistakes.length > 0) {
+            revBtn.classList.remove("hidden");
+            revBtn.textContent = `🔁 錯題復仇戰 (${runStats.mistakes.length})`;
+            revengeQueue = runStats.mistakes.slice();
+        } else {
+            revBtn.classList.add("hidden");
+        }
+
+        $("result-modal").classList.remove("hidden");
+        syncCloudSave();
+    }
+
+    function syncCloudSave() {
+        const statusEl = $("res-cloud-status");
+        if (window.MATH8_INVITE_TESTER) {
+            statusEl.textContent = "🔑 封測邀請模式（進度僅存本機）";
+            return;
+        }
+        const session = window.MathslandAuth && MathslandAuth.getSession ? MathslandAuth.getSession() : null;
+        const ep = window.MATHSLAND_AUTH_CONFIG && window.MATHSLAND_AUTH_CONFIG.logEndpoint;
+        if (!session || session.type !== "tcss" || !ep) {
+            statusEl.textContent = "💾 已儲存至本機（登入校內帳號可同步雲端）";
+            return;
+        }
+        statusEl.textContent = "☁️ 正在同步至雲端…";
+        fetch(ep, {
+            method: "POST",
+            mode: "no-cors",
+            headers: { "Content-Type": "text/plain" },
+            body: JSON.stringify({
+                action: "math8_save",
+                email: session.email,
+                name: session.name || session.email,
+                cls: session.cls || "",
+                bestArcadeScore: save.bestArcadeScore || 0,
+                bookletDoneCount: Object.keys(save.bookletDone || {}).length,
+                totalGraze1M: save.totalGraze1M || 0,
+                totalCorrect: save.totalCorrect || 0,
+                totalAttempts: save.totalAttempts || 0,
+                saveJson: JSON.stringify({
+                    bestScores: save.bestScores,
+                    bookletDone: save.bookletDone,
+                    flavourStats: save.flavourStats
+                })
+            })
+        }).then(() => {
+            const t = new Date();
+            const hh = String(t.getHours()).padStart(2, "0");
+            const mm = String(t.getMinutes()).padStart(2, "0");
+            statusEl.textContent = `☁️ 雲端已同步 ${hh}:${mm}`;
+        }).catch(() => {
+            statusEl.textContent = "⚠️ 雲端暫時無法連線（本機已保存）";
+        });
+    }
+
+    function openLeaderboard() {
+        $("leaderboard-modal").classList.remove("hidden");
+        const body = $("lb-body");
+        body.innerHTML = `<div class="sub-copy">正在讀取全校排行榜…</div>`;
+        const ep = window.MATHSLAND_AUTH_CONFIG && window.MATHSLAND_AUTH_CONFIG.logEndpoint;
+        if (!ep) {
+            body.innerHTML = `<div class="sub-copy">尚未設定雲端端點。</div>`;
+            return;
+        }
+        fetch(ep + "?action=math8_leaderboard")
+            .then((r) => r.json())
+            .then((data) => {
+                const rows = (data && data.rows) || [];
+                if (!rows.length) {
+                    body.innerHTML = `<div class="sub-copy">暫時未有街機紀錄，快搶第一名！</div>`;
+                    return;
+                }
+                body.innerHTML = `<div class="lb-row head"><span>#</span><span>學生</span><span>班別</span><span>最高分</span><span>原書題</span></div>` +
+                    rows.map((r, i) => `<div class="lb-row"><span class="lb-rank">${i + 1}</span><span>${Render.escapeHtml(r.name)}</span><span>${Render.escapeHtml(r.cls || "-")}</span><span style="color:#fef08a;font-weight:800;">${Number(r.bestArcadeScore || 0).toLocaleString()}</span><span>${r.bookletDoneCount || 0}/77</span></div>`).join("");
+            })
+            .catch(() => {
+                body.innerHTML = `<div class="sub-copy">讀取排行榜失敗（可能尚未部署新版 GAS）。</div>`;
+            });
+    }
+
+    // ------------------------------------------------------------------
+    // 輸入、小鍵盤、解答彈窗
+    // ------------------------------------------------------------------
+    function insertText(txt) {
+        const el = $("math-input");
+        const start = el.selectionStart != null ? el.selectionStart : el.value.length;
+        const end = el.selectionEnd != null ? el.selectionEnd : el.value.length;
+        el.value = el.value.slice(0, start) + txt + el.value.slice(end);
+        const pos = start + txt.length;
+        try { el.setSelectionRange(pos, pos); } catch (_) {}
+        SFX.keyClick();
+        updatePreview();
+        focusInputSafe();
+    }
+
+    function updatePreview() {
+        const ent = getLockedEntity();
+        const type = ent ? ent.problem.steps[ent.stepIdx].answerType : "";
+        $("math-preview").innerHTML = Render.renderInputPreview($("math-input").value, type);
+    }
+
+    function syncPadVisibility() {
+        $("math-keypad").classList.toggle("hidden", !padOpen);
+        $("math-input").setAttribute("inputmode", padOpen ? "none" : "text");
+    }
+
+    function focusInputSafe() {
+        if (!playing || paused) return;
+        const el = $("math-input");
+        if (document.activeElement !== el) {
+            try { el.focus({ preventScroll: true }); } catch (_) {}
+        }
+    }
+
+    function openSolutionModal() {
+        const ent = getLockedEntity();
+        if (!ent) return;
+        paused = true;
+        const step = ent.problem.steps[ent.stepIdx];
+        $("sol-prompt").innerHTML = formatPromptText(step);
+        $("sol-ans").textContent = "參考答案：" + (step.displayAnswer || String(step.answer));
+        $("sol-body").textContent = ent.problem.solutionZh || "";
+        $("solution-modal").classList.remove("hidden");
+    }
+
+    // ------------------------------------------------------------------
+    // 主循環
+    // ------------------------------------------------------------------
+    function tick(ts) {
+        requestAnimationFrame(tick);
+        if (!lastTs) lastTs = ts;
+        const dt = Math.min(0.05, (ts - lastTs) / 1000);
+        lastTs = ts;
+
+        if (!scene3d) return;
+
+        let timeScale = 1;
+        if (bulletTimeLeft > 0 && playing && !paused) {
+            bulletTimeLeft = Math.max(0, bulletTimeLeft - dt);
+            timeScale = 0.28;
+            if (bulletTimeLeft === 0) $("bullet-vignette").classList.remove("on");
+            updateHud();
+        }
+
+        const reached = scene3d.update(dt, {
+            timeScale,
+            scrolling: playing && !paused,
+            paused: !playing || paused,
+            practice: mode === "practice",
+            stopZ: mode === "practice" ? -4.5 : 0.6,
+            lockedId
+        });
+
+        if (playing && !paused) {
+            if (reached.length) {
+                reached.forEach((eObj) => {
+                    const ent = activeEntities.find((a) => a.enemy === eObj);
+                    if (ent) handleEnemyReached(ent);
+                });
+            }
+
+            // 更新所有浮動題目卡位置
+            activeEntities.forEach((ent) => {
+                if (ent.enemy.dead || !ent.enemy.cardEl) return;
+                const sp = scene3d.getScreenPos(ent.enemy);
+                const el = ent.enemy.cardEl;
+                if (!sp.visible) {
+                    el.style.display = "none";
+                } else {
+                    el.style.display = "block";
+                    const consoleTop = $("typing-console").getBoundingClientRect().top || (window.innerHeight - 220);
+                    const safeX = Math.max(92, Math.min(window.innerWidth - 92, sp.x));
+                    const safeY = Math.max(125, Math.min(consoleTop - 16, sp.y));
+                    el.style.left = safeX + "px";
+                    el.style.top = safeY + "px";
+                    const distEl = el.querySelector(".ec-dist");
+                    if (distEl) distEl.textContent = Math.max(0, Math.round(-ent.enemy.root.position.z)) + "m";
+                    el.classList.toggle("danger", !ent.isRescue && mode === "arcade" && ent.enemy.root.position.z > -7.5);
+                }
+            });
+
+            // 波次推進
+            spawnCooldown -= dt;
+            if (spawnCooldown <= 0 && activeEntities.filter((a) => !a.enemy.dead).length === 0) {
+                if (waveQueue.length > 0) {
+                    spawnFromQueue();
+                } else {
+                    waveIdx++;
+                    loadNextWave();
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // 初始化與事件綁定
+    // ------------------------------------------------------------------
+    function bindEvents() {
+        $("mode-seg").addEventListener("click", (e) => {
+            const b = e.target.closest(".seg-btn");
+            if (!b) return;
+            mode = b.dataset.mode;
+            $("mode-seg").querySelectorAll(".seg-btn").forEach((x) => x.classList.toggle("active", x === b));
+        });
+        $("source-seg").addEventListener("click", (e) => {
+            const b = e.target.closest(".seg-btn");
+            if (!b) return;
+            source = b.dataset.source;
+            $("source-seg").querySelectorAll(".seg-btn").forEach((x) => x.classList.toggle("active", x === b));
+        });
+        $("lang-seg").addEventListener("click", (e) => {
+            const b = e.target.closest(".seg-btn");
+            if (!b) return;
+            lang = b.dataset.lang;
+            $("lang-seg").querySelectorAll(".seg-btn").forEach((x) => x.classList.toggle("active", x === b));
+        });
+        document.querySelectorAll(".stage-card").forEach((c) => {
+            c.addEventListener("click", () => startStage(c.dataset.stage));
+        });
+
+        $("math-input").addEventListener("input", () => {
+            SFX.keyClick();
+            updatePreview();
+        });
+        $("math-input").addEventListener("keydown", (e) => {
+            if (e.key === "Enter") { e.preventDefault(); submitAnswer(); }
+            else if (e.key === "Tab") { e.preventDefault(); cycleTarget(); }
+            else if (e.key === " " && !$("math-input").value.trim() && fever >= 100) { e.preventDefault(); activateBulletTime(); }
+            else if (e.key === "Escape") { e.preventDefault(); togglePause(); }
+        });
+
+        window.addEventListener("keydown", (e) => {
+            if (!playing || paused) return;
+            if (document.activeElement === $("math-input")) return;
+            if (e.key === "Tab") { e.preventDefault(); cycleTarget(); return; }
+            if (e.key === "Escape") { e.preventDefault(); togglePause(); return; }
+            if (e.key === " " && fever >= 100) { e.preventDefault(); activateBulletTime(); return; }
+            if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+                focusInputSafe();
+            }
+        });
+
+        $("btn-fire").addEventListener("click", submitAnswer);
+        $("btn-bullet-time").addEventListener("click", activateBulletTime);
+        $("btn-toggle-pad").addEventListener("click", () => {
+            padOpen = !padOpen;
+            syncPadVisibility();
+            if (!padOpen) focusInputSafe();
+        });
+        $("math-keypad").addEventListener("click", (e) => {
+            const k = e.target.closest(".kp-key");
+            if (!k || (!k.dataset.ins && !k.dataset.act)) return;
+            if (k.dataset.ins) insertText(k.dataset.ins);
+            else if (k.dataset.act === "back") {
+                const el = $("math-input");
+                el.value = el.value.slice(0, -1);
+                SFX.keyClick();
+                updatePreview();
+            } else if (k.dataset.act === "clear") {
+                $("math-input").value = "";
+                SFX.keyClick();
+                updatePreview();
+            }
+        });
+
+        $("btn-hud-lang").addEventListener("click", () => {
+            lang = lang === "zh" ? "en" : (lang === "en" ? "bi" : "zh");
+            updateHud();
+            updateConsoleForLocked();
+            activeEntities.forEach((e) => refreshEnemyCard(e));
+        });
+        $("btn-hud-mute").addEventListener("click", () => {
+            const m = SFX.toggleMute();
+            $("btn-hud-mute").textContent = m ? "🔇" : "🔊";
+        });
+        $("btn-hud-mute").textContent = SFX.isMuted() ? "🔇" : "🔊";
+
+        $("btn-hud-pause").addEventListener("click", togglePause);
+        $("btn-resume").addEventListener("click", togglePause);
+        $("btn-restart").addEventListener("click", () => { $("pause-modal").classList.add("hidden"); startStage(curStageKey); });
+        $("btn-quit").addEventListener("click", returnToLobby);
+
+        $("btn-show-sol").addEventListener("click", openSolutionModal);
+        $("btn-sol-close").addEventListener("click", () => {
+            $("solution-modal").classList.add("hidden");
+            paused = false;
+            focusInputSafe();
+        });
+        $("btn-sol-fill").addEventListener("click", () => {
+            const ent = getLockedEntity();
+            if (ent) {
+                const step = ent.problem.steps[ent.stepIdx];
+                $("math-input").value = Array.isArray(step.answer) ? step.answer.join(", ") : String(step.answer);
+                updatePreview();
+            }
+            $("solution-modal").classList.add("hidden");
+            paused = false;
+            focusInputSafe();
+        });
+        $("btn-skip-q").addEventListener("click", () => {
+            const ent = getLockedEntity();
+            if (!ent) return;
+            scene3d.killEnemy(ent.enemy);
+            activeEntities = activeEntities.filter((e) => e.id !== ent.id);
+            $("math-input").value = "";
+            autoLockNearest();
+            spawnFromQueue();
+        });
+
+        $("btn-revenge").addEventListener("click", () => startStage("revenge"));
+        $("btn-play-again").addEventListener("click", () => startStage(curStageKey));
+        $("btn-back-lobby").addEventListener("click", returnToLobby);
+        $("btn-open-leaderboard").addEventListener("click", openLeaderboard);
+        $("btn-lb-close").addEventListener("click", () => $("leaderboard-modal").classList.add("hidden"));
+    }
+
+    function togglePause() {
+        if (!playing) return;
+        paused = !paused;
+        $("pause-modal").classList.toggle("hidden", !paused);
+        if (!paused) focusInputSafe();
+    }
+
+    function returnToLobby() {
+        playing = false;
+        paused = false;
+        clearActive();
+        $("pause-modal").classList.add("hidden");
+        $("result-modal").classList.add("hidden");
+        $("hud").classList.add("hidden");
+        $("typing-console").classList.add("hidden");
+        $("title-overlay").classList.remove("hidden");
+        renderLobby();
+    }
+
+    async function init() {
+        bindEvents();
+        renderLobby();
+        requestAnimationFrame(tick);
+
+        if (window.MATH8_GATE_READY) {
+            const gate = await window.MATH8_GATE_READY;
+            if (!gate || !gate.ok) return;
+        }
+        renderLobby();
+
+        scene3d = M8.createScene3D($("gl"));
+        await scene3d.preloadModels((ratio) => {
+            $("load-fill").style.width = Math.max(8, Math.round(ratio * 100)) + "%";
+            $("load-text").textContent = `載入 3D 魔物模型中… ${Math.round(ratio * 100)}%`;
+        });
+        assetsReady = true;
+        $("load-area").classList.add("hidden");
+        renderLobby();
+    }
+
+    init();
+})();

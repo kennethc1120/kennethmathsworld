@@ -251,6 +251,7 @@ function buildAdminSummary(ss) {
     LoginLogs: 1, ActivityLogs: 1, ArenaGyms: 1, ArenaBattles: 1,
     ArenaRaid: 1, ArenaRaidHits: 1, ArenaWerewolf: 1,
     DSEQuestSaves: 1, DSEQuestSigns: 1, DSEQuestWorldBoss: 1,
+    Math8TypingSaves: 1,
     WorldBoss: 1, trigame: 1, trigameM2: 1, ffs4: 1, ffs4_3d: 1, locus_prelesson: 1
   };
   var sheets = ss.getSheets();
@@ -351,6 +352,34 @@ function buildAdminSummary(ss) {
     }
   }
 
+  // ⌨️ 數式除魔特攻隊（數學 8 味）後台戰報資料
+  var math8Saves = [];
+  var shM8 = ss.getSheetByName("Math8TypingSaves");
+  if (shM8 && shM8.getLastRow() >= 2) {
+    var m8v = shM8.getDataRange().getValues();
+    for (var mi = 1; mi < m8v.length; mi++) {
+      var m8Em = cleanText(m8v[mi][0], 80);
+      if (!m8Em) continue;
+      var m8NameRaw = String(m8v[mi][1] || m8Em);
+      var m8Cls = extractClassFromName(m8NameRaw, m8v[mi][2]);
+      var m8Obj = {};
+      try { m8Obj = JSON.parse(String(m8v[mi][9] || "{}")); } catch (e) {}
+      math8Saves.push({
+        email: m8Em,
+        name: cleanText(m8NameRaw, 40),
+        cls: m8Cls,
+        bestArcadeScore: Number(m8v[mi][3]) || 0,
+        bookletDoneCount: Number(m8v[mi][4]) || 0,
+        totalGraze1M: Number(m8v[mi][5]) || 0,
+        totalCorrect: Number(m8v[mi][6]) || 0,
+        totalAttempts: Number(m8v[mi][7]) || 0,
+        updatedAt: m8v[mi][8],
+        flavourStats: (m8Obj.flavourStats && typeof m8Obj.flavourStats === "object") ? m8Obj.flavourStats : {}
+      });
+    }
+    math8Saves.sort(function (a, b) { return b.bestArcadeScore - a.bestArcadeScore; });
+  }
+
   return jsonOut({
     ok: true,
     logs: logs,
@@ -365,8 +394,32 @@ function buildAdminSummary(ss) {
       signsCount: dseQuestSignsCount,
       signs: dseQuestSigns,
       invite: getDseQuestInviteState()
+    },
+    math8: {
+      saves: math8Saves,
+      invite: getMath8InviteState()
     }
   });
+}
+
+// 🔑 《數學 8 味》免登入專屬封測邀請碼
+function generateMath8InviteCode() {
+  var chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  var code = "M8";
+  for (var i = 0; i < 10; i++) {
+    code += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  return code;
+}
+
+function getMath8InviteState() {
+  var props = PropertiesService.getScriptProperties();
+  var code = String(props.getProperty("MATH8_INVITE_CODE") || "").trim().toUpperCase();
+  var enabled = props.getProperty("MATH8_INVITE_ENABLED") === "1";
+  return {
+    code: code,
+    enabled: Boolean(code && enabled)
+  };
 }
 
 // 🔑 《DSE 討伐戰》免登入專屬封測邀請碼（僅存 Script Properties，可隨時重抽／撤銷）
@@ -726,6 +779,42 @@ function doGet(e) {
   }
 
   // 1) 數學家大亂鬥：讀取個人跨裝置雲端卡庫（含暗狼狀態與被搶通知）
+  if (action === "math8_invite_check") {
+    var m8Cache = CacheService.getScriptCache();
+    var m8FailKey = "M8_INV_FAIL_CNT";
+    var m8Fails = Number(m8Cache.get(m8FailKey) || 0);
+    if (m8Fails >= 30) return jsonOut({ ok: false, error: "too_many_attempts" });
+    var m8Given = String((e && e.parameter && e.parameter.code) || "").trim().toUpperCase();
+    var m8St = getMath8InviteState();
+    var m8Valid = Boolean(m8Given && m8St.enabled && m8St.code && m8Given === m8St.code);
+    if (!m8Valid) m8Cache.put(m8FailKey, String(m8Fails + 1), 60);
+    return jsonOut({ ok: true, valid: m8Valid });
+  }
+
+  if (action === "math8_leaderboard") {
+    var m8Ss = SpreadsheetApp.getActiveSpreadsheet();
+    var m8Sh = m8Ss.getSheetByName("Math8TypingSaves");
+    var m8Rows = [];
+    if (m8Sh && m8Sh.getLastRow() >= 2) {
+      var m8Vals = m8Sh.getDataRange().getValues();
+      for (var mr = 1; mr < m8Vals.length; mr++) {
+        var rowEm = cleanText(m8Vals[mr][0], 80);
+        if (!rowEm) continue;
+        var rowName = cleanText(m8Vals[mr][1] || rowEm, 40);
+        m8Rows.push({
+          name: rowName,
+          cls: extractClassFromName(rowName, m8Vals[mr][2]),
+          bestArcadeScore: Number(m8Vals[mr][3]) || 0,
+          bookletDoneCount: Number(m8Vals[mr][4]) || 0,
+          totalGraze1M: Number(m8Vals[mr][5]) || 0
+        });
+      }
+      m8Rows.sort(function (a, b) { return b.bestArcadeScore - a.bestArcadeScore; });
+      if (m8Rows.length > 20) m8Rows.length = 20;
+    }
+    return jsonOut({ ok: true, rows: m8Rows });
+  }
+
   if (action === "dse_quest_invite_check") {
     var invCache = CacheService.getScriptCache();
     var invFailKey = "DQ_INV_FAIL_CNT";
@@ -1197,6 +1286,48 @@ function doPost(e) {
       return jsonOut({ ok: true });
     }
 
+    // 分流 2.6：數式除魔特攻隊（數學 8 味）— 雲端進度與街機分數存檔（寫入 Math8TypingSaves）
+    if (data.action === "math8_save") {
+      var m8Email = String(data.email || "").trim().toLowerCase();
+      if (!m8Email || m8Email.indexOf("@tcss.edu.hk") === -1) {
+        return jsonOut({ ok: false, error: "invalid_email" });
+      }
+      var m8SaveStr = String(data.saveJson || "{}");
+      if (m8SaveStr.length > 20000) return jsonOut({ ok: false, error: "invalid_save_size" });
+      try { JSON.parse(m8SaveStr); } catch (err) { return jsonOut({ ok: false, error: "invalid_save_json" }); }
+      var m8Score = Math.max(0, Math.min(9999999, Math.round(Number(data.bestArcadeScore) || 0)));
+      var m8Book = Math.max(0, Math.min(77, Math.round(Number(data.bookletDoneCount) || 0)));
+      var m8Graze = Math.max(0, Math.min(999999, Math.round(Number(data.totalGraze1M) || 0)));
+      var m8Ok = Math.max(0, Math.min(999999, Math.round(Number(data.totalCorrect) || 0)));
+      var m8Att = Math.max(0, Math.min(999999, Math.round(Number(data.totalAttempts) || 0)));
+      var m8Lock = LockService.getScriptLock();
+      m8Lock.waitLock(10000);
+      try {
+        var m8Sheet = ss.getSheetByName("Math8TypingSaves") || ss.insertSheet("Math8TypingSaves");
+        if (m8Sheet.getLastRow() === 0) {
+          m8Sheet.appendRow(["Email", "Name", "Class", "BestArcadeScore", "BookletDoneCount", "TotalGraze1M", "TotalCorrect", "TotalAttempts", "UpdatedAt", "SaveJSON"]);
+        }
+        var m8All = m8Sheet.getDataRange().getValues();
+        var m8RowIdx = -1;
+        for (var mk = 1; mk < m8All.length; mk++) {
+          if (String(m8All[mk][0] || "").trim().toLowerCase() === m8Email) {
+            m8RowIdx = mk + 1;
+            m8Score = Math.max(m8Score, Number(m8All[mk][3]) || 0);
+            break;
+          }
+        }
+        var m8RowData = [
+          m8Email, cleanText(data.name, 40), cleanText(data.cls, 20),
+          m8Score, m8Book, m8Graze, m8Ok, m8Att, new Date(), m8SaveStr
+        ];
+        if (m8RowIdx > 0) m8Sheet.getRange(m8RowIdx, 1, 1, m8RowData.length).setValues([m8RowData]);
+        else m8Sheet.appendRow(m8RowData);
+      } finally {
+        m8Lock.releaseLock();
+      }
+      return jsonOut({ ok: true });
+    }
+
     // 分流 2.5：DSE 討伐戰 — 跨裝置雲端存檔（寫入 DSEQuestSaves）
     if (data.action === "dse_quest_save") {
       var dqEmail = String(data.email || "").trim().toLowerCase();
@@ -1535,6 +1666,27 @@ function doPost(e) {
       } finally {
         wLock.releaseLock();
       }
+    }
+
+    // 分流 3I：教師後台管理《數學 8 味》免登入封測邀請連結（須管理員授權）
+    if (data.action === "math8_invite_config") {
+      var authM8 = verifyAdminRequest(data.idToken, data.adminKey, ss);
+      if (!authM8.ok) return jsonOut(authM8);
+      var m8Props = PropertiesService.getScriptProperties();
+      var curM8 = getMath8InviteState();
+      var nxtCode = curM8.code;
+      var nxtEnabled = curM8.enabled;
+      if (data.regenerate) {
+        nxtCode = generateMath8InviteCode();
+        nxtEnabled = true;
+      }
+      if (typeof data.enabled === "boolean") nxtEnabled = data.enabled;
+      if (!nxtCode && nxtEnabled) nxtCode = generateMath8InviteCode();
+      m8Props.setProperty("MATH8_INVITE_CODE", nxtCode);
+      m8Props.setProperty("MATH8_INVITE_ENABLED", nxtEnabled ? "1" : "0");
+      var updM8 = getMath8InviteState();
+      logAdminAudit(ss, authM8.actor, data.regenerate ? "重新生成數學8味免登入邀請連結" : ("更新數學8味邀請連結狀態：" + updM8.enabled));
+      return jsonOut({ ok: true, invite: updM8 });
     }
 
     // 分流 3H：教師後台管理《DSE 討伐戰》免登入封測邀請連結（須管理員授權）

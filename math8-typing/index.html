@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>⌨️ 數式除魔特攻隊 · Typing of the Math 8</title>
+    <link rel="stylesheet" href="./styles.css?v=20261226m1">
+    <script src="../shared/mathsland-auth.js"></script>
+    <script>
+        (function () {
+            if (window.MathslandAuth && MathslandAuth.isAdmin()) {
+                window.MATH8_GATE_READY = Promise.resolve({ ok: true, mode: "admin" });
+                return;
+            }
+            const qs = new URLSearchParams(window.location.search);
+            const rawCode = (qs.get("invite") || "").trim().toUpperCase();
+            const rawTester = (qs.get("tester") || "").trim().slice(0, 20);
+            let storedCode = "", storedTester = "";
+            try {
+                storedCode = (sessionStorage.getItem("m8_invite_code") || "").trim().toUpperCase();
+                storedTester = (sessionStorage.getItem("m8_invite_tester") || "").trim().slice(0, 20);
+            } catch (_) {}
+            const code = rawCode || storedCode;
+            const tester = rawTester || storedTester;
+            if (!code) {
+                window.location.replace("../index.html?locked=math8");
+                window.MATH8_GATE_READY = Promise.resolve({ ok: false });
+                return;
+            }
+            const ep = (window.MATHSLAND_AUTH_CONFIG && window.MATHSLAND_AUTH_CONFIG.logEndpoint) || "";
+            if (!ep) {
+                window.location.replace("../index.html?locked=math8_invite");
+                window.MATH8_GATE_READY = Promise.resolve({ ok: false });
+                return;
+            }
+            window.MATH8_INVITE_PENDING = true;
+            window.MATH8_GATE_READY = fetch(ep + "?action=math8_invite_check&code=" + encodeURIComponent(code))
+                .then((r) => r.json())
+                .then((data) => {
+                    if (data && data.ok && data.valid) {
+                        try {
+                            sessionStorage.setItem("m8_invite_code", code);
+                            if (tester) sessionStorage.setItem("m8_invite_tester", tester);
+                        } catch (_) {}
+                        if (window.history && window.history.replaceState && (qs.has("invite") || qs.has("tester"))) {
+                            qs.delete("invite");
+                            qs.delete("tester");
+                            const qStr = qs.toString();
+                            window.history.replaceState(null, "", window.location.pathname + (qStr ? "?" + qStr : "") + window.location.hash);
+                        }
+                        window.MATH8_INVITE_TESTER = true;
+                        window.MATH8_INVITE_CODE = code;
+                        window.MATH8_TESTER_NAME = tester;
+                        window.MATH8_INVITE_PENDING = false;
+                        const gateEl = document.getElementById("invite-gate-overlay");
+                        if (gateEl) gateEl.classList.add("hidden");
+                        return { ok: true, mode: "invite" };
+                    }
+                    try {
+                        sessionStorage.removeItem("m8_invite_code");
+                        sessionStorage.removeItem("m8_invite_tester");
+                    } catch (_) {}
+                    window.location.replace("../index.html?locked=math8_invite");
+                    return { ok: false };
+                })
+                .catch(() => {
+                    window.location.replace("../index.html?locked=math8_invite");
+                    return { ok: false };
+                });
+        })();
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/utils/SkeletonUtils.js"></script>
+</head>
+<body>
+    <canvas id="gl"></canvas>
+    <div id="danger-vignette"></div>
+    <div id="bullet-vignette"></div>
+    <div id="flash-overlay"></div>
+    <div id="target-layer"></div>
+    <div id="fx-layer"></div>
+
+    <!-- 專屬邀請碼驗證遮罩 -->
+    <div id="invite-gate-overlay" class="overlay hidden" style="z-index:120;">
+        <div class="modal-card" style="max-width:420px;text-align:center;">
+            <div class="pill-badge pink">🔑 專屬封測通道驗證中</div>
+            <p class="sub-copy" style="margin:14px 0 0;">正在向伺服器確認你的免登入測試邀請碼，請稍候…</p>
+        </div>
+    </div>
+    <script>if (window.MATH8_INVITE_PENDING) { document.getElementById("invite-gate-overlay").classList.remove("hidden"); }</script>
+
+    <!-- 標題大廳 -->
+    <div id="title-overlay" class="overlay">
+        <div class="title-card">
+            <div class="title-top">
+                <span class="pill-badge cyan">MATHEMATICS DELICIOUS · 數學 8 味</span>
+                <span class="pill-badge amber" id="tester-badge">🔒 管理員搶先封測</span>
+            </div>
+            <h1 class="game-title">數式除魔特攻隊</h1>
+            <div class="game-subtitle">TYPING OF THE MATH 8 · 3D 街機打字射擊</div>
+            <p class="title-desc">沒有 4 選 1 撞彩！魔物舉住題目撲面而來——直接輸入數式按 <kbd>Enter</kbd> 開火爆頭！漏尾零／未拆晒因式／忘記反轉不等號會觸發 <strong>「💥 擦傷 1M！補尾刀！」</strong>，精準對齊 DSE Paper 1 Section A(1) 評分位。</p>
+
+            <!-- 模式 / 題源 / 語言切換 -->
+            <div class="opt-grid">
+                <div class="opt-group">
+                    <div class="opt-label">🎮 遊戲節奏</div>
+                    <div class="seg-bar" id="mode-seg">
+                        <button type="button" class="seg-btn active" data-mode="arcade">🔥 街機生存</button>
+                        <button type="button" class="seg-btn" data-mode="practice">🧘 慢速特訓（不扣血・附步驟）</button>
+                    </div>
+                </div>
+                <div class="opt-group">
+                    <div class="opt-label">📚 題庫來源</div>
+                    <div class="seg-bar" id="source-seg">
+                        <button type="button" class="seg-btn active" data-source="mixed">🔀 混合</button>
+                        <button type="button" class="seg-btn" data-source="booklet">📖 原書 77 題</button>
+                        <button type="button" class="seg-btn" data-source="variant">♾️ 無限變體</button>
+                    </div>
+                </div>
+                <div class="opt-group">
+                    <div class="opt-label">🌐 題目語言</div>
+                    <div class="seg-bar" id="lang-seg">
+                        <button type="button" class="seg-btn active" data-lang="zh">繁中</button>
+                        <button type="button" class="seg-btn" data-lang="en">EN</button>
+                        <button type="button" class="seg-btn" data-lang="bi">雙語</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 關卡路線（對齊原書 p.2） -->
+            <div class="section-head">⚔️ 選擇防線關卡（對應原書第 2 頁考核進度）</div>
+            <div class="stage-grid">
+                <button type="button" class="stage-card" data-stage="stage1_5">
+                    <div class="st-badge cyan">STAGE 1 · 統測</div>
+                    <div class="st-title">統測防線（5 味）</div>
+                    <div class="st-sub">因式 · 主項 · 百分數 · 指數 · 捨入法</div>
+                    <div class="st-meta" id="meta-stage1_5">最佳：0</div>
+                </button>
+                <button type="button" class="stage-card" data-stage="stage2_6">
+                    <div class="st-badge pink">STAGE 2 · 上考</div>
+                    <div class="st-title">上考突圍（6 味）</div>
+                    <div class="st-sub">因式 · 主項 · 百分數 · 指數 · 不等式 · 變分</div>
+                    <div class="st-meta" id="meta-stage2_6">最佳：0</div>
+                </button>
+                <button type="button" class="stage-card gold" data-stage="stage3_8">
+                    <div class="st-badge amber">STAGE 3 · 年終</div>
+                    <div class="st-title">年終全席（8 味）</div>
+                    <div class="st-sub">全 8 味總動員 ＋ 終極魔龍多段弱點 Boss</div>
+                    <div class="st-meta" id="meta-stage3_8">最佳：0</div>
+                </button>
+                <button type="button" class="stage-card emerald" data-stage="booklet_77">
+                    <div class="st-badge emerald">MASTERY · 77 題</div>
+                    <div class="st-title">📖 原書 77 題制霸</div>
+                    <div class="st-sub">順序列出《數學 8 味》全部 77 題逐關攻克</div>
+                    <div class="st-meta" id="meta-booklet_77">已制霸：0 / 77</div>
+                </button>
+            </div>
+
+            <!-- 單味專攻 -->
+            <div class="section-head">🎯 單味專攻特訓</div>
+            <div class="flavour-grid" id="flavour-grid"></div>
+
+            <!-- 載入條 -->
+            <div class="load-area" id="load-area">
+                <div class="load-bar"><div class="load-fill" id="load-fill"></div></div>
+                <div class="load-text" id="load-text">正在喚醒 3D 魔物軍團與數式批改引擎…</div>
+            </div>
+
+            <div class="title-footer">
+                <button type="button" id="btn-open-leaderboard" class="ghost-btn">🏆 街機排行榜</button>
+                <a href="../index.html" class="ghost-btn">← 返回 Kenneth Mathsland</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- 遊戲內 HUD -->
+    <div id="hud" class="hidden">
+        <div class="hud-left">
+            <div class="hud-panel">
+                <div class="hearts-row" id="hearts-row">❤️❤️❤️❤️❤️</div>
+                <div class="score-line">
+                    <span class="score-val" id="hud-score">0</span>
+                    <span class="combo-pill hidden" id="hud-combo">🔥 x2</span>
+                </div>
+                <div class="fever-wrap">
+                    <div class="fever-track"><div class="fever-fill" id="fever-fill"></div></div>
+                    <button type="button" id="btn-bullet-time" class="fever-btn" disabled>⚡ 子彈時間</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="hud-center">
+            <div id="boss-hud" class="boss-hud hidden">
+                <div class="boss-head">
+                    <span id="boss-name">🐉 魔龍 Boss</span>
+                    <span id="boss-steps" class="boss-steps"></span>
+                </div>
+                <div class="boss-track"><div class="boss-fill" id="boss-hp-fill"></div></div>
+            </div>
+        </div>
+
+        <div class="hud-right">
+            <div class="hud-chip" id="hud-stage">STAGE 1 · W1</div>
+            <div class="hud-chip emerald hidden" id="hud-practice">🧘 特訓</div>
+            <button type="button" id="btn-hud-lang" class="hud-btn" title="切換語言">🌐 繁</button>
+            <button type="button" id="btn-hud-mute" class="hud-btn" title="開關音效">🔊</button>
+            <button type="button" id="btn-hud-pause" class="hud-btn" title="暫停／返回">⏸</button>
+        </div>
+    </div>
+
+    <!-- 底部打字射擊控制台 -->
+    <div id="typing-console" class="hidden">
+        <div class="target-bar">
+            <div class="target-info">
+                <span class="flavour-tag" id="active-flavour-tag">第 1 味 · 指數</span>
+                <span class="step-tag" id="active-step-tag"></span>
+                <span class="target-hint" id="active-hint">按 Tab 切換目標</span>
+            </div>
+            <div class="target-actions">
+                <button type="button" id="btn-show-sol" class="mini-btn hidden">📘 步驟提示</button>
+                <button type="button" id="btn-skip-q" class="mini-btn hidden">⏭ 跳題</button>
+                <button type="button" id="btn-toggle-pad" class="mini-btn">⌨️ 鍵盤</button>
+            </div>
+        </div>
+
+        <div id="active-prompt-bar" class="active-prompt-bar">等待鎖定目標…</div>
+
+        <div class="preview-row">
+            <span class="preview-label">即時渲染</span>
+            <div id="math-preview" class="math-preview"><span class="pv-placeholder">輸入答案後按 Enter 開火…</span></div>
+        </div>
+
+        <div id="graze-banner" class="graze-banner hidden"></div>
+
+        <div class="input-row">
+            <input id="math-input" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" placeholder="例如：y^4/x^8 或 (3x+2y)(3x-2y) 或 x<=18/7">
+            <button type="button" id="btn-fire" class="fire-btn">🔥 開火</button>
+        </div>
+
+        <!-- 高速數學小鍵盤 -->
+        <div id="math-keypad" class="math-keypad hidden">
+            <div class="kp-row kp-vars" id="kp-verdicts"></div>
+            <div class="kp-row kp-vars" id="kp-vars"></div>
+            <div class="kp-row kp-main">
+                <button type="button" class="kp-key" data-ins="7">7</button>
+                <button type="button" class="kp-key" data-ins="8">8</button>
+                <button type="button" class="kp-key" data-ins="9">9</button>
+                <button type="button" class="kp-key op" data-ins="/">/</button>
+                <button type="button" class="kp-key op" data-ins="^">^</button>
+                <button type="button" class="kp-key op" data-ins="(">(</button>
+                <button type="button" class="kp-key op" data-ins=")">)</button>
+                <button type="button" class="kp-key danger" data-act="back">⌫</button>
+            </div>
+            <div class="kp-row kp-main">
+                <button type="button" class="kp-key" data-ins="4">4</button>
+                <button type="button" class="kp-key" data-ins="5">5</button>
+                <button type="button" class="kp-key" data-ins="6">6</button>
+                <button type="button" class="kp-key op" data-ins="+">+</button>
+                <button type="button" class="kp-key op" data-ins="-">-</button>
+                <button type="button" class="kp-key op" data-ins="<">&lt;</button>
+                <button type="button" class="kp-key op" data-ins=">">&gt;</button>
+                <button type="button" class="kp-key danger" data-act="clear">C</button>
+            </div>
+            <div class="kp-row kp-main">
+                <button type="button" class="kp-key" data-ins="1">1</button>
+                <button type="button" class="kp-key" data-ins="2">2</button>
+                <button type="button" class="kp-key" data-ins="3">3</button>
+                <button type="button" class="kp-key" data-ins="0">0</button>
+                <button type="button" class="kp-key" data-ins=".">.</button>
+                <button type="button" class="kp-key op" data-ins="≤">≤</button>
+                <button type="button" class="kp-key op" data-ins="≥">≥</button>
+                <button type="button" class="kp-key op" data-ins=",">,</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 暫停彈窗 -->
+    <div id="pause-modal" class="overlay hidden">
+        <div class="modal-card" style="max-width:400px;text-align:center;">
+            <div class="pill-badge cyan">⏸ 遊戲已暫停</div>
+            <h2 class="modal-title" style="margin-top:10px;">休息一下，繼續除魔</h2>
+            <div class="modal-actions-col">
+                <button type="button" id="btn-resume" class="primary-btn">▶ 繼續戰鬥</button>
+                <button type="button" id="btn-restart" class="ghost-btn">🔄 重新開始本關</button>
+                <button type="button" id="btn-quit" class="ghost-btn">🏠 返回主選單</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 步驟解答彈窗（特訓模式／失誤複習） -->
+    <div id="solution-modal" class="overlay hidden">
+        <div class="modal-card" style="max-width:560px;">
+            <div class="pill-badge amber">📘 評卷步驟與解題筆記（1M / 1A）</div>
+            <div id="sol-prompt" class="sol-prompt"></div>
+            <div id="sol-ans" class="sol-ans"></div>
+            <div id="sol-body" class="sol-body"></div>
+            <div class="modal-actions-row">
+                <button type="button" id="btn-sol-fill" class="ghost-btn">✍️ 填入答案</button>
+                <button type="button" id="btn-sol-close" class="primary-btn">明白，繼續戰鬥</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 結算彈窗 -->
+    <div id="result-modal" class="overlay hidden">
+        <div class="modal-card" style="max-width:660px;">
+            <div class="res-head">
+                <div>
+                    <div class="pill-badge cyan" id="res-badge">STAGE CLEAR</div>
+                    <h2 class="modal-title" id="res-title">防線大勝利！</h2>
+                    <div class="sub-copy" id="res-cloud-status">💾 已儲存至本機</div>
+                </div>
+                <div class="res-rank" id="res-rank">S</div>
+            </div>
+            <div class="res-kpis">
+                <div class="rkpi"><div class="rk-l">總分數</div><div class="rk-v cyan" id="res-score">0</div></div>
+                <div class="rkpi"><div class="rk-l">正確率</div><div class="rk-v emerald" id="res-acc">0%</div></div>
+                <div class="rkpi"><div class="rk-l">最高連擊</div><div class="rk-v amber" id="res-combo">0</div></div>
+                <div class="rkpi"><div class="rk-l">1M 擦傷次數</div><div class="rk-v pink" id="res-graze">0</div></div>
+                <div class="rkpi"><div class="rk-l">平均速度</div><div class="rk-v" id="res-speed">-</div></div>
+            </div>
+            <div class="section-head" style="margin-top:14px;">📊 本場 8 味表現</div>
+            <div id="res-breakdown" class="res-breakdown"></div>
+            <div class="modal-actions-row">
+                <button type="button" id="btn-revenge" class="warn-btn hidden">🔁 錯題復仇戰</button>
+                <button type="button" id="btn-play-again" class="primary-btn">🔄 再戰一場</button>
+                <button type="button" id="btn-back-lobby" class="ghost-btn">🏠 返回大廳</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 街機排行榜彈窗 -->
+    <div id="leaderboard-modal" class="overlay hidden">
+        <div class="modal-card" style="max-width:580px;">
+            <div class="res-head" style="margin-bottom:10px;">
+                <div>
+                    <div class="pill-badge amber">🏆 街機最高分排行榜</div>
+                    <h2 class="modal-title" style="font-size:22px;">全校 8 味除魔 Top 20</h2>
+                </div>
+                <button type="button" id="btn-lb-close" class="hud-btn">✕</button>
+            </div>
+            <div id="lb-body" class="lb-body"><div class="sub-copy">載入中…</div></div>
+        </div>
+    </div>
+
+    <!-- 載入核心模組 -->
+    <script src="./js/math-render.js?v=20261226m1"></script>
+    <script src="./js/grader.js?v=20261226m1"></script>
+    <script src="./js/data/booklet_bank.js?v=20261226m1"></script>
+    <script src="./js/data/generator.js?v=20261226m1"></script>
+    <script src="./js/engine/sfx.js?v=20261226m1"></script>
+    <script src="./js/engine/scene3d.js?v=20261226m1"></script>
+    <script src="./js/systems/game.js?v=20261226m1"></script>
+</body>
+</html>
