@@ -233,6 +233,24 @@ html, body {
     flex-wrap: wrap;
 }
 
+.title-hero-banner {
+    width: 100%;
+    height: clamp(132px, 21vw, 210px);
+    border-radius: 14px;
+    overflow: hidden;
+    margin-bottom: 12px;
+    border: 1px solid rgba(56, 232, 255, 0.35);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.48), 0 0 24px rgba(244, 63, 142, 0.22);
+}
+
+.title-hero-banner img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 28%;
+    display: block;
+}
+
 .pill-badge {
     display: inline-flex;
     align-items: center;
