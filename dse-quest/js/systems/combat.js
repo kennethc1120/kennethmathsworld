@@ -161,7 +161,11 @@
         function loadZone(zoneId) {
             clearEnemies();
             const list = (DQ.ZONE_SPAWNS && DQ.ZONE_SPAWNS[zoneId]) || [];
-            list.forEach(spawnOne);
+            const tutDone = cb.getTutorialStep ? cb.getTutorialStep() >= 2 : false;
+            list.forEach((sp) => {
+                if (sp.tutorial && tutDone) return;
+                spawnOne(sp);
+            });
             return enemies;
         }
 
@@ -217,6 +221,7 @@
             if (dropHint) vfx.spawnFloatText(new THREE.Vector3(e.x, p.y + 0.65, e.z), "💡 獲得 50/50 提示卡 +1!", "info");
             if (cb.onKill) cb.onKill(e);
             if (e.tpl.kind === "boss" && cb.onBossDefeated) cb.onBossDefeated(e.tpl.id);
+            if (e.tpl.id === "tutorial_slime" && cb.onTutorialEvent) cb.onTutorialEvent("slime_defeated");
             if (e.tpl.id === "dragon_final" && cb.onFinalVictory) cb.onFinalVictory(e);
         }
 
@@ -242,9 +247,23 @@
                         : "✨ 數學必殺技蓄力！";
 
             const topics = target ? target.tpl.topics : (zCfg ? zCfg.topics : ["alg", "vary", "poly"]);
-            const minDiff = target && target.tpl.minDiff ? target.tpl.minDiff : (zCfg ? zCfg.minDiff : 1);
+            let minDiff = 1, maxDiff = 2;
+            if (target && target.tpl.id === "dragon_final") {
+                minDiff = target.phase3ShieldDone ? 3 : 2;
+                maxDiff = target.phase3ShieldDone ? 4 : 3;
+            } else if (target && target.tpl.id === "ghost_skull_mini") {
+                minDiff = 2; maxDiff = 3;
+            } else if (target && target.tpl.kind === "boss") {
+                minDiff = 2; maxDiff = 3;
+            } else if (target && target.tpl.kind === "elite") {
+                minDiff = 1; maxDiff = 2;
+            } else if (target && target.tpl.kind === "normal") {
+                minDiff = 1; maxDiff = 1;
+            } else if (mode === "shrine") {
+                minDiff = 1; maxDiff = 2;
+            }
 
-            return quiz.openQuiz({ title, topics, minDiff }, (res) => {
+            return quiz.openQuiz({ title, topics, minDiff, maxDiff }, (res) => {
                 if (cb.onQuizDone) cb.onQuizDone(res);
                 if (res.correct && cb.onWorldBossHit) {
                     cb.onWorldBossHit(res.linkTime ? 95 : 45);
@@ -286,6 +305,15 @@
 
                     vfx.triggerHitStop(0.08, 0.32);
                     vfx.spawnFloatText(tp, `💥 ${dmg}`, "crit");
+                    if (cb.onQuizSummary) {
+                        cb.onQuizSummary({
+                            timeUsed: res.timeUsed || 0,
+                            linkTime: !!res.linkTime,
+                            dmg,
+                            worldBossDmg: res.linkTime ? 95 : 45,
+                            targetName: target.tpl.name
+                        });
+                    }
                     checkBossPhases(target, tp);
                     if (target.hp <= 0) killEnemy(target);
                 } else {
@@ -307,8 +335,8 @@
                 if (!e.alive) continue;
                 const dx = e.x - pPos.x, dz = e.z - pPos.z, dist = Math.hypot(dx, dz);
                 if (dist > reach + e.tpl.radius) continue;
-                if (step < 3 && dist > 0.25 && (!lockedEnemy || lockedEnemy !== e)) {
-                    if ((dx / dist) * fwdX + (dz / dist) * fwdZ < 0.05) continue;
+                if (step < 3 && dist > 1.85 && (!lockedEnemy || lockedEnemy !== e)) {
+                    if ((dx / dist) * fwdX + (dz / dist) * fwdZ < -0.2) continue;
                 }
 
                 hitAny = true;
@@ -329,6 +357,33 @@
                     const dmg = Math.round(rawDmg * mult);
                     e.hp -= dmg;
                     e.flash = 0.22;
+                    // 新手教學史萊姆：斬滿 2 下強制展開藍色護盾引導按 F 答第一題
+                    if (e.tpl.id === "tutorial_slime" && !e.tutShieldShown) {
+                        e.shieldHits = (e.shieldHits || 0) + 1;
+                        if (e.hp < Math.ceil(e.maxHp * 0.45)) e.hp = Math.ceil(e.maxHp * 0.45);
+                        if (e.shieldHits >= 2) {
+                            e.tutShieldShown = true;
+                            e.shieldHits = 0;
+                            e.shields = 1;
+                            if (!e.shieldMesh) {
+                                e.shieldMesh = new THREE.Mesh(
+                                    new THREE.IcosahedronGeometry(e.tpl.radius * 1.38, 1),
+                                    new THREE.MeshBasicMaterial({ color: 0x38e8ff, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false })
+                                );
+                                e.shieldMesh.position.y = e.tpl.height * 0.52;
+                                e.root.add(e.shieldMesh);
+                                e.shieldRing = new THREE.Mesh(
+                                    new THREE.RingGeometry(e.tpl.radius * 1.25, e.tpl.radius * 1.5, 24).rotateX(-Math.PI / 2),
+                                    new THREE.MeshBasicMaterial({ color: 0x5ef2ff, transparent: true, opacity: 0.78, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+                                );
+                                e.shieldRing.position.y = 0.25;
+                                e.root.add(e.shieldRing);
+                            }
+                            setShieldVisual(e);
+                            vfx.spawnFloatText(hpPos, "🛡️ 按 F / ✨破防 解答數學結界！", "crit");
+                            if (cb.onTutorialEvent) cb.onTutorialEvent("shield_up");
+                        }
+                    }
                     const push = (step === 3 ? 11.0 : 5.8) / (e.tpl.kind === "boss" ? 3.2 : e.tpl.kind === "elite" ? 1.8 : 1);
                     const ang = Math.atan2(dx, dz);
                     e.vx += Math.sin(ang) * push; e.vz += Math.cos(ang) * push;
@@ -360,7 +415,27 @@
             }
             if (target && target.shields > 0) { launchMathBreak(target, "shield"); return; }
             if (target) { launchMathBreak(target, "ult"); return; }
-            vfx.spawnFloatText(new THREE.Vector3(player.pos.x, player.pos.y + 2.4, player.pos.z), "附近暫無敵人或神廟", "info");
+            if (cb.onActionFeedback) cb.onActionFeedback("✨ 太遠啦！請行近敵人或神廟再按 F 破防");
+            else vfx.spawnFloatText(new THREE.Vector3(player.pos.x, player.pos.y + 2.4, player.pos.z), "附近暫無敵人或神廟", "info");
+        }
+
+        function segHitsCol(ax, az, bx, bz, cx, cz, r) {
+            const dx = bx - ax, dz = bz - az;
+            const lenSq = dx * dx + dz * dz;
+            if (lenSq < 0.0001) return false;
+            const t = Math.max(0.08, Math.min(0.92, ((cx - ax) * dx + (cz - az) * dz) / lenSq));
+            const px = ax + dx * t, pz = az + dz * t;
+            return (px - cx) * (px - cx) + (pz - cz) * (pz - cz) < r * r;
+        }
+
+        function hasLineOfSight(ax, az, bx, bz) {
+            const cols = world.colliders || [];
+            for (let i = 0; i < cols.length; i++) {
+                const c = cols[i];
+                if (!c || c.r < 0.85) continue;
+                if (segHitsCol(ax, az, bx, bz, c.x, c.z, c.r)) return false;
+            }
+            return true;
         }
 
         function findNearestEnemy(pPos, maxDist) {
@@ -374,10 +449,31 @@
             return best;
         }
 
+        function findBestVisibleEnemy(pPos, maxDist) {
+            const cam = vfx.camera || window.__dqCam;
+            let best = null, bestD = maxDist || 22;
+            for (let i = 0; i < enemies.length; i++) {
+                const e = enemies[i];
+                if (!e.alive || e.friendly) continue;
+                const d = Math.hypot(e.x - pPos.x, e.z - pPos.z);
+                if (d >= bestD) continue;
+                if (!hasLineOfSight(pPos.x, pPos.z, e.x, e.z)) continue;
+                if (cam) {
+                    const gy = world.getWalkableHeight(e.x, e.z);
+                    projVec.set(e.x, gy + e.tpl.height * 0.6, e.z).project(cam);
+                    if (projVec.z > 1 || Math.abs(projVec.x) > 0.94 || Math.abs(projVec.y) > 0.94) continue;
+                }
+                best = e;
+                bestD = d;
+            }
+            return best;
+        }
+
         function toggleLock() {
             if (lockedEnemy) { lockedEnemy = null; return null; }
-            lockedEnemy = findNearestEnemy(player.pos, 22);
+            lockedEnemy = findBestVisibleEnemy(player.pos, 22);
             if (lockedEnemy) SFX.equip();
+            else if (cb.onActionFeedback) cb.onActionFeedback("🎯 視野內無可鎖定敵人（行近或轉視角再試）");
             return lockedEnemy;
         }
 
@@ -485,7 +581,7 @@
                         else {
                             e.barEl.classList.remove("hidden");
                             e.barEl.style.left = (projVec.x * 0.5 + 0.5) * window.innerWidth + "px";
-                            e.barEl.style.top = (-projVec.y * 0.5 + 0.5) * window.innerHeight + "px";
+                            e.barEl.style.top = Math.max(54, Math.min(window.innerHeight - 80, (-projVec.y * 0.5 + 0.5) * window.innerHeight)) + "px";
                             if (e.hpFillEl) e.hpFillEl.style.width = Math.max(0, Math.round((e.hp / e.maxHp) * 100)) + "%";
                             if (e.shieldTagEl) e.shieldTagEl.textContent = e.shields > 0 ? `🛡️×${e.shields}` : e.state === "stunned" ? "💫" : "";
                         }
@@ -496,7 +592,7 @@
             if (bossBar) {
                 if (activeBoss) {
                     bossBar.classList.remove("hidden");
-                    if (bossNameEl) bossNameEl.textContent = `👹 ${activeBoss.tpl.name}`;
+                    if (bossNameEl) bossNameEl.textContent = `👹 ${activeBoss.tpl.name} (${Math.max(0, Math.round(activeBoss.hp))}/${activeBoss.maxHp})`;
                     if (bossHpFill) bossHpFill.style.width = Math.max(0, (activeBoss.hp / activeBoss.maxHp) * 100) + "%";
                     if (bossShieldEl) {
                         if (activeBoss.shields > 0) bossShieldEl.textContent = `🛡️ 數學結界 ×${activeBoss.shields}`;
@@ -511,11 +607,13 @@
 
             if (lockMarker) {
                 if (lockedEnemy && lockedEnemy.alive) {
+                    const lDist = Math.round(Math.hypot(lockedEnemy.x - pPos.x, lockedEnemy.z - pPos.z));
                     projVec.set(lockedEnemy.x, world.getWalkableHeight(lockedEnemy.x, lockedEnemy.z) + lockedEnemy.tpl.height * 0.6, lockedEnemy.z).project(vfx.camera || window.__dqCam);
                     if (projVec.z <= 1) {
                         lockMarker.classList.remove("hidden");
+                        lockMarker.textContent = `◆ ${lockedEnemy.tpl.name} · ${lDist}m`;
                         lockMarker.style.left = (projVec.x * 0.5 + 0.5) * window.innerWidth + "px";
-                        lockMarker.style.top = (-projVec.y * 0.5 + 0.5) * window.innerHeight + "px";
+                        lockMarker.style.top = Math.max(54, Math.min(window.innerHeight - 90, (-projVec.y * 0.5 + 0.5) * window.innerHeight)) + "px";
                     } else lockMarker.classList.add("hidden");
                 } else lockMarker.classList.add("hidden");
             }

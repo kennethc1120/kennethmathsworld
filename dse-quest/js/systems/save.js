@@ -9,6 +9,20 @@
         const onStatus = o.onStatus || (() => {});
 
         function getSessionInfo() {
+            if (window.DSE_QUEST_INVITE_TESTER) {
+                const codeTag = String(window.DSE_QUEST_INVITE_CODE || "beta").replace(/[^a-z0-9]/gi, "").slice(-6).toLowerCase() || "beta";
+                const testerRaw = String(window.DSE_QUEST_TESTER_NAME || "").trim();
+                const testerSlug = testerRaw
+                    ? testerRaw.toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff]/gi, "_").slice(0, 16)
+                    : "tester";
+                return {
+                    email: `invite_${codeTag}_${testerSlug}`,
+                    name: testerRaw || "封測勇者",
+                    cls: "",
+                    type: "invite",
+                    isCloud: false
+                };
+            }
             try {
                 const s = window.MathslandAuth && typeof window.MathslandAuth.getSession === "function"
                     ? window.MathslandAuth.getSession()
@@ -118,11 +132,16 @@
         let debounceTimer = null;
         let lastCloudSnap = null;
 
+        function fmtHHMM() {
+            const d = new Date();
+            return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+        }
+
         async function pushCloud(snap) {
             const sess = getSessionInfo();
             const ep = getEndpoint();
             if (!sess.isCloud || !ep || typeof fetch !== "function") {
-                onStatus("local", "💾 本機已存");
+                onStatus("local", `💾 本機已存 ${fmtHHMM()}`);
                 return { ok: false, reason: "local_only" };
             }
             onStatus("syncing", "⏳ 同步中...");
@@ -149,13 +168,13 @@
                 let data = null;
                 try { data = JSON.parse(text); } catch (_) {}
                 if (data && data.ok) {
-                    onStatus("synced", "☁️ 已同步");
+                    onStatus("synced", `☁️ 雲端已存 ${fmtHHMM()}`);
                     return { ok: true };
                 }
-                onStatus("local", "💾 本機已存");
+                onStatus("error", "⚠️ 雲端失敗·點此重試");
                 return { ok: false, reason: "server_rejected" };
             } catch (_) {
-                onStatus("local", "💾 本機已存");
+                onStatus("error", "⚠️ 雲端失敗·點此重試");
                 return { ok: false, reason: "network_error" };
             }
         }
@@ -173,7 +192,7 @@
                 return pushCloud(snap);
             }
             if (!sess.isCloud) {
-                onStatus("local", "💾 本機已存");
+                onStatus("local", `💾 本機已存 ${fmtHHMM()}`);
                 return Promise.resolve({ ok: true, localOnly: true });
             }
             if (debounceTimer) clearTimeout(debounceTimer);
@@ -181,8 +200,18 @@
                 debounceTimer = null;
                 if (lastCloudSnap) pushCloud(lastCloudSnap);
             }, 2500);
-            onStatus("pending", "💾 已存(待同步)");
+            onStatus("pending", "💾 本機暫存(待同步)");
             return Promise.resolve({ ok: true, queued: true });
+        }
+
+        function clearCurrentLocalSave() {
+            try {
+                const sess = getSessionInfo();
+                localStorage.removeItem(getLocalKey(sess.email));
+                return true;
+            } catch (_) {
+                return false;
+            }
         }
 
         return {
@@ -190,7 +219,8 @@
             buildSnapshot,
             loadInitial,
             saveNow,
-            computeScore
+            computeScore,
+            clearCurrentLocalSave
         };
     }
 

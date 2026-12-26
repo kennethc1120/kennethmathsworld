@@ -2,6 +2,16 @@
     "use strict";
     const DQ = window.DSEQuest;
 
+    function segmentHitT(ax, az, bx, bz, cx, cz, r) {
+        const dx = bx - ax, dz = bz - az;
+        const lenSq = dx * dx + dz * dz;
+        if (lenSq < 0.0001) return null;
+        const t = Math.max(0.05, Math.min(0.98, ((cx - ax) * dx + (cz - az) * dz) / lenSq));
+        const px = ax + dx * t, pz = az + dz * t;
+        const dSq = (px - cx) * (px - cx) + (pz - cz) * (pz - cz);
+        return dSq < r * r ? t : null;
+    }
+
     function createCameraController(camera, world, vfx) {
         let yaw = 0;           // 0 = 位於角色南方(+Z)望向北方(-Z)神廟光柱！
         let pitch = 0.28;
@@ -9,6 +19,18 @@
         let manualGrace = 0;
         const target = new THREE.Vector3(0, 2.2, 10.5);
         const desired = new THREE.Vector3();
+        const fadedMats = new Map();
+
+        function restoreFaded() {
+            fadedMats.forEach((orig, mat) => {
+                if (mat) {
+                    mat.opacity = orig.opacity;
+                    mat.transparent = orig.transparent;
+                    mat.depthWrite = orig.depthWrite;
+                }
+            });
+            fadedMats.clear();
+        }
 
         function rotate(dx, dy) {
             yaw -= dx;
@@ -44,7 +66,7 @@
             }
 
             const portraitPull = camera.aspect < 1 ? 2.2 : 0;
-            const effDist = distance + portraitPull;
+            let effDist = distance + portraitPull;
 
             const lookX = playerPos.x;
             const lookY = playerPos.y + 1.85;
@@ -53,7 +75,24 @@
             target.y += (lookY - target.y) * Math.min(1, dt * 9);
             target.z += (lookZ - target.z) * Math.min(1, dt * 10);
 
-            const horiz = Math.cos(pitch) * effDist;
+            const cosP = Math.cos(pitch);
+            const rawX = target.x + Math.sin(yaw) * cosP * effDist;
+            const rawZ = target.z + Math.cos(yaw) * cosP * effDist;
+
+            // 鏡頭防穿石柱／牆避障：射線偵測大型障礙物並自動拉近鏡頭
+            const cols = world.colliders || [];
+            let minHitT = 1.0;
+            for (let i = 0; i < cols.length; i++) {
+                const c = cols[i];
+                if (!c || c.r < 0.85) continue;
+                const ht = segmentHitT(target.x, target.z, rawX, rawZ, c.x, c.z, c.r + 0.35);
+                if (ht !== null && ht < minHitT) minHitT = ht;
+            }
+            if (minHitT < 1.0) {
+                effDist = Math.max(3.2, effDist * Math.max(0.45, minHitT - 0.08));
+            }
+
+            const horiz = cosP * effDist;
             desired.set(
                 target.x + Math.sin(yaw) * horiz,
                 target.y + Math.sin(pitch) * effDist + 0.5,
@@ -69,6 +108,27 @@
             camera.position.x += shake.x;
             camera.position.y += shake.y;
             camera.lookAt(target.x + shake.x * 0.4, target.y + shake.y * 0.4, target.z);
+
+            // 遮擋主角視線嘅石柱／岩石自動半透明淡出
+            restoreFaded();
+            const occs = world.getOccluders ? world.getOccluders() : [];
+            for (let i = 0; i < occs.length; i++) {
+                const oc = occs[i];
+                if (!oc || !oc.root) continue;
+                if (segmentHitT(target.x, target.z, camera.position.x, camera.position.z, oc.x, oc.z, oc.r + 0.65) !== null) {
+                    oc.root.traverse((obj) => {
+                        if (!obj.isMesh || !obj.material) return;
+                        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+                        mats.forEach((m) => {
+                            if (!m || fadedMats.has(m)) return;
+                            fadedMats.set(m, { opacity: m.opacity !== undefined ? m.opacity : 1, transparent: !!m.transparent, depthWrite: m.depthWrite !== undefined ? m.depthWrite : true });
+                            m.transparent = true;
+                            m.opacity = 0.28;
+                            m.depthWrite = false;
+                        });
+                    });
+                }
+            }
         }
 
         function snapBehind(playerYaw, playerPos) {
@@ -84,10 +144,11 @@
                     target.y + Math.sin(pitch) * effDist + 0.5,
                     target.z + Math.cos(yaw) * horiz
                 );
-                const minH = world.getTerrainHeight(desired.x, desired.z) + 0.9;
+                const minH = world.getTerrainHeight(desired.x, desired.z) + 1.1;
                 if (desired.y < minH) desired.y = minH;
                 camera.position.copy(desired);
                 camera.lookAt(target.x, target.y, target.z);
+                if (typeof camera.updateMatrixWorld === "function") camera.updateMatrixWorld(true);
             }
         }
 

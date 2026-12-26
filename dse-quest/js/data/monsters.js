@@ -3,6 +3,13 @@
     window.DSEQuest = window.DSEQuest || {};
 
     window.DSEQuest.MONSTERS = {
+        // ===== 新手教學專屬史萊姆 =====
+        tutorial_slime: {
+            id: "tutorial_slime", name: "教學史萊姆", file: "Green Blob.glb",
+            height: 1.55, radius: 0.9, hp: 75, atk: 4, speed: 3.6, aggroRange: 14.0, attackRange: 2.3,
+            exp: 35, gold: 35, shields: 0, respawnSec: 9999, topics: ["alg"], kind: "normal", tutorial: true, mapColor: "#38e8ff"
+        },
+
         // ===== Zone 1：代數翠綠草原 =====
         green_blob: {
             id: "green_blob", name: "草原史萊姆", file: "Green Blob.glb",
@@ -130,6 +137,7 @@
 
     window.DSEQuest.ZONE_SPAWNS = {
         zone1: [
+            { type: "tutorial_slime", x: 2.6, z: 2.8, tutorial: true },
             { type: "green_blob", x: 18.0, z: 2.2, friendly: true },
             { type: "green_blob", x: 22.6, z: 5.0, friendly: true },
             { type: "green_blob", x: -16.5, z: -6.5 },

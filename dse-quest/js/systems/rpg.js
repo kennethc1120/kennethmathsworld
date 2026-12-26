@@ -21,6 +21,7 @@
         let bossesDefeated = [];
         let clearedCitadel = false;
         let currentZoneId = "zone1";
+        let tutorialStep = 0; // 0: 斬教學史萊姆2下 -> 1: F破防答淺題 -> 2: 開新手寶箱 -> 3: 開鐵匠舖 -> 4: 完成
         let stats = { kills: 0, quizCorrect: 0, quizTotal: 0, linkTimeHits: 0 };
         let topicStats = {};
 
@@ -44,6 +45,8 @@
         const badgeToast = document.getElementById("badge-toast");
         const badgeToastTitle = document.getElementById("bt-title");
         const badgeToastSub = document.getElementById("bt-sub");
+        const labelLayer = document.getElementById("enemy-hud-layer");
+        const tagProj = new THREE.Vector3();
 
         let activeModal = "";
         let currentShopTab = "weapons";
@@ -81,38 +84,41 @@
                 { id: "elder", name: "村長歐幾里得", role: "草原長老 · 主線指引", avatar: "🧙", file: P.HERO + "Mage.glb", x: -3.4, z: 13.8, rotY: Math.PI * 0.72, r: 4.2 },
                 { id: "scout", name: "斥候阿朗", role: "先鋒斥候 · 破盾教學", avatar: "🏹", file: P.HERO + "Ranger.glb", x: 3.6, z: -13.5, rotY: Math.PI * 0.9, r: 4.6 }
             ],
-            zone2: [{ id: "sage", name: "遺跡祭司", role: "回血補給 · 鍛造傳送", avatar: "🧙", file: P.HERO + "Mage.glb", x: -32.0, z: 34.0, rotY: Math.PI * 0.72, r: 4.4 }],
-            zone3: [{ id: "sage", name: "雪山祭司", role: "回血補給 · 鍛造傳送", avatar: "🧙", file: P.HERO + "Mage.glb", x: 34.0, z: 32.0, rotY: -Math.PI * 0.75, r: 4.4 }],
-            zone4: [{ id: "sage", name: "火山祭司", role: "回血補給 · 鍛造傳送", avatar: "🧙", file: P.HERO + "Mage.glb", x: 5.0, z: -48.0, rotY: -0.25, r: 4.4 }],
-            zone5: [{ id: "sage", name: "星穹守望者", role: "最終決戰補給", avatar: "🧙", file: P.HERO + "Mage.glb", x: -3.8, z: 22.0, rotY: Math.PI * 0.6, r: 4.4 }]
+            zone2: [{ id: "sage", name: "遺跡探險家・萊拉", role: "回血補給 · 鍛造傳送", avatar: "🧭", file: P.HERO + "Ranger.glb", x: -31.0, z: 35.0, rotY: Math.PI * 0.72, r: 5.2 }],
+            zone3: [{ id: "sage", name: "雪山守衛・奧拉夫", role: "回血補給 · 鍛造傳送", avatar: "🪓", file: P.HERO + "Barbarian.glb", x: 27.5, z: 31.5, rotY: -Math.PI * 0.75, r: 5.2 }],
+            zone4: [{ id: "sage", name: "火山影探・影刃", role: "回血補給 · 鍛造傳送", avatar: "🗡️", file: P.HERO + "Rogue_Hooded.glb", x: 6.5, z: -47.5, rotY: -0.25, r: 5.2 }],
+            zone5: [{ id: "sage", name: "星穹引路者", role: "最終決戰補給", avatar: "🔮", file: P.HERO + "Mage.glb", x: -5.2, z: 22.5, rotY: Math.PI * 0.6, r: 5.2 }]
         };
 
         const ZONE_CHESTS = {
             zone1: [
-                { id: "shrine_alg", name: "代數神廟黃金寶箱", x: 3.8, z: -57.8, rotY: -0.5, r: 4.2, requireBoss: "orc_boss", rewards: { gold: 150, hints: 2, potions: 2, badge: "alg" } },
-                { id: "east_forest", name: "東林秘寶箱", x: 33.5, z: -7.5, rotY: -1.1, r: 3.8, rewards: { gold: 50, potions: 1 } },
-                { id: "west_stream", name: "西溪秘寶箱", x: -31.5, z: -31.5, rotY: 0.8, r: 3.8, rewards: { gold: 60, hints: 1 } }
+                { id: "starter_chest", name: "新手補給寶箱", x: -1.8, z: 5.2, rotY: 0.35, r: 5.5, rewards: { gold: 45, potions: 1, hints: 2 } },
+                { id: "shrine_alg", name: "代數神廟黃金寶箱", x: 3.8, z: -57.8, rotY: -0.5, r: 5.5, requireBoss: "orc_boss", rewards: { gold: 150, hints: 2, potions: 2, badge: "alg" } },
+                { id: "east_forest", name: "東林秘寶箱", x: 33.5, z: -7.5, rotY: -1.1, r: 5.5, rewards: { gold: 50, potions: 1 } },
+                { id: "west_stream", name: "西溪秘寶箱", x: -31.5, z: -31.5, rotY: 0.8, r: 5.5, rewards: { gold: 60, hints: 1 } }
             ],
             zone2: [
-                { id: "shrine_geo", name: "幾何神廟黃金寶箱", x: 46.0, z: -26.0, rotY: -0.65, r: 4.2, requireBoss: "crystal_golem_boss", rewards: { gold: 220, hints: 2, potions: 2, badge: "geo" } },
-                { id: "desert_nw", name: "西北沙丘秘寶箱", x: -36.0, z: -34.0, rotY: 0.8, r: 3.8, rewards: { gold: 90, hints: 1 } },
-                { id: "desert_se", name: "東南古柱秘寶箱", x: 32.0, z: 34.0, rotY: -0.9, r: 3.8, rewards: { gold: 100, potions: 1 } }
+                { id: "shrine_geo", name: "幾何神廟黃金寶箱", x: 46.0, z: -26.0, rotY: -0.65, r: 5.5, requireBoss: "crystal_golem_boss", rewards: { gold: 220, hints: 2, potions: 2, badge: "geo" } },
+                { id: "desert_nw", name: "西北沙丘秘寶箱", x: -36.0, z: -34.0, rotY: 0.8, r: 5.5, rewards: { gold: 90, hints: 1 } },
+                { id: "desert_se", name: "東南古柱秘寶箱", x: 32.0, z: 34.0, rotY: -0.9, r: 5.5, rewards: { gold: 100, potions: 1 } }
             ],
             zone3: [
-                { id: "shrine_trig", name: "三角神廟黃金寶箱", x: -40.0, z: -44.0, rotY: 0.7, r: 4.2, requireBoss: "yeti_boss", rewards: { gold: 280, hints: 2, potions: 2, badge: "trig" } },
-                { id: "snow_lake_island", name: "冰湖雪島秘寶箱", x: 4.0, z: 2.0, rotY: 0.2, r: 3.8, rewards: { gold: 120, hints: 2 } },
-                { id: "snow_ne_valley", name: "東北松谷秘寶箱", x: 42.0, z: -26.0, rotY: -0.8, r: 3.8, rewards: { gold: 110, potions: 2 } }
+                { id: "shrine_trig", name: "三角神廟黃金寶箱", x: -40.0, z: -44.0, rotY: 0.7, r: 5.5, requireBoss: "yeti_boss", rewards: { gold: 280, hints: 2, potions: 2, badge: "trig" } },
+                { id: "snow_lake_island", name: "冰湖雪島秘寶箱", x: 4.0, z: 2.0, rotY: 0.2, r: 5.5, rewards: { gold: 120, hints: 2 } },
+                { id: "snow_ne_valley", name: "東北松谷秘寶箱", x: 42.0, z: -26.0, rotY: -0.8, r: 5.5, rewards: { gold: 110, potions: 2 } }
             ],
             zone4: [
-                { id: "shrine_prob", name: "概率神廟黃金寶箱", x: -4.5, z: 48.0, rotY: 2.6, r: 4.2, requireBoss: "wizard_boss", rewards: { gold: 340, hints: 3, potions: 2, badge: "prob" } },
-                { id: "lava_west_rim", name: "西熔崖秘寶箱", x: -44.0, z: -14.0, rotY: 0.9, r: 3.8, rewards: { gold: 140, hints: 2 } },
-                { id: "lava_east_rim", name: "東黑曜石秘寶箱", x: 44.0, z: 18.0, rotY: -1.1, r: 3.8, rewards: { gold: 150, potions: 2 } }
+                { id: "shrine_prob", name: "概率神廟黃金寶箱", x: -4.5, z: 48.0, rotY: 2.6, r: 5.5, requireBoss: "wizard_boss", rewards: { gold: 340, hints: 3, potions: 2, badge: "prob" } },
+                { id: "lava_west_rim", name: "西熔崖秘寶箱", x: -44.0, z: -14.0, rotY: 0.9, r: 5.5, rewards: { gold: 140, hints: 2 } },
+                { id: "lava_east_rim", name: "東黑曜石秘寶箱", x: 44.0, z: 18.0, rotY: -1.1, r: 5.5, rewards: { gold: 150, potions: 2 } }
             ],
             zone5: []
         };
 
         function clearEntities() {
             while (group.children.length > 0) group.remove(group.children[0]);
+            npcs.forEach((n) => { if (n.tagEl && n.tagEl.parentNode) n.tagEl.parentNode.removeChild(n.tagEl); });
+            chests.forEach((c) => { if (c.tagEl && c.tagEl.parentNode) c.tagEl.parentNode.removeChild(c.tagEl); });
             npcs = [];
             chests = [];
         }
@@ -129,7 +135,22 @@
                 }
                 c.root.scale.setScalar(opened ? 0.88 : 1.0);
                 c.root.rotation.x = opened ? -0.18 : 0;
+                if (c.beam) c.beam.visible = !opened;
+                if (c.tagEl) {
+                    c.tagEl.classList.toggle("locked", !!locked);
+                    if (opened) c.tagEl.classList.add("hidden");
+                    else c.tagEl.textContent = locked ? `🔒 ${c.name}（先擊敗首領）` : `🎁 ${c.name} [E]`;
+                }
             });
+        }
+
+        function createWorldTag(cls, text) {
+            if (!labelLayer || typeof document.createElement !== "function") return null;
+            const el = document.createElement("div");
+            el.className = "world-tag hidden " + cls;
+            el.textContent = text;
+            labelLayer.appendChild(el);
+            return el;
         }
 
         function loadZone(zoneId) {
@@ -155,7 +176,8 @@
                 );
                 ring.position.y = 0.08;
                 root.add(ring);
-                return Object.assign({}, d, { root, baseY: y, ring });
+                const tagEl = createWorldTag("npc", `${d.avatar} ${d.name} [E]`);
+                return Object.assign({}, d, { root, baseY: y, ring, tagEl });
             });
 
             const cDefs = ZONE_CHESTS[currentZoneId] || [];
@@ -177,7 +199,16 @@
                 );
                 ring.position.y = 0.14;
                 root.add(ring);
-                return Object.assign({}, d, { root, ring });
+
+                const beam = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.18, 0.44, 15, 10, 1, true),
+                    new THREE.MeshBasicMaterial({ color: d.requireBoss ? 0xd946ef : 0xffd166, transparent: true, opacity: 0.22, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+                );
+                beam.position.y = 7.6;
+                root.add(beam);
+
+                const tagEl = createWorldTag("chest", `🎁 ${d.name} [E]`);
+                return Object.assign({}, d, { root, baseY: y, ring, beam, tagEl });
             });
             syncChestVisuals();
         }
@@ -211,7 +242,10 @@
                 }
             } else {
                 const zCfg = DQ.ZONES && DQ.ZONES[currentZoneId];
-                message = `歡迎踏入【${(zCfg && zCfg.name) || "試煉領域"}】！\n\n目前賢者徽章進度：${badges.length} / 4。我隨時幫你補滿狀態、存檔同鍛造強化裝備！`;
+                const isBetaCitadel = currentZoneId === "zone5" && badges.length < 4;
+                message = isBetaCitadel
+                    ? `歡迎來到終極 5** 魔王城（🔑 封測預覽模式，目前徽章 ${badges.length}/4）！\n\n正式版需先集齊四大王國賢者徽章才可挑戰魔龍。我可隨時幫你回血存檔與強化裝備！`
+                    : `歡迎踏入【${(zCfg && zCfg.name) || "試煉領域"}】！\n\n目前賢者徽章進度：${badges.length} / 4（推薦 ${zCfg && zCfg.recLevel ? zCfg.recLevel : "LV 1+"}）。我隨時幫你補滿狀態、存檔同鍛造強化裝備！`;
                 actions.push({
                     label: "🔨 打開遠程鐵匠舖",
                     cls: "",
@@ -332,6 +366,31 @@
                     }));
                     shopBodyEl.appendChild(row);
                 });
+            } else if (currentShopTab === "styles") {
+                const STYLE_META = [
+                    { id: "knight", icon: "🛡️", name: "王國騎士", desc: "柏霖預設造型 · 銀甲披風均衡冒險者", req: "初始解鎖", unlocked: true },
+                    { id: "ranger", icon: "🏹", name: "翡翠遊俠", desc: "森林斥候披風 · 適合草原與遺跡探索", req: "初始解鎖", unlocked: true },
+                    { id: "mage", icon: "🧙", name: "星輝法師", desc: "奧術學徒長袍 · 擊倒 5 隻魔物解鎖", req: "擊倒 5 隻魔物", unlocked: stats.kills >= 5 || !!(window.DSE_QUEST_UNLOCK_ALL_ZONES) },
+                    { id: "rogue", icon: "🗡️", name: "暗影刺客", desc: "兜帽夜行衣 · 獲得 1 枚賢者徽章解鎖", req: "1 枚賢者徽章", unlocked: badges.length >= 1 || !!(window.DSE_QUEST_UNLOCK_ALL_ZONES) }
+                ];
+                STYLE_META.forEach((sm) => {
+                    const equipped = st.heroStyleId === sm.id;
+                    const row = document.createElement("div");
+                    row.className = "shop-item" + (equipped ? " equipped" : "");
+                    const info = document.createElement("div");
+                    info.className = "shop-item-info";
+                    info.innerHTML = `<div class="si-title">${sm.icon} ${sm.name} ${sm.unlocked ? `<span class="si-lv">${equipped ? "穿戴中" : "已解鎖"}</span>` : `<span class="si-lock">未解鎖</span>`}</div><div class="si-sub">${sm.desc}｜來源：${sm.req}</div>`;
+                    const acts = document.createElement("div");
+                    acts.className = "si-acts";
+                    acts.appendChild(makeBtn(equipped ? "已裝備" : sm.unlocked ? "立即換裝" : "未達成", sm.unlocked && !equipped ? "gold" : "", equipped || !sm.unlocked, async () => {
+                        await player.switchHeroStyle(sm.id);
+                        SFX.equip();
+                        onSaveRequest(false);
+                        renderShop();
+                    }));
+                    row.append(info, acts);
+                    shopBodyEl.appendChild(row);
+                });
             } else {
                 ITEMS.BADGES.forEach((b) => {
                     const got = badges.includes(b.id);
@@ -345,6 +404,11 @@
 
         function openShop(tab) {
             if (tab) currentShopTab = tab;
+            if (tutorialStep === 3) {
+                tutorialStep = 4;
+                showBadgeCelebration("🎉", "新手試煉完成！", "北上過木橋討伐「代數巨獸酋長」，奪取第一枚賢者徽章！");
+                onSaveRequest(true);
+            }
             SFX.equip();
             renderShop();
             setModalOpen("shop");
@@ -375,6 +439,9 @@
                 badges.push(rw.badge);
                 const info = ITEMS.BADGES.find((b) => b.id === rw.badge);
                 showBadgeCelebration(info ? info.icon : "🏅", `獲得「${info ? info.name : rw.badge}」！`, `賢者徽章 ${badges.length}/4 · 🪙 ${rw.gold || 0}G · 💡×${rw.hints || 0}`);
+            } else if (chest.id === "starter_chest" && tutorialStep <= 2) {
+                tutorialStep = 3;
+                showBadgeCelebration("🎁", "領取新手補給成功！", "下一步：去村莊搵「🔨 鐵匠巴克」強化武器發光！");
             } else {
                 vfx.spawnFloatText(cp, `🎁 獲得 🪙 ${rw.gold || 0}G` + (rw.hints ? ` · 💡×${rw.hints}` : "") + (rw.potions ? ` · 🧪×${rw.potions}` : ""), "crit");
             }
@@ -384,24 +451,34 @@
         }
 
         function findNearestInteractable(pos) {
+            let best = null, bestD = Infinity;
             for (let i = 0; i < chests.length; i++) {
                 const c = chests[i];
                 if (chestsOpened.includes(c.id)) continue;
-                if (Math.hypot(pos.x - c.x, pos.z - c.z) < c.r) {
+                const d = Math.hypot(pos.x - c.x, pos.z - c.z);
+                if (d < c.r && d < bestD) {
                     const locked = c.requireBoss && !bossesDefeated.includes(c.requireBoss);
                     const bName = locked && DQ.MONSTERS[c.requireBoss] ? DQ.MONSTERS[c.requireBoss].name : "首領";
-                    return { kind: "chest", obj: c, title: locked ? `🔒 ${c.name}` : `🎁 ${c.name}`, sub: locked ? `需先擊敗「${bName}」解除封印！` : "按下開啟寶箱領取獎勵！", btnLabel: locked ? "封印中" : "開啟寶箱" };
+                    bestD = d;
+                    best = { kind: "chest", obj: c, title: locked ? `🔒 ${c.name}` : `🎁 ${c.name}`, sub: locked ? `需先擊敗「${bName}」解除封印！` : "按 E 或點下方按鈕開啟寶箱！", btnLabel: locked ? "封印中" : "開啟寶箱" };
                 }
             }
             for (let i = 0; i < npcs.length; i++) {
                 const n = npcs[i];
-                if (Math.hypot(pos.x - n.x, pos.z - n.z) < n.r) {
-                    return { kind: "npc", obj: n, title: `${n.avatar} ${n.name}`, sub: n.role, btnLabel: n.id === "blacksmith" ? "打開鐵匠舖" : "對話" };
+                const d = Math.hypot(pos.x - n.x, pos.z - n.z);
+                if (d < n.r && d < bestD) {
+                    bestD = d;
+                    best = { kind: "npc", obj: n, title: `${n.avatar} ${n.name}`, sub: n.role, btnLabel: n.id === "blacksmith" ? "打開鐵匠舖" : "對話" };
                 }
             }
-            if (currentZoneId === "zone1" && Math.hypot(pos.x - -4.2, pos.z - 6.4) < 4.2) {
-                return { kind: "campfire", title: "🔥 旅人營火", sub: "休息回滿 HP / SP，並立即同步進度至雲端", btnLabel: "休息並存檔" };
+            if (currentZoneId === "zone1") {
+                const df = Math.hypot(pos.x - -4.2, pos.z - 6.4);
+                if (df < 4.5 && df < bestD) {
+                    bestD = df;
+                    best = { kind: "campfire", title: "🔥 旅人營火", sub: "休息回滿 HP / SP，並立即同步進度至雲端", btnLabel: "休息並存檔" };
+                }
             }
+            if (best) return best;
             const zCfg = DQ.ZONES && DQ.ZONES[currentZoneId];
             if (zCfg && zCfg.id !== "zone5" && Math.hypot(pos.x - zCfg.shrinePos.x, pos.z - zCfg.shrinePos.z) < 9.5) {
                 return { kind: "shrine", title: `🏛️ ${zCfg.name}神廟`, sub: "完成 1 題試煉，全滿回復 HP/SP ＋ 送 💡×1", btnLabel: "開啟試煉" };
@@ -456,14 +533,47 @@
 
         function update(dt) {
             time += dt;
+            const cam = vfx.camera || window.__dqCam;
+            const pPos = player && player.pos;
+            const winW = (typeof window !== "undefined" && window.innerWidth) || 1280;
+            const winH = (typeof window !== "undefined" && window.innerHeight) || 720;
+
             for (let i = 0; i < npcs.length; i++) {
                 const n = npcs[i];
                 n.root.position.y = n.baseY + Math.sin(time * 2.2 + i * 1.3) * 0.04;
                 if (n.ring) n.ring.material.opacity = 0.45 + Math.sin(time * 3 + i) * 0.18;
+                if (n.tagEl && cam && pPos) {
+                    const d = Math.hypot(pPos.x - n.x, pPos.z - n.z);
+                    if (d > 22) n.tagEl.classList.add("hidden");
+                    else {
+                        tagProj.set(n.x, n.baseY + 2.55, n.z).project(cam);
+                        if (tagProj.z > 1) n.tagEl.classList.add("hidden");
+                        else {
+                            n.tagEl.classList.remove("hidden");
+                            n.tagEl.style.left = (tagProj.x * 0.5 + 0.5) * winW + "px";
+                            n.tagEl.style.top = Math.max(52, Math.min(winH - 90, (-tagProj.y * 0.5 + 0.5) * winH)) + "px";
+                        }
+                    }
+                }
             }
             for (let i = 0; i < chests.length; i++) {
                 const c = chests[i];
                 if (c.ring && c.ring.visible) c.ring.rotation.z += dt * 1.2;
+                if (c.tagEl && cam && pPos) {
+                    if (chestsOpened.includes(c.id)) { c.tagEl.classList.add("hidden"); continue; }
+                    const d = Math.hypot(pPos.x - c.x, pPos.z - c.z);
+                    if (d > 22) c.tagEl.classList.add("hidden");
+                    else {
+                        const baseY = c.baseY !== undefined ? c.baseY : world.getWalkableHeight(c.x, c.z);
+                        tagProj.set(c.x, baseY + 2.05, c.z).project(cam);
+                        if (tagProj.z > 1) c.tagEl.classList.add("hidden");
+                        else {
+                            c.tagEl.classList.remove("hidden");
+                            c.tagEl.style.left = (tagProj.x * 0.5 + 0.5) * winW + "px";
+                            c.tagEl.style.top = Math.max(52, Math.min(winH - 90, (-tagProj.y * 0.5 + 0.5) * winH)) + "px";
+                        }
+                    }
+                }
             }
         }
 
@@ -471,6 +581,7 @@
             return {
                 currentZone: currentZoneId,
                 clearedCitadel,
+                tutorialStep,
                 badges: badges.slice(),
                 chestsOpened: chestsOpened.slice(),
                 npcGifts: npcGifts.slice(),
@@ -484,6 +595,7 @@
             if (!data || typeof data !== "object") return;
             if (data.currentZone && DQ.ZONES && DQ.ZONES[data.currentZone]) currentZoneId = data.currentZone;
             if (data.clearedCitadel) clearedCitadel = true;
+            if (typeof data.tutorialStep === "number") tutorialStep = Math.max(0, Math.min(4, Math.round(data.tutorialStep)));
             if (Array.isArray(data.badges)) badges = Array.from(new Set(data.badges));
             if (Array.isArray(data.chestsOpened)) chestsOpened = Array.from(new Set(data.chestsOpened));
             if (Array.isArray(data.npcGifts)) npcGifts = Array.from(new Set(data.npcGifts));
@@ -495,6 +607,9 @@
                     quizTotal: Number(data.stats.quizTotal) || 0,
                     linkTimeHits: Number(data.stats.linkTimeHits) || 0
                 };
+            }
+            if (typeof data.tutorialStep !== "number" && (badges.length > 0 || stats.kills >= 3)) {
+                tutorialStep = 4;
             }
             if (data.topicStats && typeof data.topicStats === "object") {
                 const clean = {};
@@ -527,6 +642,19 @@
             recordQuizResult,
             exportState,
             importState,
+            getTutorialStep: () => tutorialStep,
+            advanceTutorial: (nextStep) => {
+                if (typeof nextStep === "number" && nextStep > tutorialStep) {
+                    tutorialStep = Math.min(4, nextStep);
+                    onSaveRequest(false);
+                }
+            },
+            skipTutorial: () => { tutorialStep = 4; onSaveRequest(false); },
+            getZoneExploration: () => {
+                const total = chests.length;
+                const opened = chests.filter((c) => chestsOpened.includes(c.id)).length;
+                return { opened, total };
+            },
             isModalOpen: () => !!activeModal,
             getBadges: () => badges.slice(),
             hasClearedCitadel: () => clearedCitadel

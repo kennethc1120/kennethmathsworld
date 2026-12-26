@@ -410,6 +410,10 @@
                 <button type="button" class="btn btn-mint" onclick="copyDseQuestInviteLink()">📋 複製免登入連結</button>
                 <button type="button" class="btn btn-gold" onclick="updateDseQuestInvite({ regenerate: true })">🎲 生成新連結（舊連結即時失效）</button>
                 <button type="button" id="dq-invite-toggle-btn" class="btn btn-pink" onclick="toggleDseQuestInvite()">🚫 停用／撤銷連結</button>
+                <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:#fde68a;font-weight:700;cursor:pointer;margin-left:6px;">
+                    <input type="checkbox" id="dq-invite-unlock-all" checked onchange="toggleDseQuestInviteUnlockAll(this.checked)">
+                    封測連結解鎖全部 5 區（關掉即測正式 4 徽章鎖）
+                </label>
                 <span id="dq-invite-msg" style="font-size:12.5px;color:var(--sky);font-weight:700;"></span>
             </div>
         </div>
@@ -1405,7 +1409,7 @@ function renderDseQuestInvite() {
             stEl.textContent = "⚪ 尚未建立邀請連結";
             stEl.style.color = "var(--muted)";
         } else if (inv.enabled) {
-            stEl.textContent = "✅ 啟用中（全 5 區開放）";
+            stEl.textContent = inv.unlockAllZones !== false ? "✅ 啟用中（全 5 區開放）" : "✅ 啟用中（嚴格 4 徽章鎖）";
             stEl.style.color = "var(--mint)";
         } else {
             stEl.textContent = "🚫 已停用／撤銷";
@@ -1421,6 +1425,8 @@ function renderDseQuestInvite() {
             urlEl.value = "";
         }
     }
+    const uaChk = document.getElementById("dq-invite-unlock-all");
+    if (uaChk) uaChk.checked = inv.unlockAllZones !== false;
     if (togBtn) {
         togBtn.textContent = inv.enabled ? "🚫 停用／撤銷連結" : "✅ 重新啟用連結";
         togBtn.disabled = !inv.code;
@@ -1471,6 +1477,10 @@ async function updateDseQuestInvite(opts) {
 function toggleDseQuestInvite() {
     const inv = (adminData.dseQuest && adminData.dseQuest.invite) || { enabled: false };
     updateDseQuestInvite({ enabled: !inv.enabled });
+}
+
+function toggleDseQuestInviteUnlockAll(checked) {
+    updateDseQuestInvite({ unlockAllZones: !!checked });
 }
 
 async function resetDseQuestWorldBoss() {

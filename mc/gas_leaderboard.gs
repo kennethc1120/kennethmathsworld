@@ -383,10 +383,11 @@ function getDseQuestInviteState() {
   var props = PropertiesService.getScriptProperties();
   var code = String(props.getProperty("DSE_QUEST_INVITE_CODE") || "").trim().toUpperCase();
   var enabled = props.getProperty("DSE_QUEST_INVITE_ENABLED") === "1";
+  var unlockAll = props.getProperty("DSE_QUEST_INVITE_UNLOCK_ALL") !== "0";
   return {
     code: code,
     enabled: Boolean(code && enabled),
-    unlockAllZones: true
+    unlockAllZones: unlockAll
   };
 }
 
@@ -741,7 +742,7 @@ function doGet(e) {
     return jsonOut({
       ok: true,
       valid: isValid,
-      unlockAllZones: isValid ? true : false
+      unlockAllZones: isValid ? Boolean(stInv.unlockAllZones) : false
     });
   }
 
@@ -1563,6 +1564,9 @@ function doPost(e) {
       }
       invProps.setProperty("DSE_QUEST_INVITE_CODE", nextCode);
       invProps.setProperty("DSE_QUEST_INVITE_ENABLED", nextEnabled ? "1" : "0");
+      if (typeof data.unlockAllZones === "boolean") {
+        invProps.setProperty("DSE_QUEST_INVITE_UNLOCK_ALL", data.unlockAllZones ? "1" : "0");
+      }
       var updatedInv = getDseQuestInviteState();
       logAdminAudit(ss, authInv.actor, data.regenerate ? "重新生成討伐戰免登入邀請連結" : ("更新討伐戰邀請連結狀態：" + updatedInv.enabled));
       return jsonOut({ ok: true, invite: updatedInv });

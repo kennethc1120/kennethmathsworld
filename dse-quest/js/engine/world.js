@@ -84,9 +84,9 @@
             // 湖中小雪島 (4, 2)
             const dIslet = Math.hypot(x - 4, z - 2);
             if (dIslet < 7.5) h += (1.25 - h) * (1 - smoothstep(3.2, 7.5, dIslet));
-            // 東南營地 (38, 36)
-            const dCamp = Math.hypot(x - 38, z - 36);
-            h = h + (1.4 - h) * (1 - smoothstep(7.0, 14.5, dCamp));
+            // 東南營地 (34, 30) 寬闊平坦視線區
+            const dCamp = Math.hypot(x - 34, z - 30);
+            h = h + (1.4 - h) * (1 - smoothstep(8.0, 15.5, dCamp));
             // 西北極光高峰神廟 (-44, -40)
             const dPeak = Math.hypot(x + 44, z + 40);
             const peakLift = 6.4 * (1 - smoothstep(12.0, 38.0, dPeak));
@@ -233,21 +233,26 @@
         const zExtras = [];
         if (zoneId === "zone2") {
             zExtras.push(
+                P.HERO + "Ranger.glb",
                 P.NATURE + "DeadTree_1.gltf", P.NATURE + "DeadTree_2.gltf", P.NATURE + "TwistedTree_1.gltf",
                 P.DUNGEON + "wall_broken.gltf", P.DUNGEON + "rubble_large.gltf",
                 P.CHAR + "animal-eagle.glb", P.CHAR + "animal-crab.glb"
             );
         } else if (zoneId === "zone3") {
             zExtras.push(
+                P.HERO + "Barbarian.glb",
                 P.NATURE + "Pine_1.gltf", P.NATURE + "Pine_2.gltf", P.NATURE + "Pine_3.gltf", P.NATURE + "Pine_4.gltf",
                 P.DUNGEON + "barrel_large_decorated.gltf", P.DUNGEON + "crates_stacked.gltf",
                 P.CHAR + "animal-polar.glb", P.CHAR + "animal-penguin.glb"
             );
         } else if (zoneId === "zone4") {
             zExtras.push(
+                P.HERO + "Rogue_Hooded.glb",
                 P.NATURE + "DeadTree_1.gltf", P.NATURE + "DeadTree_2.gltf", P.NATURE + "DeadTree_3.gltf",
                 P.DUNGEON + "wall_broken.gltf", P.DUNGEON + "wall_cracked.gltf", P.DUNGEON + "rubble_large.gltf"
             );
+        } else if (zoneId === "zone5") {
+            zExtras.push(P.HERO + "Mage.glb");
         }
         // 加入該區怪物模型
         const spawns = (DQ.ZONE_SPAWNS && DQ.ZONE_SPAWNS[zoneId]) || [];
@@ -291,6 +296,7 @@
         scene.add(zoneGroup);
 
         let colliders = [];
+        let occluderMeshes = [];
         let pointsOfInterest = [];
         let animals = [];
         let fireSprites = [];
@@ -329,7 +335,10 @@
             const y = getWalkableHeight(x, z) + (yOffset || 0);
             g.position.set(x, y, z);
             zoneGroup.add(g);
-            if (colliderR && colliderR > 0) addCollider(x, z, colliderR);
+            if (colliderR && colliderR > 0) {
+                addCollider(x, z, colliderR);
+                if (colliderR >= 0.55) occluderMeshes.push({ root: g, x, z, r: colliderR });
+            }
             return g;
         }
 
@@ -348,6 +357,7 @@
             }
             dynamicDisposables = [];
             colliders = [];
+            occluderMeshes = [];
             pointsOfInterest = [];
             animals = [];
             fireSprites = [];
@@ -528,7 +538,7 @@
                 const ang = (i / 6) * Math.PI * 2 + Math.PI / 6;
                 const lx = Math.cos(ang) * 7.8;
                 const lz = Math.sin(ang) * 7.8;
-                placeLocal(P.DUNGEON + "pillar_decorated.gltf", lx, lz, 5.8, -ang, 0, 0.85);
+                placeLocal(P.DUNGEON + "pillar_decorated.gltf", lx, lz, 5.8, -ang, 0, 1.15);
                 if (i === 1 || i === 4) {
                     placeLocal(P.DUNGEON + (zCfg.banner || "banner_patternA_blue.gltf"), lx * 0.82, lz - 1.1, 3.6, 0, 0, 0);
                 }
@@ -683,6 +693,17 @@
                     zoneGroup.add(trackDyn(ring));
                     castleRings.push(ring);
                 }
+                // 熔岩護城河紅橙火光映照與火山口輝光
+                [[0, -20], [0, 28], [-24, 4], [24, 4]].forEach(([lx, lz]) => {
+                    const lp = new THREE.PointLight(0xff4500, 2.3, 34, 1.5);
+                    lp.position.set(lx, 2.5, lz);
+                    zoneGroup.add(lp);
+                    lanterns.push(lp);
+                    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: procTex.glowSprite, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false }));
+                    sp.position.set(lx, 0.9, lz);
+                    sp.scale.set(6.5, 4.2, 1);
+                    zoneGroup.add(sp);
+                });
                 buildWeather(zCfg.weather);
                 pointsOfInterest.push(
                     { x: 0, z: 22, r: 6.5, title: "🏰 終極 5** 魔王城", sub: "擊敗守門暗影騎士，直面三階段「終極 DSE 魔龍」！" }
@@ -903,7 +924,7 @@
                     zoneGroup.add(sp); fireSprites.push(sp);
                 }
                 [[-3.8, 2.5], [3.8, 2.5], [-4.2, -14.5], [4.2, -14.5], [-3.8, -33.5], [3.8, -33.5]].forEach(([lx, lz]) => {
-                    placeProp(P.DUNGEON + "column.gltf", lx, lz, 2.25, 0, 0, 0.42);
+                    placeProp(P.DUNGEON + "column.gltf", lx, lz, 2.25, 0, 0, 0.72);
                     const fl = new THREE.Sprite(new THREE.SpriteMaterial({ map: procTex.glowSprite, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
                     fl.position.set(lx, getTerrainHeight(lx, lz) + 2.48, lz); fl.scale.set(0.72, 0.85, 1);
                     zoneGroup.add(fl); fireSprites.push(fl);
@@ -991,20 +1012,34 @@
                 spawnZoneAnimals([
                     [P.CHAR + "animal-eagle.glb", -14, -18, 1.5, 4.2], [P.CHAR + "animal-crab.glb", -27, 25, 0.85, 3.2]
                 ]);
+                // 熔岩護城河紅橙火光映照與火山口輝光
+                [[0, -20], [0, 28], [-24, 4], [24, 4]].forEach(([lx, lz]) => {
+                    const lp = new THREE.PointLight(0xff4500, 2.3, 34, 1.5);
+                    lp.position.set(lx, 2.5, lz);
+                    zoneGroup.add(lp);
+                    lanterns.push(lp);
+                    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: procTex.glowSprite, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false }));
+                    sp.position.set(lx, 0.9, lz);
+                    sp.scale.set(6.5, 4.2, 1);
+                    zoneGroup.add(sp);
+                });
                 buildWeather(zCfg.weather);
             } else if (activeZoneId === "zone3") {
                 // ===== Zone 3：三角與函數雪山（東南木營 + 中央冰晶湖泊 + 雙線雪道登西北極光峰） =====
-                // 東南雪山木營 (38, 36)
-                campfirePos = new THREE.Vector3(36, getTerrainHeight(36, 33), 33);
+                // 東南雪山木營（道具靠側邊放置，保持出生點 (34, 30) 背後鏡頭開闊無遮擋）
+                campfirePos = new THREE.Vector3(38.0, getTerrainHeight(38.0, 27.5), 27.5);
                 fireLight = new THREE.PointLight(0xff9b3e, 2.7, 17, 1.35);
                 fireLight.position.set(campfirePos.x, campfirePos.y + 1.4, campfirePos.z);
                 zoneGroup.add(fireLight);
                 const cfSp3 = new THREE.Sprite(new THREE.SpriteMaterial({ map: procTex.glowSprite, transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending, depthWrite: false }));
                 cfSp3.position.set(campfirePos.x, campfirePos.y + 0.72, campfirePos.z); cfSp3.scale.set(1.35, 1.5, 1);
                 zoneGroup.add(cfSp3); fireSprites.push(cfSp3);
-                placeProp(P.DUNGEON + "crates_stacked.gltf", 41.5, 36.2, 1.6, 0.4, 0, 0.95);
-                placeProp(P.DUNGEON + "barrel_large_decorated.gltf", 41.0, 33.4, 1.15, 0.2, 0, 0.65);
-                for (let fi = 0; fi < 3; fi++) placeProp(P.TOWN + "Prop_WoodenFence_Single.gltf", 33 + fi * 3.0, 39.5, 1.25, 0.2, 0, 0.8);
+                placeProp(P.DUNGEON + "crates_stacked.gltf", 41.5, 25.0, 1.6, 0.4, 0, 0.95);
+                placeProp(P.DUNGEON + "barrel_large_decorated.gltf", 41.0, 22.8, 1.15, 0.2, 0, 0.65);
+                for (let fi = 0; fi < 3; fi++) placeProp(P.TOWN + "Prop_WoodenFence_Single.gltf", 38 + fi * 3.0, 29.5, 1.25, 0.2, 0, 0.8);
+                pointsOfInterest.push(
+                    { x: 4, z: 2, r: 14, title: "❄️ 冰晶鏡湖", sub: "湖面已完全結冰，可安心步行滑行！湖心雪島藏有秘寶箱！" }
+                );
 
                 // 冰湖中心小雪島 (4, 2) 的冰晶紀念柱
                 placeProp(P.DUNGEON + "pillar_decorated.gltf", 4, -0.5, 4.4, 0, 0, 0.75);
@@ -1022,7 +1057,7 @@
                     const x = (rand() - 0.5) * 140, z = (rand() - 0.5) * 140;
                     if (Math.hypot(x, z) > 72) continue;
                     if (Math.hypot((x - 4) / 21, (z - 2) / 17) < 1.05) continue;
-                    if (Math.hypot(x - 38, z - 36) < 11 || Math.hypot(x + 44, z + 40) < 14) continue;
+                    if (Math.hypot(x - 34, z - 30) < 13 || Math.hypot(x - 42, z - 38) < 11 || Math.hypot(x + 44, z + 40) < 14) continue;
                     placeProp(pines[Math.floor(rand() * pines.length)], x, z, 6.2 + rand() * 4.4, rand() * Math.PI * 2, -0.22, 0.78);
                 }
                 for (let i = 0; i < 20; i++) {
@@ -1034,6 +1069,17 @@
                 spawnZoneAnimals([
                     [P.CHAR + "animal-polar.glb", -24, 18, 1.55, 3.2], [P.CHAR + "animal-penguin.glb", 14, 12, 0.9, 3.6]
                 ]);
+                // 熔岩護城河紅橙火光映照與火山口輝光
+                [[0, -20], [0, 28], [-24, 4], [24, 4]].forEach(([lx, lz]) => {
+                    const lp = new THREE.PointLight(0xff4500, 2.3, 34, 1.5);
+                    lp.position.set(lx, 2.5, lz);
+                    zoneGroup.add(lp);
+                    lanterns.push(lp);
+                    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: procTex.glowSprite, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false }));
+                    sp.position.set(lx, 0.9, lz);
+                    sp.scale.set(6.5, 4.2, 1);
+                    zoneGroup.add(sp);
+                });
                 buildWeather(zCfg.weather);
             } else {
                 // ===== Zone 4：數列與概率火山（北營地 + 環形熔岩護城河 + 三座石橋 + 中央火山口魔王祭壇） =====
@@ -1094,6 +1140,17 @@
                     const h = 1.6 + rand() * 2.6;
                     placeProp(i % 3 === 0 ? P.DUNGEON + "rubble_large.gltf" : P.NATURE + `Rock_Medium_${1 + (i % 3)}.gltf`, x, z, h, rand() * Math.PI * 2, -0.18, h * 0.55);
                 }
+                // 熔岩護城河紅橙火光映照與火山口輝光
+                [[0, -20], [0, 28], [-24, 4], [24, 4]].forEach(([lx, lz]) => {
+                    const lp = new THREE.PointLight(0xff4500, 2.3, 34, 1.5);
+                    lp.position.set(lx, 2.5, lz);
+                    zoneGroup.add(lp);
+                    lanterns.push(lp);
+                    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: procTex.glowSprite, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false }));
+                    sp.position.set(lx, 0.9, lz);
+                    sp.scale.set(6.5, 4.2, 1);
+                    zoneGroup.add(sp);
+                });
                 buildWeather(zCfg.weather);
             }
 
@@ -1183,6 +1240,26 @@
                 }
                 return;
             }
+            if (activeZoneId === "zone1") {
+                // 溪流防走水面空氣牆：須經木橋 (|x| <= 2.75) 過河
+                if (Math.abs(pos.x) > 2.75) {
+                    const sz = getStreamZ(pos.x);
+                    const dS = pos.z - sz;
+                    if (Math.abs(dS) < 3.6) {
+                        pos.z = sz + (dS >= 0 ? 3.6 : -3.6);
+                    }
+                }
+            }
+            if (activeZoneId === "zone2") {
+                // 沙漠綠洲圓池防走水面空氣牆
+                const ox = pos.x + 34, oz = pos.z - 22;
+                const dO = Math.hypot(ox, oz);
+                if (dO < 9.2) {
+                    const k = 9.2 / Math.max(0.001, dO);
+                    pos.x = -34 + (dO > 0.001 ? ox * k : 9.2);
+                    pos.z = 22 + (dO > 0.001 ? oz * k : 0);
+                }
+            }
             if (activeZoneId === "zone4") {
                 // 熔岩護城河安全邊界：不在 3 座石橋內就不能踩入熔岩
                 const dxC = pos.x, dzC = pos.z - 4;
@@ -1246,6 +1323,7 @@
             update,
             getCurrentZone: () => activeZoneId,
             getMinimapMeta,
+            getOccluders: () => occluderMeshes,
             get colliders() { return colliders; },
             get pointsOfInterest() { return pointsOfInterest; }
         };

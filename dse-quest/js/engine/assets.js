@@ -444,6 +444,10 @@
     const SFX = {
         ctx: null,
         muted: false,
+        bgmMuted: false,
+        bgmTimer: null,
+        bgmZone: "",
+        bgmStep: 0,
         unlock() {
             if (this.ctx) {
                 if (this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
@@ -454,7 +458,42 @@
         },
         toggleMute() {
             this.muted = !this.muted;
+            if (this.muted) this.stopBGM();
+            else if (this.bgmZone && !this.bgmMuted) this.startBGM(this.bgmZone);
             return this.muted;
+        },
+        stopBGM() {
+            if (this.bgmTimer) {
+                try { clearInterval(this.bgmTimer); } catch (_) {}
+                this.bgmTimer = null;
+            }
+        },
+        startBGM(zoneId) {
+            this.bgmZone = zoneId || "zone1";
+            this.stopBGM();
+            if (this.muted || this.bgmMuted || typeof setInterval !== "function") return;
+            const SCALES = {
+                zone1: [261.6, 293.7, 329.6, 392.0, 440.0, 392.0, 329.6, 293.7],
+                zone2: [220.0, 233.1, 277.2, 293.7, 329.6, 293.7, 277.2, 233.1],
+                zone3: [523.3, 587.3, 659.3, 784.0, 659.3, 587.3, 493.9, 523.3],
+                zone4: [146.8, 164.8, 174.6, 220.0, 174.6, 155.6, 146.8, 130.8],
+                zone5: [220.0, 261.6, 329.6, 311.1, 293.7, 261.6, 246.9, 220.0]
+            };
+            const notes = SCALES[this.bgmZone] || SCALES.zone1;
+            const wave = this.bgmZone === "zone4" ? "triangle" : this.bgmZone === "zone3" ? "sine" : "triangle";
+            this.bgmStep = 0;
+            this.bgmTimer = setInterval(() => {
+                if (this.muted || this.bgmMuted || !this.ctx || (typeof document !== "undefined" && document.hidden)) return;
+                const f = notes[this.bgmStep % notes.length];
+                this._tone(f, f * 0.998, 0.56, wave, this.bgmZone === "zone3" ? 0.018 : 0.024);
+                this.bgmStep++;
+            }, 680);
+        },
+        toggleBGM() {
+            this.bgmMuted = !this.bgmMuted;
+            if (this.bgmMuted) this.stopBGM();
+            else if (this.bgmZone && !this.muted) this.startBGM(this.bgmZone);
+            return this.bgmMuted;
         },
         _tone(freqStart, freqEnd, dur, type, gainPeak) {
             if (this.muted || !this.ctx) return;

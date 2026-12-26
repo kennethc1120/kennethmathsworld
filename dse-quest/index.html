@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>⚔️ DSE 討伐戰 · Legend of DSE</title>
-    <link rel="stylesheet" href="./styles.css?v=20261226m5b">
+    <link rel="stylesheet" href="./styles.css?v=20261226m6">
     <script>
         window.MathJax = {
             tex: { inlineMath: [["\\(", "\\)"]] },
@@ -57,6 +57,7 @@
                             window.history.replaceState(null, "", window.location.pathname + (qStr ? "?" + qStr : "") + window.location.hash);
                         }
                         window.DSE_QUEST_INVITE_TESTER = true;
+                        window.DSE_QUEST_INVITE_CODE = code;
                         window.DSE_QUEST_UNLOCK_ALL_ZONES = Boolean(data.unlockAllZones !== false);
                         window.DSE_QUEST_TESTER_NAME = tester;
                         window.DSE_QUEST_INVITE_PENDING = false;
@@ -135,6 +136,7 @@
             </div>
 
             <button id="start-btn" class="start-btn" disabled>載入 3D 世界中…</button>
+            <button id="reset-demo-btn" class="reset-demo-btn hidden" type="button">🔄 重置試玩存檔（由 LV 1 重新開始）</button>
             <div class="title-links">
                 <a href="../index.html" class="back-link">← 返回 Kenneth Mathsland</a>
             </div>
@@ -174,6 +176,7 @@
                 <div class="zone-chip" id="zone-chip">🌿 代數翠綠草原</div>
                 <div class="cloud-chip" id="cloud-status">💾 本機</div>
             </div>
+            <div id="quest-tracker" class="quest-tracker hidden"></div>
             <div class="combo-badge hidden" id="combo-badge">連擊 ×1</div>
         </div>
 
@@ -192,13 +195,17 @@
                 </div>
                 <div class="tool-group">
                     <button class="tool-btn gold-btn" id="map-open-btn" title="開啟五大王國世界地圖與世界王血條">🗺️ 地圖</button>
-                    <button class="tool-btn" id="sign-open-btn" title="留下安全預設符文路標">🪧 路標</button>
                     <button class="tool-btn gold-btn" id="shop-open-btn" title="開啟鐵匠舖與裝備強化">🔨 鐵匠</button>
-                    <button class="tool-btn" id="save-now-btn" title="立即儲存並同步雲端">☁️ 存檔</button>
-                    <button class="tool-btn" id="hero-style-btn" title="切換柏霖造型">🎭 騎士</button>
+                    <button class="tool-btn" id="menu-toggle-btn" title="更多功能與設定">⚙️ 選單</button>
+                </div>
+                <div id="menu-drawer" class="menu-drawer hidden">
+                    <button class="tool-btn" id="sign-open-btn" title="留下安全預設符文路標">🪧 放路標</button>
+                    <button class="tool-btn" id="hero-style-btn" title="瀏覽並更換柏霖造型">🎭 騎士</button>
+                    <button class="tool-btn" id="save-now-btn" title="立即儲存進度">💾 存檔</button>
                     <button class="tool-btn" id="quality-btn">畫質：高</button>
-                    <button class="tool-btn" id="mute-btn" title="開關音效">🔊</button>
-                    <a class="tool-btn tool-link" href="../index.html" title="返回樂園">🏠</a>
+                    <button class="tool-btn" id="bgm-btn" title="開關背景音樂">🎵 音樂</button>
+                    <button class="tool-btn" id="mute-btn" title="開關全部音效">🔊 音效</button>
+                    <a class="tool-btn tool-link" href="../index.html" title="返回樂園">🏠 返回樂園</a>
                 </div>
             </div>
             <div class="cam-hint-mobile">滑動空白處轉視角</div>
@@ -225,6 +232,10 @@
             <div class="bt-title" id="bt-title"></div>
             <div class="bt-desc" id="bt-sub"></div>
         </div>
+
+        <!-- 動作失敗短提示 Toast / 答題結算小卡 -->
+        <div id="action-toast" class="action-toast hidden"></div>
+        <div id="quiz-result-banner" class="quiz-result-banner hidden"></div>
 
         <!-- 地區登場橫幅 -->
         <div id="zone-toast" class="zone-toast hidden">
@@ -290,7 +301,10 @@
                 <div class="qz-exp-ans" id="qz-exp-ans"></div>
                 <div class="qz-exp-trick" id="qz-exp-trick"></div>
                 <div class="qz-exp-body" id="qz-exp-body"></div>
-                <button type="button" id="qz-continue-btn" class="qz-continue-btn">▶ 明白，繼續戰鬥</button>
+                <div class="qz-exp-actions">
+                    <button type="button" id="qz-retry-btn" class="qz-tool-btn">🔁 再練 1 題同課題</button>
+                    <button type="button" id="qz-continue-btn" class="qz-continue-btn">▶ 明白，繼續戰鬥</button>
+                </div>
             </div>
         </div>
     </div>
@@ -355,6 +369,7 @@
                 <button type="button" class="shop-tab active" data-shop-tab="weapons">⚔️ 武器</button>
                 <button type="button" class="shop-tab" data-shop-tab="shields">🛡️ 盾牌</button>
                 <button type="button" class="shop-tab" data-shop-tab="items">🧪 道具</button>
+                <button type="button" class="shop-tab" data-shop-tab="styles">🎭 造型</button>
                 <button type="button" class="shop-tab" data-shop-tab="badges">🏅 徽章</button>
             </div>
             <div class="shop-body" id="shop-body"></div>
@@ -368,7 +383,7 @@
             <div class="shop-head">
                 <div>
                     <div class="shop-title">🗺️ 五大元素王國 · 世界傳送陣</div>
-                    <div class="shop-sub">集齊 4 枚賢者徽章即可解封終極 5** 魔王城</div>
+                    <div class="shop-sub" id="map-sub">集齊 4 枚賢者徽章即可解封終極 5** 魔王城</div>
                 </div>
                 <div class="shop-gold" id="map-badge-count">🏅 0 / 4</div>
             </div>
@@ -412,22 +427,22 @@
     </div>
 
     <!-- 依序載入引擎與系統模組 -->
-    <script src="./js/config.js?v=20261226m5b"></script>
-    <script src="./js/data/zones.js?v=20261226m5b"></script>
-    <script src="./js/data/monsters.js?v=20261226m5b"></script>
-    <script src="./js/data/items.js?v=20261226m5b"></script>
-    <script src="./js/engine/assets.js?v=20261226m5b"></script>
-    <script src="./js/engine/renderer.js?v=20261226m5b"></script>
-    <script src="./js/engine/vfx.js?v=20261226m5b"></script>
-    <script src="./js/engine/world.js?v=20261226m5b"></script>
-    <script src="./js/engine/player.js?v=20261226m5b"></script>
-    <script src="./js/engine/camera.js?v=20261226m5b"></script>
-    <script src="./js/engine/input.js?v=20261226m5b"></script>
-    <script src="./js/systems/save.js?v=20261226m5b"></script>
-    <script src="./js/systems/social.js?v=20261226m5b"></script>
-    <script src="./js/systems/quiz.js?v=20261226m5b"></script>
-    <script src="./js/systems/combat.js?v=20261226m5b"></script>
-    <script src="./js/systems/rpg.js?v=20261226m5b"></script>
-    <script src="./js/main.js?v=20261226m5b"></script>
+    <script src="./js/config.js?v=20261226m6"></script>
+    <script src="./js/data/zones.js?v=20261226m6"></script>
+    <script src="./js/data/monsters.js?v=20261226m6"></script>
+    <script src="./js/data/items.js?v=20261226m6"></script>
+    <script src="./js/engine/assets.js?v=20261226m6"></script>
+    <script src="./js/engine/renderer.js?v=20261226m6"></script>
+    <script src="./js/engine/vfx.js?v=20261226m6"></script>
+    <script src="./js/engine/world.js?v=20261226m6"></script>
+    <script src="./js/engine/player.js?v=20261226m6"></script>
+    <script src="./js/engine/camera.js?v=20261226m6"></script>
+    <script src="./js/engine/input.js?v=20261226m6"></script>
+    <script src="./js/systems/save.js?v=20261226m6"></script>
+    <script src="./js/systems/social.js?v=20261226m6"></script>
+    <script src="./js/systems/quiz.js?v=20261226m6"></script>
+    <script src="./js/systems/combat.js?v=20261226m6"></script>
+    <script src="./js/systems/rpg.js?v=20261226m6"></script>
+    <script src="./js/main.js?v=20261226m6"></script>
 </body>
 </html>

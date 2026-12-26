@@ -28,6 +28,8 @@
         const expTrickEl = document.getElementById("qz-exp-trick");
         const expBodyEl = document.getElementById("qz-exp-body");
         const contBtn = document.getElementById("qz-continue-btn");
+        const retryBtn = document.getElementById("qz-retry-btn");
+        let lastQuizCfg = null;
 
         let lang = "zh";
         try { lang = localStorage.getItem(LANG_KEY) || "zh"; } catch (_) {}
@@ -54,15 +56,24 @@
             return window.DSE_MC_TOPICS || null;
         }
 
-        function pickQuestion(topics, minDiff) {
+        function pickQuestion(topics, minDiff, maxDiff) {
             const bank = getBank();
             if (!bank.length) return null;
             const allowed = Array.isArray(topics) && topics.length ? topics : ["alg", "vary", "poly"];
             let pool = bank.filter((q) => allowed.includes(q.topic));
             if (!pool.length) pool = bank;
-            if (minDiff && minDiff >= 2) {
-                const hard = pool.filter((q) => (Number(q.diff) || 1) >= minDiff);
-                if (hard.length >= 6) pool = hard;
+            const lo = Number(minDiff) || 1;
+            const hi = Number(maxDiff) || 4;
+            if (lo > 1 || hi < 4) {
+                const banded = pool.filter((q) => {
+                    const d = Number(q.diff) || 1;
+                    return d >= lo && d <= hi;
+                });
+                if (banded.length >= 4) pool = banded;
+                else if (lo >= 2) {
+                    const hard = pool.filter((q) => (Number(q.diff) || 1) >= lo);
+                    if (hard.length >= 4) pool = hard;
+                }
             }
             const fresh = pool.filter((q) => !usedIds.has(q.id));
             const src = fresh.length ? fresh : pool;
@@ -114,7 +125,9 @@
             if (!currentQ || !modal) return;
             const topicsMap = getTopics();
             const tInfo = topicsMap && topicsMap[currentQ.topic];
-            if (topicEl) topicEl.textContent = tInfo ? `${tInfo.icon} ${tInfo.name}` : currentQ.topic.toUpperCase();
+            const dLabels = { 1: "★ 基礎", 2: "★★ 核心", 3: "★★★ 進階", 4: "★★★★ 5** 摘星" };
+            const dTag = dLabels[Number(currentQ.diff) || 1] || "★ 基礎";
+            if (topicEl) topicEl.textContent = (tInfo ? `${tInfo.icon} ${tInfo.name}` : currentQ.topic.toUpperCase()) + ` · ${dTag}`;
             if (langBtn) langBtn.textContent = lang === "zh" ? "🌐 繁中" : "🌐 EN";
             if (svgEl) {
                 svgEl.innerHTML = currentQ.svg || "";
@@ -244,6 +257,26 @@
             });
         }
 
+        if (retryBtn) {
+            retryBtn.addEventListener("click", () => {
+                if (!active || !currentQ) return;
+                const drillTopic = [currentQ.topic];
+                const lo = (lastQuizCfg && lastQuizCfg.minDiff) || 1;
+                const hi = (lastQuizCfg && lastQuizCfg.maxDiff) || 2;
+                const nextQ = pickQuestion(drillTopic, lo, hi);
+                if (!nextQ) return;
+                currentQ = nextQ;
+                const prep = prepareOptions(nextQ);
+                currentDisplayOpts = prep.displayOpts;
+                correctDisplayIdx = prep.correctIdx;
+                answered = false;
+                hintUsed = false;
+                if (explainBox) explainBox.classList.add("hidden");
+                renderCurrent();
+                startTimer();
+            });
+        }
+
         if (hintBtn) {
             hintBtn.addEventListener("click", () => {
                 if (!active || answered || hintUsed) return;
@@ -285,7 +318,8 @@
         function openQuiz(cfg, cb) {
             if (active) return false;
             const c = cfg || {};
-            const q = pickQuestion(c.topics, c.minDiff);
+            lastQuizCfg = c;
+            const q = pickQuestion(c.topics, c.minDiff, c.maxDiff);
             if (!q) {
                 if (cb) cb({ correct: true, linkTime: false, timeUsed: 0, q: null });
                 return false;
