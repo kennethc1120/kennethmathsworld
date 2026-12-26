@@ -11,7 +11,7 @@
         "💡 遇到難題善用 50/50 提示卡穩過！",
         "🎁 呢區兩側森林藏有隱藏秘寶箱！",
         "🛡️ 首領出紅光預告時翻滾閃避最型！",
-        "🔨 記得返村莊搵鐵匠巴克強化武器發光！",
+        "🔨 記得返村莊搵鐵匠Nathan強化武器發光！",
         "🔥 大家一齊加油，擊倒全校世界魔王！",
         "👑 DSE 5** 加油，勇者必勝！"
     ];
@@ -83,14 +83,14 @@
         function defaultDemoSigns(zoneId) {
             if (zoneId === "zone1") {
                 return [
-                    { author: "5A 先鋒", x: 1.8, z: -18.5, phraseIdx: 1 },
-                    { author: "5B 賢者", x: 2.2, z: -42.0, phraseIdx: 4 }
+                    { author: "5D Tim", x: 1.8, z: -18.5, phraseIdx: 1 },
+                    { author: "5D Eric", x: 2.2, z: -42.0, phraseIdx: 4 }
                 ];
             }
-            if (zoneId === "zone2") return [{ author: "5C 幾何俠", x: -26.0, z: 26.0, phraseIdx: 0 }, { author: "4B 遺跡客", x: 12.0, z: 4.0, phraseIdx: 3 }];
-            if (zoneId === "zone3") return [{ author: "4A 雪山客", x: 26.0, z: 24.0, phraseIdx: 2 }, { author: "5A 冰湖王", x: -10.0, z: -8.0, phraseIdx: 4 }];
-            if (zoneId === "zone4") return [{ author: "5D 概率王", x: 0.0, z: -38.0, phraseIdx: 6 }, { author: "5B 熔岩俠", x: -20.0, z: 4.0, phraseIdx: 0 }];
-            return [{ author: "傳說前輩", x: 0.0, z: 8.0, phraseIdx: 7 }];
+            if (zoneId === "zone2") return [{ author: "5D York", x: -26.0, z: 26.0, phraseIdx: 0 }, { author: "5D Tony", x: 12.0, z: 4.0, phraseIdx: 3 }];
+            if (zoneId === "zone3") return [{ author: "5D Kevin", x: 26.0, z: 24.0, phraseIdx: 2 }, { author: "5D Ansel", x: -10.0, z: -8.0, phraseIdx: 4 }];
+            if (zoneId === "zone4") return [{ author: "5D Luke", x: 0.0, z: -38.0, phraseIdx: 6 }, { author: "5D Daniel", x: -20.0, z: 4.0, phraseIdx: 0 }];
+            return [{ author: "傳說Kingsley", x: 0.0, z: 8.0, phraseIdx: 7 }];
         }
 
         function clearVisuals() {

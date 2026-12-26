@@ -767,7 +767,7 @@
                 const bs = rpg.npcs.find((n) => n.id === "blacksmith");
                 const bx = bs ? bs.x : 6, bz = bs ? bs.z : 14.2;
                 const d = Math.round(Math.hypot(bx - player.pos.x, bz - player.pos.z));
-                return { text: `④ 新手 4/4：搵「🔨 鐵匠巴克」或按右上🔨強化武器 · ${d}m`, targetX: bx, targetZ: bz };
+                return { text: `④ 新手 4/4：搵「🔨 鐵匠Nathan」或按右上🔨強化武器 · ${d}m`, targetX: bx, targetZ: bz };
             }
         }
 

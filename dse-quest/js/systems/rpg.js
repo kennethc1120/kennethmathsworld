@@ -98,14 +98,14 @@
 
         const ZONE_NPCS = {
             zone1: [
-                { id: "blacksmith", name: "鐵匠巴克", role: "鍛造師 · 裝備強化", avatar: "🔨", file: P.HERO + "Barbarian.glb", x: 5.4, z: 10.2, rotY: -1.35, r: 3.8 },
-                { id: "elder", name: "村長歐幾里得", role: "草原長老 · 主線指引", avatar: "🧙", file: P.HERO + "Mage.glb", x: -5.0, z: 11.8, rotY: 1.35, r: 3.8 },
-                { id: "scout", name: "斥候阿朗", role: "先鋒斥候 · 破盾教學", avatar: "🏹", file: P.HERO + "Ranger.glb", x: 3.6, z: -13.5, rotY: Math.PI * 0.9, r: 4.0 }
+                { id: "blacksmith", name: "鐵匠Nathan", role: "鍛造師 · 裝備強化", avatar: "🔨", file: P.HERO + "Barbarian.glb", x: 5.4, z: 10.2, rotY: -1.35, r: 3.8 },
+                { id: "elder", name: "村長Hugo", role: "草原長老 · 主線指引", avatar: "🧙", file: P.HERO + "Mage.glb", x: -5.0, z: 11.8, rotY: 1.35, r: 3.8 },
+                { id: "scout", name: "斥候Joyce", role: "先鋒斥候 · 破盾教學", avatar: "🏹", file: P.HERO + "Ranger.glb", x: 3.6, z: -13.5, rotY: Math.PI * 0.9, r: 4.0 }
             ],
-            zone2: [{ id: "sage", name: "遺跡探險家・萊拉", role: "回血補給 · 鍛造傳送", avatar: "🧭", file: P.HERO + "Ranger.glb", x: -33.0, z: 29.5, rotY: 0.65, r: 5.2 }],
-            zone3: [{ id: "sage", name: "雪山守衛・奧拉夫", role: "回血補給 · 鍛造傳送", avatar: "🪓", file: P.HERO + "Barbarian.glb", x: 29.0, z: 25.5, rotY: -0.65, r: 5.2 }],
-            zone4: [{ id: "sage", name: "火山影探・影刃", role: "回血補給 · 鍛造傳送", avatar: "🗡️", file: P.HERO + "Rogue_Hooded.glb", x: 5.5, z: -46.0, rotY: -0.35, r: 5.2 }],
-            zone5: [{ id: "sage", name: "星穹引路者", role: "最終決戰補給", avatar: "🔮", file: P.HERO + "Mage.glb", x: -4.4, z: 18.2, rotY: 0.45, r: 5.2 }]
+            zone2: [{ id: "sage", name: "探險家 智敏", role: "回血補給 · 鍛造傳送", avatar: "🧭", file: P.HERO + "Ranger.glb", x: -33.0, z: 29.5, rotY: 0.65, r: 5.2 }],
+            zone3: [{ id: "sage", name: "博士・馬田", role: "回血補給 · 鍛造傳送", avatar: "🪓", file: P.HERO + "Barbarian.glb", x: 29.0, z: 25.5, rotY: -0.65, r: 5.2 }],
+            zone4: [{ id: "sage", name: "特效師Kenny", role: "回血補給 · 鍛造傳送", avatar: "🗡️", file: P.HERO + "Rogue_Hooded.glb", x: 5.5, z: -46.0, rotY: -0.35, r: 5.2 }],
+            zone5: [{ id: "sage", name: "莊子Kaka", role: "最終決戰補給", avatar: "🔮", file: P.HERO + "Mage.glb", x: -4.4, z: 18.2, rotY: 0.45, r: 5.2 }]
         };
 
         const ZONE_CHESTS = {
@@ -508,7 +508,7 @@
                 showBadgeCelebration(info ? info.icon : "🏅", `獲得「${info ? info.name : rw.badge}」！`, `賢者徽章 ${badges.length}/4 · 🪙 ${rw.gold || 0}G · 💡×${rw.hints || 0}`);
             } else if (chest.id === "starter_chest" && tutorialStep <= 2) {
                 tutorialStep = 3;
-                showBadgeCelebration("🎁", "領取新手補給成功！", "下一步：去村莊搵「🔨 鐵匠巴克」強化武器發光！");
+                showBadgeCelebration("🎁", "領取新手補給成功！", "下一步：去村莊搵「🔨 鐵匠Nathan」強化武器發光！");
             } else {
                 vfx.spawnFloatText(cp, `🎁 獲得 🪙 ${rw.gold || 0}G` + (rw.hints ? ` · 💡×${rw.hints}` : "") + (rw.potions ? ` · 🧪×${rw.potions}` : ""), "crit");
             }
