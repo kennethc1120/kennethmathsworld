@@ -314,11 +314,35 @@
         return renderMath(s.replace(/\*/g, "·"));
     }
 
+    function renderSolution(text) {
+        const lines = String(text == null ? "" : text).split(/\r?\n/);
+        return lines.map((line) => {
+            const trimmed = line.trim();
+            if (!trimmed) return "";
+            if (trimmed.includes("$")) {
+                return renderPrompt(trimmed).replace(/\[(\d+[MA](?:\+\d+[MA])*)\]/g, '<span class="sol-mark">[$1]</span>');
+            }
+            const marks = [];
+            const masked = trimmed.replace(/\[\d+[MA](?:\+\d+[MA])*\]/g, (m) => {
+                const idx = marks.push(m) - 1;
+                return `\u0000MK${idx}\u0000`;
+            });
+            let html = renderTexCore(masked)
+                .replace(/=&gt;/g, "⇒")
+                .replace(/\s*=>\s*/g, " ⇒ ");
+            marks.forEach((m, idx) => {
+                html = html.replace(`\u0000MK${idx}\u0000`, `<span class="sol-mark">${escapeHtml(m)}</span>`);
+            });
+            return html;
+        }).join("<br>");
+    }
+
     const api = {
         escapeHtml,
         renderMath,
         renderPrompt,
-        renderInputPreview
+        renderInputPreview,
+        renderSolution
     };
 
     if (typeof window !== "undefined") {

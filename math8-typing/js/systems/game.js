@@ -88,7 +88,8 @@
     }
 
     const save = loadSave();
-    const isTouch = ("ontouchstart" in window) || (navigator.maxTouchPoints > 0) || window.innerWidth <= 780;
+    const isMobileViewport = window.innerWidth <= 820 ||
+        Boolean(window.matchMedia && window.matchMedia("(pointer: coarse)").matches && window.innerWidth <= 1024);
 
     // 狀態變數
     let scene3d = null;
@@ -102,11 +103,14 @@
         if (savedSpd && SPEED_PRESETS[savedSpd]) speedKey = savedSpd;
     } catch (_) {}
     let lastTypeAt = 0;
-    let padOpen = isTouch;
+    let padOpen = isMobileViewport;
 
     let playing = false;
     let paused = false;
     let curStageKey = "stage1_5";
+    let lastNormalStageKey = "stage1_5";
+    let lastRevengeSnapshot = [];
+    let bookletRunList = [];
     let curStageFlavours = [];
     let waveIdx = 0;
     let waveQueue = [];
@@ -223,9 +227,8 @@
             return { items: list, maxSim: 1, speed: mode === "practice" ? 0.5 : 0.85, label: "🔁 錯題復仇戰" };
         }
         if (stageKey === "booklet_77") {
-            // 未完成優先，按原書順序一次 5 題一波
-            const pending = BOOKLET.filter((q) => !save.bookletDone[q.id]);
-            const base = pending.length ? pending : BOOKLET;
+            // 使用開局快照清單，避免答對 Q1 後即時縮表導致跳過 Q6 或變分母
+            const base = bookletRunList.length ? bookletRunList : BOOKLET;
             const start = wIdx * 5;
             if (start >= base.length) return null;
             return {
@@ -281,8 +284,28 @@
     // ------------------------------------------------------------------
     // 開局與生成敵人
     // ------------------------------------------------------------------
+    function resetTransientUI() {
+        clearTimeout(graceBannerTimer);
+        $("graze-banner").classList.add("hidden");
+        $("solution-modal").classList.add("hidden");
+        $("bullet-vignette").classList.remove("on");
+        $("math-input").value = "";
+        $("math-preview").innerHTML = Render.renderInputPreview("", "");
+    }
+
     function startStage(stageKey) {
         if (!assetsReady) return;
+        if (stageKey === "revenge") {
+            if (revengeQueue.length > 0) lastRevengeSnapshot = revengeQueue.slice();
+            else if (lastRevengeSnapshot.length > 0) revengeQueue = lastRevengeSnapshot.slice();
+            else stageKey = lastNormalStageKey || "stage1_5";
+        } else {
+            lastNormalStageKey = stageKey;
+        }
+        if (stageKey === "booklet_77") {
+            const pending = BOOKLET.filter((q) => !save.bookletDone[q.id]);
+            bookletRunList = (pending.length ? pending : BOOKLET).slice();
+        }
         curStageKey = stageKey;
         waveIdx = 0;
         hp = maxHp;
@@ -296,7 +319,7 @@
         paused = false;
         playing = true;
         runStats = {
-            correct: 0, attempts: 0, graze1M: 0, wrong: 0,
+            correct: 0, attempts: 0, graze1M: 0, wrong: 0, skipped: 0,
             totalMs: 0, mistakes: [], byFlavour: {}
         };
         FLAVOURS.forEach((f) => {
@@ -304,6 +327,7 @@
         });
 
         clearActive();
+        resetTransientUI();
         $("title-overlay").classList.add("hidden");
         $("result-modal").classList.add("hidden");
         $("pause-modal").classList.add("hidden");
@@ -480,13 +504,29 @@
             b.addEventListener("click", () => insertText(v));
             varWrap.appendChild(b);
         });
-        if (step.answerType === "equation") {
+        if (step.answerType === "subject" || step.answerType === "equation") {
+            const eq = document.createElement("button");
+            eq.type = "button";
+            eq.className = "kp-key op";
+            eq.textContent = "=";
+            eq.addEventListener("click", () => insertText("="));
+            varWrap.appendChild(eq);
+        }
+        if (step.answerType === "equation" || String(step.answer).includes("sqrt")) {
             const sq = document.createElement("button");
             sq.type = "button";
             sq.className = "kp-key op";
             sq.textContent = "√(";
             sq.addEventListener("click", () => insertText("sqrt("));
             varWrap.appendChild(sq);
+        }
+        if (step.unit === "percent") {
+            const pc = document.createElement("button");
+            pc.type = "button";
+            pc.className = "kp-key op";
+            pc.textContent = "%";
+            pc.addEventListener("click", () => insertText("%"));
+            varWrap.appendChild(pc);
         }
 
         const verdWrap = $("kp-verdicts");
@@ -583,33 +623,43 @@
         const fId = ent.problem.flavour;
 
         if (res.status === "exact") {
+            const wasAutoFilled = !!ent.autoFilled;
+            ent.autoFilled = false;
             const elapsedMs = performance.now() - ent.startedAt;
-            runStats.totalMs += elapsedMs;
-            recordStat(fId, "exact");
-            combo++;
-            if (combo > maxCombo) maxCombo = combo;
-            const isCrit = elapsedMs < 9500 || combo >= 3;
-            const btMult = bulletTimeLeft > 0 ? 2 : 1;
-            const comboMult = Math.min(3, 1 + Math.floor(combo / 3) * 0.25);
-            const basePts = ent.enemy.tier === "boss" ? 220 : (ent.enemy.tier === "elite" ? 150 : 100);
-            const gained = Math.round(basePts * (isCrit ? 1.3 : 1) * comboMult * btMult);
-            score += gained;
-            fever = Math.min(100, fever + (isCrit ? 22 : 15));
+            let isCrit = false;
+            let gained = 0;
+
+            if (!wasAutoFilled) {
+                runStats.totalMs += elapsedMs;
+                recordStat(fId, "exact");
+                combo++;
+                if (combo > maxCombo) maxCombo = combo;
+                isCrit = elapsedMs < 9500 || combo >= 3;
+                const btMult = bulletTimeLeft > 0 ? 2 : 1;
+                const comboMult = Math.min(3, 1 + Math.floor(combo / 3) * 0.25);
+                const basePts = ent.enemy.tier === "boss" ? 220 : (ent.enemy.tier === "elite" ? 150 : 100);
+                gained = Math.round(basePts * (isCrit ? 1.3 : 1) * comboMult * btMult);
+                score += gained;
+                fever = Math.min(100, fever + (isCrit ? 22 : 15));
+            }
 
             $("graze-banner").classList.add("hidden");
             inputEl.value = "";
             updatePreview();
 
-            scene3d.fireBeamAt(ent.enemy, isCrit ? 0xfef08a : 0x38e8ff, isCrit);
+            scene3d.fireBeamAt(ent.enemy, wasAutoFilled ? 0x67e8f9 : (isCrit ? 0xfef08a : 0x38e8ff), isCrit);
             flashScreen(isCrit ? "hit-gold" : "hit-cyan");
 
             ent.stepIdx++;
             if (ent.stepIdx >= ent.problem.steps.length) {
-                // 擊倒！
-                if (!ent.problem.isVariant && ent.problem.id) {
+                // 擊倒！示範填入不計入原書制霸
+                if (!wasAutoFilled && !ent.problem.isVariant && ent.problem.id) {
                     save.bookletDone[ent.problem.id] = true;
                 }
-                if (ent.isRescue) {
+                if (wasAutoFilled) {
+                    SFX.fire(false, 0);
+                    showFxPop("📘 示範擊破 (+0)", "exact", ent);
+                } else if (ent.isRescue) {
                     hp = Math.min(maxHp, hp + 1);
                     SFX.rescue();
                     showFxPop(`🆘 +1 ❤️ (+${gained})`, "heal", ent);
@@ -634,7 +684,7 @@
                 SFX.bossBreak();
                 scene3d.knockbackEnemy(ent.enemy, 12);
                 ent.startedAt = performance.now();
-                showFxPop(`🔓 弱點破除！+${gained}`, "boss", ent);
+                showFxPop(wasAutoFilled ? "📘 示範破除弱點 (+0)" : `🔓 弱點破除！+${gained}`, "boss", ent);
                 updateConsoleForLocked();
                 refreshEnemyCard(ent);
             }
@@ -749,17 +799,24 @@
 
         const acc = runStats.attempts > 0 ? Math.round((runStats.correct / runStats.attempts) * 100) : 0;
         const avgSec = runStats.correct > 0 ? (runStats.totalMs / runStats.correct / 1000).toFixed(1) + "s" : "-";
-        const rank = cleared && acc >= 90 ? "S" : (cleared && acc >= 75 ? "A" : (cleared ? "B" : "C"));
+        const actuallySolved = runStats.correct > 0;
+        const rank = !actuallySolved ? "C" : (cleared && acc >= 90 ? "S" : (cleared && acc >= 75 ? "A" : (cleared && acc >= 55 ? "B" : "C")));
 
-        if (mode === "arcade") {
+        if (mode === "arcade" && curStageKey !== "revenge") {
             const prev = (save.bestScores && save.bestScores[curStageKey]) || 0;
             if (score > prev) save.bestScores[curStageKey] = score;
             if (score > (save.bestArcadeScore || 0)) save.bestArcadeScore = score;
         }
         persistSave();
 
-        $("res-badge").textContent = cleared ? "STAGE CLEAR" : "DEFENSE BREACHED";
-        $("res-title").textContent = cleared ? "防線大勝利！" : "防線失守，再接再厲！";
+        if (cleared && !actuallySolved) {
+            $("res-badge").textContent = "PRACTICE END";
+            $("res-title").textContent = "特訓結束（全部跳題／示範）";
+        } else {
+            $("res-badge").textContent = cleared ? "STAGE CLEAR" : "DEFENSE BREACHED";
+            $("res-title").textContent = cleared ? "防線大勝利！" : "防線失守，再接再厲！";
+        }
+        $("btn-play-again").textContent = curStageKey === "revenge" ? "🔄 返回原關再戰" : "🔄 再戰一場";
         $("res-rank").textContent = rank;
         $("res-score").textContent = score.toLocaleString();
         $("res-acc").textContent = acc + "%";
@@ -807,7 +864,6 @@
         statusEl.textContent = "☁️ 正在同步至雲端…";
         fetch(ep, {
             method: "POST",
-            mode: "no-cors",
             headers: { "Content-Type": "text/plain" },
             body: JSON.stringify({
                 action: "math8_save",
@@ -825,13 +881,17 @@
                     flavourStats: save.flavourStats
                 })
             })
-        }).then(() => {
-            const t = new Date();
-            const hh = String(t.getHours()).padStart(2, "0");
-            const mm = String(t.getMinutes()).padStart(2, "0");
-            statusEl.textContent = `☁️ 雲端已同步 ${hh}:${mm}`;
+        }).then((r) => r.json()).then((data) => {
+            if (data && data.ok) {
+                const t = new Date();
+                const hh = String(t.getHours()).padStart(2, "0");
+                const mm = String(t.getMinutes()).padStart(2, "0");
+                statusEl.textContent = `☁️ 雲端已同步 ${hh}:${mm}`;
+            } else {
+                statusEl.textContent = "💾 本機已保存（雲端待同步）";
+            }
         }).catch(() => {
-            statusEl.textContent = "⚠️ 雲端暫時無法連線（本機已保存）";
+            statusEl.textContent = "💾 本機已保存（雲端暫時無法連線）";
         });
     }
 
@@ -900,10 +960,39 @@
         paused = true;
         if (SFX.duckBGM) SFX.duckBGM(true);
         const step = ent.problem.steps[ent.stepIdx];
+        const dispAns = step.displayAnswer || (Array.isArray(step.answer) ? step.answer.join(", ") : String(step.answer));
         $("sol-prompt").innerHTML = formatPromptText(step);
-        $("sol-ans").textContent = "參考答案：" + (step.displayAnswer || String(step.answer));
-        $("sol-body").textContent = ent.problem.solutionZh || "";
+        $("sol-ans").innerHTML = `參考答案：${Render.renderInputPreview(dispAns, step.answerType)}`;
+        $("sol-body").innerHTML = Render.renderSolution
+            ? Render.renderSolution(ent.problem.solutionZh || "")
+            : Render.escapeHtml(ent.problem.solutionZh || "");
         $("solution-modal").classList.remove("hidden");
+    }
+
+    function closeSolutionModal() {
+        $("solution-modal").classList.add("hidden");
+        paused = false;
+        if (SFX.duckBGM) SFX.duckBGM(false);
+        focusInputSafe();
+    }
+
+    function handleEscapeKey(e) {
+        if (!$("solution-modal").classList.contains("hidden")) {
+            e.preventDefault();
+            closeSolutionModal();
+            return true;
+        }
+        if (!$("leaderboard-modal").classList.contains("hidden")) {
+            e.preventDefault();
+            $("leaderboard-modal").classList.add("hidden");
+            return true;
+        }
+        if (playing) {
+            e.preventDefault();
+            togglePause();
+            return true;
+        }
+        return false;
     }
 
     // ------------------------------------------------------------------
@@ -946,24 +1035,41 @@
                 });
             }
 
-            // 更新所有浮動題目卡位置
+            // 更新所有浮動題目卡位置（按實際卡片闊度 clamp，並在多怪接近時垂直錯開防疊）
+            const consoleTop = $("typing-console").getBoundingClientRect().top || (window.innerHeight - 220);
+            const visibleCards = [];
             activeEntities.forEach((ent) => {
                 if (ent.enemy.dead || !ent.enemy.cardEl) return;
                 const sp = scene3d.getScreenPos(ent.enemy);
                 const el = ent.enemy.cardEl;
                 if (!sp.visible) {
                     el.style.display = "none";
-                } else {
-                    el.style.display = "block";
-                    const consoleTop = $("typing-console").getBoundingClientRect().top || (window.innerHeight - 220);
-                    const safeX = Math.max(92, Math.min(window.innerWidth - 92, sp.x));
-                    const safeY = Math.max(125, Math.min(consoleTop - 16, sp.y));
-                    el.style.left = safeX + "px";
-                    el.style.top = safeY + "px";
-                    const distEl = el.querySelector(".ec-dist");
-                    if (distEl) distEl.textContent = Math.max(0, Math.round(-ent.enemy.root.position.z)) + "m";
-                    el.classList.toggle("danger", !ent.isRescue && mode === "arcade" && ent.enemy.root.position.z > -5.5);
+                    return;
                 }
+                el.style.display = "block";
+                const cardW = el.offsetWidth || (ent.enemy.tier === "boss" ? 360 : 260);
+                const halfW = Math.min(window.innerWidth * 0.47, cardW * 0.5 + 10);
+                const safeX = Math.max(halfW, Math.min(window.innerWidth - halfW, sp.x));
+                const safeY = Math.max(110, Math.min(consoleTop - 22, sp.y));
+                visibleCards.push({ ent, el, halfW, x: safeX, y: safeY });
+            });
+            visibleCards.sort((a, b) => (a.ent.id === lockedId ? -1 : (b.ent.id === lockedId ? 1 : (b.ent.enemy.root.position.z - a.ent.enemy.root.position.z))));
+            const placed = [];
+            visibleCards.forEach((c) => {
+                let y = c.y;
+                for (let pi = 0; pi < placed.length; pi++) {
+                    const p = placed[pi];
+                    if (Math.abs(c.x - p.x) < (c.halfW + p.halfW - 8) && Math.abs(y - p.y) < 84) {
+                        y = Math.max(96, p.y - 88);
+                    }
+                }
+                placed.push({ x: c.x, y, halfW: c.halfW });
+                c.el.style.left = c.x + "px";
+                c.el.style.top = y + "px";
+                c.el.style.zIndex = c.ent.id === lockedId ? "12" : "6";
+                const distEl = c.el.querySelector(".ec-dist");
+                if (distEl) distEl.textContent = Math.max(0, Math.round(-c.ent.enemy.root.position.z)) + "m";
+                c.el.classList.toggle("danger", !c.ent.isRescue && mode === "arcade" && c.ent.enemy.root.position.z > -5.5);
             });
 
             // 波次推進
@@ -1033,14 +1139,14 @@
             if (e.key === "Enter") { e.preventDefault(); submitAnswer(); }
             else if (e.key === "Tab") { e.preventDefault(); cycleTarget(); }
             else if (e.key === " " && !$("math-input").value.trim() && fever >= 100) { e.preventDefault(); activateBulletTime(); }
-            else if (e.key === "Escape") { e.preventDefault(); togglePause(); }
+            else if (e.key === "Escape") { handleEscapeKey(e); }
         });
 
         window.addEventListener("keydown", (e) => {
+            if (e.key === "Escape") { handleEscapeKey(e); return; }
             if (!playing || paused) return;
             if (document.activeElement === $("math-input")) return;
             if (e.key === "Tab") { e.preventDefault(); cycleTarget(); return; }
-            if (e.key === "Escape") { e.preventDefault(); togglePause(); return; }
             if (e.key === " " && fever >= 100) { e.preventDefault(); activateBulletTime(); return; }
             if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
                 focusInputSafe();
@@ -1098,27 +1204,21 @@
         $("btn-quit").addEventListener("click", returnToLobby);
 
         $("btn-show-sol").addEventListener("click", openSolutionModal);
-        $("btn-sol-close").addEventListener("click", () => {
-            $("solution-modal").classList.add("hidden");
-            paused = false;
-            if (SFX.duckBGM) SFX.duckBGM(false);
-            focusInputSafe();
-        });
+        $("btn-sol-close").addEventListener("click", closeSolutionModal);
         $("btn-sol-fill").addEventListener("click", () => {
             const ent = getLockedEntity();
             if (ent) {
                 const step = ent.problem.steps[ent.stepIdx];
+                ent.autoFilled = true;
                 $("math-input").value = Array.isArray(step.answer) ? step.answer.join(", ") : String(step.answer);
                 updatePreview();
             }
-            $("solution-modal").classList.add("hidden");
-            paused = false;
-            if (SFX.duckBGM) SFX.duckBGM(false);
-            focusInputSafe();
+            closeSolutionModal();
         });
         $("btn-skip-q").addEventListener("click", () => {
             const ent = getLockedEntity();
             if (!ent) return;
+            if (runStats) runStats.skipped = (runStats.skipped || 0) + 1;
             scene3d.killEnemy(ent.enemy);
             activeEntities = activeEntities.filter((e) => e.id !== ent.id);
             $("math-input").value = "";
@@ -1127,7 +1227,7 @@
         });
 
         $("btn-revenge").addEventListener("click", () => startStage("revenge"));
-        $("btn-play-again").addEventListener("click", () => startStage(curStageKey));
+        $("btn-play-again").addEventListener("click", () => startStage(curStageKey === "revenge" ? (lastNormalStageKey || "stage1_5") : curStageKey));
         $("btn-back-lobby").addEventListener("click", returnToLobby);
         $("btn-open-leaderboard").addEventListener("click", openLeaderboard);
         $("btn-lb-close").addEventListener("click", () => $("leaderboard-modal").classList.add("hidden"));
@@ -1144,7 +1244,9 @@
     function returnToLobby() {
         playing = false;
         paused = false;
+        bulletTimeLeft = 0;
         clearActive();
+        resetTransientUI();
         if (SFX.stopBGM) SFX.stopBGM();
         $("pause-modal").classList.add("hidden");
         $("result-modal").classList.add("hidden");

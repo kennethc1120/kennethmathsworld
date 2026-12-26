@@ -5,8 +5,8 @@
     function normalizeInput(raw) {
         return String(raw == null ? "" : raw)
             .replace(/\u3000/g, " ")
-            .replace(/[（【［]/g, "(")
-            .replace(/[）】］]/g, ")")
+            .replace(/[（【［｛{]/g, "(")
+            .replace(/[）】］｝}]/g, ")")
             .replace(/＋/g, "+")
             .replace(/[－−–—]/g, "-")
             .replace(/[×·•＊]/g, "*")
@@ -334,7 +334,7 @@
     // 檢查括號內有否二次方但可再分解（例如 (a^2-1)(a+3b-4) -> countFactorGroups 只得 2 而 minFactors 為 3）
     function parseNumericValue(raw) {
         let s = normalizeInput(raw)
-            .replace(/^\$\s*/, "")
+            .replace(/^(?:hk\$\s*|\$\s*)/i, "")
             .replace(/,\s*/g, "")
             .replace(/(港元|元|厘米|平方單位|單位|個|人|枚|歲|cm|m\^2|m2|units?|hkd)$/i, "")
             .trim();
@@ -379,9 +379,29 @@
     }
 
     function parseCompoundIneq(raw, targetVar) {
-        const s = compactExpr(raw);
-        if (!s) return null;
+        const norm = normalizeInput(raw);
+        if (!norm) return null;
         const v = (targetVar || "x").toLowerCase();
+        // 支援「x >= -5/3 and x < 2」或「x >= -5/3 及 x < 2」
+        if (/(\band\b|及)/i.test(norm)) {
+            const parts = norm.split(/\band\b|及/i).map((p) => p.trim()).filter(Boolean);
+            if (parts.length === 2) {
+                const i1 = parseSingleIneq(parts[0], v);
+                const i2 = parseSingleIneq(parts[1], v);
+                if (i1 && i2) {
+                    const low = Math.max(i1.low, i2.low);
+                    const lowInc = i1.low > i2.low ? i1.lowInc : (i2.low > i1.low ? i2.lowInc : (i1.lowInc && i2.lowInc));
+                    const high = Math.min(i1.high, i2.high);
+                    const highInc = i1.high < i2.high ? i1.highInc : (i2.high < i1.high ? i2.highInc : (i1.highInc && i2.highInc));
+                    if (low < high || (closeNum(low, high) && lowInc && highInc)) {
+                        return { low, lowInc, high, highInc };
+                    }
+                    return null;
+                }
+            }
+        }
+        const s = compactExpr(norm);
+        if (!s) return null;
         // 連鎖不等式 a <= x < b
         const chain = s.match(/^([^<>=]+)(<=|>=|<|>)([^<>=]+)(<=|>=|<|>)([^<>=]+)$/);
         if (chain && chain[3].toLowerCase() === v) {
@@ -612,7 +632,8 @@
         if (type === "ineq") {
             const lowRaw = compactExpr(raw).toLowerCase();
             if (stepSpec.answer === "all") {
-                if (/^(所有實數|實數|allrealnumbers|allreal|all|r)$/.test(lowRaw)) {
+                const allKey = lowRaw.replace(/\./g, "");
+                if (/^(所有實數|全部實數|任意實數|任何實數|實數|allrealnumbers?|allrealnos?|allreals?|allreal[a-z]|anyrealnumbers?|anyreal|[a-z]isanyrealnumber|[a-z]isallrealnumbers?|all|r)$/.test(allKey)) {
                     return { status: "exact", feedbackZh: "🎯 洞察全數線！所有實數！", feedbackEn: "🎯 All real numbers!" };
                 }
                 const partials = stepSpec.partialBounds || [];
@@ -726,8 +747,16 @@
                 }
                 return { status: "wrong", feedbackZh: "❌ 根值有誤，再檢查十字相乘／正負號！", feedbackEn: "❌ Incorrect roots." };
             }
-            // 表達式模式：接受 y=... 或 f(x)=... 或純右式
-            const rhs = raw.replace(/^(y|f\s*\(\s*x\s*\)|c|s)\s*=/i, "").trim();
+            // 表達式模式：接受 y=... / f(x)=... / 任意非自變數左邊（如 P=...、W=...）或純右式
+            let rhs = raw;
+            const eqIdx = raw.indexOf("=");
+            if (eqIdx !== -1 && raw.indexOf("=", eqIdx + 1) === -1) {
+                const lhs = compactExpr(raw.slice(0, eqIdx));
+                const allowedVars = new Set((stepSpec.vars || ["x"]).map((v) => String(v).toLowerCase()));
+                if (/^f\([a-z]\)$/i.test(lhs) || (/^[a-z]$/i.test(lhs) && !allowedVars.has(lhs.toLowerCase()))) {
+                    rhs = raw.slice(eqIdx + 1).trim();
+                }
+            }
             if (areExprsEquivalent(rhs, stepSpec.answer, stepSpec.vars || ["x"])) {
                 return { status: "exact", feedbackZh: "🎯 函數關係式命中！", feedbackEn: "🎯 Equation exact!" };
             }

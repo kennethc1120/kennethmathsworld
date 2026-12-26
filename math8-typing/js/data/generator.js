@@ -67,8 +67,9 @@
         const ans = denParts.length ? (denParts.length > 1 ? `${numAns}/(${denParts.join("*")})` : `${numAns}/${denParts[0]}`) : numAns;
         const disp = denParts.length ? (denParts.length > 1 ? `${numParts.join("") || "1"}/(${denParts.join("")})` : `${numParts.join("") || "1"}/${denParts[0]}`) : numParts.join("");
 
-        const texNum = k1 === 1 ? `${v1}^{${p1}} ${v2}^{${q1}}` : `(${v1}^{${p1}} ${v2}^{${q1}})^{${k1}}`;
-        const texDen = k2 === 1 ? `${v1}^{${p2}} ${v2}^{${q2}}` : `(${v1}^{${p2}} ${v2}^{${q2}})^{${k2}}`;
+        const fmtPow = (v, e) => (e === 1 ? v : `${v}^{${e}}`);
+        const texNum = k1 === 1 ? `${fmtPow(v1, p1)} ${fmtPow(v2, q1)}` : `(${fmtPow(v1, p1)} ${fmtPow(v2, q1)})^{${k1}}`;
+        const texDen = k2 === 1 ? `${fmtPow(v1, p2)} ${fmtPow(v2, q2)}` : `(${fmtPow(v1, p2)} ${fmtPow(v2, q2)})^{${k2}}`;
         return {
             id: uid("ind"), flavour: "indices", isVariant: true, enemyTier: "minion", vars: [v1, v2],
             steps: [{
@@ -77,7 +78,7 @@
                 promptEn: `Simplify with positive indices: $\\frac{${texNum}}{${texDen}}$`,
                 placeholder: `例：${v2}^4/${v1}^3`, displayAnswer: disp
             }],
-            solutionZh: `分子：${v1}^{${p1 * k1}} ${v2}^{${q1 * k1}}，分母：${v1}^{${p2 * k2}} ${v2}^{${q2 * k2}} [1M]\n相減得 ${v1}^{${e1}} ${v2}^{${e2}} [1M] => ${disp} [1A]`
+            solutionZh: `分子：${fmtPow(v1, p1 * k1)} ${fmtPow(v2, q1 * k1)}，分母：${fmtPow(v1, p2 * k2)} ${fmtPow(v2, q2 * k2)} [1M]\n相減得 ${fmtPow(v1, e1)} ${fmtPow(v2, e2)} [1M] => ${disp} [1A]`
         };
     }
 

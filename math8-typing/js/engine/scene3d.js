@@ -129,6 +129,7 @@
         const enemies = [];
         const beams = [];
         const particles = [];
+        const sharedParticleGeo = new THREE.BoxGeometry(0.14, 0.14, 0.14);
         let shakeAmt = 0;
         let timeAcc = 0;
         const projVec = new THREE.Vector3();
@@ -299,9 +300,8 @@
         }
 
         function spawnBurst(pos, colorHex, count) {
-            const pGeo = new THREE.BoxGeometry(0.14, 0.14, 0.14);
             for (let i = 0; i < count; i++) {
-                const m = new THREE.Mesh(pGeo, new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 1 }));
+                const m = new THREE.Mesh(sharedParticleGeo, new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 1 }));
                 m.position.copy(pos);
                 scene.add(m);
                 const vel = new THREE.Vector3(
@@ -318,13 +318,21 @@
             enemy.root.position.z = Math.max(-34, enemy.root.position.z - (dist || 3.5));
             enemy.hitFlash = 0.22;
             playClip(enemy, "hit", false);
-            setTimeout(() => { if (!enemy.dead) playClip(enemy, "walk", true); }, 420);
+            if (enemy.hitRecoverTimer) clearTimeout(enemy.hitRecoverTimer);
+            enemy.hitRecoverTimer = setTimeout(() => {
+                enemy.hitRecoverTimer = null;
+                if (!enemy.dead) playClip(enemy, "walk", true);
+            }, 420);
         }
 
         function killEnemy(enemy) {
             if (!enemy || enemy.dead) return;
             enemy.dead = true;
             enemy.deathTimer = 0.45;
+            if (enemy.hitRecoverTimer) {
+                clearTimeout(enemy.hitRecoverTimer);
+                enemy.hitRecoverTimer = null;
+            }
             if (enemy.cardEl && enemy.cardEl.parentNode) {
                 enemy.cardEl.parentNode.removeChild(enemy.cardEl);
                 enemy.cardEl = null;
@@ -450,10 +458,26 @@
 
         function clearAll() {
             enemies.forEach((e) => {
+                if (e.hitRecoverTimer) {
+                    clearTimeout(e.hitRecoverTimer);
+                    e.hitRecoverTimer = null;
+                }
                 scene.remove(e.root);
                 if (e.cardEl && e.cardEl.parentNode) e.cardEl.parentNode.removeChild(e.cardEl);
             });
             enemies.length = 0;
+            beams.forEach((b) => {
+                scene.remove(b.mesh);
+                if (b.mesh.geometry && b.mesh.geometry.dispose) b.mesh.geometry.dispose();
+                if (b.mesh.material && b.mesh.material.dispose) b.mesh.material.dispose();
+            });
+            beams.length = 0;
+            particles.forEach((p) => {
+                scene.remove(p.mesh);
+                if (p.mesh.material && p.mesh.material.dispose) p.mesh.material.dispose();
+            });
+            particles.length = 0;
+            shakeAmt = 0;
         }
 
         function triggerShake(amt) {
