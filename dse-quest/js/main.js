@@ -8,6 +8,13 @@
     const isLowSpecParam = (function () {
         try { return new URLSearchParams(window.location.search).get("lowspec") === "1"; } catch (_) { return false; }
     })();
+    let showPerf = (function () {
+        try { return new URLSearchParams(window.location.search).get("perf") === "1"; } catch (_) { return false; }
+    })();
+    const perfBadge = document.getElementById("perf-badge");
+    let perfFrames = 0;
+    let perfElapsed = 0;
+    let perfLastFps = 0;
 
     const heroNameEl = document.getElementById("hero-title-name");
     const hudHeroEl = document.getElementById("hud-hero-name");
@@ -705,7 +712,8 @@
             if (loadFill) loadFill.style.width = "90%";
             if (loadText) loadText.textContent = "階段 2/3：組裝五大王國與 1,560 題雙語題庫 (90%)…";
             world = DQ.World.createWorld(rSys.scene, vfx);
-            world.buildGrass(CFG.QUALITY_PRESETS[rSys.getQuality()].grassCount);
+            if (world.applyVisualQuality) world.applyVisualQuality(rSys.getQuality());
+            else world.buildGrass(CFG.QUALITY_PRESETS[rSys.getQuality()].grassCount);
             player = DQ.Player.createPlayer(rSys.scene, world, vfx);
             camCtrl = DQ.createCameraController(rSys.camera, world, vfx);
             input = DQ.createInput(canvas, camCtrl);
@@ -1134,8 +1142,37 @@
                 DQ.SFX.unlock();
                 const order = CFG.QUALITY_ORDER;
                 const preset = rSys.applyQuality(order[(order.indexOf(rSys.getQuality()) + 1) % order.length]);
-                world.buildGrass(preset.grassCount);
+                if (world.applyVisualQuality) world.applyVisualQuality(preset.key);
+                else world.buildGrass(preset.grassCount);
                 qBtn.textContent = `畫質：${preset.label}`;
+                if (perfBadge && showPerf) perfBadge.textContent = `📊 ${perfLastFps || "--"} FPS · ${preset.label}`;
+            });
+        }
+
+        const camResetBtn = document.getElementById("cam-reset-btn");
+        if (camResetBtn) {
+            camResetBtn.addEventListener("click", () => {
+                DQ.SFX.unlock();
+                if (menuDrawer) menuDrawer.classList.add("hidden");
+                if (camCtrl && camCtrl.snapBehind && player) {
+                    camCtrl.snapBehind(player.getYaw(), player.pos);
+                    showActionFeedback("🎥 鏡頭已回正主角後方", 1400);
+                }
+            });
+        }
+
+        const perfToggleBtn = document.getElementById("perf-toggle-btn");
+        function syncPerfUI() {
+            if (perfBadge) perfBadge.classList.toggle("hidden", !showPerf);
+            if (perfToggleBtn) perfToggleBtn.textContent = `📊 FPS：${showPerf ? "開" : "關"}`;
+        }
+        syncPerfUI();
+        if (perfToggleBtn) {
+            perfToggleBtn.addEventListener("click", () => {
+                DQ.SFX.unlock();
+                showPerf = !showPerf;
+                perfFrames = 0; perfElapsed = 0;
+                syncPerfUI();
             });
         }
 
@@ -1499,6 +1536,10 @@
                 }
             } else if (inp.mathJustPressed && combat) combat.triggerMathSkill();
             if (inp.lockJustPressed && combat) combat.toggleLock();
+            if (inp.camResetJustPressed && camCtrl && camCtrl.snapBehind && player) {
+                camCtrl.snapBehind(player.getYaw(), player.pos);
+                showActionFeedback("🎥 鏡頭已回正主角後方", 1400);
+            }
             if (inp.potionJustPressed) tryUsePotion();
             if (inp.elixirJustPressed) tryUseElixir();
 
@@ -1531,6 +1572,17 @@
         rSys.updateAtmosphere(rawDt, player.pos);
         updateHUD(rawDt);
         if (rSys.render) rSys.render(); else rSys.renderer.render(rSys.scene, rSys.camera);
+        if (showPerf && perfBadge) {
+            perfFrames++;
+            perfElapsed += rawDt;
+            if (perfElapsed >= 0.5) {
+                perfLastFps = Math.round(perfFrames / perfElapsed);
+                const qLabel = (CFG.QUALITY_PRESETS[rSys.getQuality()] || CFG.QUALITY_PRESETS.medium).label;
+                perfBadge.textContent = `📊 ${perfLastFps} FPS · ${qLabel}`;
+                perfFrames = 0;
+                perfElapsed = 0;
+            }
+        }
     }
 
     boot();

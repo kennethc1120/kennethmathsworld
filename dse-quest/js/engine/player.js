@@ -82,6 +82,32 @@
         let weaponLevels = { sword: 0, spear: 0, bow: 0 };
         let shieldLevels = { round: 0, rect: 0 };
 
+        // 主角腳底貼地接觸陰影 + 柔和定位環（任何畫質或暗處都能一秒定位主角）
+        const footMarker = new THREE.Group();
+        let footShadowGeo = null;
+        try {
+            const pTex = Assets.createProceduralTextures ? Assets.createProceduralTextures() : null;
+            if (typeof THREE.PlaneGeometry === "function" && typeof THREE.MeshBasicMaterial === "function") {
+                footShadowGeo = new THREE.PlaneGeometry(1.48, 1.48).rotateX(-Math.PI / 2);
+                const shMat = new THREE.MeshBasicMaterial(Object.assign(
+                    { transparent: true, opacity: pTex && pTex.aoMap ? 0.52 : 0.3, depthWrite: false },
+                    pTex && pTex.aoMap ? { map: pTex.aoMap } : { color: 0x0b1220 }
+                ));
+                const shDisc = new THREE.Mesh(footShadowGeo, shMat);
+                footMarker.add(shDisc);
+            }
+            if (typeof THREE.RingGeometry === "function" && typeof THREE.MeshBasicMaterial === "function") {
+                const ringMesh = new THREE.Mesh(
+                    new THREE.RingGeometry(0.58, 0.72, 28).rotateX(-Math.PI / 2),
+                    new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.38, side: THREE.DoubleSide, depthWrite: false })
+                );
+                ringMesh.position.y = 0.015;
+                footMarker.add(ringMesh);
+            }
+        } catch (_) {}
+        footMarker.position.set(pos.x, pos.y + 0.04, pos.z);
+        scene.add(footMarker);
+
         // 藍色能量盾光罩（舉盾時顯現）
         const shieldDome = new THREE.Mesh(
             new THREE.SphereGeometry(1.22, 18, 14),
@@ -127,11 +153,11 @@
             applyWeaponGlow(raw, weaponLevels[weaponId] || 0);
             if (rightHandBone) {
                 if (id === "bow") {
-                    raw.position.set(0, 0.06, 0.02);
-                    raw.rotation.set(0, 0, 0);
+                    raw.position.set(0.02, 0.08, 0.06);
+                    raw.rotation.set(0.08, 0.18, 0);
                 } else if (id === "spear") {
-                    raw.position.set(0, -0.05, 0);
-                    raw.rotation.set(-0.08, 0, 0);
+                    raw.position.set(0, -0.02, 0.08);
+                    raw.rotation.set(-0.22, 0, 0);
                 } else {
                     raw.position.set(0, 0.04, 0);
                     raw.rotation.set(-0.12, 0, 0);
@@ -642,6 +668,11 @@
             root.position.copy(pos);
             root.rotation.y = yaw;
             root.visible = invulnTimer <= 0 || Math.floor(invulnTimer * 18) % 2 === 0;
+            if (footMarker && footMarker.position) {
+                footMarker.position.set(pos.x, groundY + 0.04, pos.z);
+                const airH = Math.max(0, pos.y - groundY);
+                if (footMarker.scale && footMarker.scale.setScalar) footMarker.scale.setScalar(Math.max(0.58, 1 - airH * 0.14));
+            }
             updateProceduralPose(dt, stateName, moving);
         }
 
@@ -915,6 +946,7 @@
 
         return {
             root,
+            footMarker,
             pos,
             update,
             attachWeapon,

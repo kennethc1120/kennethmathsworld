@@ -17,6 +17,7 @@
             potionJustPressed: false,
             elixirJustPressed: false,
             interactJustPressed: false,
+            camResetJustPressed: false,
             keyTurn: 0
         };
 
@@ -56,6 +57,7 @@
                 if (code === "KeyR") state.potionJustPressed = true;
                 if (code === "KeyG") state.elixirJustPressed = true;
                 if (code === "KeyE") state.interactJustPressed = true;
+                if (code === "KeyV") state.camResetJustPressed = true;
                 if (code === "Tab") state.lockJustPressed = true;
             }
             keys.add(code);
@@ -74,6 +76,11 @@
         canvas.addEventListener("pointerdown", (e) => {
             if (!enabled) return;
             DQ.SFX.unlock();
+            if (e.pointerType === "mouse" && e.button === 1) {
+                e.preventDefault();
+                state.camResetJustPressed = true;
+                return;
+            }
             if (e.pointerType === "mouse" && e.button === 2) {
                 rightDown = true;
             }
@@ -242,6 +249,7 @@
             state.potionJustPressed = false;
             state.elixirJustPressed = false;
             state.interactJustPressed = false;
+            state.camResetJustPressed = false;
         }
 
         return {

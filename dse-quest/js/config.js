@@ -63,8 +63,8 @@
 
         WEAPONS: {
             sword: { id: "sword", name: "賢者鐵劍", file: "weapon-sword.glb", scale: 2.55, reach: 3.3, arcColor: 0xffe47a, dmg: 18 },
-            spear: { id: "spear", name: "草原長矛", file: "weapon-spear.glb", scale: 2.8,  reach: 4.3, arcColor: 0x62f2ff, dmg: 20 },
-            bow:   { id: "bow",   name: "精靈長弓", file: "weapon-bow.glb",   scale: 2.4,  reach: 10.5, arcColor: 0x7dffb3, dmg: 15 }
+            spear: { id: "spear", name: "草原長矛", file: "weapon-spear.glb", scale: 3.45, reach: 4.3, arcColor: 0x62f2ff, dmg: 20 },
+            bow:   { id: "bow",   name: "精靈長弓", file: "weapon-bow.glb",   scale: 2.95, reach: 10.5, arcColor: 0x7dffb3, dmg: 15 }
         },
 
         SHIELDS: {
@@ -83,6 +83,8 @@
                 grassCount: 1800,
                 fogDensity: 0.0021,
                 particleScale: 1.0,
+                weatherEnabled: true,
+                sunShaftsEnabled: true,
                 far: 380
             },
             medium: {
@@ -94,6 +96,8 @@
                 grassCount: 700,
                 fogDensity: 0.0026,
                 particleScale: 0.65,
+                weatherEnabled: true,
+                sunShaftsEnabled: false,
                 far: 290
             },
             low: {
@@ -102,9 +106,11 @@
                 pixelRatio: 1.0,
                 shadows: false,
                 shadowSize: 512,
-                grassCount: 550,
+                grassCount: 180,
                 fogDensity: 0.0035,
-                particleScale: 0.45,
+                particleScale: 0.0,
+                weatherEnabled: false,
+                sunShaftsEnabled: false,
                 far: 230
             }
         },

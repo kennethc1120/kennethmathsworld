@@ -322,6 +322,7 @@
         let fireLight = null;
         let weatherPts = null;
         let dynamicDisposables = [];
+        let visualQualityKey = CFG.DEFAULT_QUALITY;
         let currentGrassCount = CFG.QUALITY_PRESETS[CFG.DEFAULT_QUALITY].grassCount;
 
         function trackDyn(obj) {
@@ -504,6 +505,8 @@
             });
             weatherPts = new THREE.Points(geo, mat);
             weatherPts.userData = { kind };
+            const qPreset = CFG.QUALITY_PRESETS[visualQualityKey] || CFG.QUALITY_PRESETS.medium;
+            weatherPts.visible = qPreset.weatherEnabled !== false;
             zoneGroup.add(trackDyn(weatherPts));
         }
 
@@ -735,6 +738,8 @@
                 mesh.rotation.z = -0.34;
                 mesh.rotation.x = 0.24;
                 mesh.userData = { phase: idx * 1.9 };
+                const qPreset = CFG.QUALITY_PRESETS[visualQualityKey] || CFG.QUALITY_PRESETS.medium;
+                mesh.visible = qPreset.sunShaftsEnabled !== false;
                 zoneGroup.add(trackDyn(mesh));
                 sunShafts.push(mesh);
             });
@@ -2020,6 +2025,18 @@
             }
         }
 
+        function applyVisualQuality(key) {
+            const preset = CFG.QUALITY_PRESETS[key] || CFG.QUALITY_PRESETS.medium;
+            visualQualityKey = preset.key;
+            if (weatherPts) weatherPts.visible = preset.weatherEnabled !== false;
+            for (let i = 0; i < sunShafts.length; i++) {
+                if (sunShafts[i]) sunShafts[i].visible = preset.sunShaftsEnabled !== false;
+            }
+            if (activeZoneId === "zone1") buildGrass(preset.grassCount);
+            else currentGrassCount = preset.grassCount;
+            return preset;
+        }
+
         function resolveColliders(pos, radius) {
             if (activeZoneId === "zone5") {
                 // 限制於石橋 + 圓形大殿範圍內，不跌落虛空
@@ -2118,11 +2135,15 @@
             getCampfirePos: () => (campfirePos ? { x: campfirePos.x, y: campfirePos.y, z: campfirePos.z } : null),
             getMinimapMeta,
             getVisualStats: () => ({
+                qualityKey: visualQualityKey,
                 hasWaterShader: !!waterShaderUniforms,
                 waterTime: waterShaderUniforms ? waterShaderUniforms.uTime.value : 0,
                 weatherKind: weatherPts && weatherPts.userData ? weatherPts.userData.kind : "none",
-                sunShaftCount: sunShafts.length
+                weatherVisible: !!(weatherPts && weatherPts.visible),
+                sunShaftCount: sunShafts.length,
+                sunShaftsVisible: sunShafts.some((s) => s && s.visible)
             }),
+            applyVisualQuality,
             getOccluders: () => occluderMeshes,
             get colliders() { return colliders; },
             get pointsOfInterest() { return pointsOfInterest; }

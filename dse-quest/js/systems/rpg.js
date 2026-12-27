@@ -944,6 +944,8 @@
                             n.tagEl.classList.remove("hidden");
                             n.tagEl.style.left = (tagProj.x * 0.5 + 0.5) * winW + "px";
                             n.tagEl.style.top = (-tagProj.y * 0.5 + 0.5) * winH + "px";
+                            const nFade = d <= 14 ? 1 : Math.max(0.2, 1 - (d - 14) / 8);
+                            n.tagEl.style.opacity = nFade.toFixed(2);
                         }
                     }
                 }
@@ -966,6 +968,8 @@
                             c.tagEl.classList.remove("hidden");
                             c.tagEl.style.left = (tagProj.x * 0.5 + 0.5) * winW + "px";
                             c.tagEl.style.top = (-tagProj.y * 0.5 + 0.5) * winH + "px";
+                            const cFade = d <= 14 ? 1 : Math.max(0.2, 1 - (d - 14) / 8);
+                            c.tagEl.style.opacity = cFade.toFixed(2);
                         }
                     }
                 }

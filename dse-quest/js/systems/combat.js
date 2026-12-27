@@ -168,7 +168,8 @@
             let barEl = null, hpFillEl = null, shieldTagEl = null;
             if (hudLayer && tpl.kind !== "boss") {
                 barEl = document.createElement("div");
-                barEl.className = "enemy-bar hidden" + (tpl.kind === "elite" ? " elite" : "");
+                const kindCls = tpl.kind === "boss" ? " boss" : tpl.kind === "elite" ? " elite" : " normal";
+                barEl.className = "enemy-bar hidden" + kindCls;
                 barEl.innerHTML = `<div class="eb-name">${tpl.name}</div><div class="eb-track"><div class="eb-fill"></div></div><div class="eb-shield"></div>`;
                 hudLayer.appendChild(barEl);
                 hpFillEl = barEl.querySelector(".eb-fill");
@@ -966,6 +967,8 @@
                             e.barEl.classList.remove("hidden");
                             e.barEl.style.left = (projVec.x * 0.5 + 0.5) * vw + "px";
                             e.barEl.style.top = (-projVec.y * 0.5 + 0.5) * vh + "px";
+                            const fade = dist <= 12 ? 1 : Math.max(0.22, 1 - (dist - 12) / 8);
+                            e.barEl.style.opacity = fade.toFixed(2);
                             if (e.hpFillEl) e.hpFillEl.style.width = Math.max(0, Math.round((e.hp / e.maxHp) * 100)) + "%";
                             if (e.shieldTagEl) e.shieldTagEl.textContent = e.shields > 0 ? `🛡️×${e.shields}` : e.state === "stunned" ? "💫" : "";
                         }

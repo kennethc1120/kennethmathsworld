@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>⚔️ DSE 討伐戰 · Legend of DSE</title>
-    <link rel="stylesheet" href="./styles.css?v=20261226m26">
+    <link rel="stylesheet" href="./styles.css?v=20261227m27">
     <script>
         window.MathJax = {
             tex: { inlineMath: [["\\(", "\\)"]] },
@@ -208,6 +208,7 @@
             <div class="chip-row">
                 <div class="zone-chip" id="zone-chip">🌿 代數翠綠草原</div>
                 <div class="cloud-chip" id="cloud-status">💾 本機</div>
+                <div class="perf-chip hidden" id="perf-badge">📊 -- FPS</div>
             </div>
             <div id="quest-tracker" class="quest-tracker hidden"></div>
             <div class="combo-badge hidden" id="combo-badge">連擊 ×1</div>
@@ -227,6 +228,7 @@
                     <button class="tool-btn" id="menu-toggle-btn" title="更多功能與設定">⚙️ 選單</button>
                 </div>
                 <div id="menu-drawer" class="menu-drawer hidden">
+                    <div class="drawer-sec-title">⚔️ 武器與補給</div>
                     <div class="drawer-weapon-row" title="武器與盾牌切換">
                         <button class="tool-btn active" data-weapon="sword">⚔️ 劍</button>
                         <button class="tool-btn" data-weapon="spear">🔱 矛</button>
@@ -234,14 +236,22 @@
                         <button class="tool-btn" id="shield-toggle-btn" title="切換圓盾 / 方盾">🛡️ 圓</button>
                     </div>
                     <button class="tool-btn" id="elixir-use-btn" title="飲用元氣藥水補滿 SP (快捷鍵 G)">⚡ 飲元氣藥水 (1)</button>
-                    <button class="tool-btn" id="rename-hero-btn" title="更改主角名稱">✏️ 改主角名</button>
-                    <button class="tool-btn" id="sign-open-btn" title="留下安全預設符文路標">🪧 放路標</button>
-                    <button class="tool-btn" id="hero-style-btn" title="預覽並更換主角造型">🎭 騎士</button>
-                    <button class="tool-btn" id="save-now-btn" title="立即儲存進度">💾 存檔</button>
-                    <button class="tool-btn" id="quality-btn">畫質：高</button>
-                    <button class="tool-btn" id="touch-toggle-btn" title="手動顯示或隱藏螢幕虛擬搖桿與動作掣">📱 觸控掣：自動</button>
-                    <button class="tool-btn" id="bgm-btn" title="開關背景音樂">🎵 音樂</button>
-                    <button class="tool-btn" id="mute-btn" title="開關全部音效">🔊 音效</button>
+                    <div class="drawer-sec-title">🗺️ 冒險與紀錄</div>
+                    <div class="drawer-grid-2">
+                        <button class="tool-btn" id="rename-hero-btn" title="更改主角名稱">✏️ 改主角名</button>
+                        <button class="tool-btn" id="hero-style-btn" title="預覽並更換主角造型">🎭 騎士</button>
+                        <button class="tool-btn" id="sign-open-btn" title="留下安全預設符文路標">🪧 放路標</button>
+                        <button class="tool-btn" id="save-now-btn" title="立即儲存進度">💾 存檔</button>
+                    </div>
+                    <div class="drawer-sec-title">⚙️ 畫面與音效</div>
+                    <div class="drawer-grid-2">
+                        <button class="tool-btn" id="cam-reset-btn" title="鏡頭回正至主角背後 (快捷鍵 V)">🎥 回正視角</button>
+                        <button class="tool-btn" id="quality-btn">畫質：高</button>
+                        <button class="tool-btn" id="perf-toggle-btn" title="顯示或隱藏即時 FPS 與畫質狀態">📊 FPS：關</button>
+                        <button class="tool-btn" id="touch-toggle-btn" title="手動顯示或隱藏螢幕虛擬搖桿與動作掣">📱 觸控掣</button>
+                        <button class="tool-btn" id="bgm-btn" title="開關背景音樂">🎵 音樂</button>
+                        <button class="tool-btn" id="mute-btn" title="開關全部音效">🔊 音效</button>
+                    </div>
                     <a class="tool-btn tool-link" href="../index.html" title="返回樂園">🏠 返回樂園</a>
                 </div>
             </div>
@@ -295,6 +305,7 @@
             <span><kbd>L</kbd> 盾</span>
             <span><kbd>F</kbd> ✨破防</span>
             <span><kbd>E</kbd> 互動</span>
+            <span><kbd>V</kbd> 回正</span>
             <span><kbd>R/G</kbd> 藥水</span>
             <span><kbd>M/B/N</kbd> 地圖/鐵匠/戰績</span>
         </div>
@@ -510,22 +521,22 @@
     </div>
 
     <!-- 依序載入引擎與系統模組 -->
-    <script src="./js/config.js?v=20261226m26"></script>
-    <script src="./js/data/zones.js?v=20261226m26"></script>
-    <script src="./js/data/monsters.js?v=20261226m26"></script>
-    <script src="./js/data/items.js?v=20261226m26"></script>
-    <script src="./js/engine/assets.js?v=20261226m26"></script>
-    <script src="./js/engine/renderer.js?v=20261226m26"></script>
-    <script src="./js/engine/vfx.js?v=20261226m26"></script>
-    <script src="./js/engine/world.js?v=20261226m26"></script>
-    <script src="./js/engine/player.js?v=20261226m26"></script>
-    <script src="./js/engine/camera.js?v=20261226m26"></script>
-    <script src="./js/engine/input.js?v=20261226m26"></script>
-    <script src="./js/systems/save.js?v=20261226m26"></script>
-    <script src="./js/systems/social.js?v=20261226m26"></script>
-    <script src="./js/systems/quiz.js?v=20261226m26"></script>
-    <script src="./js/systems/combat.js?v=20261226m26"></script>
-    <script src="./js/systems/rpg.js?v=20261226m26"></script>
-    <script src="./js/main.js?v=20261226m26"></script>
+    <script src="./js/config.js?v=20261227m27"></script>
+    <script src="./js/data/zones.js?v=20261227m27"></script>
+    <script src="./js/data/monsters.js?v=20261227m27"></script>
+    <script src="./js/data/items.js?v=20261227m27"></script>
+    <script src="./js/engine/assets.js?v=20261227m27"></script>
+    <script src="./js/engine/renderer.js?v=20261227m27"></script>
+    <script src="./js/engine/vfx.js?v=20261227m27"></script>
+    <script src="./js/engine/world.js?v=20261227m27"></script>
+    <script src="./js/engine/player.js?v=20261227m27"></script>
+    <script src="./js/engine/camera.js?v=20261227m27"></script>
+    <script src="./js/engine/input.js?v=20261227m27"></script>
+    <script src="./js/systems/save.js?v=20261227m27"></script>
+    <script src="./js/systems/social.js?v=20261227m27"></script>
+    <script src="./js/systems/quiz.js?v=20261227m27"></script>
+    <script src="./js/systems/combat.js?v=20261227m27"></script>
+    <script src="./js/systems/rpg.js?v=20261227m27"></script>
+    <script src="./js/main.js?v=20261227m27"></script>
 </body>
 </html>

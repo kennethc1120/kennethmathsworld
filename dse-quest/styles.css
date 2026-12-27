@@ -809,13 +809,31 @@ body.is-touch .poi-banner {
 .enemy-bar {
     position: absolute;
     transform: translate(-50%, -100%);
-    width: 86px;
+    width: 94px;
+    padding: 3px 6px 4px;
+    border-radius: 8px;
+    background: rgba(10, 16, 28, 0.78);
+    border: 1px solid rgba(248, 113, 113, 0.72);
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
     text-align: center;
     pointer-events: none;
+    transition: opacity 0.14s linear;
 }
 
 .enemy-bar.elite {
-    width: 108px;
+    width: 112px;
+    border-color: rgba(192, 132, 252, 0.88);
+    box-shadow: 0 3px 12px rgba(168, 85, 247, 0.32);
+}
+
+.enemy-bar.boss {
+    width: 122px;
+    border-color: rgba(250, 204, 21, 0.9);
+    box-shadow: 0 3px 14px rgba(245, 158, 11, 0.38);
+}
+
+.enemy-bar.boss .eb-name {
+    color: #fde047;
 }
 
 .eb-name {
@@ -1718,11 +1736,43 @@ body.is-touch .poi-banner {
     flex-direction: column;
     gap: 5px;
     padding: 8px;
+    min-width: 214px;
     border-radius: 12px;
     background: rgba(12, 22, 38, 0.94);
     border: 1px solid rgba(56, 232, 255, 0.45);
     box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
     backdrop-filter: blur(8px);
+}
+
+.drawer-sec-title {
+    font-size: 10.5px;
+    font-weight: 800;
+    color: #93c5fd;
+    letter-spacing: 0.4px;
+    margin-top: 2px;
+}
+
+.drawer-grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+}
+
+.drawer-grid-2 .tool-btn {
+    font-size: 11px;
+    padding: 5px 6px;
+    white-space: nowrap;
+}
+
+.perf-chip {
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 800;
+    background: rgba(8, 22, 38, 0.78);
+    border: 1px solid rgba(125, 211, 252, 0.55);
+    color: #bae6fd;
+    font-variant-numeric: tabular-nums;
 }
 
 .action-toast {
