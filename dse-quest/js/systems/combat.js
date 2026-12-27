@@ -144,7 +144,7 @@
             if (tpl.shields > 0) {
                 shieldMesh = new THREE.Mesh(
                     new THREE.IcosahedronGeometry(tpl.radius * 1.38, 1),
-                    new THREE.MeshBasicMaterial({ color: tpl.id === "dragon_final" ? 0xd946ef : 0x38e8ff, transparent: true, opacity: 0.24, blending: THREE.AdditiveBlending, depthWrite: false })
+                    new THREE.MeshBasicMaterial({ color: tpl.id === "dragon_final" ? 0xd946ef : 0x38e8ff, transparent: true, opacity: 0.24, wireframe: true, blending: THREE.AdditiveBlending, depthWrite: false })
                 );
                 shieldMesh.position.y = tpl.height * 0.52;
                 root.add(shieldMesh);
@@ -207,7 +207,7 @@
                 phase3ShieldDone: false,
                 shieldHits: 0, friendly: !!specCfg.friendly,
                 state: "patrol", stateTimer: 1.5, patrolTargetX: specCfg.x, patrolTargetZ: specCfg.z,
-                flash: 0, warnFlash: false, stunTimer: 0, respawnTimer: 0, alive: true, hitDone: false,
+                flash: 0, warnFlash: false, stunTimer: 0, deathFade: 0, respawnTimer: 0, alive: true, hitDone: false,
                 rangedCd: 3.0 + (enemies.length % 3) * 1.1, waveCd: 5.2
             };
             enemies.push(ent);
@@ -330,6 +330,7 @@
         function killEnemy(e) {
             e.alive = false;
             e.state = "dead";
+            e.deathFade = 0.65;
             e.respawnTimer = e.tpl.respawnSec;
             e.warnRing.visible = false;
             e.warnFlash = false;
@@ -425,6 +426,8 @@
                         setShieldVisual(target);
                         if (player.addSp) player.addSp(15);
                         vfx.spawnBurst(tp, { color: 0x38e8ff, count: 24, speed: 8.5, size: 0.22 });
+                        if (vfx.spawnShockwave) vfx.spawnShockwave(tp, { color: 0x38e8ff, maxR: 5.2, life: 0.45 });
+                        if (vfx.spawnMathBurst) vfx.spawnMathBurst(tp, 6);
                         vfx.spawnFloatText(new THREE.Vector3(player.pos.x, player.pos.y + 2.2, player.pos.z), "⚡ 破盾 +15 SP", "info");
                     }
                     const curWepDmg = player.getWeaponDamage ? player.getWeaponDamage() : (CFG.WEAPONS[player.getStats().weaponId].dmg || 18);
@@ -767,9 +770,21 @@
                 const e = enemies[i];
                 if (!e.alive) {
                     if (e.mixer) e.mixer.update(dt);
+                    if (e.deathFade > 0) {
+                        e.deathFade = Math.max(0, e.deathFade - rawDt);
+                        const ratio = e.deathFade / 0.65;
+                        e.mats.forEach(({ mat }) => {
+                            if (mat) { mat.transparent = true; mat.opacity = ratio; }
+                        });
+                        if (e.deathFade <= 0 && e.root) e.root.visible = false;
+                    }
                     e.respawnTimer -= dt;
                     if (e.respawnTimer <= 0) {
-                        e.alive = true; e.hp = e.maxHp;
+                        e.alive = true; e.hp = e.maxHp; e.deathFade = 0;
+                        if (e.root) e.root.visible = true;
+                        e.mats.forEach(({ mat }) => {
+                            if (mat) { mat.opacity = 1; }
+                        });
                         e.shields = e.tpl.id === "dragon_final" ? 1 : e.tpl.shields;
                         e.phase2ShieldDone = false; e.phase3ShieldDone = false; e.bossIntroShown = false; e.shieldHits = 0;
                         e.rangedCd = 3.0; e.waveCd = 5.2;

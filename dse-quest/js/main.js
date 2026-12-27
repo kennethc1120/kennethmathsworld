@@ -1190,6 +1190,17 @@
             mBtn.textContent = (DQ.SFX.isMuted && DQ.SFX.isMuted()) ? "🔇 靜音" : "🔊 音效";
             mBtn.addEventListener("click", () => { DQ.SFX.unlock(); mBtn.textContent = DQ.SFX.toggleMute() ? "🔇 靜音" : "🔊 音效"; });
         }
+
+        const shakeBtn = document.getElementById("shake-toggle-btn");
+        if (shakeBtn && vfx && vfx.isShakeEnabled && vfx.setShakeEnabled) {
+            const syncShake = () => { shakeBtn.textContent = `📳 震動：${vfx.isShakeEnabled() ? "開" : "關"}`; };
+            syncShake();
+            shakeBtn.addEventListener("click", () => {
+                DQ.SFX.unlock();
+                vfx.setShakeEnabled(!vfx.isShakeEnabled());
+                syncShake();
+            });
+        }
     }
 
     function compassDir(dx, dz) {

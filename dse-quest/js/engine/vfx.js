@@ -13,6 +13,9 @@
         let shakeStrength = 0;
         let shakeX = 0;
         let shakeY = 0;
+        let shakeEnabled = true;
+        try { shakeEnabled = localStorage.getItem("dse_quest_shake") !== "0"; } catch (_) {}
+        const waves = [];
 
         function spawnBurst(pos, opts) {
             const o = opts || {};
@@ -146,13 +149,65 @@
             }, 950);
         }
 
+        function spawnShockwave(pos, opts) {
+            const o = opts || {};
+            const color = o.color !== undefined ? o.color : 0x38e8ff;
+            const maxR = o.maxR || 4.8;
+            const life = o.life || 0.42;
+            const geo = new THREE.RingGeometry(0.65, 1.0, 28);
+            if (geo.rotateX) geo.rotateX(-Math.PI / 2);
+            const mat = new THREE.MeshBasicMaterial({
+                color,
+                transparent: true,
+                opacity: 0.9,
+                side: THREE.DoubleSide,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.set(pos.x, pos.y + 0.35, pos.z);
+            scene.add(mesh);
+            waves.push({ mesh, geo, mat, age: 0, life, maxR });
+        }
+
+        function spawnMathBurst(worldPos, count) {
+            if (!floatLayer || typeof document.createElement !== "function") return;
+            projVec.copy(worldPos);
+            projVec.project(camera);
+            if (projVec.z > 1) return;
+            const cx = (projVec.x * 0.5 + 0.5) * (window.innerWidth || 1280);
+            const cy = (-projVec.y * 0.5 + 0.5) * (window.innerHeight || 720);
+            const syms = ["π", "∑", "√", "∞", "Δ", "θ"];
+            const n = count || 6;
+            for (let i = 0; i < n; i++) {
+                const el = document.createElement("div");
+                el.className = "float-pop crit";
+                el.textContent = syms[i % syms.length];
+                const ang = (i / n) * Math.PI * 2;
+                const r = 24 + Math.random() * 28;
+                el.style.left = (cx + Math.cos(ang) * r) + "px";
+                el.style.top = (cy + Math.sin(ang) * r) + "px";
+                floatLayer.appendChild(el);
+                setTimeout(() => {
+                    if (el.parentNode) el.parentNode.removeChild(el);
+                }, 760);
+            }
+        }
+
         function triggerHitStop(duration, shake) {
             hitStopTimer = Math.max(hitStopTimer, duration || 0.045);
-            shakeStrength = Math.max(shakeStrength, shake || 0.18);
+            if (shakeEnabled) shakeStrength = Math.max(shakeStrength, shake || 0.18);
         }
 
         function addShake(amount) {
-            shakeStrength = Math.max(shakeStrength, amount || 0.12);
+            if (shakeEnabled) shakeStrength = Math.max(shakeStrength, amount || 0.12);
+        }
+
+        function setShakeEnabled(on) {
+            shakeEnabled = !!on;
+            if (!shakeEnabled) { shakeStrength = 0; shakeX = 0; shakeY = 0; }
+            try { localStorage.setItem("dse_quest_shake", shakeEnabled ? "1" : "0"); } catch (_) {}
+            return shakeEnabled;
         }
 
         function update(rawDt) {
@@ -205,6 +260,21 @@
                 s.mesh.scale.setScalar(0.92 + ratio * 0.25);
                 s.mat.opacity = (1 - ratio) * 0.9;
             }
+
+            for (let i = waves.length - 1; i >= 0; i--) {
+                const w = waves[i];
+                w.age += rawDt;
+                if (w.age >= w.life) {
+                    scene.remove(w.mesh);
+                    w.geo.dispose();
+                    w.mat.dispose();
+                    waves.splice(i, 1);
+                    continue;
+                }
+                const ratio = w.age / w.life;
+                w.mesh.scale.setScalar(0.5 + ratio * w.maxR);
+                w.mat.opacity = (1 - ratio) * 0.9;
+            }
         }
 
         return {
@@ -214,9 +284,13 @@
             spawnEmber,
             spawnSlash,
             spawnThrust,
+            spawnShockwave,
+            spawnMathBurst,
             spawnFloatText,
             triggerHitStop,
             addShake,
+            setShakeEnabled,
+            isShakeEnabled: () => shakeEnabled,
             update,
             getTimeScale: () => (hitStopTimer > 0 ? 0.14 : 1.0),
             getShake: () => ({ x: shakeX, y: shakeY })
