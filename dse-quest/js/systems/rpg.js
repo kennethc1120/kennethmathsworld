@@ -738,9 +738,22 @@
             if (!bossesDefeated.includes(bossId)) bossesDefeated.push(bossId);
             if (bossId === "dragon_final") clearedCitadel = true;
             syncChestVisuals();
-            const linkedChest = chests.find((c) => c.requireBoss === bossId && !chestsOpened.includes(c.id));
-            if (linkedChest) {
-                showBadgeCelebration("🔓", `${linkedChest.name}已解封！`, "快去神廟祭壇右邊開啟寶箱奪取賢者徽章！");
+            const BOSS_BADGE_MAP = {
+                orc_boss: "alg",
+                crystal_golem_boss: "geo",
+                yeti_boss: "trig",
+                wizard_boss: "prob"
+            };
+            const awardBadge = BOSS_BADGE_MAP[bossId];
+            if (awardBadge && !badges.includes(awardBadge)) {
+                badges.push(awardBadge);
+                const bInfo = ITEMS.BADGES.find((b) => b.id === awardBadge);
+                showBadgeCelebration(bInfo ? bInfo.icon : "🏅", `獲得「${bInfo ? bInfo.name : awardBadge}」！`, `賢者徽章 ${badges.length}/4！神廟黃金寶箱亦已解封（內藏額外金幣與藥水）`);
+            } else {
+                const linkedChest = chests.find((c) => c.requireBoss === bossId && !chestsOpened.includes(c.id));
+                if (linkedChest) {
+                    showBadgeCelebration("🔓", `${linkedChest.name}已解封！`, "快去神廟祭壇右邊開啟寶箱領取額外獎勵！");
+                }
             }
             onSaveRequest(true);
         }
@@ -918,6 +931,25 @@
             onSaveRequest(true);
         }
 
+        function isTagOccluded(camPos, tx, tz) {
+            if (!camPos || !world || !Array.isArray(world.colliders)) return false;
+            const dx = tx - camPos.x, dz = tz - camPos.z;
+            const lenSq = dx * dx + dz * dz;
+            if (lenSq < 1.0) return false;
+            const cols = world.colliders;
+            for (let i = 0; i < cols.length; i++) {
+                const c = cols[i];
+                if (!c || c.r < 1.6) continue;
+                const dTarget = Math.hypot(c.x - tx, c.z - tz);
+                if (dTarget < c.r + 0.5) continue;
+                const t = ((c.x - camPos.x) * dx + (c.z - camPos.z) * dz) / lenSq;
+                if (t <= 0.08 || t >= 0.92) continue;
+                const px = camPos.x + dx * t, pz = camPos.z + dz * t;
+                if ((px - c.x) * (px - c.x) + (pz - c.z) * (pz - c.z) < (c.r * 0.9) * (c.r * 0.9)) return true;
+            }
+            return false;
+        }
+
         function update(dt) {
             time += dt;
             const cam = vfx.camera || window.__dqCam;
@@ -937,11 +969,16 @@
                         const nx = n.root.position ? n.root.position.x : n.x;
                         const ny = n.root.position ? n.root.position.y : n.baseY;
                         const nz = n.root.position ? n.root.position.z : n.z;
+                        if (isTagOccluded(cam.position, nx, nz)) {
+                            n.tagEl.classList.add("hidden");
+                            continue;
+                        }
                         tagProj.set(nx, ny + 2.25, nz).project(cam);
                         if (tagProj.z < -1 || tagProj.z > 1 || tagProj.x < -0.98 || tagProj.x > 0.98 || tagProj.y < -0.95 || tagProj.y > 0.98) {
                             n.tagEl.classList.add("hidden");
                         } else {
                             n.tagEl.classList.remove("hidden");
+                            n.tagEl.textContent = d < n.r ? `${n.avatar} ${n.name} [E]` : `${n.avatar} ${n.name}`;
                             n.tagEl.style.left = (tagProj.x * 0.5 + 0.5) * winW + "px";
                             n.tagEl.style.top = (-tagProj.y * 0.5 + 0.5) * winH + "px";
                             const nFade = d <= 14 ? 1 : Math.max(0.2, 1 - (d - 14) / 8);
@@ -961,11 +998,17 @@
                         const cx = c.root.position ? c.root.position.x : c.x;
                         const baseY = c.root.position ? c.root.position.y : (c.baseY !== undefined ? c.baseY : world.getWalkableHeight(c.x, c.z));
                         const cz = c.root.position ? c.root.position.z : c.z;
+                        if (isTagOccluded(cam.position, cx, cz)) {
+                            c.tagEl.classList.add("hidden");
+                            continue;
+                        }
                         tagProj.set(cx, baseY + 1.75, cz).project(cam);
                         if (tagProj.z < -1 || tagProj.z > 1 || tagProj.x < -0.98 || tagProj.x > 0.98 || tagProj.y < -0.95 || tagProj.y > 0.98) {
                             c.tagEl.classList.add("hidden");
                         } else {
+                            const locked = c.requireBoss && !bossesDefeated.includes(c.requireBoss);
                             c.tagEl.classList.remove("hidden");
+                            c.tagEl.textContent = locked ? `🔒 ${c.name}（先擊敗首領）` : (d < c.r ? `🎁 ${c.name} [E]` : `🎁 ${c.name}`);
                             c.tagEl.style.left = (tagProj.x * 0.5 + 0.5) * winW + "px";
                             c.tagEl.style.top = (-tagProj.y * 0.5 + 0.5) * winH + "px";
                             const cFade = d <= 14 ? 1 : Math.max(0.2, 1 - (d - 14) / 8);

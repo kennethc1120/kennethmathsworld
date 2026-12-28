@@ -98,10 +98,10 @@
             }
             if (typeof THREE.RingGeometry === "function" && typeof THREE.MeshBasicMaterial === "function") {
                 const ringMesh = new THREE.Mesh(
-                    new THREE.RingGeometry(0.58, 0.72, 28).rotateX(-Math.PI / 2),
-                    new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.38, side: THREE.DoubleSide, depthWrite: false })
+                    new THREE.RingGeometry(0.54, 0.78, 32).rotateX(-Math.PI / 2),
+                    new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false })
                 );
-                ringMesh.position.y = 0.015;
+                ringMesh.position.y = 0.02;
                 footMarker.add(ringMesh);
             }
         } catch (_) {}
