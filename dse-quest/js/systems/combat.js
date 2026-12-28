@@ -114,7 +114,8 @@
             let root = null, mixer = null;
             const clips = {};
             if (rig) {
-                root = Assets.normalizeToGround(rig.scene, tpl.height, Math.PI);
+                const modelRotY = tpl.rotY !== undefined ? tpl.rotY : (tpl.fromQuestMon ? 0 : Math.PI);
+                root = Assets.normalizeToGround(rig.scene, tpl.height, modelRotY);
                 if (rig.animations.length) {
                     mixer = new THREE.AnimationMixer(rig.scene);
                     rig.animations.forEach((c) => { clips[c.name] = c; });
