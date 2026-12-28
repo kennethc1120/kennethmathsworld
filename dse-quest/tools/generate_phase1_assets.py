@@ -118,9 +118,9 @@ def join_and_export(parts, name, out_filename):
 # ---------------------------------------------------------------------------
 def build_oasis_palace():
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    sand_main = make_mat("SandstoneMain", (0.86, 0.74, 0.54, 1.0), roughness=0.86)
-    sand_dark = make_mat("SandstoneTrim", (0.69, 0.55, 0.37, 1.0), roughness=0.88)
-    sand_light = make_mat("SandstoneLight", (0.93, 0.84, 0.67, 1.0), roughness=0.82)
+    sand_main = make_mat("SandstoneMain", (0.76, 0.61, 0.40, 1.0), roughness=0.86)
+    sand_dark = make_mat("SandstoneTrim", (0.58, 0.44, 0.28, 1.0), roughness=0.88)
+    sand_light = make_mat("SandstoneLight", (0.84, 0.71, 0.50, 1.0), roughness=0.82)
     teal_tile = make_mat("AquaTile", (0.12, 0.66, 0.68, 1.0), roughness=0.42)
     gold_crest = make_mat("GoldCrest", (0.88, 0.68, 0.22, 1.0), roughness=0.28, metallic=0.82)
     banner_red = make_mat("BannerRed", (0.76, 0.22, 0.20, 1.0), roughness=0.78)
@@ -174,10 +174,10 @@ def build_oasis_palace():
 # ---------------------------------------------------------------------------
 def build_palm_tree():
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    trunk_mat = make_mat("PalmTrunk", (0.56, 0.42, 0.26, 1.0), roughness=0.90)
-    trunk_ring = make_mat("PalmRing", (0.44, 0.32, 0.19, 1.0), roughness=0.92)
-    leaf_main = make_mat("PalmLeaf", (0.20, 0.56, 0.26, 1.0), roughness=0.68)
-    leaf_light = make_mat("PalmLeafSun", (0.34, 0.68, 0.30, 1.0), roughness=0.64)
+    trunk_mat = make_mat("PalmTrunk", (0.48, 0.34, 0.20, 1.0), roughness=0.90)
+    trunk_ring = make_mat("PalmRing", (0.38, 0.26, 0.15, 1.0), roughness=0.92)
+    leaf_main = make_mat("PalmLeaf", (0.14, 0.46, 0.20, 1.0), roughness=0.68)
+    leaf_light = make_mat("PalmLeafSun", (0.24, 0.58, 0.24, 1.0), roughness=0.64)
     coco_mat = make_mat("Coconut", (0.34, 0.21, 0.11, 1.0), roughness=0.78)
     parts = []
 
@@ -244,11 +244,11 @@ def build_palm_tree():
 # ---------------------------------------------------------------------------
 def build_market_tent():
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    sand = make_mat("TentSand", (0.85, 0.74, 0.55, 1.0), roughness=0.86)
+    sand = make_mat("TentSand", (0.74, 0.59, 0.39, 1.0), roughness=0.86)
     wood = make_mat("TentWood", (0.42, 0.26, 0.14, 1.0), roughness=0.84)
-    cloth_red = make_mat("TentCrimson", (0.78, 0.22, 0.24, 1.0), roughness=0.76)
-    cloth_teal = make_mat("TentTeal", (0.12, 0.56, 0.58, 1.0), roughness=0.74)
-    cloth_cream = make_mat("TentCream", (0.94, 0.88, 0.74, 1.0), roughness=0.78)
+    cloth_red = make_mat("TentCrimson", (0.70, 0.16, 0.18, 1.0), roughness=0.76)
+    cloth_teal = make_mat("TentTeal", (0.09, 0.48, 0.52, 1.0), roughness=0.74)
+    cloth_cream = make_mat("TentCream", (0.86, 0.78, 0.62, 1.0), roughness=0.78)
     gold = make_mat("TentGold", (0.88, 0.68, 0.22, 1.0), roughness=0.30, metallic=0.80)
     parts = []
 
@@ -280,9 +280,9 @@ def build_market_tent():
 # ---------------------------------------------------------------------------
 def build_mushroom_rock():
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    rock_a = make_mat("RockWarm", (0.80, 0.66, 0.45, 1.0), roughness=0.90)
-    rock_b = make_mat("RockCap", (0.88, 0.76, 0.56, 1.0), roughness=0.88)
-    banner_a = make_mat("FlagCream", (0.93, 0.89, 0.76, 1.0), roughness=0.78)
+    rock_a = make_mat("RockWarm", (0.68, 0.52, 0.34, 1.0), roughness=0.90)
+    rock_b = make_mat("RockCap", (0.77, 0.62, 0.42, 1.0), roughness=0.88)
+    banner_a = make_mat("FlagCream", (0.86, 0.79, 0.64, 1.0), roughness=0.78)
     banner_b = make_mat("FlagTeal", (0.14, 0.56, 0.58, 1.0), roughness=0.76)
     banner_c = make_mat("FlagRust", (0.74, 0.28, 0.22, 1.0), roughness=0.78)
     parts = []

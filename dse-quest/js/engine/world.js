@@ -241,7 +241,7 @@
                 P.LANDMARKS + "Ruins_PalmTree.glb",
                 P.LANDMARKS + "Ruins_MarketTent.glb",
                 P.LANDMARKS + "Ruins_MushroomRock.glb",
-                P.NATURE + "DeadTree_1.gltf", P.NATURE + "DeadTree_2.gltf", P.NATURE + "TwistedTree_1.gltf",
+                P.NATURE + "DeadTree_1.gltf", P.NATURE + "DeadTree_2.gltf",
                 P.DUNGEON + "wall_broken.gltf", P.DUNGEON + "rubble_large.gltf",
                 P.DUNGEON + "barrel_large_decorated.gltf", P.DUNGEON + "crates_stacked.gltf",
                 P.CHAR + "animal-eagle.glb", P.CHAR + "animal-crab.glb"
@@ -1158,7 +1158,7 @@
                 // 全關卡共用 360° 遠景山脈剪影環（按地貌自動上色，消除地圖邊緣空洞感）
             const skyRingColors = {
                 plains: 0x4b779e,
-                desert: 0xc2986b,
+                desert: 0x9b6b43,
                 snow: 0x5c7ca8,
                 volcano: 0x2f181f,
                 citadel: 0x1d1136
@@ -1669,7 +1669,6 @@
                 // ===== Zone 2：幾何古代遺跡（西南綠洲營地 + 中央圓形鬥獸場 + 東方太陽神廟大道） =====
                 // 西南綠洲探險營地（開闊乾沙平台，與綠洲水邊保持 ≥3.6m 距離防卡位）
                 buildCampfireRing(-39.5, 34.5, 0xffb347, 1.95);
-                buildMarketStall(-27.2, 37.8, -2.4, 0xd97706, 0xfef3c7);
                 placeProp(P.DUNGEON + "crates_stacked.gltf", -25.0, 36.2, 1.5, 0.5, 0, 0.9);
                 placeProp(P.DUNGEON + "barrel_large_decorated.gltf", -29.2, 39.4, 1.1, 0.2, 0, 0.6);
 
@@ -1785,15 +1784,15 @@
                         if (k % 2 === 0) placeProp(P.DUNGEON + "torch_lit.gltf", cx + ox * 0.82, cz + oz * 0.82, 2.2, 0, 0, 0);
                     }
                 }
-                // 沙漠枯木與岩堆（避開綠洲、鬥獸場與神廟）
-                const dTrees = [P.NATURE + "DeadTree_1.gltf", P.NATURE + "DeadTree_2.gltf", P.NATURE + "TwistedTree_1.gltf"];
+                // 沙漠枯木與岩堆（避開綠洲、鬥獸場與神廟；已移除衝突嘅紅色 TwistedTree）
+                const dTrees = [P.NATURE + "DeadTree_1.gltf", P.NATURE + "DeadTree_2.gltf"];
                 for (let i = 0; i < 34; i++) {
                     const x = (rand() - 0.5) * 136, z = (rand() - 0.5) * 136;
                     if (Math.hypot(x, z) > 70 || Math.hypot(x + 34, z - 22) < 12 || Math.hypot(x + 38, z - 34) < 10 || Math.hypot(x, z - 4) < 19 || Math.hypot(x - 50, z + 22) < 16) continue;
                     placeProp(dTrees[Math.floor(rand() * dTrees.length)], x, z, 5.4 + rand() * 3.2, rand() * Math.PI * 2, -0.2, 0.72);
                 }
-                // 綠洲畔點綴數棵扭曲樹
-                [[-44, 18], [-25, 16], [-38, 13]].forEach(([ox, oz]) => placeProp(P.NATURE + "TwistedTree_1.gltf", ox, oz, 6.2, rand() * Math.PI * 2, -0.15, 0.75));
+                // 綠洲畔改為高大翠綠棕櫚樹（取代原紅樹）
+                [[-44, 18], [-25, 16], [-38, 13]].forEach(([ox, oz]) => placeProp(P.LANDMARKS + "Ruins_PalmTree.glb", ox, oz, 8.6 + rand() * 1.4, rand() * Math.PI * 2, -0.1, 0.65));
                 for (let i = 0; i < 24; i++) {
                     const x = (rand() - 0.5) * 138, z = (rand() - 0.5) * 138;
                     if (Math.hypot(x, z) > 70 || Math.hypot(x, z - 4) < 18 || Math.hypot(x + 34, z - 22) < 11) continue;
@@ -2078,7 +2077,7 @@
             // 全關卡共用 360° 遠景山脈剪影環（按地貌自動上色，消除地圖邊緣空洞感）
             const skyRingColors = {
                 plains: 0x4b779e,
-                desert: 0xc2986b,
+                desert: 0x9b6b43,
                 snow: 0x5c7ca8,
                 volcano: 0x2f181f,
                 citadel: 0x1d1136
