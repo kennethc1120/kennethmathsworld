@@ -86,9 +86,9 @@
             // 湖中小雪島 (4, 2)
             const dIslet = Math.hypot(x - 4, z - 2);
             if (dIslet < 7.5) h += (1.25 - h) * (1 - smoothstep(3.2, 7.5, dIslet));
-            // 東南營地 (34, 30) 寬闊平坦視線區
+            // 東南觀景高崖營地 (34, 30) 俯瞰結冰湖谷與西北極地觀測塔
             const dCamp = Math.hypot(x - 34, z - 30);
-            h = h + (1.4 - h) * (1 - smoothstep(8.0, 15.5, dCamp));
+            h = h + (3.0 - h) * (1 - smoothstep(7.5, 15.0, dCamp));
             // 西北極光高峰神廟 (-44, -40)
             const dPeak = Math.hypot(x + 44, z + 40);
             const peakLift = 6.4 * (1 - smoothstep(12.0, 38.0, dPeak));
@@ -249,7 +249,9 @@
         } else if (zoneId === "zone3") {
             zExtras.push(
                 P.HERO + "Barbarian.glb",
-                P.NATURE + "Pine_1.gltf", P.NATURE + "Pine_2.gltf", P.NATURE + "Pine_3.gltf", P.NATURE + "Pine_4.gltf",
+                P.LANDMARKS + "Snow_Pine.glb",
+                P.LANDMARKS + "Snow_WatchTower.glb",
+                P.LANDMARKS + "Snow_ExposedCliff.glb",
                 P.TOWN + "Wall_Plaster_Door_Flat.gltf", P.TOWN + "Door_1_Flat.gltf",
                 P.TOWN + "Wall_Plaster_Window_Wide_Flat.gltf", P.TOWN + "Wall_Plaster_WoodGrid.gltf",
                 P.TOWN + "Wall_Plaster_Straight.gltf", P.TOWN + "Roof_RoundTiles_4x4.gltf",
@@ -260,12 +262,18 @@
         } else if (zoneId === "zone4") {
             zExtras.push(
                 P.HERO + "Rogue_Hooded.glb",
+                P.LANDMARKS + "Volcano_RuinedGate.glb",
+                P.LANDMARKS + "Volcano_AltarSpire.glb",
                 P.NATURE + "DeadTree_1.gltf", P.NATURE + "DeadTree_2.gltf", P.NATURE + "DeadTree_3.gltf",
                 P.DUNGEON + "wall_broken.gltf", P.DUNGEON + "wall_cracked.gltf", P.DUNGEON + "rubble_large.gltf",
                 P.DUNGEON + "barrel_large_decorated.gltf", P.DUNGEON + "crates_stacked.gltf"
             );
         } else if (zoneId === "zone5") {
-            zExtras.push(P.HERO + "Mage.glb");
+            zExtras.push(
+                P.HERO + "Mage.glb",
+                P.LANDMARKS + "Citadel_CathedralRuins.glb",
+                P.LANDMARKS + "Citadel_BridgeArch.glb"
+            );
         }
         // 加入該區怪物模型
         const spawns = (DQ.ZONE_SPAWNS && DQ.ZONE_SPAWNS[zoneId]) || [];
@@ -1136,6 +1144,11 @@
                         placeProp(P.DUNGEON + "wall_arched.gltf", wx, wz, 5.4, -ang + Math.PI / 2, 0, 0);
                     }
                 }
+                // ===== 第三期地標：哥德式破敗時之聖殿 ＋ 3 座長橋尖拱門 =====
+                placeProp(P.LANDMARKS + "Citadel_CathedralRuins.glb", 0, -56, 28.0, 0, -0.2, 0, { castShadow: false });
+                [14, 2, -10].forEach((az) => {
+                    placeProp(P.LANDMARKS + "Citadel_BridgeArch.glb", 0, az, 9.2, 0, 0, 0, { castShadow: false });
+                });
                 // 頭頂雙層巨型災厄光環
                 for (let ri = 0; ri < 2; ri++) {
                     const ring = new THREE.Mesh(
@@ -1892,14 +1905,26 @@
                     placeProp(P.DUNGEON + "torch_lit.gltf", tx + 0.8, tz + 0.6, 2.1, 0, 0, 0);
                     if (idx % 2 === 0) placeProp(P.DUNGEON + "banner_patternA_blue.gltf", tx - 1.2, tz, 3.4, 0.6, 0, 0);
                 });
-                // 茂密雪松林
-                const pines = [P.NATURE + "Pine_1.gltf", P.NATURE + "Pine_2.gltf", P.NATURE + "Pine_3.gltf", P.NATURE + "Pine_4.gltf"];
-                for (let i = 0; i < 64; i++) {
+                // ===== 第二期地標：西北極地三角觀測塔 =====
+                placeProp(P.LANDMARKS + "Snow_WatchTower.glb", -49, -46, 19.5, Math.PI * 0.25, -0.2, 2.2);
+                pointsOfInterest.push({ x: -49, z: -46, r: 9.0, title: "🗼 極地三角觀測塔", sub: "雪山最高遠景地標・三角函數觀測站！" });
+
+                // 茂密覆雪冷杉松林（取代純綠草地松）
+                for (let i = 0; i < 56; i++) {
                     const x = (rand() - 0.5) * 140, z = (rand() - 0.5) * 140;
                     if (Math.hypot(x, z) > 72) continue;
                     if (Math.hypot((x - 4) / 21, (z - 2) / 17) < 1.05) continue;
                     if (Math.hypot(x - 34, z - 30) < 13 || Math.hypot(x - 42, z - 38) < 11 || Math.hypot(x + 44, z + 40) < 14) continue;
-                    placeProp(pines[Math.floor(rand() * pines.length)], x, z, 6.2 + rand() * 4.4, rand() * Math.PI * 2, -0.22, 0.78);
+                    placeProp(P.LANDMARKS + "Snow_Pine.glb", x, z, 6.4 + rand() * 4.4, rand() * Math.PI * 2, -0.2, 0.78);
+                }
+                // 10 座露岩雪崖塊（打破大面積純白平地感）
+                for (let i = 0; i < 10; i++) {
+                    const ang = (i / 10) * Math.PI * 2 + 0.15;
+                    const rad = 32 + rand() * 26;
+                    const x = Math.cos(ang) * rad, z = Math.sin(ang) * rad;
+                    if (Math.hypot((x - 4) / 22, (z - 2) / 18) < 1.06) continue;
+                    if (Math.hypot(x - 34, z - 30) < 14 || Math.hypot(x + 44, z + 40) < 15) continue;
+                    placeProp(P.LANDMARKS + "Snow_ExposedCliff.glb", x, z, 5.2 + rand() * 3.8, rand() * Math.PI * 2, -0.25, 2.2);
                 }
                 for (let i = 0; i < 20; i++) {
                     const x = (rand() - 0.5) * 138, z = (rand() - 0.5) * 138;
@@ -1965,6 +1990,9 @@
                 buildWeather(zCfg.weather);
             } else {
                 // ===== Zone 4：數列與概率火山（北營地 + 環形熔岩護城河 + 三座石橋 + 中央火山口魔王祭壇） =====
+                // ===== 第三期地標：黑曜石破門 ＋ 熔岩尖塔祭壇 =====
+                placeProp(P.LANDMARKS + "Volcano_RuinedGate.glb", 0, -39, 10.5, 0, -0.15, 0);
+                placeProp(P.LANDMARKS + "Volcano_AltarSpire.glb", 0, 15.5, 13.5, Math.PI, -0.15, 1.8);
                 // 北方迎賓雙柱門（左右立柱敞開視線，直望南方熔岩火山口！）
                 placeProp(P.DUNGEON + "pillar_decorated.gltf", -4.2, -40, 5.8, 0, -0.1, 0.75);
                 placeProp(P.DUNGEON + "pillar_decorated.gltf", 4.2, -40, 5.8, 0, -0.1, 0.75);

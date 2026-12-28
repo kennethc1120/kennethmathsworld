@@ -76,7 +76,7 @@
             shrinePos: { x: -44, z: -40, rotY: Math.PI * 0.25 },
             waterKind: "ice_lake",
             lake: { x: 4, z: 2, rx: 19, rz: 15 },
-            sky: { top: 0x071533, mid: 0x1f5aa0, horizon: 0xb0e0ff, fog: 0x4c84bd, sun: 0xffffff, sunInt: 2.02, hemiTop: 0xa5d4ff, hemiBot: 0x314b6e, hemiInt: 0.50, exposure: 0.97 },
+            sky: { top: 0x0b224a, mid: 0x3b82c4, horizon: 0xd6eeff, fog: 0x7cb0db, sun: 0xf7fbff, sunInt: 1.96, hemiTop: 0xbde2ff, hemiBot: 0x2a4575, hemiInt: 0.54, exposure: 0.96 },
             terrain: { c1: 0xaac6e6, c2: 0xf4f9ff, path: 0x4c6685, bank: 0x4a698a, cliff: 0x2c3d54 },
             water: { color: 0x4cc9ff, emissive: 0x1e6091, emissiveInt: 0.34, opacity: 0.88 },
             hasGrass: false,
