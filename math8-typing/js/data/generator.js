@@ -160,7 +160,7 @@
             const [x, y] = pick([["x", "y"], ["m", "n"], ["p", "q"]]);
             const a = randInt(2, 5);
             let b = randInt(1, 5);
-            if (gcd(a, b) !== 1) b = a === 2 ? 3 : 2;
+            while (gcd(a, b) !== 1) b = randInt(1, 5);
             const c = pick([-5, -4, -3, -2, 2, 3, 4, 5]);
             const origA = `${a * a}${x}^2 - ${b * b}${y}^2`;
             const ansA = `(${a}${x}+${b}${y})(${a}${x}-${b}${y})`;
@@ -180,7 +180,8 @@
             // (a) (ax + b)^2 -> (b) (ax + b)^2 - c^2 z^2
             const [x, y] = pick([["r", "s"], ["p", "q"], ["x", "y"]]);
             const a = randInt(1, 3);
-            const b = randInt(2, 7);
+            let b = randInt(2, 7);
+            while (gcd(a, b) !== 1) b = randInt(2, 7);
             const c = randInt(1, 4);
             const sgn = pick([1, -1]);
             const bS = sgn * b;
@@ -327,7 +328,9 @@
         const val = parseFloat(numStr);
         const dn2 = String(Math.floor(val / 100) * 100);
         const up10 = String(Math.ceil(val / 10) * 10);
-        const off1dp = val.toFixed(1);
+        const intVal = Number(`${a}${b}${c}${d}`);
+        const tenths = intVal * 10 + Math.floor(dec / 10) + ((dec % 10) >= 5 ? 1 : 0);
+        const off1dp = (tenths / 10).toFixed(1);
         return {
             id: uid("rnd"), flavour: "rounding", isVariant: true, enemyTier: "minion", vars: [],
             steps: [
@@ -351,8 +354,8 @@
         // 負係數不等式，逼學生反號
         // -k*x + c1 > m*x + d1  <=> -(k+m)x > d1 - c1
         const c1 = randInt(3, 12);
-        const d1 = c1 - Math.round((k + m) * b1);
-        if (!Number.isInteger(d1)) return genIneq();
+        if (((k + m) * bound1Num) % bound1Den !== 0) return genIneq();
+        const d1 = c1 - ((k + m) * bound1Num) / bound1Den;
         const op1 = pick(["<", "<="]); // 負係數反號後變 > / >=
         const solOp = op1 === "<" ? ">" : ">=";
         const ans1Str = `x${solOp}${fmtFrac(bound1Num, bound1Den)}`;
