@@ -492,7 +492,7 @@
 
         function buildWeather(kind) {
             if (!kind || kind === "none") return;
-            const cnt = CFG.IS_MOBILE ? 120 : 260;
+            const cnt = CFG.IS_MOBILE ? 120 : ((kind === "arcane" || kind === "ember") ? 360 : 260);
             const posArr = new Float32Array(cnt * 3);
             for (let i = 0; i < cnt; i++) {
                 posArr[i * 3] = (Math.random() - 0.5) * 116;
@@ -506,7 +506,7 @@
                 dust:   { col: 0xfde68a, size: 0.42, opacity: 0.46, add: false },
                 snow:   { col: 0xf0f9ff, size: 0.42, opacity: 0.82, add: false },
                 ember:  { col: 0xff8c42, size: 0.38, opacity: 0.84, add: true },
-                arcane: { col: 0xe879f9, size: 0.44, opacity: 0.72, add: true }
+                arcane: { col: 0xa5b4fc, size: 0.50, opacity: 0.84, add: true }
             };
             const wc = cfgMap[kind] || cfgMap.pollen;
             const mat = new THREE.PointsMaterial({
@@ -711,13 +711,14 @@
             const shaftSpecs = {
                 zone1: [[-5.5, 1.0], [0.0, -24.0], [0.0, -56.0]],
                 zone2: [[-34.0, 22.0], [0.0, 4.0], [50.0, -22.0]],
-                zone3: [[4.0, 0.0], [28.0, 28.0]],
-                zone4: [[0.0, 4.0]],
-                zone5: [[0.0, -34.0]]
+                zone3: [[4.0, 0.0], [28.0, 28.0], [-44.0, -40.0]],
+                zone4: [[-10.0, -12.0], [10.0, 8.0], [0.0, 4.0]],
+                zone5: [[-9.0, -14.0], [9.0, -14.0], [-6.5, -36.0], [6.5, -36.0], [0.0, -42.0]]
             };
             const list = shaftSpecs[activeZoneId] || [];
             if (!list.length) return;
-            const shaftColor = zCfg.biome === "citadel" ? 0xc084fc : zCfg.biome === "volcano" ? 0xff9248 : zCfg.biome === "snow" ? 0xe0f2fe : 0xffe8b0;
+            const shaftColor = zCfg.biome === "citadel" ? 0xa5b4fc : zCfg.biome === "volcano" ? 0xff9248 : zCfg.biome === "snow" ? 0xe0f2fe : 0xffe8b0;
+            const baseOpacity = zCfg.biome === "citadel" ? 0.095 : zCfg.biome === "volcano" ? 0.082 : 0.062;
 
             list.forEach(([sx, sz], idx) => {
                 const mat = new THREE.ShaderMaterial({
@@ -727,7 +728,8 @@
                     blending: THREE.AdditiveBlending,
                     uniforms: {
                         uColor: { value: new THREE.Color(shaftColor) },
-                        uOpacity: { value: 0.042 }
+                        uOpacity: { value: baseOpacity },
+                        uTime: { value: 0 }
                     },
                     vertexShader: `
                         varying vec2 vUv;
@@ -739,11 +741,13 @@
                     fragmentShader: `
                         uniform vec3 uColor;
                         uniform float uOpacity;
+                        uniform float uTime;
                         varying vec2 vUv;
                         void main() {
                             float vFade = smoothstep(0.0, 0.25, vUv.y) * (1.0 - smoothstep(0.62, 1.0, vUv.y));
                             float edge = sin(vUv.x * 3.14159265);
-                            gl_FragColor = vec4(uColor, vFade * pow(max(edge, 0.0), 1.4) * uOpacity);
+                            float streak = 0.82 + 0.18 * sin(vUv.x * 18.0 + uTime * 0.6);
+                            gl_FragColor = vec4(uColor, vFade * pow(max(edge, 0.0), 1.4) * streak * uOpacity);
                         }
                     `
                 });
@@ -752,7 +756,7 @@
                 mesh.position.set(sx, getTerrainHeight(sx, sz) + 19.5, sz);
                 mesh.rotation.z = -0.34;
                 mesh.rotation.x = 0.24;
-                mesh.userData = { phase: idx * 1.9 };
+                mesh.userData = { phase: idx * 1.9, baseOpacity };
                 const qPreset = CFG.QUALITY_PRESETS[visualQualityKey] || CFG.QUALITY_PRESETS.medium;
                 mesh.visible = qPreset.sunShaftsEnabled !== false;
                 zoneGroup.add(trackDyn(mesh));
@@ -2196,8 +2200,15 @@
             }
             for (let i = 0; i < sunShafts.length; i++) {
                 const sh = sunShafts[i];
-                if (sh && sh.material && sh.material.uniforms && sh.material.uniforms.uOpacity) {
-                    sh.material.uniforms.uOpacity.value = 0.038 + Math.sin(worldTime * 0.7 + ((sh.userData && sh.userData.phase) || 0)) * 0.012;
+                if (sh && sh.material && sh.material.uniforms) {
+                    const ud = sh.userData || {};
+                    const baseOp = ud.baseOpacity !== undefined ? ud.baseOpacity : 0.055;
+                    if (sh.material.uniforms.uOpacity) {
+                        sh.material.uniforms.uOpacity.value = baseOp + Math.sin(worldTime * 0.7 + (ud.phase || 0)) * (baseOp * 0.24);
+                    }
+                    if (sh.material.uniforms.uTime) {
+                        sh.material.uniforms.uTime.value = worldTime;
+                    }
                 }
             }
 

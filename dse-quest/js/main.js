@@ -288,6 +288,7 @@
         showZoneToast(zCfg);
         DQ.SFX.chime();
         if (DQ.SFX.setBossBattle) DQ.SFX.setBossBattle(false);
+        if (rSys && rSys.setBossMood) rSys.setBossMood(false);
         DQ.SFX.startBGM(zoneId);
         if (combat && combat.setSpawnGrace) combat.setSpawnGrace(5.0);
         social.loadZone(zoneId).catch(() => {});
@@ -767,7 +768,10 @@
             onKill: (enemy) => { if (rpg) rpg.recordKill(enemy); },
             onCombatFeat: (feat) => { if (rpg && rpg.recordBountyEvent) rpg.recordBountyEvent(feat, 1); },
             onBossDefeated: (bossId) => { if (rpg) rpg.markBossDefeated(bossId); },
-            onBossEngage: (active) => { if (DQ.SFX && DQ.SFX.setBossBattle) DQ.SFX.setBossBattle(active); },
+            onBossEngage: (active) => {
+                if (DQ.SFX && DQ.SFX.setBossBattle) DQ.SFX.setBossBattle(active);
+                if (rSys && rSys.setBossMood) rSys.setBossMood(active);
+            },
             getStreakCount: () => (rpg && rpg.getQuizStreak ? rpg.getQuizStreak().current : 0),
             onQuizDone: (res) => { if (rpg) rpg.recordQuizResult(res); },
             onWorldBossHit: (dmg) => {

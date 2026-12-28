@@ -169,7 +169,8 @@
                 tDiffuse: { value: null },
                 uResolution: { value: new THREE.Vector2(Math.max(1, window.innerWidth), Math.max(1, window.innerHeight)) },
                 uVignette: { value: 0.13 },
-                uSaturation: { value: 1.07 }
+                uSaturation: { value: 1.07 },
+                uBossMood: { value: 0.0 }
             },
             vertexShader: `
                 varying vec2 vUv;
@@ -183,6 +184,7 @@
                 uniform vec2 uResolution;
                 uniform float uVignette;
                 uniform float uSaturation;
+                uniform float uBossMood;
                 varying vec2 vUv;
 
                 float dqLuma(vec3 c) {
@@ -223,12 +225,13 @@
                     float lumaB = dqLuma(rgbB);
                     vec3 col = (lumaB < lumaMin || lumaB > lumaMax) ? rgbA : rgbB;
 
-                    // 輕微暖陽冷影平衡與飽和度微調
+                    // 輕微暖陽冷影平衡與飽和度微調（Boss 戰時強化冷暗位／暖重點對比）
                     float lum = dqLuma(col);
-                    vec3 shadowTint = vec3(-0.012, 0.002, 0.022);
-                    vec3 highTint   = vec3( 0.020, 0.008, -0.012);
-                    col += mix(shadowTint, highTint, smoothstep(0.18, 0.85, lum)) * 0.72;
-                    col = mix(vec3(lum), col, uSaturation);
+                    vec3 shadowTint = mix(vec3(-0.012, 0.002, 0.022), vec3(-0.022, 0.008, 0.036), uBossMood);
+                    vec3 highTint   = mix(vec3( 0.020, 0.008, -0.012), vec3( 0.034, 0.014, -0.014), uBossMood);
+                    col += mix(shadowTint, highTint, smoothstep(0.18, 0.85, lum)) * (0.72 + 0.28 * uBossMood);
+                    col = mix(col, smoothstep(0.03, 0.98, col), uBossMood * 0.24);
+                    col = mix(vec3(lum), col, uSaturation + uBossMood * 0.05);
 
                     // 柔和電影邊緣暗角
                     float dist = length((vUv - 0.5) * vec2(1.12, 1.0));
@@ -267,6 +270,19 @@
         }
 
         let currentQuality = CFG.DEFAULT_QUALITY;
+        let bossMoodTarget = 0;
+        let bossMood = 0;
+        let activeBiome = "plains";
+        let baseHemiInt = 0.5;
+        let baseSunInt = 1.9;
+        let baseExposure = 0.96;
+        let baseFogDensity = 0.0023;
+        const baseFogColor = new THREE.Color(0x8ac4ec);
+        const bossFogDark = new THREE.Color(0x0a1622);
+
+        function setBossMood(active) {
+            bossMoodTarget = active ? 1 : 0;
+        }
 
         function syncComposerSize() {
             if (!composer) return;
@@ -298,6 +314,7 @@
                 }
             }
             bloomEnabled = Boolean(composer && currentQuality !== "low");
+            baseFogDensity = preset.fogDensity;
             scene.fog.density = preset.fogDensity;
             camera.far = preset.far;
             camera.updateProjectionMatrix();
@@ -326,6 +343,27 @@
             sunLight.position.set(focusPos.x + sunDir.x * 78, focusPos.y + sunDir.y * 78, focusPos.z + sunDir.z * 78);
             sunLight.target.position.copy(focusPos);
 
+            bossMood += (bossMoodTarget - bossMood) * Math.min(1, dt * 2.2);
+            hemiLight.intensity = baseHemiInt * (1 - 0.36 * bossMood);
+            sunLight.intensity = baseSunInt * (1 + 0.10 * bossMood);
+            renderer.toneMappingExposure = baseExposure * (1 - 0.06 * bossMood);
+            bossFogDark.setHex(activeBiome === "volcano" ? 0x1c070b : activeBiome === "citadel" ? 0x0c061c : 0x091724);
+            scene.fog.color.copy(baseFogColor).lerp(bossFogDark, bossMood * 0.34);
+            scene.fog.density = baseFogDensity * (1 + 0.24 * bossMood);
+            if (gradeFxaaPass && gradeFxaaPass.uniforms) {
+                if (gradeFxaaPass.uniforms.uVignette) {
+                    gradeFxaaPass.uniforms.uVignette.value = (activeBiome === "citadel" ? 0.20 : 0.13) + 0.20 * bossMood;
+                }
+                if (gradeFxaaPass.uniforms.uBossMood) {
+                    gradeFxaaPass.uniforms.uBossMood.value = bossMood;
+                }
+            }
+            if (bloomPass) {
+                const baseBloom = activeBiome === "citadel" ? 0.22 : activeBiome === "volcano" ? 0.19 : 0.15;
+                bloomPass.strength = baseBloom + 0.13 * bossMood;
+                bloomPass.threshold = (activeBiome === "citadel" ? 0.86 : 0.94) - 0.12 * bossMood;
+            }
+
             for (let i = 0; i < clouds.length; i++) {
                 const c = clouds[i];
                 c.position.x += c.userData.speed * dt;
@@ -336,6 +374,11 @@
         function applyZoneAtmosphere(zoneCfg) {
             if (!zoneCfg || !zoneCfg.sky) return;
             const sk = zoneCfg.sky;
+            activeBiome = zoneCfg.biome || "plains";
+            baseHemiInt = sk.hemiInt;
+            baseSunInt = sk.sunInt;
+            baseExposure = sk.exposure || 0.96;
+            baseFogColor.setHex(sk.fog);
             skyMat.uniforms.uTop.value.setHex(sk.top);
             skyMat.uniforms.uMid.value.setHex(sk.mid);
             skyMat.uniforms.uHorizon.value.setHex(sk.horizon);
@@ -347,7 +390,11 @@
             hemiLight.color.setHex(sk.hemiTop);
             hemiLight.groundColor.setHex(sk.hemiBot);
             hemiLight.intensity = sk.hemiInt;
-            renderer.toneMappingExposure = sk.exposure || 0.96;
+            renderer.toneMappingExposure = baseExposure;
+            if (bloomPass) {
+                bloomPass.strength = activeBiome === "citadel" ? 0.22 : activeBiome === "volcano" ? 0.19 : 0.15;
+                bloomPass.threshold = activeBiome === "citadel" ? 0.86 : 0.94;
+            }
             const envTex = getOrBuildZoneEnv(zoneCfg);
             if (envTex) scene.environment = envTex;
         }
@@ -364,6 +411,8 @@
             skyDome,
             applyQuality,
             applyZoneAtmosphere,
+            setBossMood,
+            getBossMood: () => bossMood,
             resize,
             render,
             updateAtmosphere,
