@@ -24,19 +24,30 @@ PREVIEW_PNG = r"C:\Users\user\.gemini\antigravity\brain\57c3ef02-740e-4c90-aab3-
 os.makedirs(OUT_DIR, exist_ok=True)
 
 
+def _s2l(c):
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
+def srgb_to_linear(col):
+    if len(col) == 4:
+        return (_s2l(col[0]), _s2l(col[1]), _s2l(col[2]), col[3])
+    return (_s2l(col[0]), _s2l(col[1]), _s2l(col[2]), 1.0)
+
+
 def make_mat(name, color, roughness=0.75, metallic=0.0, emission=None, emission_strength=0.0):
+    lin_col = srgb_to_linear(color)
     mat = bpy.data.materials.new(name=name)
-    mat.diffuse_color = color
+    mat.diffuse_color = lin_col
     bsdf = mat.node_tree.nodes.get("Principled BSDF") if mat.use_nodes else None
     if bsdf is None:
         mat.use_nodes = True
         bsdf = mat.node_tree.nodes.get("Principled BSDF")
     if bsdf:
-        bsdf.inputs["Base Color"].default_value = color
+        bsdf.inputs["Base Color"].default_value = lin_col
         bsdf.inputs["Roughness"].default_value = roughness
         bsdf.inputs["Metallic"].default_value = metallic
         if emission is not None and "Emission Color" in bsdf.inputs:
-            bsdf.inputs["Emission Color"].default_value = emission
+            bsdf.inputs["Emission Color"].default_value = srgb_to_linear(emission)
             if "Emission Strength" in bsdf.inputs:
                 bsdf.inputs["Emission Strength"].default_value = emission_strength
     return mat
