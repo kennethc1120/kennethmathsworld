@@ -7,28 +7,40 @@
         const slashes = [];
         const floatLayer = document.getElementById("floating-layer");
         const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+        const shardGeo = new THREE.OctahedronGeometry(0.18, 0);
         const projVec = new THREE.Vector3();
 
         let hitStopTimer = 0;
         let shakeStrength = 0;
         let shakeX = 0;
         let shakeY = 0;
+        let particleScale = 1.0;
         let shakeEnabled = true;
         try { shakeEnabled = localStorage.getItem("dse_quest_shake") !== "0"; } catch (_) {}
         const waves = [];
 
+        function setParticleScale(s) {
+            const v = Number(s);
+            particleScale = Number.isFinite(v) ? Math.max(0, Math.min(1.5, v)) : 1.0;
+            return particleScale;
+        }
+
         function spawnBurst(pos, opts) {
             const o = opts || {};
-            const count = o.count || 10;
+            const rawCount = o.count || 10;
+            const count = particleScale <= 0.01 ? 0 : Math.max(1, Math.round(rawCount * particleScale));
+            const maxParticles = particleScale <= 0.4 ? 48 : 180;
             const color = o.color !== undefined ? o.color : 0xffe074;
             const speed = o.speed || 5.2;
             const size = o.size || 0.14;
             const life = o.life || 0.45;
             const grav = o.gravity !== undefined ? o.gravity : 12;
+            const geo = o.geo || boxGeo;
 
             for (let i = 0; i < count; i++) {
+                if (particles.length >= maxParticles) break;
                 const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1 });
-                const mesh = new THREE.Mesh(boxGeo, mat);
+                const mesh = new THREE.Mesh(geo, mat);
                 mesh.scale.setScalar(size * (0.7 + Math.random() * 0.6));
                 mesh.position.copy(pos);
                 const ang = Math.random() * Math.PI * 2;
@@ -71,17 +83,18 @@
             });
         }
 
-        function spawnSlash(origin, yaw, step, color) {
+        function spawnSlash(origin, yaw, step, color, accentColor) {
             const isSpin = step === 3;
             const arc = isSpin ? Math.PI * 1.92 : Math.PI * 0.95;
             const outerR = isSpin ? 3.2 : 2.75;
             const innerR = isSpin ? 1.5 : 1.35;
+            const mainCol = color !== undefined ? color : (isSpin ? 0x38e8ff : 0xffe885);
             const geo = new THREE.RingGeometry(innerR, outerR, isSpin ? 30 : 18, 1, -arc / 2, arc);
             const mat = new THREE.MeshBasicMaterial({
-                color: color || (isSpin ? 0x38e8ff : 0xffe885),
+                color: mainCol,
                 side: THREE.DoubleSide,
                 transparent: true,
-                opacity: 0.9,
+                opacity: 0.92,
                 depthWrite: false,
                 blending: THREE.AdditiveBlending
             });
@@ -102,15 +115,42 @@
                 life: isSpin ? 0.34 : 0.21,
                 spinRate: step === 2 ? -10 : isSpin ? 14 : 9
             });
+            if (accentColor !== undefined) {
+                const rimGeo = new THREE.RingGeometry(outerR - 0.14, outerR + 0.16, isSpin ? 30 : 18, 1, -arc / 2, arc);
+                const rimMat = new THREE.MeshBasicMaterial({
+                    color: accentColor,
+                    side: THREE.DoubleSide,
+                    transparent: true,
+                    opacity: 0.72,
+                    depthWrite: false,
+                    blending: THREE.AdditiveBlending
+                });
+                const rimMesh = new THREE.Mesh(rimGeo, rimMat);
+                rimMesh.position.copy(mesh.position);
+                rimMesh.rotation.copy(mesh.rotation);
+                scene.add(rimMesh);
+                slashes.push({
+                    mesh: rimMesh,
+                    mat: rimMat,
+                    geo: rimGeo,
+                    age: 0,
+                    life: isSpin ? 0.38 : 0.24,
+                    spinRate: step === 2 ? -10 : isSpin ? 14 : 9
+                });
+            }
+            const sparkCount = isSpin ? 6 : 4;
+            const sparkPos = new THREE.Vector3(origin.x + Math.sin(yaw) * 1.65, origin.y + 1.15, origin.z + Math.cos(yaw) * 1.65);
+            spawnBurst(sparkPos, { color: accentColor !== undefined ? accentColor : mainCol, count: sparkCount, speed: 4.5, size: 0.12, life: 0.28, gravity: 4 });
         }
 
-        function spawnThrust(origin, yaw, step, color) {
+        function spawnThrust(origin, yaw, step, color, accentColor) {
             const len = step === 3 ? 4.4 : 3.6;
+            const mainCol = color !== undefined ? color : 0x38e8ff;
             const geo = new THREE.ConeGeometry(step === 3 ? 0.34 : 0.22, len, 8);
             const mat = new THREE.MeshBasicMaterial({
-                color: color || 0x62f2ff,
+                color: mainCol,
                 transparent: true,
-                opacity: 0.88,
+                opacity: 0.9,
                 depthWrite: false,
                 blending: THREE.AdditiveBlending,
                 fog: false
@@ -129,6 +169,44 @@
                 life: step === 3 ? 0.25 : 0.20,
                 spinRate: 0
             });
+            const tipPos = new THREE.Vector3(origin.x + Math.sin(yaw) * (len * 0.65), origin.y + 1.1, origin.z + Math.cos(yaw) * (len * 0.65));
+            spawnBurst(tipPos, { color: accentColor !== undefined ? accentColor : mainCol, count: step === 3 ? 6 : 4, speed: 5.2, size: 0.12, life: 0.26, gravity: 2 });
+        }
+
+        function spawnBowTrail(origin, yaw, step, color, accentColor) {
+            const mainCol = color !== undefined ? color : 0x34d399;
+            const accCol = accentColor !== undefined ? accentColor : 0xa7f3d0;
+            const launchPos = new THREE.Vector3(origin.x + Math.sin(yaw) * 0.95, origin.y + 1.2, origin.z + Math.cos(yaw) * 0.95);
+            const ringGeo = new THREE.RingGeometry(0.28, 0.44, 16);
+            const ringMat = new THREE.MeshBasicMaterial({
+                color: mainCol,
+                side: THREE.DoubleSide,
+                transparent: true,
+                opacity: 0.85,
+                depthWrite: false,
+                blending: THREE.AdditiveBlending,
+                fog: false
+            });
+            const ring = new THREE.Mesh(ringGeo, ringMat);
+            ring.position.copy(launchPos);
+            ring.rotation.y = yaw;
+            scene.add(ring);
+            slashes.push({ mesh: ring, mat: ringMat, geo: ringGeo, age: 0, life: 0.22, spinRate: 0 });
+            spawnBurst(launchPos, { color: accCol, count: step === 3 ? 8 : 5, speed: 4.2, size: 0.11, life: 0.30, gravity: 1 });
+        }
+
+        function spawnShieldShatter(pos, color) {
+            const c = color !== undefined ? color : 0x38e8ff;
+            const shardCount = Math.max(4, Math.round(14 * Math.max(0.3, particleScale)));
+            spawnBurst(pos, { geo: shardGeo, color: c, count: Math.ceil(shardCount / Math.max(0.3, particleScale)), speed: 8.6, size: 1.05, life: 0.62, gravity: 14 });
+            spawnShockwave(pos, { color: c, maxR: 5.2, life: 0.45 });
+        }
+
+        function spawnGoldQuizBurst(pos) {
+            spawnBurst(pos, { color: 0xfde047, count: 14, speed: 7.4, size: 0.18, life: 0.62, gravity: -3.5 });
+            spawnBurst(pos, { color: 0xfbbf24, count: 10, speed: 4.8, size: 0.14, life: 0.54, gravity: -2.0 });
+            spawnShockwave(pos, { color: 0xfbbf24, maxR: 4.8, life: 0.46 });
+            spawnMathBurst(pos, 6);
         }
 
         function spawnFloatText(worldPos, text, kind) {
@@ -284,9 +362,14 @@
             spawnEmber,
             spawnSlash,
             spawnThrust,
+            spawnBowTrail,
+            spawnShieldShatter,
+            spawnGoldQuizBurst,
             spawnShockwave,
             spawnMathBurst,
             spawnFloatText,
+            setParticleScale,
+            getParticleScale: () => particleScale,
             triggerHitStop,
             addShake,
             setShakeEnabled,

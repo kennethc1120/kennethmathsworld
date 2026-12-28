@@ -714,6 +714,7 @@
             world = DQ.World.createWorld(rSys.scene, vfx);
             if (world.applyVisualQuality) world.applyVisualQuality(rSys.getQuality());
             else world.buildGrass(CFG.QUALITY_PRESETS[rSys.getQuality()].grassCount);
+            if (vfx && vfx.setParticleScale) vfx.setParticleScale((CFG.QUALITY_PRESETS[rSys.getQuality()] || CFG.QUALITY_PRESETS.medium).particleScale);
             player = DQ.Player.createPlayer(rSys.scene, world, vfx);
             camCtrl = DQ.createCameraController(rSys.camera, world, vfx);
             input = DQ.createInput(canvas, camCtrl);
@@ -1144,6 +1145,7 @@
                 const preset = rSys.applyQuality(order[(order.indexOf(rSys.getQuality()) + 1) % order.length]);
                 if (world.applyVisualQuality) world.applyVisualQuality(preset.key);
                 else world.buildGrass(preset.grassCount);
+                if (vfx && vfx.setParticleScale) vfx.setParticleScale(preset.particleScale);
                 qBtn.textContent = `畫質：${preset.label}`;
                 if (perfBadge && showPerf) perfBadge.textContent = `📊 ${perfLastFps || "--"} FPS · ${preset.label}`;
             });
@@ -1509,6 +1511,8 @@
 
     function loop(now) {
         requestAnimationFrame(loop);
+        const qPreset = CFG.QUALITY_PRESETS[rSys.getQuality()] || CFG.QUALITY_PRESETS.medium;
+        if (qPreset.targetFps && qPreset.targetFps <= 30 && (now - lastTime) < 31.5) return;
         const rawDt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
         lastTime = now;
         if (!world || !player) return;

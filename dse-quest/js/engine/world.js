@@ -51,9 +51,10 @@
     function getTerrainHeight(x, z) {
         if (activeZoneId === "zone5") return 0.5;
 
-        // Zone 2：金色沙漠沙丘 + 西南綠洲盆地 + 中央鬥獸場 + 東方抬高太陽神廟
+        // Zone 2：金色沙漠沙丘 + 風蝕沙脊 + 西南綠洲盆地 + 中央鬥獸場 + 東方抬高太陽神廟
         if (activeZoneId === "zone2") {
-            let h = Math.sin(x * 0.055 + z * 0.03) * 1.45 + Math.cos(z * 0.045 - x * 0.025) * 0.85 + 0.5;
+            let h = Math.sin(x * 0.055 + z * 0.03) * 1.45 + Math.cos(z * 0.045 - x * 0.025) * 0.85
+                + Math.sin(x * 0.14 - z * 0.09) * 0.42 + Math.cos((x + z) * 0.11) * 0.28 + 0.5;
             // 西南綠洲盆地 (-34, 22)
             const dOasis = Math.hypot(x + 34, z - 22);
             if (dOasis < 15.5) h += (-1.1 - h) * (1 - smoothstep(6.2, 15.5, dOasis));
@@ -72,9 +73,10 @@
             return h;
         }
 
-        // Zone 3：高海拔冰峰雪山 + 中央結冰湖泊與雪島 + 東南木營 + 西北極光高峰神廟
+        // Zone 3：高海拔冰峰雪山 + 層疊雪脊 + 中央結冰湖泊與雪島 + 東南木營 + 西北極光高峰神廟
         if (activeZoneId === "zone3") {
-            let h = Math.sin(x * 0.045) * Math.cos(z * 0.045) * 2.1 + 1.2;
+            let h = Math.sin(x * 0.045) * Math.cos(z * 0.045) * 2.1
+                + Math.sin(x * 0.12 + z * 0.08) * 0.55 + Math.cos(z * 0.15 - x * 0.07) * 0.38 + 1.2;
             // 中央結冰湖 (4, 2), rx=19, rz=15
             const dLake = Math.hypot((x - 4) / 19, (z - 2) / 15);
             if (dLake < 1.35) {
@@ -1188,11 +1190,31 @@
                     const dStream = Math.abs(z - getStreamZ(x));
                     if (dStream < 5.8) tmp.lerp(cBank, (1 - smoothstep(2.3, 5.8, dStream)) * 0.85);
                 } else if (activeZoneId === "zone2") {
+                    const duneBand = 0.5 + 0.5 * Math.sin(x * 0.22 + z * 0.12 + Math.sin(z * 0.08) * 2.0);
+                    tmp.lerp(c2, duneBand * 0.35);
+                    // 營地 (-35,36) → 鬥獸場 (0,4) → 太陽神廟 (50,-22) 古石板步道色帶
+                    const t1 = Math.max(0, Math.min(1, ((x + 35) * 35 + (z - 36) * -32) / (35 * 35 + 32 * 32)));
+                    const dRoad1 = Math.hypot(x - (-35 + 35 * t1), z - (36 - 32 * t1));
+                    const t2 = Math.max(0, Math.min(1, (x * 50 + (z - 4) * -26) / (50 * 50 + 26 * 26)));
+                    const dRoad2 = Math.hypot(x - 50 * t2, z - (4 - 26 * t2));
+                    const dRoad = Math.min(dRoad1, dRoad2);
+                    if (dRoad < 5.6) tmp.lerp(cPath, (1 - smoothstep(1.8, 5.6, dRoad)) * 0.72);
                     const dOasis = Math.hypot(x + 34, z - 22);
                     if (dOasis < 14.5) tmp.lerp(cBank, (1 - smoothstep(7.5, 14.5, dOasis)) * 0.82);
                     const dCol = Math.hypot(x, z - 4);
                     if (dCol < 16.5) tmp.lerp(cPath, (1 - smoothstep(11.5, 16.5, dCol)) * 0.75);
                 } else if (activeZoneId === "zone3") {
+                    const drift = 0.5 + 0.5 * Math.sin(x * 0.19 - z * 0.14);
+                    tmp.lerp(c1, (1 - drift) * 0.42);
+                    // 營地 (34,30) 與雙線雪道 (-16,-14) / (10,-24) → 極光高峰 (-44,-40) 頁岩踏徑
+                    const ts1 = Math.max(0, Math.min(1, ((x - 34) * -16 + (z - 30) * -22) / (16 * 16 + 22 * 22)));
+                    const ds1 = Math.hypot(x - (34 - 16 * ts1), z - (30 - 22 * ts1));
+                    const ts2 = Math.max(0, Math.min(1, ((x + 16) * -28 + (z + 14) * -26) / (28 * 28 + 26 * 26)));
+                    const ds2 = Math.hypot(x - (-16 - 28 * ts2), z - (-14 - 26 * ts2));
+                    const ts3 = Math.max(0, Math.min(1, ((x - 10) * -54 + (z + 24) * -16) / (54 * 54 + 16 * 16)));
+                    const ds3 = Math.hypot(x - (10 - 54 * ts3), z - (-24 - 16 * ts3));
+                    const dSnowRoad = Math.min(ds1, ds2, ds3);
+                    if (dSnowRoad < 5.0) tmp.lerp(cPath, (1 - smoothstep(1.6, 5.0, dSnowRoad)) * 0.56);
                     const dLake = Math.hypot((x - 4) / 19, (z - 2) / 15);
                     if (dLake < 1.25 && dLake > 0.82) tmp.lerp(cBank, (1 - smoothstep(0.95, 1.25, dLake)) * 0.7);
                 } else if (activeZoneId === "zone4") {
@@ -1212,12 +1234,13 @@
             tGeo.computeVertexNormals();
 
             const useGrassTex = zCfg.biome === "plains";
+            const nScale = useGrassTex ? 0.7 : (activeZoneId === "zone2" ? 0.78 : (activeZoneId === "zone3" ? 0.72 : 0.55));
             const terrainMat = enhanceTerrainMaterial(
                 new THREE.MeshStandardMaterial({
                     vertexColors: true,
                     map: useGrassTex ? procTex.grassMap : (procTex.rockMap || procTex.grassMap),
                     normalMap: useGrassTex ? procTex.grassNormal : (procTex.rockNormal || procTex.grassNormal),
-                    normalScale: new THREE.Vector2(useGrassTex ? 0.7 : 0.55, useGrassTex ? 0.7 : 0.55),
+                    normalScale: new THREE.Vector2(nScale, nScale),
                     roughness: 0.9,
                     metalness: 0.0,
                     envMapIntensity: 0.5
@@ -1692,6 +1715,22 @@
                     const h = 1.6 + rand() * 2.5;
                     placeProp(P.NATURE + `Rock_Medium_${1 + (i % 3)}.gltf`, x, z, h, rand() * Math.PI * 2, -0.18, h * 0.55);
                 }
+                // 遺跡地面層次：可行走砂岩碎石群與低矮斷垣殘塊
+                for (let i = 0; i < 18; i++) {
+                    const t = i / 17;
+                    const x = (i < 10) ? (-28 + t * 38 + (rand() - 0.5) * 10) : ((rand() - 0.5) * 108);
+                    const z = (i < 10) ? (30 - t * 32 + (rand() - 0.5) * 10) : ((rand() - 0.5) * 108);
+                    if (Math.hypot(x, z) > 68 || Math.hypot(x + 34, z - 22) < 10.5) continue;
+                    placeProp(P.NATURE + (i % 2 === 0 ? "Pebble_Round_1.gltf" : "Pebble_Round_2.gltf"), x, z, 0.36 + rand() * 0.24, rand() * Math.PI * 2, -0.02, 0, { castShadow: false });
+                }
+                for (let i = 0; i < 8; i++) {
+                    const ang = (i / 8) * Math.PI * 2 + 0.35;
+                    const rad = 26 + rand() * 28;
+                    const x = Math.cos(ang) * rad, z = Math.sin(ang) * rad;
+                    if (Math.hypot(x + 34, z - 22) < 12 || Math.hypot(x + 38, z - 34) < 11 || Math.hypot(x, z - 4) < 18 || Math.hypot(x - 50, z + 22) < 15) continue;
+                    const isRubble = i % 2 === 0;
+                    placeProp(isRubble ? P.DUNGEON + "rubble_large.gltf" : P.NATURE + `Rock_Medium_${1 + (i % 3)}.gltf`, x, z, isRubble ? 1.2 + rand() * 0.6 : 1.0 + rand() * 0.7, rand() * Math.PI * 2, -0.1, 0.75);
+                }
                 spawnZoneAnimals([
                     [P.CHAR + "animal-eagle.glb", -14, -18, 1.5, 4.2], [P.CHAR + "animal-crab.glb", -27, 25, 0.85, 3.2]
                 ]);
@@ -1783,6 +1822,41 @@
                     if (Math.hypot(x, z) > 70 || Math.hypot((x - 4) / 20, (z - 2) / 16) < 1.02) continue;
                     const h = 1.6 + rand() * 2.4;
                     placeProp(P.NATURE + `Rock_Medium_${1 + (i % 3)}.gltf`, x, z, h, rand() * Math.PI * 2, -0.18, h * 0.55);
+                }
+                // 雪山地面層次：沿路霜石與程序化冰晶簇，打破大面積純白平地感
+                for (let i = 0; i < 20; i++) {
+                    const ang = (i / 20) * Math.PI * 2;
+                    const x = (i < 12) ? (4 + Math.cos(ang) * (20 + rand() * 8)) : ((rand() - 0.5) * 106);
+                    const z = (i < 12) ? (2 + Math.sin(ang) * (16 + rand() * 7)) : ((rand() - 0.5) * 106);
+                    if (Math.hypot(x, z) > 68 || Math.hypot((x - 4) / 18.5, (z - 2) / 14.5) < 0.98) continue;
+                    placeProp(P.NATURE + (i % 2 === 0 ? "Pebble_Round_1.gltf" : "Pebble_Round_2.gltf"), x, z, 0.34 + rand() * 0.26, rand() * Math.PI * 2, -0.02, 0, { castShadow: false });
+                }
+                const iceCrystalMat = new THREE.MeshStandardMaterial({
+                    color: 0x7dd3fc,
+                    emissive: 0x0284c7,
+                    emissiveIntensity: 0.42,
+                    roughness: 0.16,
+                    metalness: 0.24
+                });
+                const iceCrystalGeo = new THREE.OctahedronGeometry(0.48, 0);
+                for (let i = 0; i < 10; i++) {
+                    const ang = (i / 10) * Math.PI * 2 + 0.22;
+                    const rad = 26 + rand() * 26;
+                    const cx = Math.cos(ang) * rad, cz = Math.sin(ang) * rad;
+                    if (Math.hypot((cx - 4) / 21, (cz - 2) / 17) < 1.04) continue;
+                    if (Math.hypot(cx - 34, cz - 30) < 12 || Math.hypot(cx + 44, cz + 40) < 14) continue;
+                    const cluster = new THREE.Group();
+                    for (let k = 0; k < 3; k++) {
+                        const shard = new THREE.Mesh(iceCrystalGeo, iceCrystalMat);
+                        const sy = k === 0 ? (1.8 + rand() * 0.9) : (1.0 + rand() * 0.65);
+                        shard.scale.set(0.62 + k * 0.08, sy, 0.62 + k * 0.08);
+                        shard.position.set((k - 1) * 0.45, sy * 0.32, (rand() - 0.5) * 0.45);
+                        shard.rotation.set((rand() - 0.5) * 0.28, rand() * Math.PI, (rand() - 0.5) * 0.28);
+                        cluster.add(shard);
+                    }
+                    cluster.position.set(cx, getTerrainHeight(cx, cz) - 0.06, cz);
+                    zoneGroup.add(trackDyn(cluster));
+                    addCollider(cx, cz, 0.72);
                 }
                 spawnZoneAnimals([
                     [P.CHAR + "animal-polar.glb", -24, 18, 1.55, 3.2], [P.CHAR + "animal-penguin.glb", 14, 12, 0.9, 3.6]

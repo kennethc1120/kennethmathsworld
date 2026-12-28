@@ -340,19 +340,20 @@
             SFX.swing(step);
             if (weaponId === "bow") {
                 attackTimer = step === 3 ? 0.38 : 0.28;
-                vfx.spawnBurst(
+                if (vfx.spawnBowTrail) vfx.spawnBowTrail(pos, yaw, step, spec.arcColor, spec.trailAccent);
+                else vfx.spawnBurst(
                     new THREE.Vector3(pos.x + Math.sin(yaw) * 0.7, pos.y + 1.2, pos.z + Math.cos(yaw) * 0.7),
                     { color: spec.arcColor, count: step === 3 ? 10 : 5, speed: 3.5, size: 0.1 }
                 );
             } else if (weaponId === "spear") {
                 attackTimer = step === 3 ? 0.42 : 0.29;
-                if (vfx.spawnThrust) vfx.spawnThrust(pos, yaw, step, spec.arcColor);
-                else vfx.spawnSlash(pos, yaw, step, spec.arcColor);
+                if (vfx.spawnThrust) vfx.spawnThrust(pos, yaw, step, spec.arcColor, spec.trailAccent);
+                else vfx.spawnSlash(pos, yaw, step, spec.arcColor, spec.trailAccent);
                 pos.x += Math.sin(yaw) * (step === 3 ? 0.56 : 0.38);
                 pos.z += Math.cos(yaw) * (step === 3 ? 0.56 : 0.38);
             } else {
                 attackTimer = step === 3 ? 0.44 : 0.30;
-                vfx.spawnSlash(pos, yaw, step, spec.arcColor);
+                vfx.spawnSlash(pos, yaw, step, spec.arcColor, spec.trailAccent);
                 pos.x += Math.sin(yaw) * (step === 3 ? 0.52 : 0.3);
                 pos.z += Math.cos(yaw) * (step === 3 ? 0.52 : 0.3);
             }

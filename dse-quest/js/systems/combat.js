@@ -409,7 +409,9 @@
                     if (res.correct) {
                         player.healFull();
                         player.addRewards(40, 25, 1);
-                        vfx.spawnBurst(new THREE.Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z), { color: 0x38e8ff, count: 28, speed: 7 });
+                        const pp = new THREE.Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z);
+                        if (vfx.spawnGoldQuizBurst) vfx.spawnGoldQuizBurst(pp);
+                        else vfx.spawnBurst(pp, { color: 0xfde047, count: 28, speed: 7 });
                         vfx.spawnFloatText(new THREE.Vector3(player.pos.x, player.pos.y + 2.6, player.pos.z), "🏛️ 神廟祝福：HP/SP 全滿 + 💡×1!", "crit");
                     } else {
                         vfx.spawnFloatText(new THREE.Vector3(player.pos.x, player.pos.y + 2.4, player.pos.z), "先看筆記，再試一次吧！", "info");
@@ -425,11 +427,11 @@
                         target.shields = Math.max(0, target.shields - 1);
                         setShieldVisual(target);
                         if (player.addSp) player.addSp(15);
-                        vfx.spawnBurst(tp, { color: 0x38e8ff, count: 24, speed: 8.5, size: 0.22 });
-                        if (vfx.spawnShockwave) vfx.spawnShockwave(tp, { color: 0x38e8ff, maxR: 5.2, life: 0.45 });
-                        if (vfx.spawnMathBurst) vfx.spawnMathBurst(tp, 6);
+                        if (vfx.spawnShieldShatter) vfx.spawnShieldShatter(tp, target.tpl.id === "dragon_final" ? 0xe879f9 : 0x38e8ff);
+                        else vfx.spawnBurst(tp, { color: 0x38e8ff, count: 24, speed: 8.5, size: 0.22 });
                         vfx.spawnFloatText(new THREE.Vector3(player.pos.x, player.pos.y + 2.2, player.pos.z), "⚡ 破盾 +15 SP", "info");
                     }
+                    if (vfx.spawnGoldQuizBurst) vfx.spawnGoldQuizBurst(tp);
                     const curWepDmg = player.getWeaponDamage ? player.getWeaponDamage() : (CFG.WEAPONS[player.getStats().weaponId].dmg || 18);
                     const baseDmg = Math.round(curWepDmg * 2.2);
                     const dmg = Math.round((res.linkTime ? baseDmg * critMult : baseDmg) * streakMult);

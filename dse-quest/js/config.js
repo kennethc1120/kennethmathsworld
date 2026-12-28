@@ -62,9 +62,9 @@
         },
 
         WEAPONS: {
-            sword: { id: "sword", name: "賢者鐵劍", file: "weapon-sword.glb", scale: 2.55, reach: 3.3, arcColor: 0xffe47a, dmg: 18 },
-            spear: { id: "spear", name: "草原長矛", file: "weapon-spear.glb", scale: 3.45, reach: 4.3, arcColor: 0x62f2ff, dmg: 20 },
-            bow:   { id: "bow",   name: "精靈長弓", file: "weapon-bow.glb",   scale: 2.95, reach: 10.5, arcColor: 0x7dffb3, dmg: 15 }
+            sword: { id: "sword", name: "賢者鐵劍", file: "weapon-sword.glb", scale: 2.55, reach: 3.3, arcColor: 0xffe47a, trailAccent: 0xff9f1c, dmg: 18 },
+            spear: { id: "spear", name: "草原長矛", file: "weapon-spear.glb", scale: 3.45, reach: 4.3, arcColor: 0x38e8ff, trailAccent: 0x0284c7, dmg: 20 },
+            bow:   { id: "bow",   name: "精靈長弓", file: "weapon-bow.glb",   scale: 2.95, reach: 10.5, arcColor: 0x34d399, trailAccent: 0xa7f3d0, dmg: 15 }
         },
 
         SHIELDS: {
@@ -77,11 +77,12 @@
             high: {
                 key: "high",
                 label: "高",
+                targetFps: 60,
                 pixelRatio: 2.0,
                 shadows: true,
                 shadowSize: 2048,
                 grassCount: 1800,
-                fogDensity: 0.0021,
+                fogDensity: 0.0019,
                 particleScale: 1.0,
                 weatherEnabled: true,
                 sunShaftsEnabled: true,
@@ -90,11 +91,12 @@
             medium: {
                 key: "medium",
                 label: "中",
+                targetFps: 60,
                 pixelRatio: 1.25,
                 shadows: true,
                 shadowSize: 1024,
                 grassCount: 700,
-                fogDensity: 0.0026,
+                fogDensity: 0.0023,
                 particleScale: 0.65,
                 weatherEnabled: true,
                 sunShaftsEnabled: false,
@@ -102,13 +104,14 @@
             },
             low: {
                 key: "low",
-                label: "流暢",
+                label: "低 · 30fps",
+                targetFps: 30,
                 pixelRatio: 1.0,
                 shadows: false,
-                shadowSize: 512,
+                shadowSize: 0,
                 grassCount: 180,
-                fogDensity: 0.0035,
-                particleScale: 0.0,
+                fogDensity: 0.0030,
+                particleScale: 0.35,
                 weatherEnabled: false,
                 sunShaftsEnabled: false,
                 far: 230

@@ -129,25 +129,34 @@
             camera.lookAt(target.x + shake.x * 0.4, target.y + shake.y * 0.4, target.z);
             syncCameraMatrices();
 
-            // 遮擋主角視線嘅靜態石柱／樹木／房屋及貼近鏡頭嘅 NPC／近戰怪：極近鏡頭直接隱藏，中距離半透明淡出
+            // 遮擋主角視線嘅靜態障礙物：大型建築只局部淡化真正擋住視線嘅子網格，避免成棟屋變鬼影洗白前景
             restoreFaded();
-            const fadeRoot = (root, opacityVal) => {
+            const _occPos = new THREE.Vector3();
+            const fadeMeshLocal = (obj, opacityVal) => {
+                if (!obj || !obj.isMesh || !obj.material) return;
+                if (!obj.userData._dqOccCloned) {
+                    obj.material = Array.isArray(obj.material) ? obj.material.map((mm) => (mm ? mm.clone() : mm)) : obj.material.clone();
+                    obj.userData._dqOccCloned = true;
+                }
+                const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+                mats.forEach((m) => {
+                    if (!m || fadedMats.has(m)) return;
+                    fadedMats.set(m, { opacity: m.opacity !== undefined ? m.opacity : 1, transparent: !!m.transparent, depthWrite: m.depthWrite !== undefined ? m.depthWrite : true });
+                    m.transparent = true;
+                    m.opacity = opacityVal;
+                    m.depthWrite = false;
+                    m.needsUpdate = true;
+                });
+            };
+            const fadeRoot = (root, opacityVal, localOnly) => {
                 if (!root) return;
                 root.traverse((obj) => {
                     if (!obj.isMesh || !obj.material) return;
-                    if (!obj.userData._dqOccCloned) {
-                        obj.material = Array.isArray(obj.material) ? obj.material.map((mm) => (mm ? mm.clone() : mm)) : obj.material.clone();
-                        obj.userData._dqOccCloned = true;
+                    if (localOnly && typeof obj.getWorldPosition === "function") {
+                        obj.getWorldPosition(_occPos);
+                        if (segmentHitT(target.x, target.z, camera.position.x, camera.position.z, _occPos.x, _occPos.z, 1.65) === null) return;
                     }
-                    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-                    mats.forEach((m) => {
-                        if (!m || fadedMats.has(m)) return;
-                        fadedMats.set(m, { opacity: m.opacity !== undefined ? m.opacity : 1, transparent: !!m.transparent, depthWrite: m.depthWrite !== undefined ? m.depthWrite : true });
-                        m.transparent = true;
-                        m.opacity = opacityVal;
-                        m.depthWrite = false;
-                        m.needsUpdate = true;
-                    });
+                    fadeMeshLocal(obj, opacityVal);
                 });
             };
             const occs = world.getOccluders ? world.getOccluders() : [];
@@ -156,10 +165,14 @@
                 if (!oc || !oc.root) continue;
                 const occR = oc.r || 1;
                 const dCam = Math.hypot(oc.x - camera.position.x, oc.z - camera.position.z);
-                if (dCam < occR + 1.45) {
+                if (dCam < Math.min(occR + 0.8, 2.2)) {
                     hideRoot(oc.root);
-                } else if (segmentHitT(target.x, target.z, camera.position.x, camera.position.z, oc.x, oc.z, occR + 0.85) !== null) {
-                    fadeRoot(oc.root, 0.16);
+                } else if (segmentHitT(target.x, target.z, camera.position.x, camera.position.z, oc.x, oc.z, Math.min(occR + 0.35, 2.4)) !== null) {
+                    if (occR >= 2.2) {
+                        fadeRoot(oc.root, 0.34, true);
+                    } else {
+                        fadeRoot(oc.root, 0.30, false);
+                    }
                 }
             }
             if (Array.isArray(dynamicOccluders)) {
@@ -171,7 +184,7 @@
                     if (dCam < 2.6 + r * 0.65) {
                         hideRoot(dy.root);
                     } else if (segmentHitT(target.x, target.z, camera.position.x, camera.position.z, dy.x, dy.z, r + 0.65) !== null) {
-                        fadeRoot(dy.root, 0.16);
+                        fadeRoot(dy.root, 0.30, false);
                     }
                 }
             }
