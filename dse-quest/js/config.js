@@ -53,8 +53,9 @@
             DUNGEON: "./models/env/dungeon/"
         },
 
-        HERO_STYLE_ORDER: ["knight", "ranger", "mage", "rogue"],
+        HERO_STYLE_ORDER: ["simon", "knight", "ranger", "mage", "rogue"],
         HERO_STYLES: {
+            simon:  { id: "simon",  name: "數理勇者", file: "Simon_Hero.glb" },
             knight: { id: "knight", name: "騎士", file: "Knight.glb" },
             ranger: { id: "ranger", name: "遊俠", file: "Ranger.glb" },
             mage:   { id: "mage",   name: "法師", file: "Mage.glb" },

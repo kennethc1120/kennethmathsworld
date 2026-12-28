@@ -548,17 +548,18 @@
                     shopBodyEl.appendChild(row);
                 });
             } else if (currentShopTab === "styles") {
-                if (!savedStyleBeforePreview) savedStyleBeforePreview = st.heroStyleId || "knight";
+                if (!savedStyleBeforePreview) savedStyleBeforePreview = st.heroStyleId || "simon";
                 if (shopModal) shopModal.classList.add("style-preview-mode");
                 const heroShort = DQ.getHeroShortName ? DQ.getHeroShortName() : "柏霖";
                 const STYLE_META = [
-                    { id: "knight", icon: "🛡️", name: "王國騎士", color: "linear-gradient(135deg,#38bdf8,#6366f1)", swatch: "#60a5fa", role: "盾反衛士", desc: `${heroShort}預設 · 🛡️ 天賦：盾牌格擋減傷 +6% · 完美盾反視窗放寬`, req: "初始解鎖", unlocked: true },
+                    { id: "simon", icon: "📐", name: "數理勇者", color: "linear-gradient(135deg,#0f2a52,#0e7490,#dc2626)", swatch: "#0e7490", role: "專屬主角", desc: `${heroShort}專屬 3D 造型 · 📐 天賦：移速 +5% · 答題 +2 秒 · 格擋 +6% · 必殺 32 SP`, req: "初始解鎖", unlocked: true },
+                    { id: "knight", icon: "🛡️", name: "王國騎士", color: "linear-gradient(135deg,#38bdf8,#6366f1)", swatch: "#60a5fa", role: "盾反衛士", desc: "經典造型 · 🛡️ 天賦：盾牌格擋減傷 +6% · 完美盾反視窗放寬", req: "初始解鎖", unlocked: true },
                     { id: "ranger", icon: "🏹", name: "翡翠遊俠", color: "linear-gradient(135deg,#10b981,#0f766e)", swatch: "#34d399", role: "疾風射手", desc: "🏹 天賦：移動與衝刺速度 +10% · 精靈長弓傷害 +15%", req: "初始解鎖", unlocked: true },
                     { id: "mage", icon: "🧙", name: "星輝法師", color: "linear-gradient(135deg,#a855f7,#ec4899)", swatch: "#e879f9", role: "奧術學者", desc: "🧙 天賦：DSE 答題倒數 +4 秒 (24s) · SP 回復 ×2 · 必殺耗氣 28 SP", req: "擊倒 5 隻魔物", unlocked: stats.kills >= 5 || !!(window.DSE_QUEST_UNLOCK_ALL_ZONES) },
                     { id: "rogue", icon: "🗡️", name: "暗影刺客", color: "linear-gradient(135deg,#334155,#f59e0b)", swatch: "#fbbf24", role: "暴擊先鋒", desc: "🗡️ 天賦：翻滾耐力消耗 -25% · Simon 減速暴擊升至 2.85×", req: "1 枚賢者徽章", unlocked: badges.length >= 1 || !!(window.DSE_QUEST_UNLOCK_ALL_ZONES) }
                 ];
                 if (!previewStyleId || !STYLE_META.some((x) => x.id === previewStyleId)) {
-                    previewStyleId = st.heroStyleId || "knight";
+                    previewStyleId = st.heroStyleId || "simon";
                 }
                 const sel = STYLE_META.find((x) => x.id === previewStyleId) || STYLE_META[0];
                 const isCommitted = savedStyleBeforePreview === sel.id;

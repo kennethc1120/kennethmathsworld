@@ -46,7 +46,7 @@
 
     function getRequiredUrls() {
         return [
-            P.HERO + CFG.HERO_STYLES.knight.file,
+            P.HERO + CFG.HERO_STYLES.simon.file,
             P.CHAR + "weapon-sword.glb",
             P.CHAR + "weapon-spear.glb",
             P.CHAR + "weapon-bow.glb",
@@ -73,7 +73,7 @@
         let restQuats = {};
         let restHipsY = 0;
 
-        let heroStyleId = "knight";
+        let heroStyleId = "simon";
         let styleReqSeq = 0;
         let weaponId = "sword";
         let shieldId = "round";
@@ -237,7 +237,7 @@
         }
 
         async function switchHeroStyle(id) {
-            const spec = CFG.HERO_STYLES[id] || CFG.HERO_STYLES.knight;
+            const spec = CFG.HERO_STYLES[id] || CFG.HERO_STYLES.simon;
             const reqId = ++styleReqSeq;
             const url = P.HERO + spec.file;
             if (!Assets.has(url)) {
@@ -247,7 +247,7 @@
             return applyHeroRig(spec);
         }
 
-        applyHeroRig(CFG.HERO_STYLES.knight);
+        applyHeroRig(CFG.HERO_STYLES.simon);
 
         // ===== 專屬程序化骨骼動畫工具（讓無內建動畫的 KayKit 角色生動流暢！） =====
         const _euler = new THREE.Euler(0, 0, 0, "XYZ");
@@ -301,6 +301,7 @@
         let onReviveCb = null;
 
         const STYLE_PERKS = {
+            simon:  { blockBonus: 0.06, parryWindow: 0.34, moveMult: 1.05, bowDmgMult: 1.05, spRegenMult: 1.15, ultSpCost: 32, quizBonusSec: 2.0, rollCostMult: 0.90, linkCritMult: 2.6,  label: "全能數理勇者 · 移速 +5% · 答題 +2 秒 · 格擋 +6%" },
             knight: { blockBonus: 0.06, parryWindow: 0.34, moveMult: 1.0,  bowDmgMult: 1.0,  spRegenMult: 1.0, ultSpCost: 35, quizBonusSec: 0,   rollCostMult: 1.0,  linkCritMult: 2.5,  label: "格擋減傷 +6% · 完美盾反視窗放寬" },
             ranger: { blockBonus: 0,    parryWindow: 0.28, moveMult: 1.10, bowDmgMult: 1.15, spRegenMult: 1.0, ultSpCost: 35, quizBonusSec: 0,   rollCostMult: 1.0,  linkCritMult: 2.5,  label: "移動與衝刺 +10% · 長弓傷害 +15%" },
             mage:   { blockBonus: 0,    parryWindow: 0.28, moveMult: 1.0,  bowDmgMult: 1.0,  spRegenMult: 2.0, ultSpCost: 28, quizBonusSec: 4.0, rollCostMult: 1.0,  linkCritMult: 2.5,  label: "答題倒數 +4 秒 · SP 回復 ×2 · 必殺耗氣 -20%" },
@@ -308,7 +309,7 @@
         };
 
         function getStylePerks() {
-            return STYLE_PERKS[heroStyleId] || STYLE_PERKS.knight;
+            return STYLE_PERKS[heroStyleId] || STYLE_PERKS.simon;
         }
 
         function setAttackCallback(fn) {
