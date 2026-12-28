@@ -80,14 +80,33 @@ def process_job(job):
     else:
         bpy.ops.import_scene.gltf(filepath=src_path)
 
-    # Remove non-mesh/armature clutter (cameras, lights, empties without children)
+    # Remove non-mesh/armature clutter (cameras, lights) and stray Blender bone-shape widget meshes
     for obj in list(bpy.data.objects):
         if obj.type in ("CAMERA", "LIGHT"):
             bpy.data.objects.remove(obj, do_unlink=True)
+            continue
+        if obj.type == "MESH":
+            nm = obj.name
+            has_arm_mod = any(m.type == "ARMATURE" for m in obj.modifiers)
+            is_widget = nm.startswith("Icosphere") or nm == "Cube.001" or (obj.parent is None and not has_arm_mod)
+            if is_widget:
+                print(f"  STRIP WIDGET MESH: {nm} (verts={len(obj.data.vertices)})")
+                bpy.data.objects.remove(obj, do_unlink=True)
 
     arm = next((o for o in bpy.data.objects if o.type == "ARMATURE"), None)
     if arm is None:
         raise RuntimeError(f"No armature found in {job['src']}")
+
+    def iter_action_fcurves(act):
+        if hasattr(act, "fcurves") and len(act.fcurves) > 0:
+            return list(act.fcurves)
+        out = []
+        if hasattr(act, "layers"):
+            for layer in act.layers:
+                for strip in getattr(layer, "strips", []):
+                    for bag in getattr(strip, "channelbags", []):
+                        out.extend(getattr(bag, "fcurves", []))
+        return out
 
     # Match and rename the 5 core animations, strip all unused clips to save bandwidth
     kept = []
@@ -107,6 +126,28 @@ def process_job(job):
     for act in list(bpy.data.actions):
         if act not in kept_set:
             bpy.data.actions.remove(act, do_unlink=True)
+
+    # Normalize 100x FBX/glTF armature scale to (1, 1, 1) and scale location F-curves to match
+    if abs(arm.scale.x - 1.0) > 0.01 or abs(arm.scale.y - 1.0) > 0.01 or abs(arm.scale.z - 1.0) > 0.01:
+        sx, sy, sz = float(arm.scale.x), float(arm.scale.y), float(arm.scale.z)
+        print(f"  NORMALIZE ARM SCALE: ({sx:.3f}, {sy:.3f}, {sz:.3f}) -> (1, 1, 1)")
+        bpy.ops.object.select_all(action="DESELECT")
+        arm.select_set(True)
+        for obj in bpy.data.objects:
+            if obj.type == "MESH":
+                obj.select_set(True)
+        bpy.context.view_layer.objects.active = arm
+        bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+        axis_s = (sx, sy, sz)
+        for act, _ in kept:
+            for fc in iter_action_fcurves(act):
+                if fc.data_path.endswith(".location") or fc.data_path == "location":
+                    mult = axis_s[fc.array_index] if fc.array_index < 3 else sx
+                    for kp in fc.keyframe_points:
+                        kp.co[1] *= mult
+                        kp.handle_left[1] *= mult
+                        kp.handle_right[1] *= mult
+                    fc.update()
 
     # Rename kept actions cleanly & push each onto its own NLA track so glTF exporter exports all 5
     if not arm.animation_data:
@@ -134,10 +175,17 @@ def process_job(job):
                 if not inp.is_linked:
                     inp.default_value = max(r_floor, float(inp.default_value))
 
-    # Export optimized GLB
+    # Export optimized GLB (keep only armature + real skinned meshes)
+    bpy.ops.object.select_all(action="DESELECT")
+    arm.select_set(True)
+    for obj in bpy.data.objects:
+        if obj.type == "MESH":
+            obj.select_set(True)
+    bpy.context.view_layer.objects.active = arm
     bpy.ops.export_scene.gltf(
         filepath=out_path,
         export_format="GLB",
+        use_selection=True,
         export_yup=True,
         export_skins=True,
         export_materials="EXPORT",
@@ -147,7 +195,20 @@ def process_job(job):
 
     in_kb = os.path.getsize(src_path) / 1024.0
     out_kb = os.path.getsize(out_path) / 1024.0
-    print(f"OK: {job['out']} | {in_kb:.0f}KB -> {out_kb:.0f}KB | clips={[n for _, n in kept]}")
+
+    # Verify re-imported GLB scale, height & absence of widget meshes
+    from mathutils import Vector
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.gltf(filepath=out_path)
+    v_arm = next((o for o in bpy.data.objects if o.type == "ARMATURE"), None)
+    v_meshes = [o for o in bpy.data.objects if o.type == "MESH"]
+    zs = []
+    for m in v_meshes:
+        for c in m.bound_box:
+            zs.append((m.matrix_world @ Vector(c)).z)
+    h = (max(zs) - min(zs)) if zs else 0.0
+    v_scale = tuple(round(x, 3) for x in v_arm.scale) if v_arm else (0, 0, 0)
+    print(f"OK: {job['out']} | {in_kb:.0f}KB -> {out_kb:.0f}KB | scale={v_scale} | H={h:.2f} | meshes={[m.name for m in v_meshes]} | clips={[n for _, n in kept]}")
 
 
 for j in JOBS:

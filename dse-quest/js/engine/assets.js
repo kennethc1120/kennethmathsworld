@@ -244,6 +244,9 @@
         const gltf = cache.get(url);
         if (!gltf || !gltf.scene) return null;
         const scene = THREE.SkeletonUtils ? THREE.SkeletonUtils.clone(gltf.scene) : gltf.scene.clone(true);
+        scene.traverse((o) => {
+            if (o.isSkinnedMesh) o.frustumCulled = false;
+        });
         stylizeObject(scene, opts);
         return { scene, animations: gltf.animations || [] };
     }
