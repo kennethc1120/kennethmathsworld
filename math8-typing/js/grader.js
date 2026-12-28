@@ -529,10 +529,113 @@
             };
         }
 
-        // 3. 第 3 味：因式分解
+    function gcdInt(a, b) {
+        let x = Math.abs(Math.round(a));
+        let y = Math.abs(Math.round(b));
+        while (y) { const t = x % y; x = y; y = t; }
+        return x;
+    }
+
+    function splitTopTerms(expr) {
+        const s = compactExpr(expr);
+        const terms = [];
+        let depth = 0, start = 0;
+        for (let i = 0; i < s.length; i++) {
+            const ch = s[i];
+            if (ch === "(") depth++;
+            else if (ch === ")") depth = Math.max(0, depth - 1);
+            else if ((ch === "+" || ch === "-") && depth === 0 && i > start) {
+                terms.push(s.slice(start, i));
+                start = i;
+            }
+        }
+        if (start < s.length) terms.push(s.slice(start));
+        return terms.map((t) => t.replace(/^\+/, "")).filter(Boolean);
+    }
+
+    function extractTopAdditiveGroups(expr) {
+        const s = compactExpr(expr);
+        const groups = [];
+        let i = 0;
+        while (i < s.length) {
+            if (s[i] === "(") {
+                let depth = 1, j = i + 1;
+                while (j < s.length && depth > 0) {
+                    if (s[j] === "(") depth++;
+                    else if (s[j] === ")") depth--;
+                    j++;
+                }
+                const inner = s.slice(i + 1, j - 1);
+                if (inner && /[+\-]/.test(inner)) groups.push(inner);
+                i = j;
+            } else {
+                i++;
+            }
+        }
+        return groups;
+    }
+
+    function groupHasCommonFactor(groupStr) {
+        const terms = splitTopTerms(groupStr);
+        if (terms.length < 2) return false;
+        let numGcd = 0;
+        let commonVars = null;
+        for (let i = 0; i < terms.length; i++) {
+            const t = terms[i].replace(/^-/, "");
+            const m = t.match(/^(\d+)?/);
+            const coef = m && m[1] ? parseInt(m[1], 10) : 1;
+            if (!Number.isFinite(coef) || coef <= 0) return false;
+            numGcd = i === 0 ? coef : gcdInt(numGcd, coef);
+            const vars = new Set((t.match(/[a-zA-Z]/g) || []).map((c) => c.toLowerCase()));
+            if (commonVars === null) commonVars = vars;
+            else commonVars = new Set([...commonVars].filter((v) => vars.has(v)));
+        }
+        if (numGcd > 1) return true;
+        if (commonVars && commonVars.size > 0) return true;
+        return false;
+    }
+
+    function groupIsDiffOfSquares(groupStr) {
+        const terms = splitTopTerms(groupStr);
+        if (terms.length !== 2) return false;
+        const a = terms[0];
+        const b = terms[1];
+        // 一正一負且兩個都是完全平方項（例如 x^2-1, 4m^2-9n^2）
+        const isPosA = !a.startsWith("-");
+        const isNegB = b.startsWith("-");
+        if (!(isPosA && isNegB)) return false;
+        const isSqTerm = (raw) => {
+            const t = raw.replace(/^[+\-]/, "");
+            const m = t.match(/^(\d+)?\*?(.*)$/);
+            const coef = m && m[1] ? parseInt(m[1], 10) : 1;
+            const rt = Math.sqrt(coef);
+            if (!Number.isInteger(rt)) return false;
+            const rest = (m && m[2]) || "";
+            if (!rest) return true;
+            // 變數部分每個指數須為偶數
+            const parts = rest.match(/[a-zA-Z](\^\d+)?/g);
+            if (!parts || parts.join("").length !== rest.replace(/\*/g, "").length) return false;
+            return parts.every((p) => {
+                const em = p.match(/\^(\d+)$/);
+                return !!em && parseInt(em[1], 10) % 2 === 0;
+            });
+        };
+        return isSqTerm(a) && isSqTerm(b);
+    }
+
+    function hasUnextractedFactor(expr) {
+        const groups = extractTopAdditiveGroups(expr);
+        for (let i = 0; i < groups.length; i++) {
+            if (groupHasCommonFactor(groups[i])) return "common";
+            if (groupIsDiffOfSquares(groups[i])) return "dos";
+        }
+        return "";
+    }
+
+    // 3. 第 3 味：因式分解
         if (type === "factor") {
             const cRaw = compactExpr(raw);
-            if (stepSpec.original && areExprsEquivalent(cRaw, stepSpec.answer, stepSpec.vars || [])) {
+            if (areExprsEquivalent(cRaw, stepSpec.answer, stepSpec.vars || [])) {
                 if (!hasFactorStructure(cRaw)) {
                     return {
                         status: "graze",
@@ -542,30 +645,14 @@
                 }
                 const fCount = countFactorGroups(cRaw);
                 const minF = stepSpec.minFactors || 2;
-                if (fCount < minF) {
+                const unex = hasUnextractedFactor(cRaw);
+                if (fCount < minF || unex) {
                     return {
                         status: "graze",
-                        feedbackZh: "💥 擦傷（1M）！方向啱咗，但仲可以繼續因式分解（留意平方差 a²-b² 或十字相乘）！",
-                        feedbackEn: "💥 GRAZE (1M)! Partially factorized — factorize completely!"
-                    };
-                }
-                return { status: "exact", feedbackZh: "🎯 完全因式分解爆擊！", feedbackEn: "🎯 Completely factorized!" };
-            }
-            if (!stepSpec.original && areExprsEquivalent(cRaw, stepSpec.answer, stepSpec.vars || [])) {
-                if (!hasFactorStructure(cRaw)) {
-                    return {
-                        status: "graze",
-                        feedbackZh: "💥 擦傷（1M）！尚未因式分解，請寫成括號乘積！",
-                        feedbackEn: "💥 GRAZE (1M)! Write as a product of factors!"
-                    };
-                }
-                const fCount = countFactorGroups(cRaw);
-                const minF = stepSpec.minFactors || 2;
-                if (fCount < minF) {
-                    return {
-                        status: "graze",
-                        feedbackZh: "💥 擦傷（1M）！仲可以繼續分解晒全部因式！",
-                        feedbackEn: "💥 GRAZE (1M)! Factorize further!"
+                        feedbackZh: unex === "common"
+                            ? "💥 擦傷（1M）！括號入面仲有公因式未抽盡，請徹底抽出來！"
+                            : "💥 擦傷（1M）！方向啱咗，但仲可以繼續因式分解（留意平方差 a²-b² 或十字相乘）！",
+                        feedbackEn: "💥 GRAZE (1M)! Partially factorized — extract all common factors and factorize completely!"
                     };
                 }
                 return { status: "exact", feedbackZh: "🎯 完全因式分解爆擊！", feedbackEn: "🎯 Completely factorized!" };

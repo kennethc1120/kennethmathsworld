@@ -472,6 +472,18 @@
         focusInputSafe();
     }
 
+    function getSafePlaceholder(step) {
+        const t = (step && step.answerType) || "";
+        if (t === "factor") return "例：a(a+b)(a-b)（格式示範，非本題答案）";
+        if (t === "indices") return "例：p^3/q^2（格式示範，非本題答案）";
+        if (t === "subject") return "例：y=ax+b（格式示範，非本題答案）";
+        if (t === "ineq") return "例：a<0 或 a>=1/2（格式示範，非本題答案）";
+        if (t === "rounding") return "輸入數值（留意尾零與位值）";
+        if (t === "coord") return "例：(0, 0)（格式示範，非本題答案）";
+        if (t === "equation") return "例：y=mx+c（格式示範，非本題答案）";
+        return "輸入答案後按 Enter 開火…";
+    }
+
     function updateConsoleForLocked() {
         const ent = getLockedEntity();
         const bossHud = $("boss-hud");
@@ -491,7 +503,7 @@
             ? `弱點 ${ent.stepIdx + 1}/${ent.problem.steps.length} · ${step.label || ""}`
             : (step.label || "");
         $("active-prompt-bar").innerHTML = formatPromptText(step);
-        $("math-input").placeholder = step.placeholder || "輸入答案後按 Enter 開火…";
+        $("math-input").placeholder = getSafePlaceholder(step);
 
         // 動態更新變數鍵與結論快捷鍵
         const varWrap = $("kp-vars");
@@ -652,13 +664,17 @@
 
             ent.stepIdx++;
             if (ent.stepIdx >= ent.problem.steps.length) {
-                // 擊倒！示範填入不計入原書制霸
-                if (!wasAutoFilled && !ent.problem.isVariant && ent.problem.id) {
+                // 擊倒！示範填入或使用過提示均不計入原書制霸
+                const usedHint = (ent.hintLevel || 0) > 0;
+                if (!wasAutoFilled && !usedHint && !ent.problem.isVariant && ent.problem.id) {
                     save.bookletDone[ent.problem.id] = true;
                 }
                 if (wasAutoFilled) {
                     SFX.fire(false, 0);
                     showFxPop("📘 示範擊破 (+0)", "exact", ent);
+                } else if (usedHint) {
+                    SFX.fire(false, 0);
+                    showFxPop(`💡 提示 Lv${ent.hintLevel} 過關 (+${gained} · 不計制霸)`, "exact", ent);
                 } else if (ent.isRescue) {
                     hp = Math.min(maxHp, hp + 1);
                     SFX.rescue();
@@ -954,18 +970,38 @@
         }
     }
 
+    function renderSolutionTier(ent) {
+        const step = ent.problem.steps[ent.stepIdx];
+        const dispAns = step.displayAnswer || (Array.isArray(step.answer) ? step.answer.join(", ") : String(step.answer));
+        const rawSol = String(ent.problem.solutionZh || "");
+        const lines = rawSol.split(/\n+/).map((s) => s.trim()).filter(Boolean);
+        const lv = ent.hintLevel || 1;
+        $("sol-prompt").innerHTML = formatPromptText(step);
+        const badge = lv === 1 ? "提示第 1/3 級：第一步（此題不計制霸）" : lv === 2 ? "提示第 2/3 級：關鍵一步（此題不計制霸）" : "提示第 3/3 級：完整解答（此題不計制霸）";
+        $("sol-ans").innerHTML = lv >= 3
+            ? `<div><small>${badge}</small></div>參考答案：${Render.renderInputPreview(dispAns, step.answerType)}`
+            : `<div><small>${badge}</small></div><em>提示中尚未顯示最終答案，可按下方「下一級提示」查看。</em>`;
+        const shown = lv === 1 ? (lines.slice(0, 1).join("\n") || "先辨認題型，抽出第一步。") : lv === 2 ? (lines.slice(0, Math.max(2, Math.ceil(lines.length * 0.5))).join("\n") || rawSol) : rawSol;
+        $("sol-body").innerHTML = Render.renderSolution ? Render.renderSolution(shown) : Render.escapeHtml(shown);
+        const nextBtn = $("btn-sol-fill");
+        if (nextBtn) {
+            if (lv < 3) {
+                nextBtn.textContent = `💡 下一級提示 (${lv + 1}/3)`;
+                nextBtn.dataset.mode = "next";
+            } else {
+                nextBtn.textContent = "✍️ 填入答案（+0）";
+                nextBtn.dataset.mode = "fill";
+            }
+        }
+    }
+
     function openSolutionModal() {
         const ent = getLockedEntity();
         if (!ent) return;
         paused = true;
         if (SFX.duckBGM) SFX.duckBGM(true);
-        const step = ent.problem.steps[ent.stepIdx];
-        const dispAns = step.displayAnswer || (Array.isArray(step.answer) ? step.answer.join(", ") : String(step.answer));
-        $("sol-prompt").innerHTML = formatPromptText(step);
-        $("sol-ans").innerHTML = `參考答案：${Render.renderInputPreview(dispAns, step.answerType)}`;
-        $("sol-body").innerHTML = Render.renderSolution
-            ? Render.renderSolution(ent.problem.solutionZh || "")
-            : Render.escapeHtml(ent.problem.solutionZh || "");
+        if (!ent.hintLevel) ent.hintLevel = 1;
+        renderSolutionTier(ent);
         $("solution-modal").classList.remove("hidden");
     }
 
@@ -1207,12 +1243,16 @@
         $("btn-sol-close").addEventListener("click", closeSolutionModal);
         $("btn-sol-fill").addEventListener("click", () => {
             const ent = getLockedEntity();
-            if (ent) {
-                const step = ent.problem.steps[ent.stepIdx];
-                ent.autoFilled = true;
-                $("math-input").value = Array.isArray(step.answer) ? step.answer.join(", ") : String(step.answer);
-                updatePreview();
+            if (!ent) return;
+            if ((ent.hintLevel || 1) < 3) {
+                ent.hintLevel = (ent.hintLevel || 1) + 1;
+                renderSolutionTier(ent);
+                return;
             }
+            const step = ent.problem.steps[ent.stepIdx];
+            ent.autoFilled = true;
+            $("math-input").value = Array.isArray(step.answer) ? step.answer.join(", ") : String(step.answer);
+            updatePreview();
             closeSolutionModal();
         });
         $("btn-skip-q").addEventListener("click", () => {
