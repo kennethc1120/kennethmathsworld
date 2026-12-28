@@ -50,9 +50,9 @@
             waterKind: "oasis",
             oasis: { x: -34, z: 22, r: 9.5 },
             colosseum: { x: 0, z: 4, r: 14.5 },
-            sky: { top: 0x4a3269, mid: 0xd97742, horizon: 0xffd59e, fog: 0xc98249, sun: 0xffcfa0, sunInt: 2.04, hemiTop: 0xffd2a6, hemiBot: 0x5c465e, hemiInt: 0.52, exposure: 0.98 },
+            sky: { top: 0x267996, mid: 0x76c1c4, horizon: 0xf7e1b5, fog: 0xd9c298, sun: 0xffe4b3, sunInt: 2.08, hemiTop: 0xb6ecec, hemiBot: 0x8a6a42, hemiInt: 0.56, exposure: 0.99 },
             terrain: { c1: 0xc99f5c, c2: 0xdeb978, path: 0xa67f4a, bank: 0x8d6c40, cliff: 0x7c5b43 },
-            water: { color: 0x22a6a6, emissive: 0x0d4f4f, emissiveInt: 0.15, opacity: 0.82 },
+            water: { color: 0x29c7c2, emissive: 0x0f766e, emissiveInt: 0.22, opacity: 0.78 },
             hasGrass: false,
             weather: "dust",
             banner: "banner_patternA_yellow.gltf"

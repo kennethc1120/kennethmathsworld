@@ -58,9 +58,9 @@
             // 西南綠洲盆地 (-34, 22)
             const dOasis = Math.hypot(x + 34, z - 22);
             if (dOasis < 15.5) h += (-1.1 - h) * (1 - smoothstep(6.2, 15.5, dOasis));
-            // 出生營地平台 (-35, 36)
+            // 出生營地觀景高台 (-35, 36)（居高臨下俯瞰綠洲、市集、鬥獸場與太陽聖殿）
             const dCamp = Math.hypot(x + 35, z - 36);
-            h = h + (0.85 - h) * (1 - smoothstep(8.0, 15.0, dCamp));
+            h = h + (2.2 - h) * (1 - smoothstep(7.5, 14.5, dCamp));
             // 中央圓形鬥獸場 (0, 4)
             const dCol = Math.hypot(x, z - 4);
             h = h + (0.9 - h) * (1 - smoothstep(14.5, 22.0, dCol));
@@ -209,7 +209,8 @@
             P.NATURE + "Pebble_Round_1.gltf",
             P.NATURE + "Pebble_Round_2.gltf",
             P.TOWN + "Floor_WoodDark.gltf",
-            P.TOWN + "Prop_WoodenFence_Single.gltf"
+            P.TOWN + "Prop_WoodenFence_Single.gltf",
+            P.LANDMARKS + "Skyline_MountainRing.glb"
         ];
         if (zoneId === "zone1") {
             return base.concat([
@@ -236,6 +237,10 @@
         if (zoneId === "zone2") {
             zExtras.push(
                 P.HERO + "Ranger.glb",
+                P.LANDMARKS + "Ruins_OasisPalace.glb",
+                P.LANDMARKS + "Ruins_PalmTree.glb",
+                P.LANDMARKS + "Ruins_MarketTent.glb",
+                P.LANDMARKS + "Ruins_MushroomRock.glb",
                 P.NATURE + "DeadTree_1.gltf", P.NATURE + "DeadTree_2.gltf", P.NATURE + "TwistedTree_1.gltf",
                 P.DUNGEON + "wall_broken.gltf", P.DUNGEON + "rubble_large.gltf",
                 P.DUNGEON + "barrel_large_decorated.gltf", P.DUNGEON + "crates_stacked.gltf",
@@ -1150,7 +1155,37 @@
                     lanterns.push(lp);
                 });
                 buildWeather(zCfg.weather);
-                buildSunShafts(zCfg);
+                // 全關卡共用 360° 遠景山脈剪影環（按地貌自動上色，消除地圖邊緣空洞感）
+            const skyRingColors = {
+                plains: 0x4b779e,
+                desert: 0xc2986b,
+                snow: 0x5c7ca8,
+                volcano: 0x2f181f,
+                citadel: 0x1d1136
+            };
+            const skyRingRaw = Assets.cloneStatic(P.LANDMARKS + "Skyline_MountainRing.glb", { castShadow: false, receiveShadow: false });
+            if (skyRingRaw) {
+                const ringTint = skyRingColors[zCfg.biome] || 0x4b779e;
+                skyRingRaw.traverse((o) => {
+                    if (o.isMesh && o.material) {
+                        const m = Array.isArray(o.material) ? o.material.map((mm) => mm.clone()) : o.material.clone();
+                        const arr = Array.isArray(m) ? m : [m];
+                        arr.forEach((mm) => {
+                            if (mm.color && typeof mm.color.setHex === "function") mm.color.setHex(ringTint);
+                            mm.fog = true;
+                            mm.roughness = 0.95;
+                            mm.metalness = 0.0;
+                        });
+                        o.material = m;
+                        o.castShadow = false;
+                        o.receiveShadow = false;
+                    }
+                });
+                skyRingRaw.position.set(0, -2.5, 0);
+                zoneGroup.add(trackDyn(skyRingRaw));
+            }
+
+            buildSunShafts(zCfg);
                 pointsOfInterest.push(
                     { x: 0, z: 22, r: 6.5, title: "🏰 終極 5** 魔王城", sub: "擊敗守門暗影騎士，直面三階段「終極 DSE 魔龍」！" }
                 );
@@ -1661,13 +1696,63 @@
                 spinningProps.push({ obj: sdCore, rx: 0, ry: -0.9, rz: 0, bob: true, baseY: 3.4 });
                 pointsOfInterest.push({ x: 0, z: 4, r: 5.5, title: "📐 歐幾里得星晷祭壇", sub: "幾何古代遺跡中樞・黃金多面體日晷！" });
 
-                // 遠景雙子砂岩金字塔天際線
+                // 雙子砂岩金字塔遠景天際線
                 const pyrMat = new THREE.MeshStandardMaterial({ color: 0xc6924e, roughness: 0.92, metalness: 0.02 });
                 [[-66, -68, 18, 24], [70, -60, 22, 30]].forEach(([px, pz, rad, ht]) => {
                     const pyr = new THREE.Mesh(new THREE.ConeGeometry(rad, ht, 4), pyrMat);
                     pyr.rotation.y = Math.PI / 4;
                     pyr.position.set(px, ht * 0.44, pz);
                     zoneGroup.add(trackDyn(pyr));
+                });
+
+                // ===== 第一期地標：格魯德風・太陽綠洲聖殿 ＋ 雙瀑布 ＋ 棕櫚市集 ＋ 掛旗蘑菇岩 =====
+                const palaceRot = -Math.PI * 0.65;
+                placeProp(P.LANDMARKS + "Ruins_OasisPalace.glb", 55.5, -25.5, 15.5, palaceRot, -0.35, 0, { castShadow: false });
+                // 聖殿雙塔流動青綠瀑布水帶（掛於左右塔槽前方）
+                const wfMat = new THREE.MeshBasicMaterial({
+                    color: 0x38e8d8,
+                    transparent: true,
+                    opacity: 0.48,
+                    side: THREE.DoubleSide,
+                    depthWrite: false
+                });
+                const pRightX = Math.cos(palaceRot), pRightZ = -Math.sin(palaceRot);
+                const pFwdX = Math.sin(palaceRot), pFwdZ = Math.cos(palaceRot);
+                [-9.4, 9.4].forEach((sideOff) => {
+                    const wfGeo = new THREE.PlaneGeometry(1.55, 10.6);
+                    const wf = new THREE.Mesh(wfGeo, wfMat.clone());
+                    const wfx = 55.5 + pRightX * sideOff + pFwdX * 3.1;
+                    const wfz = -25.5 + pRightZ * sideOff + pFwdZ * 3.1;
+                    wf.position.set(wfx, getTerrainHeight(55.5, -25.5) + 6.4, wfz);
+                    wf.rotation.y = palaceRot;
+                    zoneGroup.add(trackDyn(wf));
+                    waterfallMeshes.push(wf);
+                });
+                pointsOfInterest.push({ x: 50, z: -22, r: 9.0, title: "🏛️ 太陽綠洲聖殿", sub: "幾何古代遺跡終點・雙塔水渠神殿！" });
+
+                // 2 座標誌性掛旗砂岩蘑菇岩柱（參考圖 5 綠洲岸邊剪影）
+                placeProp(P.LANDMARKS + "Ruins_MushroomRock.glb", -46.0, 20.0, 9.2, 0.55, -0.25, 2.2);
+                placeProp(P.LANDMARKS + "Ruins_MushroomRock.glb", -25.5, 10.5, 7.8, -0.85, -0.25, 1.9);
+
+                // 4 座格魯德彩布市集帳篷（沿觀景台與中軸大道兩側排開）
+                [
+                    [-28.5, 36.2, -2.35],
+                    [-21.2, 27.6, -2.28],
+                    [-14.8, 21.8, -2.22],
+                    [-30.4, 42.5, -2.50]
+                ].forEach(([tx, tz, tr]) => {
+                    placeProp(P.LANDMARKS + "Ruins_MarketTent.glb", tx, tz, 4.4, tr, -0.05, 1.8);
+                });
+
+                // 14 棵綠洲棕櫚樹（環繞碧藍綠洲池、市集大道與太陽聖殿前庭）
+                [
+                    [-43.5, 24.5, 8.8, 0.2], [-42.2, 14.8, 7.6, 1.4], [-35.5, 11.2, 8.4, 2.5],
+                    [-28.0, 14.6, 7.8, 0.8], [-22.8, 19.2, 8.2, 3.1], [-24.5, 28.0, 7.4, 1.9],
+                    [-18.4, 18.8, 8.6, 0.5], [-12.2, 14.6, 7.9, 2.1], [-8.8, 19.8, 8.4, 4.2],
+                    [19.5, -1.8, 8.2, 1.1],  [24.2, -13.4, 7.8, 2.8], [32.8, -8.8, 8.9, 0.4],
+                    [39.8, -24.5, 9.4, 3.6], [46.5, -10.5, 8.6, 1.7]
+                ].forEach(([px, pz, ph, pr]) => {
+                    placeProp(P.LANDMARKS + "Ruins_PalmTree.glb", px, pz, ph, pr, -0.1, 0.65);
                 });
 
                 // 中央圓形鬥獸場 (0, 4)
@@ -1988,6 +2073,36 @@
                     zoneGroup.add(sp);
                 });
                 buildWeather(zCfg.weather);
+            }
+
+            // 全關卡共用 360° 遠景山脈剪影環（按地貌自動上色，消除地圖邊緣空洞感）
+            const skyRingColors = {
+                plains: 0x4b779e,
+                desert: 0xc2986b,
+                snow: 0x5c7ca8,
+                volcano: 0x2f181f,
+                citadel: 0x1d1136
+            };
+            const skyRingRaw = Assets.cloneStatic(P.LANDMARKS + "Skyline_MountainRing.glb", { castShadow: false, receiveShadow: false });
+            if (skyRingRaw) {
+                const ringTint = skyRingColors[zCfg.biome] || 0x4b779e;
+                skyRingRaw.traverse((o) => {
+                    if (o.isMesh && o.material) {
+                        const m = Array.isArray(o.material) ? o.material.map((mm) => mm.clone()) : o.material.clone();
+                        const arr = Array.isArray(m) ? m : [m];
+                        arr.forEach((mm) => {
+                            if (mm.color && typeof mm.color.setHex === "function") mm.color.setHex(ringTint);
+                            mm.fog = true;
+                            mm.roughness = 0.95;
+                            mm.metalness = 0.0;
+                        });
+                        o.material = m;
+                        o.castShadow = false;
+                        o.receiveShadow = false;
+                    }
+                });
+                skyRingRaw.position.set(0, -2.5, 0);
+                zoneGroup.add(trackDyn(skyRingRaw));
             }
 
             buildSunShafts(zCfg);
