@@ -11,6 +11,7 @@ import math
 import os
 import bpy
 import bmesh
+import numpy as np
 from mathutils import Vector, Matrix, Euler
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -23,7 +24,122 @@ PREVIEW_PNG = os.environ.get(
 )
 
 
-def make_mat(name, base_color, roughness=0.6, metallic=0.0, emission=None, emission_strength=0.0):
+TEX_SIZE = 128
+
+
+def _linear_to_srgb(c):
+    c = np.clip(c, 0.0, 1.0)
+    return np.where(c <= 0.0031308, c * 12.92, 1.055 * np.power(c, 1.0 / 2.4) - 0.055)
+
+
+def make_pbr_image(name, rgba_u8, is_srgb=True):
+    h, w, _ = rgba_u8.shape
+    img = bpy.data.images.new(name=name, width=w, height=h, alpha=True)
+    img.colorspace_settings.name = "sRGB" if is_srgb else "Non-Color"
+    pixels = (rgba_u8.astype(np.float32) / 255.0).ravel()
+    img.pixels.foreach_set(pixels)
+    img.pack()
+    return img
+
+
+def height_to_normal_rgba(height_2d, strength=1.5):
+    dx = (np.roll(height_2d, -1, axis=1) - np.roll(height_2d, 1, axis=1)) * 0.5 * strength
+    dy = (np.roll(height_2d, -1, axis=0) - np.roll(height_2d, 1, axis=0)) * 0.5 * strength
+    nx = -dx
+    ny = -dy
+    nz = np.ones_like(height_2d)
+    inv_len = 1.0 / np.sqrt(nx * nx + ny * ny + nz * nz + 1e-8)
+    nx *= inv_len
+    ny *= inv_len
+    nz *= inv_len
+    rgba = np.empty((*height_2d.shape, 4), dtype=np.uint8)
+    rgba[..., 0] = np.clip((nx * 0.5 + 0.5) * 255.0, 0, 255).astype(np.uint8)
+    rgba[..., 1] = np.clip((ny * 0.5 + 0.5) * 255.0, 0, 255).astype(np.uint8)
+    rgba[..., 2] = np.clip((nz * 0.5 + 0.5) * 255.0, 0, 255).astype(np.uint8)
+    rgba[..., 3] = 255
+    return rgba
+
+
+def _periodic_noise(size, freq_x, freq_y, seed):
+    rng = np.random.default_rng(seed)
+    grid = rng.random((freq_y, freq_x)).astype(np.float32)
+    yy = (np.arange(size, dtype=np.float32) / size) * freq_y
+    xx = (np.arange(size, dtype=np.float32) / size) * freq_x
+    y0 = np.floor(yy).astype(np.int32) % freq_y
+    x0 = np.floor(xx).astype(np.int32) % freq_x
+    y1 = (y0 + 1) % freq_y
+    x1 = (x0 + 1) % freq_x
+    fy = (yy - np.floor(yy))[:, None]
+    fx = (xx - np.floor(xx))[None, :]
+    fy = fy * fy * (3.0 - 2.0 * fy)
+    fx = fx * fx * (3.0 - 2.0 * fx)
+    c00 = grid[y0[:, None], x0[None, :]]
+    c10 = grid[y0[:, None], x1[None, :]]
+    c01 = grid[y1[:, None], x0[None, :]]
+    c11 = grid[y1[:, None], x1[None, :]]
+    top = c00 * (1.0 - fx) + c10 * fx
+    bot = c01 * (1.0 - fx) + c11 * fx
+    return top * (1.0 - fy) + bot * fy
+
+
+def build_pbr_pattern_cache(size=TEX_SIZE):
+    t = np.linspace(0.0, 2.0 * math.pi, size, endpoint=False, dtype=np.float32)
+    xx, yy = np.meshgrid(t, t)
+
+    # 1. cloth: woven twill / linen cross-hatch + subtle thread noise
+    warp = 0.5 + 0.5 * np.sin(xx * 32.0 + np.sin(yy * 16.0) * 0.25)
+    weft = 0.5 + 0.5 * np.sin(yy * 32.0 + np.sin(xx * 16.0) * 0.25)
+    checker = np.where(((np.floor(xx / (2.0 * math.pi / 32.0)) + np.floor(yy / (2.0 * math.pi / 32.0))) % 2) == 0, 1.0, 0.0)
+    cloth_h = (warp * checker + weft * (1.0 - checker)) * 0.65
+    cloth_h += (_periodic_noise(size, 16, 16, 11) - 0.5) * 0.22
+    cloth_h += (_periodic_noise(size, 64, 64, 17) - 0.5) * 0.14
+    cloth_h = np.clip(cloth_h, 0.0, 1.0)
+    cloth_ao = 0.88 + cloth_h * 0.22
+
+    # 2. leather: organic pebbled grain + soft crease octaves
+    n1 = _periodic_noise(size, 12, 12, 23)
+    n2 = _periodic_noise(size, 28, 28, 29)
+    n3 = _periodic_noise(size, 56, 56, 37)
+    pebble = np.sin(n2 * math.pi * 2.0 + xx * 0.0) * 0.5 + 0.5
+    crease = np.abs(_periodic_noise(size, 8, 8, 41) - 0.5) * 2.0
+    leather_h = np.clip(0.38 * pebble + 0.32 * n3 + 0.20 * n1 + 0.10 * crease, 0.0, 1.0)
+    leather_ao = 0.84 + leather_h * 0.28
+
+    # 3. metal: fine anisotropic brushed streaks + micro speckle
+    streak_y = _periodic_noise(size, 8, 64, 53)
+    streak_fine = _periodic_noise(size, 16, 128, 59)
+    speck = _periodic_noise(size, 64, 64, 61)
+    metal_h = np.clip(0.50 * streak_y + 0.35 * streak_fine + 0.15 * speck, 0.0, 1.0)
+    metal_ao = 0.91 + metal_h * 0.16
+
+    # 4. hair: vertical directional hair-strand grooves
+    strand = 0.5 + 0.5 * np.sin(xx * 28.0 + _periodic_noise(size, 8, 4, 71) * 2.4)
+    strand2 = 0.5 + 0.5 * np.sin(xx * 56.0 + np.sin(yy * 4.0) * 0.6)
+    h_noise = _periodic_noise(size, 32, 8, 73)
+    hair_h = np.clip(0.52 * strand + 0.28 * strand2 + 0.20 * h_noise, 0.0, 1.0)
+    hair_ao = 0.86 + hair_h * 0.24
+
+    specs = {
+        "cloth": (cloth_h, cloth_ao, 1.6, 0.08, 0.75),
+        "leather": (leather_h, leather_ao, 2.0, 0.10, 0.75),
+        "metal": (metal_h, metal_ao, 0.8, 0.06, 0.45),
+        "hair": (hair_h, hair_ao, 1.1, 0.05, 0.45),
+    }
+
+    cache = {}
+    for cat, (h_map, ao_map, norm_str, rough_var, bsdf_norm_str) in specs.items():
+        norm_img = make_pbr_image(f"PBR_{cat}_Normal", height_to_normal_rgba(h_map, norm_str), is_srgb=False)
+        cache[cat] = {
+            "h_map": h_map,
+            "ao_map": ao_map,
+            "norm_img": norm_img,
+            "rough_var": rough_var,
+            "bsdf_norm_str": bsdf_norm_str,
+        }
+    return cache
+
+
+def make_mat(name, base_color, roughness=0.6, metallic=0.0, emission=None, emission_strength=0.0, pbr_cat=None, pbr_cache=None):
     mat = bpy.data.materials.new(name=name)
     mat.diffuse_color = base_color
     bsdf = mat.node_tree.nodes.get("Principled BSDF") if mat.use_nodes else None
@@ -38,26 +154,73 @@ def make_mat(name, base_color, roughness=0.6, metallic=0.0, emission=None, emiss
             bsdf.inputs["Emission Color"].default_value = emission
             if "Emission Strength" in bsdf.inputs:
                 bsdf.inputs["Emission Strength"].default_value = emission_strength
+
+        if pbr_cat and pbr_cache and pbr_cat in pbr_cache:
+            entry = pbr_cache[pbr_cat]
+            nt = mat.node_tree
+            nodes = nt.nodes
+            links = nt.links
+
+            # Tinted sRGB Albedo image from material's linear base color + pattern AO
+            srgb_base = _linear_to_srgb(np.array(base_color[:3], dtype=np.float32))
+            ao = entry["ao_map"][..., None]
+            alb_rgb = np.clip(srgb_base[None, None, :] * ao, 0.0, 1.0)
+            alb_rgba = np.empty((*entry["ao_map"].shape, 4), dtype=np.uint8)
+            alb_rgba[..., :3] = (alb_rgb * 255.0).astype(np.uint8)
+            alb_rgba[..., 3] = 255
+            alb_img = make_pbr_image(f"PBR_{name}_Albedo", alb_rgba, is_srgb=True)
+
+            tex_alb = nodes.new("ShaderNodeTexImage")
+            tex_alb.image = alb_img
+            tex_alb.location = (-420, 260)
+            links.new(tex_alb.outputs["Color"], bsdf.inputs["Base Color"])
+
+            # Non-Color Roughness image centered on base roughness
+            r_var = entry["rough_var"]
+            r_map = np.clip(roughness + (0.5 - entry["h_map"]) * (2.0 * r_var), 0.08, 0.96)
+            r_u8 = (r_map * 255.0).astype(np.uint8)
+            r_rgba = np.empty((*r_map.shape, 4), dtype=np.uint8)
+            r_rgba[..., 0] = r_u8
+            r_rgba[..., 1] = r_u8
+            r_rgba[..., 2] = r_u8
+            r_rgba[..., 3] = 255
+            rough_img = make_pbr_image(f"PBR_{name}_Rough", r_rgba, is_srgb=False)
+
+            tex_rough = nodes.new("ShaderNodeTexImage")
+            tex_rough.image = rough_img
+            tex_rough.location = (-420, 0)
+            links.new(tex_rough.outputs["Color"], bsdf.inputs["Roughness"])
+
+            # Shared Non-Color Normal map -> ShaderNodeNormalMap -> Principled BSDF Normal
+            tex_norm = nodes.new("ShaderNodeTexImage")
+            tex_norm.image = entry["norm_img"]
+            tex_norm.location = (-600, -260)
+            norm_node = nodes.new("ShaderNodeNormalMap")
+            norm_node.inputs["Strength"].default_value = entry["bsdf_norm_str"]
+            norm_node.location = (-300, -260)
+            links.new(tex_norm.outputs["Color"], norm_node.inputs["Color"])
+            links.new(norm_node.outputs["Normal"], bsdf.inputs["Normal"])
     return mat
 
 
 def create_materials():
+    pbr = build_pbr_pattern_cache(TEX_SIZE)
     return {
         "skin": make_mat("Skin", (0.94, 0.74, 0.60, 1.0), roughness=0.58),
-        "hair_dark": make_mat("HairDark", (0.04, 0.05, 0.11, 1.0), roughness=0.40),
-        "hair_hi": make_mat("HairHighlight", (0.11, 0.18, 0.38, 1.0), roughness=0.36),
+        "hair_dark": make_mat("HairDark", (0.04, 0.05, 0.11, 1.0), roughness=0.40, pbr_cat="hair", pbr_cache=pbr),
+        "hair_hi": make_mat("HairHighlight", (0.11, 0.18, 0.38, 1.0), roughness=0.36, pbr_cat="hair", pbr_cache=pbr),
         "eye_white": make_mat("EyeWhite", (0.98, 0.98, 1.0, 1.0), roughness=0.18),
         "eye_iris": make_mat("EyeIris", (0.12, 0.06, 0.04, 1.0), roughness=0.14),
-        "coat_navy": make_mat("CoatNavy", (0.055, 0.125, 0.28, 1.0), roughness=0.66),
-        "coat_teal": make_mat("CoatTeal", (0.075, 0.45, 0.49, 1.0), roughness=0.56),
-        "scarf_red": make_mat("ScarfRed", (0.76, 0.085, 0.13, 1.0), roughness=0.72),
-        "tunic": make_mat("TunicCream", (0.85, 0.81, 0.73, 1.0), roughness=0.74),
-        "pants": make_mat("PantsCream", (0.77, 0.72, 0.63, 1.0), roughness=0.78),
-        "leather": make_mat("LeatherBrown", (0.28, 0.15, 0.08, 1.0), roughness=0.50),
-        "leather_dark": make_mat("LeatherDark", (0.14, 0.075, 0.045, 1.0), roughness=0.46),
-        "gold": make_mat("BrassGold", (0.84, 0.66, 0.25, 1.0), roughness=0.26, metallic=0.86),
-        "silver": make_mat("SilverMetal", (0.80, 0.86, 0.92, 1.0), roughness=0.22, metallic=0.88),
-        "parchment": make_mat("Parchment", (0.78, 0.68, 0.49, 1.0), roughness=0.85),
+        "coat_navy": make_mat("CoatNavy", (0.055, 0.125, 0.28, 1.0), roughness=0.66, pbr_cat="cloth", pbr_cache=pbr),
+        "coat_teal": make_mat("CoatTeal", (0.075, 0.45, 0.49, 1.0), roughness=0.56, pbr_cat="cloth", pbr_cache=pbr),
+        "scarf_red": make_mat("ScarfRed", (0.76, 0.085, 0.13, 1.0), roughness=0.72, pbr_cat="cloth", pbr_cache=pbr),
+        "tunic": make_mat("TunicCream", (0.85, 0.81, 0.73, 1.0), roughness=0.74, pbr_cat="cloth", pbr_cache=pbr),
+        "pants": make_mat("PantsCream", (0.77, 0.72, 0.63, 1.0), roughness=0.78, pbr_cat="cloth", pbr_cache=pbr),
+        "leather": make_mat("LeatherBrown", (0.28, 0.15, 0.08, 1.0), roughness=0.50, pbr_cat="leather", pbr_cache=pbr),
+        "leather_dark": make_mat("LeatherDark", (0.14, 0.075, 0.045, 1.0), roughness=0.46, pbr_cat="leather", pbr_cache=pbr),
+        "gold": make_mat("BrassGold", (0.84, 0.66, 0.25, 1.0), roughness=0.26, metallic=0.86, pbr_cat="metal", pbr_cache=pbr),
+        "silver": make_mat("SilverMetal", (0.80, 0.86, 0.92, 1.0), roughness=0.22, metallic=0.88, pbr_cat="metal", pbr_cache=pbr),
+        "parchment": make_mat("Parchment", (0.78, 0.68, 0.49, 1.0), roughness=0.85, pbr_cat="cloth", pbr_cache=pbr),
         "calc_body": make_mat("CalcBody", (0.15, 0.17, 0.22, 1.0), roughness=0.35, metallic=0.32),
         "calc_lcd": make_mat("CalcLCD", (0.50, 0.58, 0.48, 1.0), roughness=0.22),
         "potion_glow": make_mat(
@@ -67,7 +230,7 @@ def create_materials():
             emission=(0.10, 0.80, 0.92, 1.0),
             emission_strength=1.4,
         ),
-        "disc_face": make_mat("ProtractorFace", (0.06, 0.21, 0.34, 1.0), roughness=0.38, metallic=0.25),
+        "disc_face": make_mat("ProtractorFace", (0.06, 0.21, 0.34, 1.0), roughness=0.38, metallic=0.25, pbr_cat="metal", pbr_cache=pbr),
         "disc_line": make_mat(
             "ProtractorLine",
             (0.45, 0.92, 0.96, 1.0),
@@ -530,6 +693,15 @@ def build_simon_hero():
     # Normalize vertex weights so every vertex sums cleanly to 1.0
     bpy.ops.object.vertex_group_normalize_all(group_select_mode="ALL", lock_active=False)
 
+    # Generate uniform cube-projected UVs so procedural PBR maps tile seamlessly across all parts
+    bpy.ops.object.select_all(action="DESELECT")
+    hero_mesh.select_set(True)
+    bpy.context.view_layer.objects.active = hero_mesh
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.cube_project(cube_size=0.45)
+    bpy.ops.object.mode_set(mode="OBJECT")
+
     # Parent to Rig_Medium & add Armature modifier
     hero_mesh.parent = arm
     mod = hero_mesh.modifiers.new(name="Armature", type="ARMATURE")
@@ -563,7 +735,10 @@ def build_simon_hero():
         scene = bpy.context.scene
         scene.render.engine = "BLENDER_WORKBENCH"
         scene.display.shading.light = "STUDIO"
-        scene.display.shading.color_type = "MATERIAL"
+        try:
+            scene.display.shading.color_type = "TEXTURE"
+        except Exception:
+            scene.display.shading.color_type = "MATERIAL"
         scene.render.resolution_x = 960
         scene.render.resolution_y = 640
         scene.render.film_transparent = False

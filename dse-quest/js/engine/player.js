@@ -123,6 +123,209 @@
         shieldDome.visible = false;
         root.add(shieldDome);
 
+        // ===== 數理光靈（Navi 風格隨身發光小精靈＋目標引導光點） =====
+        let guideTarget = null;
+        let fairyPhase = 0;
+        let fairyMoteTimer = 0;
+        let fairyMoteIdx = 0;
+        let fairyGroup = null;
+        let fairyHalo = null;
+        let fairyLight = null;
+        const fairyWings = [];
+        const fairyMotes = [];
+        const _fairyColExplore = typeof THREE.Color === "function" ? new THREE.Color(0x67e8f9) : null;
+        const _fairyColNear = typeof THREE.Color === "function" ? new THREE.Color(0xfde68a) : null;
+        const _fairyPosTarget = typeof THREE.Vector3 === "function" ? new THREE.Vector3() : { x: 0, y: 0, z: 0 };
+
+        try {
+            if (typeof document !== "undefined" && typeof THREE.Sprite === "function" && typeof THREE.SpriteMaterial === "function" && typeof THREE.CanvasTexture === "function") {
+                const fc = document.createElement("canvas");
+                fc.width = 64;
+                fc.height = 64;
+                const fctx = fc.getContext("2d");
+                if (fctx) {
+                    const fg = fctx.createRadialGradient(32, 32, 1, 32, 32, 31);
+                    fg.addColorStop(0.0, "rgba(255, 255, 255, 1.0)");
+                    fg.addColorStop(0.24, "rgba(180, 248, 255, 0.92)");
+                    fg.addColorStop(0.55, "rgba(56, 189, 248, 0.42)");
+                    fg.addColorStop(1.0, "rgba(56, 189, 248, 0.0)");
+                    fctx.fillStyle = fg;
+                    fctx.fillRect(0, 0, 64, 64);
+                }
+                const fairyTex = new THREE.CanvasTexture(fc);
+                if (THREE.sRGBEncoding) fairyTex.encoding = THREE.sRGBEncoding;
+
+                fairyGroup = new THREE.Group();
+                const coreOrb = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.085, 12, 10),
+                    new THREE.MeshBasicMaterial({ color: 0xf4feff, fog: false })
+                );
+                fairyGroup.add(coreOrb);
+
+                fairyHalo = new THREE.Sprite(new THREE.SpriteMaterial({
+                    map: fairyTex,
+                    color: 0x67e8f9,
+                    transparent: true,
+                    opacity: 0.92,
+                    blending: THREE.AdditiveBlending,
+                    depthWrite: false,
+                    fog: false
+                }));
+                fairyHalo.scale.set(0.74, 0.74, 1);
+                fairyGroup.add(fairyHalo);
+
+                const wingMat = new THREE.MeshBasicMaterial({
+                    color: 0xdff8ff,
+                    transparent: true,
+                    opacity: 0.78,
+                    side: THREE.DoubleSide,
+                    blending: THREE.AdditiveBlending,
+                    depthWrite: false,
+                    fog: false
+                });
+                const wingSpecs = [
+                    { w: 0.19, h: 0.085, sgn: 1, y: 0.04, baseZ: 0.45, phase: 0, amp: 0.62, upper: true },
+                    { w: 0.19, h: 0.085, sgn: -1, y: 0.04, baseZ: -0.45, phase: 0, amp: 0.62, upper: true },
+                    { w: 0.13, h: 0.065, sgn: 1, y: -0.04, baseZ: -0.35, phase: 0.85, amp: 0.48, upper: false },
+                    { w: 0.13, h: 0.065, sgn: -1, y: -0.04, baseZ: 0.35, phase: 0.85, amp: 0.48, upper: false }
+                ];
+                wingSpecs.forEach((ws) => {
+                    const pivot = new THREE.Group();
+                    pivot.position.set(0, ws.y, -0.03);
+                    const wGeo = new THREE.CircleGeometry(0.5, 10);
+                    wGeo.scale(ws.w, ws.h, 1);
+                    wGeo.translate(ws.sgn * ws.w * 0.52, 0, 0);
+                    const wMesh = new THREE.Mesh(wGeo, wingMat);
+                    wMesh.rotation.z = ws.baseZ;
+                    pivot.add(wMesh);
+                    fairyGroup.add(pivot);
+                    fairyWings.push({ pivot, sgn: ws.sgn, phase: ws.phase, amp: ws.amp });
+                });
+
+                if (!CFG.IS_MOBILE && typeof THREE.PointLight === "function") {
+                    fairyLight = new THREE.PointLight(0x7dd3fc, 0.72, 5.2, 2);
+                    fairyGroup.add(fairyLight);
+                }
+
+                fairyGroup.position.set(pos.x + 0.66, pos.y + 1.78, pos.z - 0.35);
+                scene.add(fairyGroup);
+
+                for (let i = 0; i < 12; i++) {
+                    const mSprite = new THREE.Sprite(new THREE.SpriteMaterial({
+                        map: fairyTex,
+                        color: 0xbae6fd,
+                        transparent: true,
+                        opacity: 0,
+                        blending: THREE.AdditiveBlending,
+                        depthWrite: false,
+                        fog: false
+                    }));
+                    mSprite.visible = false;
+                    scene.add(mSprite);
+                    fairyMotes.push({ sprite: mSprite, life: 0, maxLife: 0.65, vx: 0, vy: 0, vz: 0 });
+                }
+            }
+        } catch (_) {
+            fairyGroup = null;
+        }
+
+        function updateFairy(dt) {
+            if (!fairyGroup) return;
+            fairyPhase += dt;
+
+            // Anchor at Simon's right-rear shoulder relative to yaw
+            const rightX = Math.cos(yaw);
+            const rightZ = -Math.sin(yaw);
+            const backX = -Math.sin(yaw);
+            const backZ = -Math.cos(yaw);
+            const sway = Math.sin(fairyPhase * 1.6) * 0.14;
+            const bob = Math.sin(fairyPhase * 2.4) * 0.14 + Math.cos(fairyPhase * 3.8) * 0.03;
+
+            let tx = pos.x + rightX * (0.66 + sway) + backX * 0.28;
+            let ty = pos.y + 1.78 + bob;
+            let tz = pos.z + rightZ * (0.66 + sway) + backZ * 0.28;
+
+            let nearTarget = false;
+            if (guideTarget && typeof guideTarget.x === "number" && typeof guideTarget.z === "number") {
+                const dx = guideTarget.x - pos.x;
+                const dz = guideTarget.z - pos.z;
+                const dist = Math.hypot(dx, dz);
+                if (dist > 4.0) {
+                    const inv = 1 / dist;
+                    tx += dx * inv * 0.55;
+                    tz += dz * inv * 0.55;
+                    nearTarget = dist < 18.0;
+                }
+            }
+
+            if (_fairyPosTarget.set) _fairyPosTarget.set(tx, ty, tz);
+            const jumpDist = Math.hypot(tx - fairyGroup.position.x, ty - fairyGroup.position.y, tz - fairyGroup.position.z);
+            if (jumpDist > 12.0) {
+                fairyGroup.position.set(tx, ty, tz);
+            } else {
+                const alpha = 1 - Math.exp(-dt * 5.8);
+                fairyGroup.position.x += (tx - fairyGroup.position.x) * alpha;
+                fairyGroup.position.y += (ty - fairyGroup.position.y) * alpha;
+                fairyGroup.position.z += (tz - fairyGroup.position.z) * alpha;
+            }
+            fairyGroup.rotation.y = yaw;
+
+            if (fairyHalo) {
+                const hs = 0.72 + Math.sin(fairyPhase * 5.5) * 0.08;
+                fairyHalo.scale.set(hs, hs, 1);
+                if (fairyHalo.material && _fairyColExplore && _fairyColNear) {
+                    fairyHalo.material.color.lerp(nearTarget ? _fairyColNear : _fairyColExplore, Math.min(1, dt * 4.0));
+                }
+            }
+            if (fairyLight && _fairyColExplore && _fairyColNear) {
+                fairyLight.color.lerp(nearTarget ? _fairyColNear : _fairyColExplore, Math.min(1, dt * 4.0));
+                fairyLight.intensity = 0.68 + Math.sin(fairyPhase * 5.5) * 0.12;
+            }
+
+            for (let i = 0; i < fairyWings.length; i++) {
+                const fw = fairyWings[i];
+                fw.pivot.rotation.y = Math.sin(fairyPhase * 28.0 + fw.phase) * fw.amp * fw.sgn;
+            }
+
+            if (fairyMotes.length > 0) {
+                fairyMoteTimer += dt;
+                if (fairyMoteTimer >= 0.06) {
+                    fairyMoteTimer = 0;
+                    const m = fairyMotes[fairyMoteIdx];
+                    fairyMoteIdx = (fairyMoteIdx + 1) % fairyMotes.length;
+                    m.life = m.maxLife;
+                    m.sprite.visible = true;
+                    m.sprite.position.set(
+                        fairyGroup.position.x + (Math.random() - 0.5) * 0.14,
+                        fairyGroup.position.y + (Math.random() - 0.5) * 0.14,
+                        fairyGroup.position.z + (Math.random() - 0.5) * 0.14
+                    );
+                    m.vx = (Math.random() - 0.5) * 0.18;
+                    m.vy = 0.18 + Math.random() * 0.22;
+                    m.vz = (Math.random() - 0.5) * 0.18;
+                    if (m.sprite.material && fairyHalo && fairyHalo.material) {
+                        m.sprite.material.color.copy(fairyHalo.material.color);
+                    }
+                }
+                for (let i = 0; i < fairyMotes.length; i++) {
+                    const m = fairyMotes[i];
+                    if (m.life <= 0) continue;
+                    m.life -= dt;
+                    if (m.life <= 0) {
+                        m.sprite.visible = false;
+                        continue;
+                    }
+                    const t = m.life / m.maxLife;
+                    m.sprite.position.x += m.vx * dt;
+                    m.sprite.position.y += m.vy * dt;
+                    m.sprite.position.z += m.vz * dt;
+                    const ms = 0.08 + t * 0.18;
+                    m.sprite.scale.set(ms, ms, 1);
+                    if (m.sprite.material) m.sprite.material.opacity = t * 0.72;
+                }
+            }
+        }
+
         function applyWeaponGlow(obj, lv) {
             const ITEMS = DQ.ITEMS;
             if (!obj || !ITEMS || !ITEMS.UPGRADE_GLOW) return;
@@ -676,10 +879,15 @@
                 if (footMarker.scale && footMarker.scale.setScalar) footMarker.scale.setScalar(Math.max(0.58, 1 - airH * 0.14));
             }
             updateProceduralPose(dt, stateName, moving);
+            updateFairy(dt);
         }
 
         function setLockTarget(t) {
             lockPosRef = t || null;
+        }
+
+        function setGuideTarget(t) {
+            guideTarget = (t && typeof t.x === "number" && typeof t.z === "number") ? t : null;
         }
 
         function triggerParrySuccess(label) {
@@ -957,6 +1165,7 @@
             setAttackCallback,
             setReviveCallback,
             setLockTarget,
+            setGuideTarget,
             takeDamage,
             takeGentleQuizDamage,
             tryParryProjectile,

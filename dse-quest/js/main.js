@@ -1560,6 +1560,10 @@
 
             const locked = combat ? combat.getLocked() : null;
             player.setLockTarget(locked && locked.alive ? { x: locked.x, z: locked.z } : null);
+            if (player.setGuideTarget) {
+                const guideObj = getActiveObjective();
+                player.setGuideTarget(guideObj && typeof guideObj.targetX === "number" ? { x: guideObj.targetX, z: guideObj.targetZ } : null);
+            }
             player.update(dt, inp, camCtrl.getYaw());
             const dynOcc = [];
             if (rpg && rpg.npcs) {
