@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>⌨️ 數式除魔特攻隊 · Typing of the Math 8</title>
-    <link rel="stylesheet" href="./styles.css?v=20261226m7">
+    <link rel="stylesheet" href="./styles.css?v=20261228m8">
     <script src="../shared/mathsland-auth.js"></script>
     <script>
         // 已全校公開開放（保留 MathslandAuth 供 @tcss.edu.hk 同學自動雲端同步戰績）
@@ -44,6 +44,29 @@
             <h1 class="game-title">數式除魔特攻隊</h1>
             <div class="game-subtitle">TYPING OF THE MATH 8 · 3D 街機打字射擊</div>
             <p class="title-desc">沒有 4 選 1 撞彩！魔物舉住題目撲面而來——直接輸入數式按 <kbd>Enter</kbd> 開火爆頭！漏尾零／未拆晒因式／忘記反轉不等號會觸發 <strong>「💥 擦傷 1M！補尾刀！」</strong>，精準對齊 DSE Paper 1 Section A(1) 評分位。</p>
+
+            <!-- 老師指定任務提示條（URL 參數觸發） -->
+            <div id="teacher-banner" class="teacher-banner hidden">
+                <div class="tb-info">
+                    <div class="pill-badge amber">👩‍🏫 老師指定任務模式</div>
+                    <div id="teacher-summary" class="tb-summary"></div>
+                </div>
+                <button type="button" id="btn-teacher-start" class="primary-btn">📋 開始老師指定任務</button>
+            </div>
+
+            <!-- 快速開始 + 輔助設定列 -->
+            <div class="quick-start-row">
+                <button type="button" id="btn-quick-start" class="quick-start-btn" disabled>⚡ 快速開始（推薦 · 統測 5 味慢速開局）</button>
+                <div class="a11y-bar">
+                    <button type="button" id="btn-opt-font" class="mini-btn">🔤 字體：標準</button>
+                    <button type="button" id="btn-opt-cb" class="mini-btn">👁️ 色弱模式：關</button>
+                    <label class="vol-wrap" title="總音量">
+                        <span>🔊</span>
+                        <input id="vol-slider" type="range" min="0" max="100" value="100">
+                        <span id="vol-val">100%</span>
+                    </label>
+                </div>
+            </div>
 
             <!-- 模式 / 題源 / 語言切換 -->
             <div class="opt-grid">
@@ -154,6 +177,7 @@
 
         <div class="hud-right">
             <div class="hud-chip" id="hud-stage">STAGE 1 · W1</div>
+            <div class="hud-chip amber hidden" id="hud-timer">⏱ 03:00</div>
             <div class="hud-chip emerald hidden" id="hud-practice">🧘 特訓</div>
             <button type="button" id="btn-hud-speed" class="hud-btn" title="切換怪物速度">⚖️ 標準</button>
             <button type="button" id="btn-hud-lang" class="hud-btn" title="切換語言">🌐 繁</button>
@@ -234,6 +258,15 @@
         <div class="modal-card" style="max-width:400px;text-align:center;">
             <div class="pill-badge cyan">⏸ 遊戲已暫停</div>
             <h2 class="modal-title" style="margin-top:10px;">休息一下，繼續除魔</h2>
+            <div class="a11y-bar pause-a11y">
+                <button type="button" id="btn-pause-font" class="mini-btn">🔤 字體：標準</button>
+                <button type="button" id="btn-pause-cb" class="mini-btn">👁️ 色弱模式：關</button>
+                <label class="vol-wrap" title="總音量">
+                    <span>🔊</span>
+                    <input id="pause-vol-slider" type="range" min="0" max="100" value="100">
+                    <span id="pause-vol-val">100%</span>
+                </label>
+            </div>
             <div class="modal-actions-col">
                 <button type="button" id="btn-resume" class="primary-btn">▶ 繼續戰鬥</button>
                 <button type="button" id="btn-restart" class="ghost-btn">🔄 重新開始本關</button>
@@ -274,6 +307,19 @@
                 <div class="rkpi"><div class="rk-l">1M 擦傷次數</div><div class="rk-v pink" id="res-graze">0</div></div>
                 <div class="rkpi"><div class="rk-l">平均速度</div><div class="rk-v" id="res-speed">-</div></div>
             </div>
+            <div id="res-rank-legend" class="rank-legend">評級門檻：<strong>S</strong>（通關且正確率 ≥90% 且零提示）｜<strong>A</strong>（通關且 ≥75%）｜<strong>B</strong>（通關且 ≥55%）｜<strong>C</strong>（至少答對 1 題）｜<strong>D</strong>（0 分／未答對任何題目）</div>
+            <div id="res-error-wrap" class="res-error-wrap hidden">
+                <div class="section-head" style="margin-top:10px;">🔎 錯因與提示統計</div>
+                <div id="res-error-summary" class="res-error-summary"></div>
+            </div>
+            <div id="res-teacher-code-box" class="teacher-code-box">
+                <div class="tcb-left">
+                    <div class="tcb-label">📋 作業完成碼（免登入可截圖交功課）</div>
+                    <div id="res-completion-code" class="tcb-code">M8-0000</div>
+                    <div id="res-code-meta" class="tcb-meta"></div>
+                </div>
+                <button type="button" id="btn-copy-code" class="ghost-btn">📋 複製完成碼</button>
+            </div>
             <div class="section-head" style="margin-top:14px;">📊 本場 8 味表現</div>
             <div id="res-breakdown" class="res-breakdown"></div>
             <div class="modal-actions-row">
@@ -299,12 +345,12 @@
     </div>
 
     <!-- 載入核心模組 -->
-    <script src="./js/math-render.js?v=20261226m7"></script>
-    <script src="./js/grader.js?v=20261226m7"></script>
-    <script src="./js/data/booklet_bank.js?v=20261226m7"></script>
-    <script src="./js/data/generator.js?v=20261226m7"></script>
-    <script src="./js/engine/sfx.js?v=20261226m7"></script>
-    <script src="./js/engine/scene3d.js?v=20261226m7"></script>
-    <script src="./js/systems/game.js?v=20261226m7"></script>
+    <script src="./js/math-render.js?v=20261228m8"></script>
+    <script src="./js/grader.js?v=20261228m8"></script>
+    <script src="./js/data/booklet_bank.js?v=20261228m8"></script>
+    <script src="./js/data/generator.js?v=20261228m8"></script>
+    <script src="./js/engine/sfx.js?v=20261228m8"></script>
+    <script src="./js/engine/scene3d.js?v=20261228m8"></script>
+    <script src="./js/systems/game.js?v=20261228m8"></script>
 </body>
 </html>

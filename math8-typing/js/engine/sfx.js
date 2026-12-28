@@ -4,6 +4,14 @@
     let ctx = null;
     let muted = false;
     try { muted = localStorage.getItem("math8_mute") === "1"; } catch (_) {}
+    let masterVol = 1.0;
+    try {
+        const savedVol = localStorage.getItem("math8_vol");
+        if (savedVol !== null && savedVol !== "") {
+            const parsed = Number(savedVol);
+            if (Number.isFinite(parsed)) masterVol = Math.max(0, Math.min(1, parsed));
+        }
+    } catch (_) {}
 
     function ensureCtx() {
         if (muted) return null;
@@ -19,18 +27,20 @@
     }
 
     function tone(freq, endFreq, dur, type, gainVal, delay) {
+        if (masterVol <= 0.001) return;
         const ac = ensureCtx();
         if (!ac) return;
         const now = ac.currentTime + (delay || 0);
         const osc = ac.createOscillator();
         const g = ac.createGain();
+        const effGain = Math.max(0.0001, (gainVal || 0.12) * masterVol);
         osc.type = type || "triangle";
         osc.frequency.setValueAtTime(Math.max(40, freq), now);
         if (endFreq && endFreq !== freq) {
             osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + dur);
         }
         g.gain.setValueAtTime(0.0001, now);
-        g.gain.linearRampToValueAtTime(gainVal || 0.12, now + 0.012);
+        g.gain.linearRampToValueAtTime(effGain, now + 0.012);
         g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
         osc.connect(g);
         g.connect(ac.destination);
@@ -117,7 +127,7 @@
     }
 
     function targetBgmVol() {
-        return bgmDucked ? BGM_DUCK_VOL : BGM_BASE_VOL;
+        return (bgmDucked ? BGM_DUCK_VOL : BGM_BASE_VOL) * masterVol;
     }
 
     function bindVisibility() {
@@ -219,6 +229,17 @@
         return bgmMuted;
     }
 
+    function getVolume() { return masterVol; }
+    function setVolume(v) {
+        const num = Number(v);
+        masterVol = Number.isFinite(num) ? Math.max(0, Math.min(1, num)) : 1.0;
+        try { localStorage.setItem("math8_vol", String(masterVol)); } catch (_) {}
+        if (bgmAudio && !bgmAudio.paused && !bgmMuted) {
+            try { bgmAudio.volume = clampVol(targetBgmVol()); } catch (_) {}
+        }
+        return masterVol;
+    }
+
     function isMuted() { return muted; }
     function toggleMute() {
         muted = !muted;
@@ -230,6 +251,7 @@
     global.Math8.SFX = {
         keyClick, fire, graze, wrong, bossBreak, playerHurt,
         bulletTime, rescue, stageClear, gameOver, isMuted, toggleMute,
+        getVolume, setVolume,
         startBGM, stopBGM, duckBGM, toggleBGM, isBgmMuted
     };
 })(window);

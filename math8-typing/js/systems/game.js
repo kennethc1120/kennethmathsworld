@@ -111,6 +111,11 @@
     let lastNormalStageKey = "stage1_5";
     let lastRevengeSnapshot = [];
     let bookletRunList = [];
+    let teacherConfig = null;
+    let teacherRunList = [];
+    let runTimeLeft = 0;
+    let tutorialActive = false;
+    let lastCompletionCode = "";
     let curStageFlavours = [];
     let waveIdx = 0;
     let waveQueue = [];
@@ -156,6 +161,256 @@
         return zh;
     }
 
+    function getStepDisplayAnswer(step) {
+        if (!step) return "";
+        if (step.displayAnswer) return String(step.displayAnswer);
+        return Array.isArray(step.answer) ? step.answer.join(", ") : String(step.answer || "");
+    }
+
+    function classifyErrorReason(step, res, isTimeout) {
+        if (isTimeout) return "超時未作答";
+        const fb = String((res && res.feedbackZh) || "");
+        const t = String((step && step.answerType) || "");
+        const st = String((res && res.status) || "");
+        if (/尾零|有效數字|小數位|捨入|進位/i.test(fb) || (t === "rounding" && st === "graze")) {
+            return "漏尾零 / 捨入精準度";
+        }
+        if (/公因式|平方差|未拆|因式/i.test(fb) || (t === "factor" && st === "graze")) {
+            return "公因式 / 平方差未拆盡";
+        }
+        if (/不等號|負數|方向|等號/i.test(fb) || t === "ineq") {
+            return "不等號方向 / 邊界錯誤";
+        }
+        if (t === "indices") return "指數律化簡錯誤";
+        if (t === "subject") return "主項移項 / 符號錯誤";
+        if (st === "graze") return "1M 擦傷未完全化簡";
+        return "計算或格式錯誤";
+    }
+
+    function recordErrorReason(reason) {
+        if (!runStats || !reason) return;
+        runStats.errorReasons = runStats.errorReasons || {};
+        runStats.errorReasons[reason] = (runStats.errorReasons[reason] || 0) + 1;
+    }
+
+    function formatTimer(sec) {
+        const s = Math.max(0, Math.ceil(Number(sec) || 0));
+        const mm = String(Math.floor(s / 60)).padStart(2, "0");
+        const ss = String(s % 60).padStart(2, "0");
+        return `⏱ ${mm}:${ss}`;
+    }
+
+    function parseTeacherParams() {
+        try {
+            const params = new URLSearchParams(window.location.search || "");
+            const rawFlav = params.get("flavours") || params.get("flavour") || "";
+            const rawSpeed = (params.get("speed") || "").toLowerCase();
+            const rawCount = params.get("count");
+            const rawLimit = params.get("limit");
+            const rawMode = (params.get("mode") || "").toLowerCase();
+            const rawTeacher = (params.get("teacher") || "").toLowerCase();
+
+            const mappedSpeed = rawSpeed === "relaxed" ? "slow" : rawSpeed;
+            if (mappedSpeed && SPEED_PRESETS[mappedSpeed]) {
+                speedKey = mappedSpeed;
+            }
+            if (rawMode === "arcade" || rawMode === "practice") {
+                mode = rawMode;
+            }
+
+            const hasTeacherSignal = Boolean(rawFlav || rawCount || rawLimit || rawTeacher === "1" || rawTeacher === "true");
+            if (!hasTeacherSignal) {
+                teacherConfig = null;
+                return;
+            }
+
+            const flavIds = [];
+            if (rawFlav) {
+                rawFlav.split(",").forEach((tok) => {
+                    const t = tok.trim().toLowerCase();
+                    if (!t) return;
+                    const num = Number(t);
+                    let match = null;
+                    if (Number.isInteger(num) && num >= 1 && num <= 8) {
+                        match = FLAVOURS.find((f) => f.num === num);
+                    } else {
+                        match = FLAVOURS.find((f) => f.id === t);
+                    }
+                    if (match && !flavIds.includes(match.id)) flavIds.push(match.id);
+                });
+            }
+            const parsedCount = rawCount != null && rawCount !== "" ? Math.max(1, Math.min(77, Math.floor(Number(rawCount) || 10))) : 10;
+            const parsedLimit = rawLimit != null && rawLimit !== "" ? Math.max(15, Math.min(3600, Math.floor(Number(rawLimit) || 0))) : 0;
+
+            teacherConfig = {
+                flavours: flavIds.length ? flavIds : FLAVOURS.map((f) => f.id),
+                speed: SPEED_PRESETS[speedKey] ? speedKey : "normal",
+                count: parsedCount,
+                limit: parsedLimit,
+                mode
+            };
+        } catch (_) {
+            teacherConfig = null;
+        }
+    }
+
+    function syncTeacherBanner() {
+        const banner = $("teacher-banner");
+        const sumEl = $("teacher-summary");
+        if (!banner || !sumEl) return;
+        if (!teacherConfig) {
+            banner.classList.add("hidden");
+            return;
+        }
+        const fNames = teacherConfig.flavours.length === FLAVOURS.length
+            ? "全 8 味"
+            : teacherConfig.flavours.map((id) => flavourById(id).zh).join("、");
+        const spdLabel = (SPEED_PRESETS[teacherConfig.speed] && SPEED_PRESETS[teacherConfig.speed].label) || teacherConfig.speed;
+        const limitLabel = teacherConfig.limit > 0 ? `限時 ${teacherConfig.limit} 秒` : "不限時";
+        const modeLabel = teacherConfig.mode === "practice" ? "特訓（不扣血）" : "街機生存";
+        sumEl.textContent = `課題：${fNames}｜速度：${spdLabel}｜題數：${teacherConfig.count} 題｜${limitLabel}｜節奏：${modeLabel}`;
+        banner.classList.remove("hidden");
+
+        const mSeg = $("mode-seg");
+        if (mSeg) mSeg.querySelectorAll(".seg-btn").forEach((x) => x.classList.toggle("active", x.dataset.mode === mode));
+        const sSeg = $("speed-seg");
+        if (sSeg) sSeg.querySelectorAll(".seg-btn").forEach((x) => x.classList.toggle("active", x.dataset.speed === speedKey));
+    }
+
+    function syncA11yUI() {
+        const isLg = document.body.classList.contains("large-font");
+        const isCb = document.body.classList.contains("colorblind-mode");
+        const volPct = Math.round(((SFX.getVolume ? SFX.getVolume() : 1) || 0) * 100);
+        ["btn-opt-font", "btn-pause-font"].forEach((id) => {
+            const el = $(id);
+            if (el) el.textContent = isLg ? "🔤 字體：大字" : "🔤 字體：標準";
+        });
+        ["btn-opt-cb", "btn-pause-cb"].forEach((id) => {
+            const el = $(id);
+            if (el) el.textContent = isCb ? "👁️ 色弱模式：開" : "👁️ 色弱模式：關";
+        });
+        ["vol-slider", "pause-vol-slider"].forEach((id) => {
+            const el = $(id);
+            if (el) el.value = String(volPct);
+        });
+        ["vol-val", "pause-vol-val"].forEach((id) => {
+            const el = $(id);
+            if (el) el.textContent = `${volPct}%`;
+        });
+    }
+
+    function initA11yPrefs() {
+        try {
+            if (localStorage.getItem("math8_font_lg") === "1") document.body.classList.add("large-font");
+            if (localStorage.getItem("math8_cb") === "1") document.body.classList.add("colorblind-mode");
+        } catch (_) {}
+        syncA11yUI();
+    }
+
+    function toggleLargeFont() {
+        const on = document.body.classList.toggle("large-font");
+        try { localStorage.setItem("math8_font_lg", on ? "1" : "0"); } catch (_) {}
+        syncA11yUI();
+    }
+
+    function toggleColorblind() {
+        const on = document.body.classList.toggle("colorblind-mode");
+        try { localStorage.setItem("math8_cb", on ? "1" : "0"); } catch (_) {}
+        syncA11yUI();
+    }
+
+    function setMasterVolumePct(pct) {
+        const v = Math.max(0, Math.min(1, Number(pct) / 100));
+        if (SFX.setVolume) SFX.setVolume(v);
+        syncA11yUI();
+    }
+
+    function fnv1a16(str) {
+        let h = 0x811c9dc5;
+        for (let i = 0; i < str.length; i++) {
+            h ^= str.charCodeAt(i);
+            h = Math.imul(h, 0x01000193) >>> 0;
+        }
+        return ((h ^ (h >>> 16)) & 0xffff).toString(16).toUpperCase().padStart(4, "0");
+    }
+
+    function buildCompletionCode(cleared, acc, rank) {
+        const now = new Date();
+        const ymd = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}`;
+        let fNums = "1-8";
+        if (curStageKey === "teacher_custom" && teacherConfig) {
+            fNums = teacherConfig.flavours.map((id) => flavourById(id).num).sort((a, b) => a - b).join("");
+        } else if (curStageKey.startsWith("single_")) {
+            fNums = String(flavourById(curStageKey.slice(7)).num);
+        } else if (STAGE_DEFS[curStageKey]) {
+            fNums = STAGE_DEFS[curStageKey].flavours.map((id) => flavourById(id).num).sort((a, b) => a - b).join("");
+        }
+        const targetTotal = curStageKey === "teacher_custom"
+            ? teacherRunList.length
+            : (curStageKey === "booklet_77" ? bookletRunList.length : Math.max(runStats.attempts, runStats.correct));
+        const core = `M8-F${fNums}-${runStats.correct}of${targetTotal}-${acc}P-${rank}`;
+        const sig = fnv1a16(`${core}|${score}|${mode}|${ymd}|${cleared ? 1 : 0}`);
+        return { code: `${core}-${sig}`, ymd };
+    }
+
+    function shouldRunTutorial(stageKey) {
+        try {
+            if (localStorage.getItem("math8_tut_done_v1") === "1") return false;
+        } catch (_) {
+            return false;
+        }
+        return stageKey !== "teacher_custom" && stageKey !== "revenge" && stageKey !== "booklet_77";
+    }
+
+    function spawnTutorialMonster() {
+        const tutProb = {
+            id: "tut_factor_01",
+            flavour: "factor",
+            qNo: 0,
+            enemyTier: "minion",
+            isTutorial: true,
+            isVariant: true,
+            vars: ["x"],
+            steps: [{
+                label: "30 秒新手教學",
+                promptZh: "【新手教學】因式分解 $x^2 - 9$（輸入 (x+3)(x-3) 按 Enter 開火；也可先試打 x^2-9 體驗擦傷提示）",
+                promptEn: "[30s Tutorial] Factorize $x^2 - 9$ (Type (x+3)(x-3) and press Enter)",
+                answerType: "factor",
+                answer: "(x+3)(x-3)",
+                displayAnswer: "(x+3)(x-3)",
+                vars: ["x"]
+            }],
+            solutionZh: "平方差公式：x² − 9 = (x+3)(x−3)。"
+        };
+        const id = "ent_tut_" + (seqUid++);
+        const card = createEnemyCard(id, tutProb, false);
+        const enemy = scene3d.spawnEnemy({
+            id, tier: "minion", x: 0, z: -26, speed: 0.45, cardEl: card
+        });
+        const ent = {
+            id, problem: tutProb, stepIdx: 0, enemy, startedAt: performance.now(),
+            missed: false, grazed: false, isRescue: false, tutTimeLeft: 30.0
+        };
+        activeEntities.push(ent);
+        lockEntity(id);
+        $("hud-stage").textContent = "🎓 30s 新手教學";
+        showBanner("🎓 新手教學（30秒）：直接打字輸入 (x+3)(x-3) 按 Enter 開火！", false);
+    }
+
+    function finishTutorial(msg) {
+        try { localStorage.setItem("math8_tut_done_v1", "1"); } catch (_) {}
+        tutorialActive = false;
+        activeEntities.forEach((e) => {
+            if (e.problem && e.problem.isTutorial) scene3d.killEnemy(e.enemy);
+        });
+        activeEntities = activeEntities.filter((e) => !(e.problem && e.problem.isTutorial));
+        lockedId = null;
+        $("math-input").value = "";
+        updatePreview();
+        if (msg) showBanner(msg, false);
+        loadNextWave();
+    }
+
     // ------------------------------------------------------------------
     // 大廳渲染
     // ------------------------------------------------------------------
@@ -198,6 +453,11 @@
         document.querySelectorAll(".stage-card").forEach((c) => {
             c.disabled = !assetsReady;
         });
+        const qsBtn = $("btn-quick-start");
+        if (qsBtn) qsBtn.disabled = !assetsReady;
+        const tsBtn = $("btn-teacher-start");
+        if (tsBtn) tsBtn.disabled = !assetsReady;
+        syncTeacherBanner();
     }
 
     // ------------------------------------------------------------------
@@ -225,6 +485,17 @@
             const list = revengeQueue.slice();
             revengeQueue = [];
             return { items: list, maxSim: 1, speed: mode === "practice" ? 0.5 : 0.85, label: "🔁 錯題復仇戰" };
+        }
+        if (stageKey === "teacher_custom") {
+            const base = teacherRunList;
+            const start = wIdx * 5;
+            if (start >= base.length) return null;
+            return {
+                items: base.slice(start, start + 5),
+                maxSim: 1,
+                speed: mode === "practice" ? 0.55 : 0.9,
+                label: `👩‍🏫 老師任務 (${Math.min(base.length, start + 5)}/${base.length})`
+            };
         }
         if (stageKey === "booklet_77") {
             // 使用開局快照清單，避免答對 Q1 後即時縮表導致跳過 Q6 或變分母
@@ -306,6 +577,16 @@
             const pending = BOOKLET.filter((q) => !save.bookletDone[q.id]);
             bookletRunList = (pending.length ? pending : BOOKLET).slice();
         }
+        runTimeLeft = 0;
+        if (stageKey === "teacher_custom") {
+            const cfg = teacherConfig || { flavours: FLAVOURS.map((f) => f.id), count: 10, limit: 0 };
+            const pool = shuffle(cfg.flavours);
+            teacherRunList = [];
+            for (let i = 0; i < cfg.count; i++) {
+                teacherRunList.push(pickProblem(pool[i % pool.length], false));
+            }
+            runTimeLeft = cfg.limit || 0;
+        }
         curStageKey = stageKey;
         waveIdx = 0;
         hp = maxHp;
@@ -316,14 +597,16 @@
         bulletTimeLeft = 0;
         lockedId = null;
         rescueSpawnedThisRun = false;
+        tutorialActive = shouldRunTutorial(stageKey);
         paused = false;
         playing = true;
         runStats = {
-            correct: 0, attempts: 0, graze1M: 0, wrong: 0, skipped: 0,
+            correct: 0, attempts: 0, graze1M: 0, wrong: 0, skipped: 0, timeouts: 0,
+            hintUsedCount: 0, errorReasons: {},
             totalMs: 0, mistakes: [], byFlavour: {}
         };
         FLAVOURS.forEach((f) => {
-            runStats.byFlavour[f.id] = { ok: 0, att: 0, graze: 0 };
+            runStats.byFlavour[f.id] = { ok: 0, att: 0, graze: 0, timeout: 0 };
         });
 
         clearActive();
@@ -341,7 +624,11 @@
         updateHud();
         if (SFX.duckBGM) SFX.duckBGM(false);
         if (SFX.startBGM) SFX.startBGM();
-        loadNextWave();
+        if (tutorialActive) {
+            spawnTutorialMonster();
+        } else {
+            loadNextWave();
+        }
     }
 
     function clearActive() {
@@ -436,7 +723,9 @@
         const pips = ent.problem.steps.length > 1
             ? `<div class="ec-pips">${ent.problem.steps.map((_, i) => `<span class="ec-pip ${i < ent.stepIdx ? "done" : (i === ent.stepIdx ? "active" : "")}"></span>`).join("")}</div>`
             : "";
-        const prefix = ent.isRescue ? "🆘 救人質 +1❤️" : `${f.icon} ${f.zh}${ent.problem.qNo ? ` Q${ent.problem.qNo}` : " 變體"}`;
+        const prefix = ent.problem && ent.problem.isTutorial
+            ? `🎓 教學 ${Math.max(0, Math.ceil(ent.tutTimeLeft || 0))}s`
+            : (ent.isRescue ? "🆘 救人質 +1❤️" : `${f.icon} ${f.zh}${ent.problem.qNo ? ` Q${ent.problem.qNo}` : " 變體"}`);
         el.classList.toggle("locked", ent.id === lockedId);
         el.classList.toggle("danger", !ent.isRescue && mode === "arcade" && ent.enemy.root.position.z > -5.5);
         el.innerHTML = `<div class="ec-head"><span>${ent.id === lockedId ? '<span class="ec-lock-dot">◆</span>' : ""}${prefix}</span><span class="ec-dist">${dist}m</span></div><div class="ec-body">${formatPromptText(step)}</div>${pips}`;
@@ -629,10 +918,40 @@
         if (!ent) return;
         const inputEl = $("math-input");
         const val = inputEl.value.trim();
-        if (!val) return;
+        if (!val) {
+            inputEl.classList.remove("shake");
+            void inputEl.offsetWidth;
+            inputEl.classList.add("shake");
+            showBanner("✏️ 請先輸入答案再按 Enter 開火！", false);
+            focusInputSafe();
+            return;
+        }
         const step = ent.problem.steps[ent.stepIdx];
         const res = Grader.grade(val, step);
         const fId = ent.problem.flavour;
+
+        if (ent.problem && ent.problem.isTutorial) {
+            if (res.status === "exact") {
+                SFX.fire(true, 1);
+                scene3d.fireBeamAt(ent.enemy, 0x38e8ff, true);
+                flashScreen("hit-gold");
+                showFxPop("🎓 教學完成！正式開戰！", "crit", ent);
+                finishTutorial("🎓 教學完成！第 1 波魔物現身！");
+            } else if (res.status === "graze") {
+                SFX.graze();
+                scene3d.fireBeamAt(ent.enemy, 0xfbbf24, false);
+                showFxPop("💥 擦傷 1M！補尾刀！", "graze", ent);
+                showBanner(lang === "en" ? res.feedbackEn : res.feedbackZh, false);
+            } else {
+                SFX.wrong();
+                inputEl.classList.remove("shake");
+                void inputEl.offsetWidth;
+                inputEl.classList.add("shake");
+                showBanner(`🎓 教學提示：請輸入 (x+3)(x-3) 按 Enter 開火！（${classifyErrorReason(step, res, false)}）`, true);
+            }
+            focusInputSafe();
+            return;
+        }
 
         if (res.status === "exact") {
             const wasAutoFilled = !!ent.autoFilled;
@@ -708,6 +1027,7 @@
             updateHud();
         } else if (res.status === "graze") {
             recordStat(fId, "graze");
+            recordErrorReason(classifyErrorReason(step, res, false));
             ent.grazed = true;
             if (!runStats.mistakes.some((m) => m.id === ent.problem.id)) {
                 runStats.mistakes.push(ent.problem);
@@ -721,7 +1041,9 @@
             persistSave();
             updateHud();
         } else {
+            const reason = classifyErrorReason(step, res, false);
             recordStat(fId, "wrong");
+            recordErrorReason(reason);
             ent.missed = true;
             if (!runStats.mistakes.some((m) => m.id === ent.problem.id)) {
                 runStats.mistakes.push(ent.problem);
@@ -732,7 +1054,9 @@
             void inputEl.offsetWidth;
             inputEl.classList.add("shake");
             flashScreen("hit-red");
-            showBanner(lang === "en" ? res.feedbackEn : res.feedbackZh, true);
+            const ansHint = getStepDisplayAnswer(step);
+            const fbText = lang === "en" ? (res.feedbackEn || "") : (res.feedbackZh || "");
+            showBanner(`❌ 錯因：${reason}${fbText ? `（${fbText}）` : ""}｜參考答案：${ansHint}`, true);
             persistSave();
             updateHud();
         }
@@ -740,6 +1064,10 @@
     }
 
     function handleEnemyReached(ent) {
+        if (ent.problem && ent.problem.isTutorial) {
+            finishTutorial("🎓 教學時間到！正式開始第 1 波！");
+            return;
+        }
         if (ent.isRescue) {
             scene3d.killEnemy(ent.enemy);
             activeEntities = activeEntities.filter((e) => e.id !== ent.id);
@@ -747,6 +1075,18 @@
             spawnFromQueue();
             return;
         }
+        const fId = ent.problem.flavour;
+        const step = ent.problem.steps[ent.stepIdx];
+        runStats.attempts++;
+        runStats.timeouts = (runStats.timeouts || 0) + 1;
+        const rf = runStats.byFlavour[fId] || (runStats.byFlavour[fId] = { ok: 0, att: 0, graze: 0, timeout: 0 });
+        rf.att++;
+        rf.timeout = (rf.timeout || 0) + 1;
+        save.totalAttempts++;
+        save.flavourStats[fId] = save.flavourStats[fId] || { ok: 0, att: 0, graze: 0 };
+        save.flavourStats[fId].att++;
+        recordErrorReason("超時未作答");
+
         hp = Math.max(0, hp - 1);
         combo = 0;
         if (!runStats.mistakes.some((m) => m.id === ent.problem.id)) {
@@ -756,7 +1096,9 @@
         scene3d.triggerShake(0.45);
         flashScreen("hit-red");
         showFxPop("💔 -1 HP！", "hurt", ent);
+        showBanner(`⏰ 超時未作答！參考答案：${getStepDisplayAnswer(step)}（已自動加入錯題本）`, true);
         scene3d.knockbackEnemy(ent.enemy, 16);
+        persistSave();
         updateHud();
         if (hp <= 0) finishRun(false);
     }
@@ -794,6 +1136,15 @@
         $("btn-hud-lang").textContent = lang === "zh" ? "🌐 繁" : (lang === "en" ? "🌐 EN" : "🌐 雙");
         const spBtn = $("btn-hud-speed");
         if (spBtn && SPEED_PRESETS[speedKey]) spBtn.textContent = SPEED_PRESETS[speedKey].label;
+        const timerEl = $("hud-timer");
+        if (timerEl) {
+            if (runTimeLeft > 0) {
+                timerEl.classList.remove("hidden");
+                timerEl.textContent = formatTimer(runTimeLeft);
+            } else {
+                timerEl.classList.add("hidden");
+            }
+        }
     }
 
     // ------------------------------------------------------------------
@@ -802,10 +1153,13 @@
     function finishRun(cleared) {
         playing = false;
         paused = false;
+        tutorialActive = false;
+        runTimeLeft = 0;
         bulletTimeLeft = 0;
         $("bullet-vignette").classList.remove("on");
         $("typing-console").classList.add("hidden");
         $("hud").classList.add("hidden");
+        if ($("hud-timer")) $("hud-timer").classList.add("hidden");
         $("target-layer").innerHTML = "";
         $("boss-hud").classList.add("hidden");
 
@@ -815,10 +1169,17 @@
 
         const acc = runStats.attempts > 0 ? Math.round((runStats.correct / runStats.attempts) * 100) : 0;
         const avgSec = runStats.correct > 0 ? (runStats.totalMs / runStats.correct / 1000).toFixed(1) + "s" : "-";
-        const actuallySolved = runStats.correct > 0;
-        const rank = !actuallySolved ? "C" : (cleared && acc >= 90 ? "S" : (cleared && acc >= 75 ? "A" : (cleared && acc >= 55 ? "B" : "C")));
+        const actuallySolved = runStats.correct > 0 && score > 0;
+        const hintCount = runStats.hintUsedCount || 0;
+        let rank = "D";
+        if (actuallySolved) {
+            if (cleared && acc >= 90 && hintCount === 0) rank = "S";
+            else if (cleared && acc >= 75) rank = "A";
+            else if (cleared && acc >= 55) rank = "B";
+            else rank = "C";
+        }
 
-        if (mode === "arcade" && curStageKey !== "revenge") {
+        if (mode === "arcade" && curStageKey !== "revenge" && curStageKey !== "teacher_custom") {
             const prev = (save.bestScores && save.bestScores[curStageKey]) || 0;
             if (score > prev) save.bestScores[curStageKey] = score;
             if (score > (save.bestArcadeScore || 0)) save.bestArcadeScore = score;
@@ -827,18 +1188,54 @@
 
         if (cleared && !actuallySolved) {
             $("res-badge").textContent = "PRACTICE END";
-            $("res-title").textContent = "特訓結束（全部跳題／示範）";
+            $("res-title").textContent = "特訓結束（尚未自行答對題目）";
         } else {
             $("res-badge").textContent = cleared ? "STAGE CLEAR" : "DEFENSE BREACHED";
             $("res-title").textContent = cleared ? "防線大勝利！" : "防線失守，再接再厲！";
         }
         $("btn-play-again").textContent = curStageKey === "revenge" ? "🔄 返回原關再戰" : "🔄 再戰一場";
-        $("res-rank").textContent = rank;
+        const rankEl = $("res-rank");
+        rankEl.textContent = rank;
+        rankEl.classList.toggle("rank-d", rank === "D");
         $("res-score").textContent = score.toLocaleString();
         $("res-acc").textContent = acc + "%";
         $("res-combo").textContent = maxCombo;
         $("res-graze").textContent = runStats.graze1M;
         $("res-speed").textContent = avgSec;
+
+        // 錯因與提示統計
+        const errWrap = $("res-error-wrap");
+        const errSum = $("res-error-summary");
+        if (errWrap && errSum) {
+            errSum.innerHTML = "";
+            const entries = Object.entries(runStats.errorReasons || {}).sort((a, b) => b[1] - a[1]);
+            entries.forEach(([reason, cnt]) => {
+                const chip = document.createElement("span");
+                chip.className = "err-chip";
+                chip.textContent = `${reason} ×${cnt}`;
+                errSum.appendChild(chip);
+            });
+            if (hintCount > 0) {
+                const hChip = document.createElement("span");
+                hChip.className = "err-chip hint";
+                hChip.textContent = `💡 使用提示：${hintCount} 題（不計制霸）`;
+                errSum.appendChild(hChip);
+            }
+            errWrap.classList.toggle("hidden", entries.length === 0 && hintCount === 0);
+        }
+
+        // 作業完成碼（免登入可截圖交功課）
+        const codeInfo = buildCompletionCode(cleared, acc, rank);
+        lastCompletionCode = codeInfo.code;
+        const codeEl = $("res-completion-code");
+        const metaEl = $("res-code-meta");
+        if (codeEl) codeEl.textContent = codeInfo.code;
+        if (metaEl) {
+            const spdLabel = (SPEED_PRESETS[speedKey] && SPEED_PRESETS[speedKey].label) || speedKey;
+            metaEl.textContent = `${codeInfo.ymd}｜${mode === "practice" ? "特訓" : "街機"}｜${spdLabel}｜分數 ${score.toLocaleString()}｜答對 ${runStats.correct}/${runStats.attempts}`;
+        }
+        const copyBtn = $("btn-copy-code");
+        if (copyBtn) copyBtn.textContent = "📋 複製完成碼";
 
         const bd = $("res-breakdown");
         bd.innerHTML = "";
@@ -848,9 +1245,16 @@
             const pct = Math.round((st.ok / st.att) * 100);
             const row = document.createElement("div");
             row.className = "rb-row";
-            row.innerHTML = `<span>${f.icon} ${f.zh}</span><div class="rb-track"><div class="rb-fill" style="width:${pct}%;background:${pct >= 75 ? "#34d399" : (pct >= 50 ? "#fbbf24" : "#f43f8e")};"></div></div><span style="text-align:right;">${pct}% · ${st.graze}傷</span>`;
+            const toTxt = st.timeout ? ` · ${st.timeout}超時` : "";
+            row.innerHTML = `<span>${f.icon} ${f.zh}</span><div class="rb-track"><div class="rb-fill" style="width:${pct}%;background:${pct >= 75 ? "#34d399" : (pct >= 50 ? "#fbbf24" : "#f43f8e")};"></div></div><span style="text-align:right;">${pct}% · ${st.graze}傷${toTxt}</span>`;
             bd.appendChild(row);
         });
+        if (!bd.children.length) {
+            const empty = document.createElement("div");
+            empty.className = "sub-copy";
+            empty.textContent = "本場尚未完成任何題目作答（建議先試「快速開始」或「慢速特訓」）。";
+            bd.appendChild(empty);
+        }
 
         const revBtn = $("btn-revenge");
         if (runStats.mistakes.length > 0) {
@@ -1001,6 +1405,10 @@
         paused = true;
         if (SFX.duckBGM) SFX.duckBGM(true);
         if (!ent.hintLevel) ent.hintLevel = 1;
+        if (!ent.hintCounted && runStats) {
+            ent.hintCounted = true;
+            runStats.hintUsedCount = (runStats.hintUsedCount || 0) + 1;
+        }
         renderSolutionTier(ent);
         $("solution-modal").classList.remove("hidden");
     }
@@ -1064,6 +1472,31 @@
         });
 
         if (playing && !paused) {
+            // 老師任務模式限時倒數
+            if (runTimeLeft > 0) {
+                runTimeLeft = Math.max(0, runTimeLeft - dt);
+                const timerEl = $("hud-timer");
+                if (timerEl) {
+                    timerEl.classList.remove("hidden");
+                    timerEl.textContent = formatTimer(runTimeLeft);
+                }
+                if (runTimeLeft <= 0) {
+                    finishRun(true);
+                    return;
+                }
+            }
+
+            // 30 秒新手教學魔物倒數
+            const tutEnt = activeEntities.find((a) => a.problem && a.problem.isTutorial && !a.enemy.dead);
+            if (tutEnt) {
+                tutEnt.tutTimeLeft = Math.max(0, (tutEnt.tutTimeLeft || 0) - dt);
+                refreshEnemyCard(tutEnt);
+                if (tutEnt.tutTimeLeft <= 0) {
+                    finishTutorial("🎓 教學時間到！正式開始第 1 波！");
+                    return;
+                }
+            }
+
             if (reached.length) {
                 reached.forEach((eObj) => {
                     const ent = activeEntities.find((a) => a.enemy === eObj);
@@ -1108,9 +1541,9 @@
                 c.el.classList.toggle("danger", !c.ent.isRescue && mode === "arcade" && c.ent.enemy.root.position.z > -5.5);
             });
 
-            // 波次推進
+            // 波次推進（教學期間唔推進第 1 波）
             spawnCooldown -= dt;
-            if (spawnCooldown <= 0 && activeEntities.filter((a) => !a.enemy.dead).length === 0) {
+            if (!tutorialActive && spawnCooldown <= 0 && activeEntities.filter((a) => !a.enemy.dead).length === 0) {
                 if (waveQueue.length > 0) {
                     spawnFromQueue();
                 } else {
@@ -1271,6 +1704,56 @@
         $("btn-back-lobby").addEventListener("click", returnToLobby);
         $("btn-open-leaderboard").addEventListener("click", openLeaderboard);
         $("btn-lb-close").addEventListener("click", () => $("leaderboard-modal").classList.add("hidden"));
+
+        const qsBtn = $("btn-quick-start");
+        if (qsBtn) {
+            qsBtn.addEventListener("click", () => {
+                if (!assetsReady) return;
+                mode = "arcade";
+                speedKey = "slow";
+                const mSeg = $("mode-seg");
+                if (mSeg) mSeg.querySelectorAll(".seg-btn").forEach((x) => x.classList.toggle("active", x.dataset.mode === mode));
+                if (spdSeg) spdSeg.querySelectorAll(".seg-btn").forEach((x) => x.classList.toggle("active", x.dataset.speed === speedKey));
+                startStage("stage1_5");
+            });
+        }
+        const tsBtn = $("btn-teacher-start");
+        if (tsBtn) {
+            tsBtn.addEventListener("click", () => {
+                if (!assetsReady || !teacherConfig) return;
+                mode = teacherConfig.mode || mode;
+                speedKey = teacherConfig.speed || speedKey;
+                startStage("teacher_custom");
+            });
+        }
+        const copyBtn = $("btn-copy-code");
+        if (copyBtn) {
+            copyBtn.addEventListener("click", () => {
+                const text = lastCompletionCode || ($("res-completion-code") && $("res-completion-code").textContent) || "";
+                if (!text) return;
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(text).then(() => {
+                        copyBtn.textContent = "✅ 已複製完成碼！";
+                    }).catch(() => {
+                        copyBtn.textContent = "✅ 請截圖保存";
+                    });
+                } else {
+                    copyBtn.textContent = "✅ 請截圖保存";
+                }
+            });
+        }
+        ["btn-opt-font", "btn-pause-font"].forEach((id) => {
+            const el = $(id);
+            if (el) el.addEventListener("click", toggleLargeFont);
+        });
+        ["btn-opt-cb", "btn-pause-cb"].forEach((id) => {
+            const el = $(id);
+            if (el) el.addEventListener("click", toggleColorblind);
+        });
+        ["vol-slider", "pause-vol-slider"].forEach((id) => {
+            const el = $(id);
+            if (el) el.addEventListener("input", () => setMasterVolumePct(el.value));
+        });
     }
 
     function togglePause() {
@@ -1284,6 +1767,8 @@
     function returnToLobby() {
         playing = false;
         paused = false;
+        tutorialActive = false;
+        runTimeLeft = 0;
         bulletTimeLeft = 0;
         clearActive();
         resetTransientUI();
@@ -1291,12 +1776,15 @@
         $("pause-modal").classList.add("hidden");
         $("result-modal").classList.add("hidden");
         $("hud").classList.add("hidden");
+        $("hud-timer").classList.add("hidden");
         $("typing-console").classList.add("hidden");
         $("title-overlay").classList.remove("hidden");
         renderLobby();
     }
 
     async function init() {
+        initA11yPrefs();
+        parseTeacherParams();
         bindEvents();
         renderLobby();
         requestAnimationFrame(tick);
