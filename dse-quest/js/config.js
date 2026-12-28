@@ -46,6 +46,7 @@
 
         PATHS: {
             HERO: "./models/hero/",
+            QUEST_MON: "./models/monsters/",
             CHAR: "../royale/models/character/",
             MON: "../royale/models/monster/",
             NATURE: "./models/env/nature/",

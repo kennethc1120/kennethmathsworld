@@ -266,7 +266,7 @@
         const spawns = (DQ.ZONE_SPAWNS && DQ.ZONE_SPAWNS[zoneId]) || [];
         spawns.forEach((sp) => {
             const tpl = DQ.MONSTERS && DQ.MONSTERS[sp.type];
-            if (tpl) zExtras.push((tpl.fromChar ? P.CHAR : P.MON) + tpl.file);
+            if (tpl) zExtras.push((tpl.fromQuestMon ? P.QUEST_MON : (tpl.fromChar ? P.CHAR : P.MON)) + tpl.file);
         });
         return Array.from(new Set(base.concat(zExtras)));
     }

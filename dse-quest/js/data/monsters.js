@@ -53,6 +53,11 @@
             height: 1.9, radius: 1.0, hp: 128, atk: 17, speed: 3.4, aggroRange: 12.0, attackRange: 3.0,
             exp: 48, gold: 32, shields: 0, respawnSec: 26, topics: ["geo", "mens", "coord"], kind: "normal", mapColor: "#cbd5e1"
         },
+        ruins_skeleton: {
+            id: "ruins_skeleton", name: "遺跡斧骨兵", file: "Ruins_Skeleton.glb", fromQuestMon: true,
+            height: 2.05, radius: 1.0, hp: 142, atk: 19, speed: 3.7, aggroRange: 12.5, attackRange: 3.1,
+            exp: 56, gold: 38, shields: 0, respawnSec: 26, topics: ["geo", "mens", "coord"], kind: "normal", mapColor: "#e2e8f0"
+        },
         armabee_elite: {
             id: "armabee_elite", name: "黃金結界蜂王", file: "Armabee Evolved.glb",
             height: 2.45, radius: 1.25, hp: 220, atk: 21, speed: 3.7, aggroRange: 14.0, attackRange: 3.2,
@@ -80,6 +85,11 @@
             height: 2.0, radius: 0.95, hp: 160, atk: 20, speed: 3.8, aggroRange: 13.0, attackRange: 3.0,
             exp: 62, gold: 40, shields: 0, respawnSec: 26, topics: ["quad", "log", "trig"], kind: "normal", mapColor: "#e2e8f0"
         },
+        frost_sharky: {
+            id: "frost_sharky", name: "極地冰鯊戰士", file: "Frost_Sharky.glb", fromQuestMon: true,
+            height: 2.25, radius: 1.1, hp: 175, atk: 22, speed: 3.9, aggroRange: 13.5, attackRange: 3.2,
+            exp: 72, gold: 48, shields: 0, respawnSec: 28, topics: ["quad", "log", "trig"], kind: "normal", mapColor: "#38bdf8"
+        },
         glub_elite: {
             id: "glub_elite", name: "冰晶結界王", file: "Glub Evolved.glb",
             height: 2.65, radius: 1.3, hp: 260, atk: 24, speed: 3.5, aggroRange: 14.5, attackRange: 3.3,
@@ -106,6 +116,11 @@
             id: "alpaking", name: "火山翼獸", file: "Alpaking.glb",
             height: 2.15, radius: 1.05, hp: 205, atk: 25, speed: 4.0, aggroRange: 14.0, attackRange: 3.1,
             exp: 82, gold: 54, shields: 0, respawnSec: 26, topics: ["ineq", "seq", "stats", "prob"], kind: "normal", mapColor: "#fbbf24"
+        },
+        shadow_zombie: {
+            id: "shadow_zombie", name: "熔岩暗影怪", file: "Shadow_Zombie.glb", fromQuestMon: true,
+            height: 2.0, radius: 1.05, hp: 220, atk: 26, speed: 3.5, aggroRange: 13.5, attackRange: 3.1,
+            exp: 88, gold: 60, shields: 0, respawnSec: 28, topics: ["ineq", "seq", "stats", "prob"], kind: "normal", mapColor: "#a78bfa"
         },
         alpaking_elite: {
             id: "alpaking_elite", name: "烈焰結界獸王", file: "Alpaking Evolved.glb",
@@ -156,6 +171,8 @@
             { type: "armabee", x: 20.0,  z: 4.0 },
             { type: "goleling", x: -6.0, z: -24.0 },
             { type: "goleling", x: 24.0, z: -18.0 },
+            { type: "ruins_skeleton", x: -12.0, z: 10.0 },
+            { type: "ruins_skeleton", x: 28.0,  z: -6.0 },
             { type: "armabee_elite", x: -8.0, z: 2.0 },
             { type: "armabee_elite", x: 8.0,  z: 6.0 },
             { type: "crystal_golem_boss", x: 40.0, z: -16.0 }
@@ -167,6 +184,8 @@
             { type: "hywirl", x: -14.0, z: 2.0 },
             { type: "ghost", x: 6.0, z: -16.0 },
             { type: "ghost", x: -26.0, z: -10.0 },
+            { type: "frost_sharky", x: 16.0, z: 8.0 },
+            { type: "frost_sharky", x: -18.0, z: -22.0 },
             { type: "glub_elite", x: -16.0, z: -14.0 },
             { type: "glub_elite", x: 10.0,  z: -24.0 },
             { type: "yeti_boss", x: -34.0, z: -32.0 }
@@ -178,6 +197,8 @@
             { type: "ninja", x: 38.0,  z: -10.0 },
             { type: "alpaking", x: -36.0, z: 22.0 },
             { type: "alpaking", x: 36.0,  z: 22.0 },
+            { type: "shadow_zombie", x: -34.0, z: -26.0 },
+            { type: "shadow_zombie", x: 34.0,  z: -24.0 },
             { type: "alpaking_elite", x: -33.0, z: 4.0 },
             { type: "alpaking_elite", x: 33.0,  z: 4.0 },
             { type: "wizard_boss", x: 0.0, z: 4.0 }
