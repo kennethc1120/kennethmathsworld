@@ -499,6 +499,11 @@
                 );
                 ring.position.y = 0.08;
                 root.add(ring);
+                if (Assets.createContactShadow) {
+                    const npcShadow = Assets.createContactShadow(1.48, 0.50);
+                    npcShadow.position.y = 0.032;
+                    root.add(npcShadow);
+                }
                 const tagEl = createWorldTag("npc", `${d.avatar} ${d.name} [E]`);
                 return Object.assign({}, d, { root, baseY: y, ring, tagEl, mixer });
             });
@@ -516,6 +521,11 @@
                 root.position.set(d.x, y, d.z);
                 group.add(root);
                 if (typeof world.addCollider === "function") world.addCollider(d.x, d.z, 0.85);
+                if (Assets.createContactShadow) {
+                    const chShadow = Assets.createContactShadow(1.85, 0.45);
+                    chShadow.position.y = 0.032;
+                    root.add(chShadow);
+                }
 
                 const ring = new THREE.Mesh(
                     new THREE.RingGeometry(0.88, 1.18, 24).rotateX(-Math.PI / 2),
@@ -832,7 +842,7 @@
 
             const cp = new THREE.Vector3(chest.x, world.getWalkableHeight(chest.x, chest.z) + 1.3, chest.z);
             vfx.spawnBurst(cp, { color: 0xffd166, count: 28, speed: 7.5, size: 0.22 });
-            SFX.chime();
+            if (SFX.chestOpen) SFX.chestOpen(); else SFX.chime();
             if (rw.badge && !badges.includes(rw.badge)) {
                 badges.push(rw.badge);
                 const info = ITEMS.BADGES.find((b) => b.id === rw.badge);

@@ -215,10 +215,10 @@
         });
     }
 
-    async function preloadList(urls, onProgress) {
+    async function preloadList(urls, onProgress, concurrencyOverride) {
         let done = 0;
         const total = Math.max(1, urls.length);
-        const concurrency = (DQ.CONFIG && DQ.CONFIG.IS_MOBILE) ? 4 : 8;
+        const concurrency = concurrencyOverride || ((DQ.CONFIG && DQ.CONFIG.IS_MOBILE) ? 4 : 8);
         const results = new Array(urls.length);
         let cursor = 0;
 
@@ -583,8 +583,85 @@
         rockNormal.repeat.set(22, 22);
         applyTexQuality(rockNormal);
 
-        procTexCache = { grassMap, grassNormal, waterNormal, cloudMap, glowSprite, grassTuftMap, aoMap, rockMap, rockNormal };
+        // 風吹波紋沙漠貼圖＋法線（eliminating flat sand planes in Zone 2）
+        const sCanvas = document.createElement("canvas");
+        sCanvas.width = 256; sCanvas.height = 256;
+        const sCtx = sCanvas.getContext("2d");
+        const sImg = sCtx.createImageData(256, 256);
+        for (let y = 0; y < 256; y++) {
+            for (let x = 0; x < 256; x++) {
+                const u = (x / 256) * Math.PI * 2;
+                const v = (y / 256) * Math.PI * 2;
+                const ripple = Math.sin(v * 8 + Math.sin(u * 2) * 1.1) * 0.45 + Math.sin(v * 16 + u * 2) * 0.18;
+                const grain = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
+                const n = (grain - Math.floor(grain) - 0.5) * 0.16;
+                const t = Math.max(0, Math.min(1, 0.55 + ripple * 0.28 + n));
+                const idx = (y * 256 + x) * 4;
+                sImg.data[idx] = Math.round(202 + t * 44);
+                sImg.data[idx + 1] = Math.round(162 + t * 42);
+                sImg.data[idx + 2] = Math.round(104 + t * 34);
+                sImg.data[idx + 3] = 255;
+            }
+        }
+        sCtx.putImageData(sImg, 0, 0);
+        const sandMap = new THREE.CanvasTexture(sCanvas);
+        sandMap.wrapS = THREE.RepeatWrapping; sandMap.wrapT = THREE.RepeatWrapping;
+        sandMap.repeat.set(22, 22);
+        if (THREE.sRGBEncoding) sandMap.encoding = THREE.sRGBEncoding;
+        applyTexQuality(sandMap);
+        const sandNormal = heightCanvasToNormalTexture(sCanvas, 1.55);
+        sandNormal.repeat.set(22, 22);
+        applyTexQuality(sandNormal);
+
+        // 冰原雪紋＋岩石肌理貼圖＋法線（eliminating flat white planes in Zone 3）
+        const snCanvas = document.createElement("canvas");
+        snCanvas.width = 256; snCanvas.height = 256;
+        const snCtx = snCanvas.getContext("2d");
+        const snImg = snCtx.createImageData(256, 256);
+        for (let y = 0; y < 256; y++) {
+            for (let x = 0; x < 256; x++) {
+                const u = (x / 256) * Math.PI * 2;
+                const v = (y / 256) * Math.PI * 2;
+                const drift = Math.sin(u * 3 + Math.cos(v * 2) * 0.9) * 0.35 + Math.cos(v * 5 + u) * 0.22;
+                const grain = Math.sin(x * 19.31 + y * 57.17) * 23456.789;
+                const n = (grain - Math.floor(grain) - 0.5) * 0.14;
+                const t = Math.max(0, Math.min(1, 0.62 + drift * 0.3 + n));
+                const idx = (y * 256 + x) * 4;
+                snImg.data[idx] = Math.round(166 + t * 82);
+                snImg.data[idx + 1] = Math.round(196 + t * 56);
+                snImg.data[idx + 2] = Math.round(224 + t * 30);
+                snImg.data[idx + 3] = 255;
+            }
+        }
+        snCtx.putImageData(snImg, 0, 0);
+        const snowMap = new THREE.CanvasTexture(snCanvas);
+        snowMap.wrapS = THREE.RepeatWrapping; snowMap.wrapT = THREE.RepeatWrapping;
+        snowMap.repeat.set(20, 20);
+        if (THREE.sRGBEncoding) snowMap.encoding = THREE.sRGBEncoding;
+        applyTexQuality(snowMap);
+        const snowNormal = heightCanvasToNormalTexture(snCanvas, 1.35);
+        snowNormal.repeat.set(20, 20);
+        applyTexQuality(snowNormal);
+
+        procTexCache = { grassMap, grassNormal, sandMap, sandNormal, snowMap, snowNormal, waterNormal, cloudMap, glowSprite, grassTuftMap, aoMap, rockMap, rockNormal };
         return procTexCache;
+    }
+
+    function createContactShadow(radius, opacity) {
+        const pt = createProceduralTextures();
+        const mat = new THREE.MeshBasicMaterial({
+            map: pt.aoMap,
+            transparent: true,
+            opacity: opacity !== undefined ? opacity : 0.52,
+            depthWrite: false,
+            polygonOffset: true,
+            polygonOffsetFactor: -1,
+            polygonOffsetUnits: -1
+        });
+        const r = radius || 1.4;
+        const disc = new THREE.Mesh(new THREE.PlaneGeometry(r, r).rotateX(-Math.PI / 2), mat);
+        disc.renderOrder = 1;
+        return disc;
     }
 
     // 混合音效與 BGM 引擎：WebAudio 零延遲 SFX + MP3 背景音樂（支援 Crossfade／Boss 切曲／答題自動壓低音量／合成音樂備援）
@@ -602,15 +679,19 @@
 
     let initSfxMute = false;
     let initBgmMute = false;
+    let initMasterVol = 0.85;
     try {
         initSfxMute = localStorage.getItem("dse_quest_sfx_mute") === "1";
         initBgmMute = localStorage.getItem("dse_quest_bgm_mute") === "1";
+        const savedVol = parseFloat(localStorage.getItem("dse_quest_master_vol"));
+        if (!Number.isNaN(savedVol)) initMasterVol = Math.max(0, Math.min(1, savedVol));
     } catch (_) {}
 
     const SFX = {
         ctx: null,
         muted: initSfxMute,
         bgmMuted: initBgmMute,
+        masterVol: initMasterVol,
         bgmTimer: null,
         bgmZone: "",
         bgmStep: 0,
@@ -622,10 +703,26 @@
         bgmStarted: false,
         bgmFadeTimer: null,
         bgmVisBound: false,
+        ambientZone: "",
+        ambientNodes: null,
+        ambientChirpTimer: null,
         isMuted() { return this.muted; },
         isBgmMuted() { return this.bgmMuted; },
+        getMasterVolume() { return this.masterVol; },
+        setMasterVolume(v) {
+            this.masterVol = Math.max(0, Math.min(1, Number(v) || 0));
+            try { localStorage.setItem("dse_quest_master_vol", String(this.masterVol.toFixed(2))); } catch (_) {}
+            if (this.bgmCurrentKey && this.bgmAudios[this.bgmCurrentKey]) {
+                try { this.bgmAudios[this.bgmCurrentKey].volume = clampVol(this._getTargetBgmVol()); } catch (_) {}
+            }
+            if (this.ambientNodes && this.ambientNodes.gain && this.ctx) {
+                const target = (this.muted || !this.ambientZone) ? 0.0001 : (this.bgmDucked ? 0.025 : 0.075) * this.masterVol;
+                try { this.ambientNodes.gain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.15); } catch (_) {}
+            }
+            return this.masterVol;
+        },
         _getTargetBgmVol() {
-            return this.bgmDucked ? BGM_DUCK_VOL : BGM_BASE_VOL;
+            return (this.bgmDucked ? BGM_DUCK_VOL : BGM_BASE_VOL) * this.masterVol;
         },
         _clearFade() {
             if (this.bgmFadeTimer) {
@@ -656,7 +753,7 @@
             if (this.bgmAudios[key]) return this.bgmAudios[key];
             const a = new Audio(BGM_TRACKS[key]);
             a.loop = true;
-            a.preload = "auto";
+            a.preload = "metadata";
             a.volume = 0;
             try { a.playsInline = true; } catch (_) {}
             if (typeof a.addEventListener === "function") {
@@ -805,9 +902,11 @@
                 this._clearFade();
                 this._stopSynthBGM();
                 this._pauseAllAudios(false);
+                this.stopAmbient();
                 this.bgmCurrentKey = "";
             } else if (this.bgmStarted && !this.bgmMuted) {
                 this._playActiveTrack();
+                if (this.ambientZone) this.startAmbient(this.ambientZone);
             }
             return this.muted;
         },
@@ -861,6 +960,10 @@
             const next = !!duck;
             if (next === this.bgmDucked) return;
             this.bgmDucked = next;
+            if (this.ambientNodes && this.ambientNodes.gain && this.ctx && !this.muted) {
+                const targetAmb = (this.bgmDucked ? 0.024 : 0.075) * this.masterVol;
+                try { this.ambientNodes.gain.gain.setTargetAtTime(targetAmb, this.ctx.currentTime, 0.25); } catch (_) {}
+            }
             if (!this.bgmStarted || this.muted || this.bgmMuted) return;
             const cur = this.bgmCurrentKey ? this.bgmAudios[this.bgmCurrentKey] : null;
             if (cur && !cur.paused) {
@@ -884,7 +987,7 @@
                 osc.frequency.exponentialRampToValueAtTime(Math.max(30, freqEnd), now + dur);
             }
             g.gain.setValueAtTime(0.001, now);
-            g.gain.linearRampToValueAtTime(gainPeak || 0.12, now + 0.015);
+            g.gain.linearRampToValueAtTime((gainPeak || 0.12) * this.masterVol, now + 0.015);
             g.gain.exponentialRampToValueAtTime(0.001, now + dur);
             osc.connect(g);
             g.connect(this.ctx.destination);
@@ -905,7 +1008,7 @@
             flt.frequency.value = filterFreq || 900;
             const g = this.ctx.createGain();
             const now = this.ctx.currentTime;
-            g.gain.setValueAtTime(gainPeak || 0.08, now);
+            g.gain.setValueAtTime((gainPeak || 0.08) * this.masterVol, now);
             g.gain.exponentialRampToValueAtTime(0.001, now + dur);
             src.connect(flt);
             flt.connect(g);
@@ -943,8 +1046,104 @@
             this._tone(660, 440, 0.14, "sawtooth", 0.06);
         },
         shieldBreak() {
-            this._tone(880, 1480, 0.16, "triangle", 0.1);
-            this._noise(0.22, 1800, 0.09);
+            // 上揚感破防和弦＋清脆晶碎
+            const freqs = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+            freqs.forEach((f, i) => setTimeout(() => this._tone(f, f * 1.12, 0.24, i % 2 === 0 ? "triangle" : "sine", 0.085), i * 38));
+            this._noise(0.28, 2200, 0.09);
+        },
+        correctAnswer() {
+            [587.33, 739.99, 880.0, 1174.66].forEach((f, i) => setTimeout(() => this._tone(f, f, 0.22, "sine", 0.085), i * 55));
+        },
+        wrongAnswer() {
+            this.wrong();
+        },
+        levelUp() {
+            const notes = [440, 554.37, 659.25, 880, 1108.73, 1318.5];
+            notes.forEach((f, i) => setTimeout(() => this._tone(f, f * 1.02, 0.34, "triangle", 0.09), i * 70));
+        },
+        chestOpen() {
+            [392, 493.88, 587.33, 783.99, 987.77].forEach((f, i) => setTimeout(() => this._tone(f, f * 1.03, 0.3, "sine", 0.08), i * 60));
+            this._noise(0.18, 1600, 0.05);
+        },
+        stopAmbient() {
+            if (this.ambientChirpTimer) {
+                try { clearInterval(this.ambientChirpTimer); } catch (_) {}
+                this.ambientChirpTimer = null;
+            }
+            if (this.ambientNodes) {
+                try { if (this.ambientNodes.src) this.ambientNodes.src.stop(); } catch (_) {}
+                try { if (this.ambientNodes.osc) this.ambientNodes.osc.stop(); } catch (_) {}
+                this.ambientNodes = null;
+            }
+        },
+        startAmbient(zoneId) {
+            this.ambientZone = zoneId || "zone1";
+            this.stopAmbient();
+            if (this.muted || !this.ctx || typeof document === "undefined") return;
+            try {
+                const sr = this.ctx.sampleRate;
+                const len = sr * 2;
+                const buf = this.ctx.createBuffer(1, len, sr);
+                const d = buf.getChannelData(0);
+                let last = 0;
+                for (let i = 0; i < len; i++) {
+                    const white = Math.random() * 2 - 1;
+                    last = (last + 0.04 * white) / 1.04;
+                    d[i] = last * 2.8;
+                }
+                const src = this.ctx.createBufferSource();
+                src.buffer = buf;
+                src.loop = true;
+
+                const flt = this.ctx.createBiquadFilter();
+                const profiles = {
+                    zone1: { type: "bandpass", freq: 520, q: 0.7, vol: 0.075 },
+                    zone2: { type: "bandpass", freq: 360, q: 1.1, vol: 0.085 },
+                    zone3: { type: "highpass", freq: 880, q: 0.8, vol: 0.055 },
+                    zone4: { type: "lowpass",  freq: 150, q: 1.4, vol: 0.125 },
+                    zone5: { type: "lowpass",  freq: 220, q: 2.0, vol: 0.095 }
+                };
+                const prof = profiles[this.ambientZone] || profiles.zone1;
+                flt.type = prof.type;
+                flt.frequency.value = prof.freq;
+                flt.Q.value = prof.q;
+
+                const g = this.ctx.createGain();
+                const duckMul = this.bgmDucked ? 0.35 : 1.0;
+                g.gain.value = prof.vol * duckMul * this.masterVol;
+
+                src.connect(flt);
+                flt.connect(g);
+                g.connect(this.ctx.destination);
+                src.start();
+
+                let osc = null;
+                if (this.ambientZone === "zone4" || this.ambientZone === "zone5") {
+                    osc = this.ctx.createOscillator();
+                    osc.type = this.ambientZone === "zone4" ? "sawtooth" : "sine";
+                    osc.frequency.value = this.ambientZone === "zone4" ? 42 : 68;
+                    const og = this.ctx.createGain();
+                    og.gain.value = (this.ambientZone === "zone4" ? 0.018 : 0.022) * duckMul * this.masterVol;
+                    osc.connect(og);
+                    og.connect(this.ctx.destination);
+                    osc.start();
+                }
+
+                this.ambientNodes = { src, flt, gain: g, osc };
+
+                // Subtle periodic kingdom accents (bird chirp in Zone 1, crystal shimmer in Zone 3)
+                if (this.ambientZone === "zone1" || this.ambientZone === "zone3") {
+                    this.ambientChirpTimer = setInterval(() => {
+                        if (this.muted || !this.ctx || document.hidden || this.bgmDucked) return;
+                        if (Math.random() > 0.45) return;
+                        if (this.ambientZone === "zone1") {
+                            this._tone(1680 + Math.random() * 420, 2240 + Math.random() * 320, 0.09, "sine", 0.014);
+                        } else {
+                            this._tone(1320 + Math.random() * 660, 1480, 0.45, "sine", 0.012);
+                        }
+                    }, 3600);
+                }
+            } catch (_) {}
         },
         linkTime() {
             this._tone(523.25, 1046.5, 0.22, "triangle", 0.11);
@@ -971,6 +1170,7 @@
         stylizeObject,
         normalizeToGround,
         createProceduralTextures,
+        createContactShadow,
         setMaxAnisotropy,
         has: (url) => cache.has(url)
     };

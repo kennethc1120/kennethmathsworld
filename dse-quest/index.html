@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>⚔️ DSE 討伐戰 · Legend of DSE</title>
-    <link rel="stylesheet" href="./styles.css?v=20261229m46">
+    <link rel="stylesheet" href="./styles.css?v=20261229m48">
     <script>
         window.MathJax = {
             tex: { inlineMath: [["\\(", "\\)"]] },
@@ -255,6 +255,10 @@
                         <button class="tool-btn" id="mute-btn" title="開關全部音效">🔊 音效</button>
                         <button class="tool-btn" id="shake-toggle-btn" title="開關鏡頭震動效果">📳 震動：開</button>
                     </div>
+                    <label class="vol-row" title="調整總音量（BGM／環境聲／音效）">
+                        <span>🔊 音量</span>
+                        <input id="volume-slider" type="range" min="0" max="100" value="85">
+                    </label>
                     <a class="tool-btn tool-link" href="../index.html" title="返回樂園">🏠 返回樂園</a>
                 </div>
             </div>
@@ -523,23 +527,40 @@
         </div>
     </div>
 
+    <!-- 傳送王國載入進度覆層（有進度條，唔黑屏卡死） -->
+    <div id="zone-loading-overlay" class="zone-loading-overlay hidden" role="status" aria-live="polite">
+        <div class="zone-load-card">
+            <div class="zone-load-icon" id="zone-load-icon">🗺️</div>
+            <div class="zone-load-title" id="zone-load-title">傳送中…</div>
+            <div class="zone-load-track"><div class="zone-load-fill" id="zone-load-fill"></div></div>
+            <div class="zone-load-text" id="zone-load-text">0%</div>
+        </div>
+    </div>
+
     <!-- 依序載入引擎與系統模組 -->
-    <script src="./js/config.js?v=20261229m46"></script>
-    <script src="./js/data/zones.js?v=20261229m46"></script>
-    <script src="./js/data/monsters.js?v=20261229m46"></script>
-    <script src="./js/data/items.js?v=20261229m46"></script>
-    <script src="./js/engine/assets.js?v=20261229m46"></script>
-    <script src="./js/engine/renderer.js?v=20261229m46"></script>
-    <script src="./js/engine/vfx.js?v=20261229m46"></script>
-    <script src="./js/engine/world.js?v=20261229m46"></script>
-    <script src="./js/engine/player.js?v=20261229m46"></script>
-    <script src="./js/engine/camera.js?v=20261229m46"></script>
-    <script src="./js/engine/input.js?v=20261229m46"></script>
-    <script src="./js/systems/save.js?v=20261229m46"></script>
-    <script src="./js/systems/social.js?v=20261229m46"></script>
-    <script src="./js/systems/quiz.js?v=20261229m46"></script>
-    <script src="./js/systems/combat.js?v=20261229m46"></script>
-    <script src="./js/systems/rpg.js?v=20261229m46"></script>
-    <script src="./js/main.js?v=20261229m46"></script>
+    <script src="./js/config.js?v=20261229m48"></script>
+    <script src="./js/data/zones.js?v=20261229m48"></script>
+    <script src="./js/data/monsters.js?v=20261229m48"></script>
+    <script src="./js/data/items.js?v=20261229m48"></script>
+    <script src="./js/engine/assets.js?v=20261229m48"></script>
+    <script src="./js/engine/renderer.js?v=20261229m48"></script>
+    <script src="./js/engine/vfx.js?v=20261229m48"></script>
+    <script src="./js/engine/world.js?v=20261229m48"></script>
+    <script src="./js/engine/player.js?v=20261229m48"></script>
+    <script src="./js/engine/camera.js?v=20261229m48"></script>
+    <script src="./js/engine/input.js?v=20261229m48"></script>
+    <script src="./js/systems/save.js?v=20261229m48"></script>
+    <script src="./js/systems/social.js?v=20261229m48"></script>
+    <script src="./js/systems/quiz.js?v=20261229m48"></script>
+    <script src="./js/systems/combat.js?v=20261229m48"></script>
+    <script src="./js/systems/rpg.js?v=20261229m48"></script>
+    <script src="./js/main.js?v=20261229m48"></script>
+    <script>
+        if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+            window.addEventListener("load", function () {
+                navigator.serviceWorker.register("./sw.js?v=20261229m48").catch(function () {});
+            });
+        }
+    </script>
 </body>
 </html>

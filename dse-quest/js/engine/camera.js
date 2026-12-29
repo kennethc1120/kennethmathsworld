@@ -16,6 +16,7 @@
         let yaw = 0;           // 0 = 位於角色南方(+Z)望向北方(-Z)神廟光柱！
         let pitch = 0.28;
         let distance = DQ.CONFIG.IS_MOBILE ? 9.8 : 8.4;
+        let combatZoomOffset = 0;
         let manualGrace = 0;
         const target = new THREE.Vector3(0, 2.2, 10.5);
         const desired = new THREE.Vector3();
@@ -61,7 +62,7 @@
             distance = Math.max(5.0, Math.min(14.5, distance + delta));
         }
 
-        function update(dt, playerPos, playerYaw, isMoving, keyTurn, lockTarget, dynamicOccluders) {
+        function update(dt, playerPos, playerYaw, isMoving, keyTurn, lockTarget, dynamicOccluders, combatState) {
             if (keyTurn) {
                 yaw += keyTurn * dt * 2.1;
                 manualGrace = 1.6;
@@ -72,7 +73,7 @@
                 let diff = toTargetYaw - yaw;
                 while (diff > Math.PI) diff -= Math.PI * 2;
                 while (diff < -Math.PI) diff += Math.PI * 2;
-                yaw += diff * Math.min(1, dt * 4.2);
+                yaw += diff * (1 - Math.exp(-4.4 * dt));
             } else if (manualGrace > 0) {
                 manualGrace -= dt;
             } else if (isMoving) {
@@ -81,18 +82,24 @@
                 let diff = desiredYaw - yaw;
                 while (diff > Math.PI) diff -= Math.PI * 2;
                 while (diff < -Math.PI) diff += Math.PI * 2;
-                yaw += diff * Math.min(1, dt * 0.55);
+                yaw += diff * (1 - Math.exp(-0.55 * dt));
             }
 
+            // 戰鬥與首領戰自動柔和拉遠鏡頭，睇清戰場（Boss +2.8m，戰鬥 +1.5m）
+            const targetZoom = (combatState && combatState.bossActive) ? 2.8 : (combatState && combatState.inCombat) ? 1.5 : 0;
+            combatZoomOffset += (targetZoom - combatZoomOffset) * (1 - Math.exp(-3.0 * dt));
+
             const portraitPull = camera.aspect < 1 ? 2.2 : 0;
-            let effDist = distance + portraitPull;
+            let effDist = distance + portraitPull + combatZoomOffset;
 
             const lookX = playerPos.x;
             const lookY = playerPos.y + 1.85;
             const lookZ = playerPos.z;
-            target.x += (lookX - target.x) * Math.min(1, dt * 10);
-            target.y += (lookY - target.y) * Math.min(1, dt * 9);
-            target.z += (lookZ - target.z) * Math.min(1, dt * 10);
+            const dampFollow = 1 - Math.exp(-10.5 * dt);
+            const dampFollowY = 1 - Math.exp(-8.5 * dt);
+            target.x += (lookX - target.x) * dampFollow;
+            target.y += (lookY - target.y) * dampFollowY;
+            target.z += (lookZ - target.z) * dampFollow;
 
             const cosP = Math.cos(pitch);
             const rawX = target.x + Math.sin(yaw) * cosP * effDist;
@@ -123,10 +130,12 @@
             if (desired.y < minH) desired.y = minH;
 
             const shake = vfx.getShake();
-            camera.position.lerp(desired, Math.min(1, dt * 14));
-            camera.position.x += shake.x;
-            camera.position.y += shake.y;
-            camera.lookAt(target.x + shake.x * 0.4, target.y + shake.y * 0.4, target.z);
+            const sx = Math.max(-0.32, Math.min(0.32, shake.x || 0));
+            const sy = Math.max(-0.24, Math.min(0.24, shake.y || 0));
+            camera.position.lerp(desired, 1 - Math.exp(-13.5 * dt));
+            camera.position.x += sx;
+            camera.position.y += sy;
+            camera.lookAt(target.x + sx * 0.35, target.y + sy * 0.35, target.z);
             syncCameraMatrices();
 
             // 遮擋主角視線嘅靜態障礙物：大型建築只局部淡化真正擋住視線嘅子網格，避免成棟屋變鬼影洗白前景

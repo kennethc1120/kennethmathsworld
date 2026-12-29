@@ -256,6 +256,22 @@
         setTimeout(() => zoneToast.classList.add("hidden"), 3500);
     }
 
+    let adjacentPreloadTimer = null;
+    function scheduleAdjacentPreload(currentZoneId) {
+        if (adjacentPreloadTimer) { clearTimeout(adjacentPreloadTimer); adjacentPreloadTimer = null; }
+        const order = DQ.ZONE_ORDER || ["zone1", "zone2", "zone3", "zone4", "zone5"];
+        const idx = order.indexOf(currentZoneId);
+        const nextZone = (idx >= 0 && idx < order.length - 1) ? order[idx + 1] : null;
+        if (!nextZone || !DQ.World || !DQ.World.getZoneUrls || !DQ.Assets || !DQ.Assets.preloadList) return;
+        adjacentPreloadTimer = setTimeout(() => {
+            const urls = DQ.World.getZoneUrls(nextZone).filter((u) => !DQ.Assets.has || !DQ.Assets.has(u));
+            if (!urls.length) return;
+            const run = () => { DQ.Assets.preloadList(urls, null, 1).catch(() => {}); };
+            if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(run, { timeout: 2500 });
+            else run();
+        }, 4200);
+    }
+
     async function switchZone(zoneId) {
         if (switchingZone || !DQ.ZONES[zoneId]) return;
         const zCfg = DQ.ZONES[zoneId];
@@ -275,8 +291,24 @@
         if (zoneChip) zoneChip.textContent = `⏳ 傳送中 · ${zCfg.icon} ${zCfg.name}`;
         updateInputLock();
 
-        vfx.spawnFloatText(new THREE.Vector3(player.pos.x, player.pos.y + 2.6, player.pos.z), `⏳ 傳送至「${zCfg.name}」...`, "info");
-        await world.loadZone(zoneId);
+        const zOverlay = document.getElementById("zone-loading-overlay");
+        const zIcon = document.getElementById("zone-load-icon");
+        const zTitle = document.getElementById("zone-load-title");
+        const zFill = document.getElementById("zone-load-fill");
+        const zText = document.getElementById("zone-load-text");
+        if (zOverlay) {
+            if (zIcon) zIcon.textContent = zCfg.icon || "🗺️";
+            if (zTitle) zTitle.textContent = `傳送至 ${zCfg.name}…`;
+            if (zFill) zFill.style.width = "4%";
+            if (zText) zText.textContent = "準備載入分區資產 (4%)";
+            zOverlay.classList.remove("hidden");
+        }
+
+        await world.loadZone(zoneId, (ratio, url, done, total) => {
+            const pct = Math.max(6, Math.min(98, Math.round(ratio * 98)));
+            if (zFill) zFill.style.width = pct + "%";
+            if (zText) zText.textContent = `載入中 ${pct}% (${done}/${total}) · ${String(url || "").split("/").pop()}`;
+        });
         rSys.applyZoneAtmosphere(zCfg);
         combat.loadZone(zoneId);
         rpg.loadZone(zoneId);
@@ -285,14 +317,19 @@
         player.root.position.copy(player.pos);
         if (player.setYaw) player.setYaw(zCfg.spawn.yaw !== undefined ? zCfg.spawn.yaw : Math.PI);
         if (camCtrl && camCtrl.snapBehind) camCtrl.snapBehind(player.getYaw(), player.pos);
+        if (zFill) zFill.style.width = "100%";
+        if (zText) zText.textContent = "100% 完成！";
+        if (zOverlay) setTimeout(() => zOverlay.classList.add("hidden"), 160);
         showZoneToast(zCfg);
         DQ.SFX.chime();
         if (DQ.SFX.setBossBattle) DQ.SFX.setBossBattle(false);
         if (rSys && rSys.setBossMood) rSys.setBossMood(false);
         DQ.SFX.startBGM(zoneId);
+        if (DQ.SFX.startAmbient) DQ.SFX.startAmbient(zoneId);
         if (combat && combat.setSpawnGrace) combat.setSpawnGrace(5.0);
         social.loadZone(zoneId).catch(() => {});
         triggerSave(true);
+        scheduleAdjacentPreload(zoneId);
 
         switchingZone = false;
         updateInputLock();
@@ -914,13 +951,24 @@
         started = true;
         DQ.SFX.unlock();
         DQ.SFX.chime();
-        DQ.SFX.startBGM(world ? world.getCurrentZone() : "zone1");
+        const startZone = world ? world.getCurrentZone() : "zone1";
+        DQ.SFX.startBGM(startZone);
+        if (DQ.SFX.startAmbient) DQ.SFX.startAmbient(startZone);
+        scheduleAdjacentPreload(startZone);
         if (combat && combat.setSpawnGrace) combat.setSpawnGrace(5.0);
         titleOverlay.classList.add("hidden");
         hud.classList.remove("hidden");
         applyTouchHud(touchHudVisible);
         updateInputLock();
         showZoneToast(DQ.ZONES.zone1);
+    }
+
+    function formatQualityLabel() {
+        if (!rSys) return "自動";
+        const mode = rSys.getQualityMode ? rSys.getQualityMode() : rSys.getQuality();
+        const eff = rSys.getQuality();
+        const effLabel = (CFG.QUALITY_PRESETS[eff] || CFG.QUALITY_PRESETS.medium).label.replace(/ · .*$/, "");
+        return mode === "auto" ? `自動(${effLabel})` : (CFG.QUALITY_PRESETS[eff] || CFG.QUALITY_PRESETS.medium).label;
     }
 
     function syncWeaponToolbar() {
@@ -1155,17 +1203,36 @@
         }
 
         const qBtn = document.getElementById("quality-btn");
+        if (rSys.setAutoDowngradeCallback) {
+            rSys.setAutoDowngradeCallback((np) => {
+                if (world && world.applyVisualQuality) world.applyVisualQuality(np.key);
+                if (vfx && vfx.setParticleScale) vfx.setParticleScale(np.particleScale);
+                if (qBtn) qBtn.textContent = `畫質：${formatQualityLabel()}`;
+                showActionFeedback(`⚡ 自動調降至「${np.label}」以保持流暢`, 2600);
+            });
+        }
         if (qBtn) {
-            qBtn.textContent = `畫質：${CFG.QUALITY_PRESETS[rSys.getQuality()].label}`;
+            qBtn.textContent = `畫質：${formatQualityLabel()}`;
             qBtn.addEventListener("click", () => {
                 DQ.SFX.unlock();
                 const order = CFG.QUALITY_ORDER;
-                const preset = rSys.applyQuality(order[(order.indexOf(rSys.getQuality()) + 1) % order.length]);
+                const curMode = rSys.getQualityMode ? rSys.getQualityMode() : rSys.getQuality();
+                const nextMode = order[(order.indexOf(curMode) + 1) % order.length];
+                const preset = rSys.applyQuality(nextMode);
                 if (world.applyVisualQuality) world.applyVisualQuality(preset.key);
                 else world.buildGrass(preset.grassCount);
                 if (vfx && vfx.setParticleScale) vfx.setParticleScale(preset.particleScale);
-                qBtn.textContent = `畫質：${preset.label}`;
-                if (perfBadge && showPerf) perfBadge.textContent = `📊 ${perfLastFps || "--"} FPS · ${preset.label}`;
+                qBtn.textContent = `畫質：${formatQualityLabel()}`;
+                if (perfBadge && showPerf) perfBadge.textContent = `📊 ${perfLastFps || "--"} FPS · ${formatQualityLabel()}`;
+            });
+        }
+
+        const volSlider = document.getElementById("volume-slider");
+        if (volSlider && DQ.SFX && DQ.SFX.getMasterVolume) {
+            volSlider.value = String(Math.round(DQ.SFX.getMasterVolume() * 100));
+            volSlider.addEventListener("input", () => {
+                DQ.SFX.unlock();
+                if (DQ.SFX.setMasterVolume) DQ.SFX.setMasterVolume(Number(volSlider.value) / 100);
             });
         }
 
@@ -1608,7 +1675,11 @@
                     if (en && en.alive && en.root) dynOcc.push({ root: en.root, x: en.x, z: en.z, r: (en.tpl && en.tpl.radius) || 0.95 });
                 }
             }
-            camCtrl.update(rawDt, player.pos, player.getYaw(), Math.hypot(inp.moveX, inp.moveY) > 0.1, inp.keyTurn, locked && locked.alive ? { x: locked.x, z: locked.z } : null, dynOcc);
+            const combatState = combat ? {
+                inCombat: !!(combat.isInCombat && combat.isInCombat()),
+                bossActive: !!(combat.isBossEngaged && combat.isBossEngaged())
+            } : null;
+            camCtrl.update(rawDt, player.pos, player.getYaw(), Math.hypot(inp.moveX, inp.moveY) > 0.1, inp.keyTurn, locked && locked.alive ? { x: locked.x, z: locked.z } : null, dynOcc, combatState);
         }
         input.clearEdges();
 
@@ -1617,6 +1688,7 @@
         if (combat) combat.update(dt, rawDt, player.pos);
         world.update(dt, player.pos);
         rSys.updateAtmosphere(rawDt, player.pos);
+        if (!isAnyModalOpen() && rSys.updatePerformance) rSys.updatePerformance(rawDt);
         updateHUD(rawDt);
         if (rSys.render) rSys.render(); else rSys.renderer.render(rSys.scene, rSys.camera);
         if (showPerf && perfBadge) {
@@ -1624,8 +1696,9 @@
             perfElapsed += rawDt;
             if (perfElapsed >= 0.5) {
                 perfLastFps = Math.round(perfFrames / perfElapsed);
-                const qLabel = (CFG.QUALITY_PRESETS[rSys.getQuality()] || CFG.QUALITY_PRESETS.medium).label;
-                perfBadge.textContent = `📊 ${perfLastFps} FPS · ${qLabel}`;
+                const drsPct = rSys.getDrsScale ? Math.round(rSys.getDrsScale() * 100) : 100;
+                const dc = rSys.getDrawCalls ? rSys.getDrawCalls() : 0;
+                perfBadge.textContent = `📊 ${perfLastFps} FPS · ${formatQualityLabel()} · ${drsPct}% · ${dc} DC`;
                 perfFrames = 0;
                 perfElapsed = 0;
             }

@@ -117,6 +117,13 @@
                 ringMesh.position.y = 0.036;
                 footMarker.add(ringMesh);
 
+                // 柔和接觸陰影：低畫質關閉即時陰影時依然企得穩，跳躍時隨 footMarker 自動縮小
+                if (Assets.createContactShadow) {
+                    const hShadow = Assets.createContactShadow(1.48, 0.56);
+                    hShadow.position.y = 0.01;
+                    footMarker.add(hShadow);
+                }
+
                 // 綁住主角嘅受擊方向弧圈（自動淡出，絕唔脫離懸浮）
                 const hitArcGeo = new THREE.RingGeometry(0.90, 1.24, 18, 1, -Math.PI * 0.36, Math.PI * 0.72);
                 if (hitArcGeo.rotateX) hitArcGeo.rotateX(-Math.PI / 2);
@@ -1066,7 +1073,7 @@
                 hp = maxHp;
                 sp = 100;
                 potions += 1;
-                SFX.chime();
+                if (SFX.levelUp) SFX.levelUp(); else SFX.chime();
                 vfx.spawnBurst(new THREE.Vector3(pos.x, pos.y + 1.4, pos.z), { color: 0xffe47a, count: 28, speed: 7.5 });
                 vfx.spawnFloatText(new THREE.Vector3(pos.x, pos.y + 2.8, pos.z), `🎉 升級 LV ${level}！HP+20`, "crit");
             }

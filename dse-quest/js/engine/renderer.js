@@ -116,24 +116,26 @@
         const initEnv = getOrBuildZoneEnv((DQ.ZONES && DQ.ZONES.zone1) || { id: "zone1" });
         if (initEnv) scene.environment = initEnv;
 
-        // 柔邊蓬鬆手繪雲彩精靈（取代舊版幾何多面體雲！）
+        // 雙層柔邊蓬鬆手繪雲彩精靈（隨五大王國自動染色！）
         const cloudGroup = new THREE.Group();
         const clouds = [];
-        for (let i = 0; i < 18; i++) {
+        for (let i = 0; i < 30; i++) {
+            const isHigh = i >= 18;
             const mat = new THREE.SpriteMaterial({
                 map: procTex.cloudMap,
+                color: 0xfff8eb,
                 transparent: true,
-                opacity: 0.55 + (i % 4) * 0.08,
+                opacity: isHigh ? (0.28 + (i % 3) * 0.06) : (0.52 + (i % 4) * 0.08),
                 depthWrite: false,
                 fog: false
             });
             const sp = new THREE.Sprite(mat);
-            const ang = (i / 18) * Math.PI * 2 + (i % 3) * 0.14;
-            const dist = 70 + (i % 4) * 34;
-            const scaleW = 36 + (i % 5) * 14;
-            sp.scale.set(scaleW, scaleW * 0.42, 1);
-            sp.position.set(Math.cos(ang) * dist, 38 + (i % 4) * 9, Math.sin(ang) * dist);
-            sp.userData = { speed: 0.75 + (i % 5) * 0.25 };
+            const ang = (i / (isHigh ? 12 : 18)) * Math.PI * 2 + (i % 3) * 0.14;
+            const dist = isHigh ? (115 + (i % 4) * 28) : (70 + (i % 4) * 30);
+            const scaleW = isHigh ? (54 + (i % 4) * 18) : (36 + (i % 5) * 14);
+            sp.scale.set(scaleW, scaleW * (isHigh ? 0.30 : 0.42), 1);
+            sp.position.set(Math.cos(ang) * dist, isHigh ? (58 + (i % 3) * 11) : (36 + (i % 4) * 9), Math.sin(ang) * dist);
+            sp.userData = { speed: (isHigh ? 0.38 : 0.75) + (i % 5) * 0.22 };
             cloudGroup.add(sp);
             clouds.push(sp);
         }
@@ -243,20 +245,21 @@
             `
         };
 
-        // 選擇性暖金柔光後期管線（僅桌面高／中畫質啟用，手機及流暢模式自動關閉）
+        // 選擇性暖金柔光＋暗角後期管線（高／中檔啟用，流暢低檔完全關閉）
         let composer = null;
         let bloomPass = null;
         let gradeFxaaPass = null;
         let bloomEnabled = false;
-        if (!CFG.IS_MOBILE && THREE.EffectComposer && THREE.RenderPass && THREE.UnrealBloomPass && THREE.ShaderPass && THREE.GammaCorrectionShader) {
+        if (THREE.EffectComposer && THREE.RenderPass && THREE.UnrealBloomPass && THREE.ShaderPass && THREE.GammaCorrectionShader) {
             try {
                 composer = new THREE.EffectComposer(renderer);
                 composer.addPass(new THREE.RenderPass(scene, camera));
+                const bScale = CFG.IS_MOBILE ? 0.5 : 1.0;
                 bloomPass = new THREE.UnrealBloomPass(
-                    new THREE.Vector2(window.innerWidth, Math.max(1, window.innerHeight)),
-                    0.15,
-                    0.46,
-                    0.94
+                    new THREE.Vector2(Math.max(1, Math.floor(window.innerWidth * bScale)), Math.max(1, Math.floor(window.innerHeight * bScale))),
+                    0.18,
+                    0.48,
+                    0.90
                 );
                 composer.addPass(bloomPass);
                 composer.addPass(new THREE.ShaderPass(THREE.GammaCorrectionShader));
@@ -269,7 +272,31 @@
             }
         }
 
-        let currentQuality = CFG.DEFAULT_QUALITY;
+        function detectInitialAutoQuality() {
+            if (!CFG.IS_MOBILE) return "high";
+            const cores = (typeof navigator !== "undefined" && navigator.hardwareConcurrency) || 4;
+            const mem = (typeof navigator !== "undefined" && navigator.deviceMemory) || 4;
+            let gpuLow = false;
+            try {
+                const gl = renderer.getContext();
+                const dbg = gl && gl.getExtension("WEBGL_debug_renderer_info");
+                const rStr = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || "") : "";
+                if (/SwiftShader|llvmpipe|Mali-4|Mali-T|Adreno\s*(3|4|50)/i.test(rStr)) gpuLow = true;
+            } catch (_) {}
+            if (gpuLow || cores <= 2 || mem <= 2) return "low";
+            if (cores >= 6 && mem >= 6) return "medium";
+            return "medium";
+        }
+
+        let qualityMode = CFG.DEFAULT_QUALITY || "auto"; // "auto" | "high" | "medium" | "low"
+        let currentQuality = qualityMode === "auto" ? detectInitialAutoQuality() : qualityMode;
+        let drsScale = 1.0;
+        let drsFrames = 0;
+        let drsElapsed = 0;
+        let drsLowStreak = 0;
+        let drsHighStreak = 0;
+        let drsCriticalStreak = 0;
+        let autoDowngradeCb = null;
         let bossMoodTarget = 0;
         let bossMood = 0;
         let activeBiome = "plains";
@@ -284,24 +311,45 @@
             bossMoodTarget = active ? 1 : 0;
         }
 
+        function setAutoDowngradeCallback(fn) {
+            autoDowngradeCb = fn;
+        }
+
         function syncComposerSize() {
             if (!composer) return;
             const w = window.innerWidth;
             const h = Math.max(1, window.innerHeight);
-            const pr = Math.min(window.devicePixelRatio || 1, (CFG.QUALITY_PRESETS[currentQuality] || CFG.QUALITY_PRESETS.medium).pixelRatio);
+            const basePr = Math.min(window.devicePixelRatio || 1, (CFG.QUALITY_PRESETS[currentQuality] || CFG.QUALITY_PRESETS.medium).pixelRatio);
+            const pr = Math.max(0.55, basePr * drsScale);
             try {
                 composer.setPixelRatio(pr);
                 composer.setSize(w, h);
-                if (bloomPass) bloomPass.setSize(w, h);
+                if (bloomPass) {
+                    const bScale = CFG.IS_MOBILE ? 0.5 : 1.0;
+                    bloomPass.setSize(Math.max(1, Math.floor(w * bScale)), Math.max(1, Math.floor(h * bScale)));
+                }
                 if (gradeFxaaPass && gradeFxaaPass.uniforms && gradeFxaaPass.uniforms.uResolution) {
                     gradeFxaaPass.uniforms.uResolution.value.set(Math.max(1, w * pr), Math.max(1, h * pr));
                 }
             } catch (_) {}
         }
 
-        function applyQuality(key) {
-            const preset = CFG.QUALITY_PRESETS[key] || CFG.QUALITY_PRESETS.medium;
+        function applyPixelRatio() {
+            const preset = CFG.QUALITY_PRESETS[currentQuality] || CFG.QUALITY_PRESETS.medium;
+            const basePr = Math.min(window.devicePixelRatio || 1, preset.pixelRatio);
+            renderer.setPixelRatio(Math.max(0.55, basePr * drsScale));
+            syncComposerSize();
+        }
+
+        function applyQuality(key, keepMode) {
+            if (!keepMode) {
+                qualityMode = (key === "auto" || CFG.QUALITY_PRESETS[key]) ? key : "auto";
+            }
+            const effKey = (key === "auto") ? detectInitialAutoQuality() : key;
+            const preset = CFG.QUALITY_PRESETS[effKey] || CFG.QUALITY_PRESETS.medium;
             currentQuality = preset.key;
+            drsScale = 1.0;
+            drsLowStreak = 0; drsHighStreak = 0; drsCriticalStreak = 0;
             const pr = Math.min(window.devicePixelRatio || 1, preset.pixelRatio);
             renderer.setPixelRatio(pr);
             renderer.shadowMap.enabled = preset.shadows;
@@ -313,13 +361,60 @@
                     sunLight.shadow.map = null;
                 }
             }
-            bloomEnabled = Boolean(composer && currentQuality !== "low");
+            bloomEnabled = Boolean(composer && preset.bloomEnabled !== false && currentQuality !== "low");
             baseFogDensity = preset.fogDensity;
             scene.fog.density = preset.fogDensity;
             camera.far = preset.far;
             camera.updateProjectionMatrix();
             resize();
             return preset;
+        }
+
+        // 動態解像度調整（DRS）：跌幀平滑降解像度、回穩升返；自動檔持續嚴重跌幀自動降一級
+        function updatePerformance(rawDt) {
+            drsFrames++;
+            drsElapsed += rawDt;
+            if (drsElapsed < 1.0) return;
+            const fps = drsFrames / drsElapsed;
+            drsFrames = 0;
+            drsElapsed = 0;
+
+            const preset = CFG.QUALITY_PRESETS[currentQuality] || CFG.QUALITY_PRESETS.medium;
+            const lowThresh = preset.targetFps <= 30 ? 23 : 48;
+            const critThresh = preset.targetFps <= 30 ? 18 : 34;
+            const highThresh = preset.targetFps <= 30 ? 28 : 56;
+
+            if (fps < lowThresh) {
+                drsLowStreak++;
+                drsHighStreak = 0;
+                if (fps < critThresh) drsCriticalStreak++;
+                else drsCriticalStreak = 0;
+                if (drsLowStreak >= 2 && drsScale > 0.60) {
+                    drsScale = Math.max(0.60, +(drsScale - 0.10).toFixed(2));
+                    drsLowStreak = 0;
+                    applyPixelRatio();
+                }
+                if (qualityMode === "auto" && drsScale <= 0.65 && drsCriticalStreak >= 4) {
+                    drsCriticalStreak = 0;
+                    const nextKey = currentQuality === "high" ? "medium" : currentQuality === "medium" ? "low" : null;
+                    if (nextKey) {
+                        const np = applyQuality(nextKey, true);
+                        if (typeof autoDowngradeCb === "function") autoDowngradeCb(np);
+                    }
+                }
+            } else if (fps >= highThresh) {
+                drsHighStreak++;
+                drsLowStreak = 0;
+                drsCriticalStreak = 0;
+                if (drsHighStreak >= 4 && drsScale < 1.0) {
+                    drsScale = Math.min(1.0, +(drsScale + 0.05).toFixed(2));
+                    drsHighStreak = 0;
+                    applyPixelRatio();
+                }
+            } else {
+                drsLowStreak = Math.max(0, drsLowStreak - 1);
+                drsCriticalStreak = 0;
+            }
         }
 
         function resize() {
@@ -392,8 +487,12 @@
             hemiLight.intensity = sk.hemiInt;
             renderer.toneMappingExposure = baseExposure;
             if (bloomPass) {
-                bloomPass.strength = activeBiome === "citadel" ? 0.22 : activeBiome === "volcano" ? 0.19 : 0.15;
-                bloomPass.threshold = activeBiome === "citadel" ? 0.86 : 0.94;
+                bloomPass.strength = activeBiome === "citadel" ? 0.24 : activeBiome === "volcano" ? 0.22 : 0.18;
+                bloomPass.threshold = activeBiome === "citadel" ? 0.84 : 0.90;
+            }
+            const cTint = sk.cloudTint !== undefined ? sk.cloudTint : sk.horizon;
+            for (let i = 0; i < clouds.length; i++) {
+                if (clouds[i].material && clouds[i].material.color) clouds[i].material.color.setHex(cTint);
             }
             const envTex = getOrBuildZoneEnv(zoneCfg);
             if (envTex) scene.environment = envTex;
@@ -401,7 +500,7 @@
 
         window.addEventListener("resize", resize);
         window.addEventListener("orientationchange", () => setTimeout(resize, 120));
-        applyQuality(currentQuality);
+        applyQuality(qualityMode);
 
         return {
             renderer,
@@ -413,11 +512,17 @@
             applyZoneAtmosphere,
             setBossMood,
             getBossMood: () => bossMood,
+            setAutoDowngradeCallback,
+            updatePerformance,
+            getDrsScale: () => drsScale,
+            getDrawCalls: () => (renderer.info && renderer.info.render) ? renderer.info.render.calls : 0,
             resize,
             render,
             updateAtmosphere,
             getEnvCacheSize: () => zoneEnvCache.size,
-            getQuality: () => currentQuality
+            getQuality: () => currentQuality,
+            getQualityMode: () => qualityMode,
+            getEffectiveQuality: () => currentQuality
         };
     }
 

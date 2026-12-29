@@ -348,7 +348,8 @@
 
             if (isCorrect) {
                 if (linkTime) SFX.linkTime();
-                else SFX.shieldBreak();
+                else if (SFX.correctAnswer) SFX.correctAnswer();
+                if (SFX.shieldBreak) setTimeout(() => SFX.shieldBreak(), 110);
                 setTimeout(() => {
                     const resObj = { correct: true, linkTime, timeUsed, q: currentQ };
                     if (gauntlet) advanceOrFinishGauntlet(resObj);
@@ -358,7 +359,7 @@
             }
 
             // 答錯：展開「📘 解題筆記」讓學生看懂才繼續
-            SFX.wrong();
+            if (SFX.wrongAnswer) SFX.wrongAnswer(); else SFX.wrong();
             if (gauntlet) {
                 if (retryBtn && retryBtn.classList) retryBtn.classList.add("hidden");
                 if (contBtn) contBtn.textContent = gauntlet.step < gauntlet.total ? "下一題 ➔" : "查看試煉評級 🏆";

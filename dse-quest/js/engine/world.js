@@ -346,8 +346,14 @@
         let fireLight = null;
         let weatherPts = null;
         let dynamicDisposables = [];
-        let visualQualityKey = CFG.DEFAULT_QUALITY;
-        let currentGrassCount = CFG.QUALITY_PRESETS[CFG.DEFAULT_QUALITY].grassCount;
+        let instBatches = null;
+        let lodEntries = [];
+        let lodTimer = 0;
+        let visualQualityKey = (CFG.QUALITY_PRESETS[CFG.DEFAULT_QUALITY] ? CFG.DEFAULT_QUALITY : "medium");
+        let currentGrassCount = (CFG.QUALITY_PRESETS[visualQualityKey] || CFG.QUALITY_PRESETS.medium).grassCount;
+        const BATCHABLE_RE = /(Pebble_Round|Flower_|Clover_|Fern_|Mushroom_|Bush_|Rock_Medium|RockPath_|CommonTree_|TwistedTree_|Pine_|DeadTree_|Snow_Pine|Snow_ExposedCliff|Ruins_PalmTree|Ruins_MushroomRock|rubble_large)/i;
+        const NO_SHADOW_RE = /(Pebble_Round|Flower_|Clover_|Fern_|Mushroom_|Bush_|RockPath_|rubble_large)/i;
+        const SMALL_CLUTTER_RE = /(Pebble_Round|Flower_|Clover_|Fern_|Mushroom_|Bush_)/i;
 
         function trackDyn(obj) {
             if (!obj) return obj;
@@ -380,6 +386,23 @@
         }
 
         function placeProp(url, x, z, targetH, rotY, yOffset, colliderR, opts) {
+            // 自動 InstancedMesh 批次合併：將大量重複樹、石、花、草、碎石合併 draw call！
+            if (instBatches && BATCHABLE_RE.test(url || "") && Assets.has && Assets.has(url)) {
+                const noShadow = NO_SHADOW_RE.test(url || "") || (opts && opts.castShadow === false);
+                const key = url + (noShadow ? "|ns" : "|cs");
+                let bucket = instBatches.get(key);
+                if (!bucket) {
+                    bucket = { url, castShadow: !noShadow, receiveShadow: true, isSmall: SMALL_CLUTTER_RE.test(url || ""), items: [] };
+                    instBatches.set(key, bucket);
+                }
+                const y = getWalkableHeight(x, z) + (yOffset || 0);
+                bucket.items.push({ x, y, z, targetH, rotY: rotY || 0 });
+                if (colliderR && colliderR > 0) {
+                    addCollider(x, z, colliderR);
+                    if (colliderR >= 0.55) addContactAO(x, z, colliderR * 2.9, colliderR * 2.9, 0.36);
+                }
+                return null;
+            }
             const raw = Assets.cloneStatic(url, opts);
             if (!raw) return null;
             const g = Assets.normalizeToGround(raw, targetH, rotY || 0);
@@ -394,8 +417,73 @@
                     occluderMeshes.push({ root: g, x, z, r: effOccR });
                     if (colliderR >= 0.55) addContactAO(x, z, colliderR * 3.0, colliderR * 3.0, 0.38);
                 }
+            } else if (NO_SHADOW_RE.test(url || "") && (!opts || opts.castShadow === undefined)) {
+                g.traverse((o) => { if (o.isMesh) o.castShadow = false; });
             }
             return g;
+        }
+
+        function flushInstancedBatches() {
+            if (!instBatches) return;
+            const _dummy = new THREE.Object3D();
+            const _m = new THREE.Matrix4();
+            const _subPos = new THREE.Vector3();
+            const _subQuat = new THREE.Quaternion();
+            const _subScale = new THREE.Vector3();
+            const _box = new THREE.Box3();
+            const _size = new THREE.Vector3();
+            const _center = new THREE.Vector3();
+
+            instBatches.forEach((bucket) => {
+                if (!bucket.items.length) return;
+                const proto = Assets.cloneStatic(bucket.url, { castShadow: bucket.castShadow, receiveShadow: bucket.receiveShadow });
+                if (!proto) return;
+                proto.updateMatrixWorld(true);
+                _box.setFromObject(proto);
+                _box.getSize(_size);
+                _box.getCenter(_center);
+                const rawH = Math.max(0.001, _size.y);
+                const cx = _center.x, cz = _center.z, minY = _box.min.y;
+
+                const subMeshes = [];
+                proto.traverse((o) => {
+                    if (o.isMesh && o.geometry) {
+                        o.updateMatrixWorld(true);
+                        subMeshes.push({ geo: o.geometry, mat: o.material, localMat: o.matrixWorld.clone() });
+                    }
+                });
+                if (!subMeshes.length) return;
+
+                const count = bucket.items.length;
+                subMeshes.forEach((sm) => {
+                    const im = new THREE.InstancedMesh(sm.geo, sm.mat, count);
+                    im.castShadow = bucket.castShadow;
+                    im.receiveShadow = bucket.receiveShadow;
+                    const smMat = sm.localMat;
+                    for (let i = 0; i < count; i++) {
+                        const it = bucket.items[i];
+                        const s = it.targetH / rawH;
+                        // Transform = Translate(it.x, it.y, it.z) * RotateY(it.rotY) * Scale(s) * Translate(-cx, -minY, -cz) * smMat
+                        _dummy.position.set(it.x, it.y, it.z);
+                        _dummy.rotation.set(0, it.rotY, 0);
+                        _dummy.scale.set(s, s, s);
+                        _dummy.updateMatrix();
+                        _m.makeTranslation(-cx, -minY, -cz);
+                        _m.multiply(smMat);
+                        _m.premultiply(_dummy.matrix);
+                        im.setMatrixAt(i, _m);
+                    }
+                    im.instanceMatrix.needsUpdate = true;
+                    // Compute bounding sphere for frustum culling
+                    try { im.computeBoundingSphere(); } catch (_) {}
+                    zoneGroup.add(im);
+                    dynamicDisposables.push(im);
+                    if (bucket.isSmall) {
+                        lodEntries.push({ obj: im, isSmall: true });
+                    }
+                });
+            });
+            instBatches = null;
         }
 
         function clearZoneGroup() {
@@ -430,6 +518,9 @@
             shrineBeam = null;
             fireLight = null;
             weatherPts = null;
+            instBatches = null;
+            lodEntries = [];
+            lodTimer = 0;
         }
 
         function buildGrass(count) {
@@ -890,8 +981,8 @@
             const winGlowMat = new THREE.MeshBasicMaterial({ color: 0xe879f9 });
 
             Promise.all([
-                Assets.loadTexture(P.TOWN + "T_UnevenBrick_BaseColor.png", true),
-                Assets.loadTexture(P.TOWN + "T_UnevenBrick_Normal.png", false)
+                Assets.loadTexture(P.TOWN + "T_UnevenBrick_BaseColor.webp", true),
+                Assets.loadTexture(P.TOWN + "T_UnevenBrick_Normal.webp", false)
             ]).then(([bTex, nTex]) => {
                 if (bTex) { bTex.wrapS = bTex.wrapT = THREE.RepeatWrapping; bTex.repeat.set(3, 5); cMat.map = bTex; cMat.color.setHex(0x8879ad); }
                 if (nTex) { nTex.wrapS = nTex.wrapT = THREE.RepeatWrapping; nTex.repeat.set(3, 5); cMat.normalMap = nTex; cMat.normalScale = new THREE.Vector2(0.85, 0.85); }
@@ -952,6 +1043,7 @@
             const zCfg = (DQ.ZONES && DQ.ZONES[activeZoneId]) || DQ.ZONES.zone1;
             const rand = mulberry32(20261225 + activeZoneId.charCodeAt(4) * 97);
             clearZoneGroup();
+            instBatches = new Map();
 
             // 共用：條紋布篷市集補給攤（供第 1、2、4 關使用）
             function buildMarketStall(sx, sz, rotY, colorA, colorB) {
@@ -1221,7 +1313,31 @@
                 });
                 skyRingRaw.position.set(0, -2.5, 0);
                 zoneGroup.add(trackDyn(skyRingRaw));
+
+                // 第二層外圍霧化遠山剪影環（多層視差層次感！）
+                const outerRing = skyRingRaw.clone(true);
+                const outerTint = new THREE.Color(ringTint).lerp(new THREE.Color(zCfg.sky.fog), 0.55);
+                outerRing.traverse((o) => {
+                    if (o.isMesh && o.material) {
+                        const m = Array.isArray(o.material) ? o.material.map((mm) => mm.clone()) : o.material.clone();
+                        const arr = Array.isArray(m) ? m : [m];
+                        arr.forEach((mm) => {
+                            if (mm.color && typeof mm.color.copy === "function") mm.color.copy(outerTint);
+                            mm.fog = true;
+                            mm.roughness = 0.98;
+                            mm.metalness = 0.0;
+                        });
+                        o.material = m;
+                    }
+                });
+                outerRing.scale.set(1.42, 1.62, 1.42);
+                outerRing.rotation.y = 0.52;
+                outerRing.position.set(0, -6.0, 0);
+                zoneGroup.add(trackDyn(outerRing));
             }
+
+            // 合併全部批次實例化物體（大幅減少 draw calls）
+            flushInstancedBatches();
 
             buildSunShafts(zCfg);
                 pointsOfInterest.push(
@@ -1259,12 +1375,16 @@
                         pd < 4.2 ? 1 - smoothstep(1.9, 4.2, pd) : 0,
                         dVil < 11.5 ? (1 - smoothstep(5.5, 11.5, dVil)) * 0.72 : 0
                     );
+                    const patch = 0.5 + 0.5 * Math.sin(x * 0.27 + z * 0.19) * Math.cos(x * 0.13 - z * 0.23);
+                    tmp.lerp(c2, (patch - 0.5) * 0.35);
                     tmp.lerp(cPath, roadMask);
                     const dStream = Math.abs(z - getStreamZ(x));
                     if (dStream < 5.8) tmp.lerp(cBank, (1 - smoothstep(2.3, 5.8, dStream)) * 0.85);
                 } else if (activeZoneId === "zone2") {
                     const duneBand = 0.5 + 0.5 * Math.sin(x * 0.22 + z * 0.12 + Math.sin(z * 0.08) * 2.0);
-                    tmp.lerp(c2, duneBand * 0.35);
+                    tmp.lerp(c2, duneBand * 0.42);
+                    const warmPatch = 0.5 + 0.5 * Math.cos(x * 0.14 - z * 0.18);
+                    tmp.lerp(cBank, warmPatch * 0.22);
                     // 營地 (-35,36) → 鬥獸場 (0,4) → 太陽神廟 (50,-22) 古石板步道色帶
                     const t1 = Math.max(0, Math.min(1, ((x + 35) * 35 + (z - 36) * -32) / (35 * 35 + 32 * 32)));
                     const dRoad1 = Math.hypot(x - (-35 + 35 * t1), z - (36 - 32 * t1));
@@ -1278,7 +1398,10 @@
                     if (dCol < 16.5) tmp.lerp(cPath, (1 - smoothstep(11.5, 16.5, dCol)) * 0.75);
                 } else if (activeZoneId === "zone3") {
                     const drift = 0.5 + 0.5 * Math.sin(x * 0.19 - z * 0.14);
-                    tmp.lerp(c1, (1 - drift) * 0.42);
+                    tmp.lerp(c1, (1 - drift) * 0.56);
+                    // 冰藍陰影谷地與裸露深灰頁岩斑塊，消除雪山一片純白
+                    const slatePatch = Math.sin(x * 0.15 + z * 0.11) * Math.cos(x * 0.09 - z * 0.17);
+                    if (slatePatch > 0.42) tmp.lerp(cCliff, (slatePatch - 0.42) * 0.85);
                     // 營地 (34,30) 與雙線雪道 (-16,-14) / (10,-24) → 極光高峰 (-44,-40) 頁岩踏徑
                     const ts1 = Math.max(0, Math.min(1, ((x - 34) * -16 + (z - 30) * -22) / (16 * 16 + 22 * 22)));
                     const ds1 = Math.hypot(x - (34 - 16 * ts1), z - (30 - 22 * ts1));
@@ -1287,13 +1410,15 @@
                     const ts3 = Math.max(0, Math.min(1, ((x - 10) * -54 + (z + 24) * -16) / (54 * 54 + 16 * 16)));
                     const ds3 = Math.hypot(x - (10 - 54 * ts3), z - (-24 - 16 * ts3));
                     const dSnowRoad = Math.min(ds1, ds2, ds3);
-                    if (dSnowRoad < 5.0) tmp.lerp(cPath, (1 - smoothstep(1.6, 5.0, dSnowRoad)) * 0.56);
+                    if (dSnowRoad < 5.0) tmp.lerp(cPath, (1 - smoothstep(1.6, 5.0, dSnowRoad)) * 0.64);
                     const dLake = Math.hypot((x - 4) / 19, (z - 2) / 15);
-                    if (dLake < 1.25 && dLake > 0.82) tmp.lerp(cBank, (1 - smoothstep(0.95, 1.25, dLake)) * 0.7);
+                    if (dLake < 1.25 && dLake > 0.82) tmp.lerp(cBank, (1 - smoothstep(0.95, 1.25, dLake)) * 0.78);
                 } else if (activeZoneId === "zone4") {
                     const dC = Math.hypot(x, z - 4);
-                    if (dC > 18.0 && dC < 32.5) tmp.lerp(cBank, 0.75);
-                    else if (dC <= 18.0) tmp.lerp(cPath, 0.45);
+                    if (dC > 18.0 && dC < 32.5) tmp.lerp(cBank, 0.78);
+                    else if (dC <= 18.0) tmp.lerp(cPath, 0.52);
+                    const crack = 0.5 + 0.5 * Math.sin(x * 0.28 + Math.cos(z * 0.22) * 1.4);
+                    if (crack > 0.86 && dC > 30) tmp.lerp(cBank, (crack - 0.86) * 2.8);
                 }
 
                 const rad = Math.hypot(x, z);
@@ -1306,13 +1431,20 @@
             tGeo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
             tGeo.computeVertexNormals();
 
-            const useGrassTex = zCfg.biome === "plains";
-            const nScale = useGrassTex ? 0.7 : (activeZoneId === "zone2" ? 0.78 : (activeZoneId === "zone3" ? 0.72 : 0.55));
+            const groundMap = zCfg.biome === "plains" ? procTex.grassMap
+                : zCfg.biome === "desert" ? (procTex.sandMap || procTex.rockMap)
+                : zCfg.biome === "snow" ? (procTex.snowMap || procTex.rockMap)
+                : (procTex.rockMap || procTex.grassMap);
+            const groundNormal = zCfg.biome === "plains" ? procTex.grassNormal
+                : zCfg.biome === "desert" ? (procTex.sandNormal || procTex.rockNormal)
+                : zCfg.biome === "snow" ? (procTex.snowNormal || procTex.rockNormal)
+                : (procTex.rockNormal || procTex.grassNormal);
+            const nScale = zCfg.biome === "plains" ? 0.72 : (zCfg.biome === "desert" ? 0.88 : (zCfg.biome === "snow" ? 0.82 : 0.65));
             const terrainMat = enhanceTerrainMaterial(
                 new THREE.MeshStandardMaterial({
                     vertexColors: true,
-                    map: useGrassTex ? procTex.grassMap : (procTex.rockMap || procTex.grassMap),
-                    normalMap: useGrassTex ? procTex.grassNormal : (procTex.rockNormal || procTex.grassNormal),
+                    map: groundMap,
+                    normalMap: groundNormal,
                     normalScale: new THREE.Vector2(nScale, nScale),
                     roughness: 0.9,
                     metalness: 0.0,
@@ -2189,7 +2321,31 @@
                 });
                 skyRingRaw.position.set(0, -2.5, 0);
                 zoneGroup.add(trackDyn(skyRingRaw));
+
+                // 第二層外圍霧化遠山剪影環（多層視差層次感！）
+                const outerRing = skyRingRaw.clone(true);
+                const outerTint = new THREE.Color(ringTint).lerp(new THREE.Color(zCfg.sky.fog), 0.55);
+                outerRing.traverse((o) => {
+                    if (o.isMesh && o.material) {
+                        const m = Array.isArray(o.material) ? o.material.map((mm) => mm.clone()) : o.material.clone();
+                        const arr = Array.isArray(m) ? m : [m];
+                        arr.forEach((mm) => {
+                            if (mm.color && typeof mm.color.copy === "function") mm.color.copy(outerTint);
+                            mm.fog = true;
+                            mm.roughness = 0.98;
+                            mm.metalness = 0.0;
+                        });
+                        o.material = m;
+                    }
+                });
+                outerRing.scale.set(1.42, 1.62, 1.42);
+                outerRing.rotation.y = 0.52;
+                outerRing.position.set(0, -6.0, 0);
+                zoneGroup.add(trackDyn(outerRing));
             }
+
+            // 合併全部批次實例化物體（大幅減少 draw calls）
+            flushInstancedBatches();
 
             buildSunShafts(zCfg);
 
@@ -2286,6 +2442,18 @@
                 pos.needsUpdate = true;
             }
 
+            if (lodEntries.length && playerPos) {
+                lodTimer += dt;
+                if (lodTimer >= 0.35) {
+                    lodTimer = 0;
+                    const qPreset = CFG.QUALITY_PRESETS[visualQualityKey] || CFG.QUALITY_PRESETS.medium;
+                    const showSmall = (qPreset.lodCullDist || 108) >= 95;
+                    for (let i = 0; i < lodEntries.length; i++) {
+                        const le = lodEntries[i];
+                        if (le && le.obj && le.isSmall) le.obj.visible = showSmall;
+                    }
+                }
+            }
             for (let i = 0; i < animals.length; i++) {
                 const a = animals[i];
                 if (a.mixer) a.mixer.update(dt);

@@ -175,6 +175,13 @@
             warnRing.visible = false;
             root.add(warnRing);
 
+            // 柔和接觸陰影：低畫質關閉即時陰影時依然企得穩
+            if (Assets.createContactShadow) {
+                const cShadow = Assets.createContactShadow(tpl.radius * 2.45, 0.52);
+                cShadow.position.y = 0.032;
+                root.add(cShadow);
+            }
+
             let barEl = null, hpFillEl = null, shieldTagEl = null;
             if (hudLayer && tpl.kind !== "boss") {
                 barEl = document.createElement("div");
@@ -1219,6 +1226,7 @@
             getEnemyOrbs: () => enemyOrbs,
             getEnemyWaves: () => enemyWaves,
             isInCombat: () => inCombatNow || bossEngaged,
+            isBossEngaged: () => bossEngaged,
             spawnEnemyOrb,
             spawnBossShockwave,
             loadZone,

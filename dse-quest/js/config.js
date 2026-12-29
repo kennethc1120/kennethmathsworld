@@ -80,7 +80,7 @@
             celtic: { id: "celtic", name: "金盾", file: "Hero_Shield_Golden.glb", fromHero: true, scale: 2.15 }
         },
 
-        QUALITY_ORDER: ["high", "medium", "low"],
+        QUALITY_ORDER: ["auto", "high", "medium", "low"],
         QUALITY_PRESETS: {
             high: {
                 key: "high",
@@ -90,11 +90,13 @@
                 shadows: true,
                 shadowSize: 2048,
                 grassCount: 1800,
-                fogDensity: 0.0019,
+                fogDensity: 0.0020,
                 particleScale: 1.0,
                 weatherEnabled: true,
                 sunShaftsEnabled: true,
-                far: 380
+                bloomEnabled: true,
+                lodCullDist: 145,
+                far: 390
             },
             medium: {
                 key: "medium",
@@ -103,30 +105,34 @@
                 pixelRatio: 1.25,
                 shadows: true,
                 shadowSize: 1024,
-                grassCount: 700,
-                fogDensity: 0.0023,
-                particleScale: 0.65,
+                grassCount: 750,
+                fogDensity: 0.0024,
+                particleScale: 0.68,
                 weatherEnabled: true,
                 sunShaftsEnabled: false,
-                far: 290
+                bloomEnabled: true,
+                lodCullDist: 108,
+                far: 300
             },
             low: {
                 key: "low",
-                label: "低 · 30fps",
+                label: "流暢 · 30fps",
                 targetFps: 30,
                 pixelRatio: 1.0,
                 shadows: false,
                 shadowSize: 0,
-                grassCount: 180,
-                fogDensity: 0.0030,
+                grassCount: 220,
+                fogDensity: 0.0031,
                 particleScale: 0.35,
                 weatherEnabled: false,
                 sunShaftsEnabled: false,
-                far: 230
+                bloomEnabled: false,
+                lodCullDist: 80,
+                far: 235
             }
         },
 
-        DEFAULT_QUALITY: isMobileLike ? "medium" : "high",
+        DEFAULT_QUALITY: "auto",
 
         WORLD: {
             SIZE: 184,
