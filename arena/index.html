@@ -734,11 +734,11 @@
         }
         .wolf-promo-bg.show { display: flex; opacity: 1; }
         .wolf-promo-card {
-            position: relative; width: 100%; max-width: 560px; max-height: 92dvh; overflow-y: auto;
+            position: relative; width: 100%; max-width: 600px; max-height: 92dvh; overflow-y: auto;
             border-radius: 22px;
-            background: linear-gradient(180deg, #1a0b17 0%, #10142c 60%, #0b0f24 100%);
-            border: 2px solid rgba(248, 113, 113, 0.72);
-            box-shadow: 0 24px 64px rgba(0,0,0,0.72), 0 0 42px rgba(239, 68, 68, 0.38);
+            background: linear-gradient(180deg, #160c24 0%, #0f1633 58%, #0a0f24 100%);
+            border: 2px solid rgba(167, 139, 250, 0.72);
+            box-shadow: 0 24px 64px rgba(0,0,0,0.75), 0 0 44px rgba(139, 92, 246, 0.36);
             color: #f8fafc;
             animation: wolfPopIn 0.32s cubic-bezier(0.22, 1, 0.36, 1);
         }
@@ -787,6 +787,55 @@
             font-size: 13px; line-height: 1.45;
         }
         .wolf-promo-item strong { color: #fde68a; }
+        .wolf-role-grid {
+            display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+            margin-bottom: 12px;
+        }
+        .wolf-role-card {
+            display: flex; flex-direction: column; gap: 5px;
+            padding: 11px 11px 10px; border-radius: 14px;
+            background: rgba(15, 23, 42, 0.78);
+            border: 1.5px solid rgba(148, 163, 184, 0.28);
+            font-size: 12px; line-height: 1.45; color: #e2e8f0;
+        }
+        .wolf-role-card.role-guard {
+            background: linear-gradient(180deg, rgba(14, 116, 144, 0.3), rgba(15, 23, 42, 0.85));
+            border-color: rgba(56, 189, 248, 0.55);
+        }
+        .wolf-role-card.role-witch {
+            background: linear-gradient(180deg, rgba(6, 95, 70, 0.34), rgba(15, 23, 42, 0.85));
+            border-color: rgba(52, 211, 153, 0.55);
+        }
+        .wolf-role-card.role-seer {
+            background: linear-gradient(180deg, rgba(88, 28, 135, 0.38), rgba(15, 23, 42, 0.85));
+            border-color: rgba(192, 132, 252, 0.58);
+        }
+        .wolf-role-head {
+            display: flex; align-items: center; gap: 6px;
+            font-size: 14.5px; font-weight: 900; color: #fff;
+        }
+        .wolf-role-tag {
+            display: inline-block; width: fit-content;
+            padding: 2px 7px; border-radius: 999px;
+            font-size: 11px; font-weight: 800;
+            background: rgba(255, 255, 255, 0.1); color: #fde68a;
+        }
+        .wolf-role-reward {
+            margin-top: auto; padding-top: 5px;
+            font-size: 11px; font-weight: 800; color: #fcd34d;
+            border-top: 1px dashed rgba(255, 255, 255, 0.14);
+        }
+        .wolf-upgrade-bar {
+            display: flex; align-items: flex-start; gap: 9px;
+            padding: 9px 12px; border-radius: 12px; margin-bottom: 14px;
+            background: rgba(127, 29, 29, 0.32);
+            border: 1px solid rgba(248, 113, 113, 0.42);
+            font-size: 12.5px; line-height: 1.48; color: #fecaca;
+        }
+        .wolf-upgrade-bar strong { color: #fde68a; }
+        @media (max-width: 560px) {
+            .wolf-role-grid { grid-template-columns: 1fr; gap: 8px; }
+        }
         .wolf-promo-foot {
             display: flex; align-items: center; justify-content: space-between;
             flex-wrap: wrap; gap: 10px;
@@ -5246,8 +5295,8 @@ function claimDailyQuest(id) {
     ArenaSFX.gacha("SR");
 }
 
-// 🐺 「狼人降臨」Pop-up 宣傳控制（與首頁共用 ml_wolf_promo_seen_v1）
-const WOLF_PROMO_KEY = "ml_wolf_promo_seen_v1";
+// 🐺 「狼人殺 2.0」Pop-up 宣傳控制（與首頁共用 ml_wolf_promo_seen_v2）
+const WOLF_PROMO_KEY = "ml_wolf_promo_seen_v2";
 function getWolfPromoToday() {
     return new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
 }
@@ -5376,21 +5425,40 @@ Object.assign(window, {
 })();
 </script>
 
-<!-- 🐺 狼人降臨 Pop-up 宣傳彈窗 -->
+<!-- 🌙 狼人殺 2.0・三大神職登場 Pop-up 宣傳彈窗 -->
 <div id="wolf-promo-modal" class="wolf-promo-bg" role="dialog" aria-modal="true" aria-labelledby="wolf-promo-heading" onclick="if(event.target===this) closeWolfPromo(true, false)">
     <div class="wolf-promo-card">
         <div class="wolf-promo-hero">
-            <span class="wolf-promo-badge">🔥 全新玩法登場</span>
+            <span class="wolf-promo-badge" style="background:linear-gradient(135deg,#6366f1,#ec4899,#f59e0b);">✨ 狼人殺 2.0・三大神職登場</span>
             <button type="button" class="wolf-promo-close" aria-label="關閉公告" onclick="closeWolfPromo(true, false)">×</button>
-            <img src="../assets/img/werewolf_promo.jpg?v=20261220" alt="狼人降臨！每日 07:00 數學暗狼模式">
+            <img src="../assets/img/werewolf_5roles_promo.jpg?v=20261229" alt="狼人殺 2.0！雙狼潛伏 × 守衛、女巫、預言家登場">
         </div>
         <div class="wolf-promo-body">
-            <h2 id="wolf-promo-heading" class="wolf-promo-title">🐺 狼人降臨！每日 07:00 數學暗狼模式</h2>
-            <p class="wolf-promo-sub">黑夜降臨《數學家大亂鬥》！全班之中有一位神秘狼人正暗中窺視大家的道館——你，會是今晚的獵人還是獵物？</p>
-            <div class="wolf-promo-list">
-                <div class="wolf-promo-item"><span>⏰</span><div><strong>每日 07:00 隨機抽出 5 大角色</strong>：2 位數學狼人（互認隊友）＋ 🛡️守衛 ＋ 🧪女巫 ＋ 🔮預言家，全員身分保密！</div></div>
-                <div class="wolf-promo-item"><span>🎴</span><div><strong>狼人無總上限真搶卡</strong>：每隻狼人踢館勝利可搶每名同學最多 1 張非 UR 卡（總數不限）；守衛可守 2 人擋刀、女巫有解藥＋刺激版毒藥、預言家可查驗 2 人！</div></div>
-                <div class="wolf-promo-item"><span>🕵️</span><div><strong>翌日 07:00 揭曉兇手</strong>：被襲擊的同學會收到神秘戰報，明早全校公布昨日狼人是誰！</div></div>
+            <h2 id="wolf-promo-heading" class="wolf-promo-title">🌙 狼人殺 2.0！雙狼潛伏 × 三大神職覺醒</h2>
+            <p class="wolf-promo-sub">《數學家大亂鬥》全面升級！每日 <strong>07:00</strong> 全校隨機抽出 <strong>5 位不重複同學</strong>（2 狼人＋3 神職），全程保密至翌日 <strong>07:00</strong> 全員揭曉！</p>
+            <div class="wolf-role-grid">
+                <div class="wolf-role-card role-guard">
+                    <div class="wolf-role-head">🛡️ 守衛</div>
+                    <span class="wolf-role-tag">每日守 2 人・可守自己</span>
+                    <div>為同學施加守護盾，擋下狼人襲擊令目標免失卡（狼人只得複製品）。</div>
+                    <div class="wolf-role-reward">💰 成功擋刀 +150 金幣</div>
+                </div>
+                <div class="wolf-role-card role-witch">
+                    <div class="wolf-role-head">🧪 女巫</div>
+                    <span class="wolf-role-tag">解藥 ×1 ＋ 刺激毒藥 ×1</span>
+                    <div><strong>解藥</strong>救回被搶卡並向狼人收回；<strong>毒藥</strong>毒中狼人鎖權＋扣卡（毒錯好人亦扣卡）。</div>
+                    <div class="wolf-role-reward">💰 救人 +150G ／ 毒狼 +200G</div>
+                </div>
+                <div class="wolf-role-card role-seer">
+                    <div class="wolf-role-head">🔮 預言家</div>
+                    <span class="wolf-role-tag">每日私密查驗 2 人</span>
+                    <div>用水晶球查驗同學屬「🐺 狼人」或「😊 好人」，查驗結果僅自己可見！</div>
+                    <div class="wolf-role-reward">💰 查中狼人 +150 金幣</div>
+                </div>
+            </div>
+            <div class="wolf-upgrade-bar">
+                <span>🐺</span>
+                <div><strong>雙狼強化</strong>：2 位狼人互認隊友，踢館勝利可搶每名同學最多 1 張非 UR 卡、<strong>總搶卡數不限</strong>（同一目標可被兩狼各搶 1 張，狼人之間亦可互搶）！</div>
             </div>
             <div class="wolf-promo-foot">
                 <label class="wolf-promo-check"><input type="checkbox" id="wolf-promo-never"> 不再顯示此公告</label>
