@@ -2,11 +2,12 @@
     "use strict";
     const DQ = window.DSEQuest;
 
-    function segmentHitT(ax, az, bx, bz, cx, cz, r) {
+    function segmentHitT(ax, az, bx, bz, cx, cz, r, minT) {
         const dx = bx - ax, dz = bz - az;
         const lenSq = dx * dx + dz * dz;
         if (lenSq < 0.0001) return null;
-        const t = Math.max(0.05, Math.min(0.98, ((cx - ax) * dx + (cz - az) * dz) / lenSq));
+        const lo = minT !== undefined ? minT : 0.05;
+        const t = Math.max(lo, Math.min(0.98, ((cx - ax) * dx + (cz - az) * dz) / lenSq));
         const px = ax + dx * t, pz = az + dz * t;
         const dSq = (px - cx) * (px - cx) + (pz - cz) * (pz - cz);
         return dSq < r * r ? t : null;
@@ -24,6 +25,7 @@
         const hiddenRoots = new Set();
 
         function restoreFaded() {
+            if (world && world.setCameraOcclusion) world.setCameraOcclusion(camera.position, target, false);
             hiddenRoots.forEach((root) => {
                 if (root) root.visible = true;
             });
@@ -160,7 +162,7 @@
             const fadeRoot = (root, opacityVal, localOnly) => {
                 if (!root) return;
                 root.traverse((obj) => {
-                    if (!obj.isMesh || !obj.material) return;
+                    if (!obj.isMesh || !obj.material || (obj.userData && obj.userData._dqNoOccFade)) return;
                     if (localOnly) {
                         let sphereR = 1.8;
                         let testOk = false;
@@ -182,13 +184,14 @@
                     fadeMeshLocal(obj, opacityVal);
                 });
             };
+            if (world && world.setCameraOcclusion) world.setCameraOcclusion(camera.position, target, true);
             const occs = world.getOccluders ? world.getOccluders() : [];
             for (let i = 0; i < occs.length; i++) {
                 const oc = occs[i];
                 if (!oc || !oc.root) continue;
                 const occR = oc.r || 1;
                 const dCam = Math.hypot(oc.x - camera.position.x, oc.z - camera.position.z);
-                const hitT = segmentHitT(target.x, target.z, camera.position.x, camera.position.z, oc.x, oc.z, occR + 0.85);
+                const hitT = segmentHitT(target.x, target.z, camera.position.x, camera.position.z, oc.x, oc.z, occR + 0.85, 0.0);
                 if (dCam < Math.min(occR + 0.8, 2.2)) {
                     hideRoot(oc.root);
                 } else if (hitT !== null) {
@@ -207,10 +210,12 @@
                     if (!dy || !dy.root) continue;
                     const r = dy.r || 1.0;
                     const dCam = Math.hypot(dy.x - camera.position.x, dy.z - camera.position.z);
-                    if (dCam < 2.6 + r * 0.65) {
+                    if (dCam < 1.15 + r * 0.35) {
                         hideRoot(dy.root);
-                    } else if (segmentHitT(target.x, target.z, camera.position.x, camera.position.z, dy.x, dy.z, r + 0.65) !== null) {
-                        fadeRoot(dy.root, 0.30, false);
+                    } else if (dCam < 2.2 + r * 0.55) {
+                        fadeRoot(dy.root, 0.18, false);
+                    } else if (segmentHitT(target.x, target.z, camera.position.x, camera.position.z, dy.x, dy.z, r + 0.78, 0.0) !== null) {
+                        fadeRoot(dy.root, 0.26, false);
                     }
                 }
             }

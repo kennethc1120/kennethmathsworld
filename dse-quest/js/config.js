@@ -116,8 +116,8 @@
             },
             low: {
                 key: "low",
-                label: "流暢 · 30fps",
-                targetFps: 30,
+                label: "低（流暢）",
+                targetFps: 60,
                 pixelRatio: 1.0,
                 shadows: false,
                 shadowSize: 0,

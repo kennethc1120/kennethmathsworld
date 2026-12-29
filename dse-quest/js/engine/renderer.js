@@ -257,9 +257,9 @@
                 const bScale = CFG.IS_MOBILE ? 0.5 : 1.0;
                 bloomPass = new THREE.UnrealBloomPass(
                     new THREE.Vector2(Math.max(1, Math.floor(window.innerWidth * bScale)), Math.max(1, Math.floor(window.innerHeight * bScale))),
-                    0.18,
-                    0.48,
-                    0.90
+                    0.12,
+                    0.30,
+                    0.95
                 );
                 composer.addPass(bloomPass);
                 composer.addPass(new THREE.ShaderPass(THREE.GammaCorrectionShader));
@@ -304,6 +304,7 @@
         let baseSunInt = 1.9;
         let baseExposure = 0.96;
         let baseFogDensity = 0.0023;
+        let zoneFogMult = 1.0;
         const baseFogColor = new THREE.Color(0x8ac4ec);
         const bossFogDark = new THREE.Color(0x0a1622);
 
@@ -363,7 +364,7 @@
             }
             bloomEnabled = Boolean(composer && preset.bloomEnabled !== false && currentQuality !== "low");
             baseFogDensity = preset.fogDensity;
-            scene.fog.density = preset.fogDensity;
+            scene.fog.density = preset.fogDensity * zoneFogMult;
             camera.far = preset.far;
             camera.updateProjectionMatrix();
             resize();
@@ -444,7 +445,7 @@
             renderer.toneMappingExposure = baseExposure * (1 - 0.06 * bossMood);
             bossFogDark.setHex(activeBiome === "volcano" ? 0x1c070b : activeBiome === "citadel" ? 0x0c061c : 0x091724);
             scene.fog.color.copy(baseFogColor).lerp(bossFogDark, bossMood * 0.34);
-            scene.fog.density = baseFogDensity * (1 + 0.24 * bossMood);
+            scene.fog.density = baseFogDensity * zoneFogMult * (1 + 0.24 * bossMood);
             if (gradeFxaaPass && gradeFxaaPass.uniforms) {
                 if (gradeFxaaPass.uniforms.uVignette) {
                     gradeFxaaPass.uniforms.uVignette.value = (activeBiome === "citadel" ? 0.20 : 0.13) + 0.20 * bossMood;
@@ -454,9 +455,9 @@
                 }
             }
             if (bloomPass) {
-                const baseBloom = activeBiome === "citadel" ? 0.22 : activeBiome === "volcano" ? 0.19 : 0.15;
-                bloomPass.strength = baseBloom + 0.13 * bossMood;
-                bloomPass.threshold = (activeBiome === "citadel" ? 0.86 : 0.94) - 0.12 * bossMood;
+                const baseBloom = activeBiome === "citadel" ? 0.17 : activeBiome === "volcano" ? 0.15 : 0.12;
+                bloomPass.strength = baseBloom + 0.10 * bossMood;
+                bloomPass.threshold = (activeBiome === "citadel" ? 0.88 : 0.95) - 0.08 * bossMood;
             }
 
             for (let i = 0; i < clouds.length; i++) {
@@ -473,6 +474,7 @@
             baseHemiInt = sk.hemiInt;
             baseSunInt = sk.sunInt;
             baseExposure = sk.exposure || 0.96;
+            zoneFogMult = activeBiome === "snow" ? 0.62 : 1.0;
             baseFogColor.setHex(sk.fog);
             skyMat.uniforms.uTop.value.setHex(sk.top);
             skyMat.uniforms.uMid.value.setHex(sk.mid);
@@ -480,6 +482,7 @@
             skyMat.uniforms.uSunColor.value.setHex(sk.sun);
             scene.background.setHex(sk.fog);
             scene.fog.color.setHex(sk.fog);
+            scene.fog.density = baseFogDensity * zoneFogMult;
             sunLight.color.setHex(sk.sun);
             sunLight.intensity = sk.sunInt;
             hemiLight.color.setHex(sk.hemiTop);
@@ -487,8 +490,8 @@
             hemiLight.intensity = sk.hemiInt;
             renderer.toneMappingExposure = baseExposure;
             if (bloomPass) {
-                bloomPass.strength = activeBiome === "citadel" ? 0.24 : activeBiome === "volcano" ? 0.22 : 0.18;
-                bloomPass.threshold = activeBiome === "citadel" ? 0.84 : 0.90;
+                bloomPass.strength = activeBiome === "citadel" ? 0.17 : activeBiome === "volcano" ? 0.15 : 0.12;
+                bloomPass.threshold = activeBiome === "citadel" ? 0.88 : 0.95;
             }
             const cTint = sk.cloudTint !== undefined ? sk.cloudTint : sk.horizon;
             for (let i = 0; i < clouds.length; i++) {

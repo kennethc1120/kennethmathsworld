@@ -553,6 +553,20 @@
         aoCtx.fillRect(0, 0, 128, 128);
         const aoMap = new THREE.CanvasTexture(aoCanvas);
 
+        // 6b. 128x128 角色／怪物專用高對比柔和接觸陰影貼圖（草地／沙地／雪地／石板皆清晰）
+        const csCanvas = document.createElement("canvas");
+        csCanvas.width = 128;
+        csCanvas.height = 128;
+        const csCtx = csCanvas.getContext("2d");
+        const csGrad = csCtx.createRadialGradient(64, 64, 6, 64, 64, 58);
+        csGrad.addColorStop(0.0, "rgba(8, 12, 24, 0.86)");
+        csGrad.addColorStop(0.42, "rgba(10, 16, 32, 0.56)");
+        csGrad.addColorStop(0.74, "rgba(12, 18, 36, 0.22)");
+        csGrad.addColorStop(1.0, "rgba(12, 18, 36, 0)");
+        csCtx.fillStyle = csGrad;
+        csCtx.fillRect(0, 0, 128, 128);
+        const contactShadowMap = new THREE.CanvasTexture(csCanvas);
+
         // 7. 256x256 無縫砂岩／火山灰顆粒貼圖與岩石法線（取代非草地王國誤用的草葉紋理）
         const rCanvas = document.createElement("canvas");
         rCanvas.width = 256;
@@ -592,25 +606,27 @@
             for (let x = 0; x < 256; x++) {
                 const u = (x / 256) * Math.PI * 2;
                 const v = (y / 256) * Math.PI * 2;
-                const ripple = Math.sin(v * 8 + Math.sin(u * 2) * 1.1) * 0.45 + Math.sin(v * 16 + u * 2) * 0.18;
+                const ripple = Math.sin(v * 12 + Math.sin(u * 2) * 1.15) * 0.48
+                    + Math.sin(v * 24 + u * 3) * 0.22
+                    + Math.cos(u * 6 - v * 4) * 0.12;
                 const grain = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
-                const n = (grain - Math.floor(grain) - 0.5) * 0.16;
-                const t = Math.max(0, Math.min(1, 0.55 + ripple * 0.28 + n));
+                const n = (grain - Math.floor(grain) - 0.5) * 0.18;
+                const t = Math.max(0, Math.min(1, 0.52 + ripple * 0.36 + n));
                 const idx = (y * 256 + x) * 4;
-                sImg.data[idx] = Math.round(202 + t * 44);
-                sImg.data[idx + 1] = Math.round(162 + t * 42);
-                sImg.data[idx + 2] = Math.round(104 + t * 34);
+                sImg.data[idx] = Math.round(184 + t * 64);
+                sImg.data[idx + 1] = Math.round(140 + t * 72);
+                sImg.data[idx + 2] = Math.round(84 + t * 68);
                 sImg.data[idx + 3] = 255;
             }
         }
         sCtx.putImageData(sImg, 0, 0);
         const sandMap = new THREE.CanvasTexture(sCanvas);
         sandMap.wrapS = THREE.RepeatWrapping; sandMap.wrapT = THREE.RepeatWrapping;
-        sandMap.repeat.set(22, 22);
+        sandMap.repeat.set(34, 34);
         if (THREE.sRGBEncoding) sandMap.encoding = THREE.sRGBEncoding;
         applyTexQuality(sandMap);
-        const sandNormal = heightCanvasToNormalTexture(sCanvas, 1.55);
-        sandNormal.repeat.set(22, 22);
+        const sandNormal = heightCanvasToNormalTexture(sCanvas, 2.25);
+        sandNormal.repeat.set(34, 34);
         applyTexQuality(sandNormal);
 
         // 冰原雪紋＋岩石肌理貼圖＋法線（eliminating flat white planes in Zone 3）
@@ -622,45 +638,46 @@
             for (let x = 0; x < 256; x++) {
                 const u = (x / 256) * Math.PI * 2;
                 const v = (y / 256) * Math.PI * 2;
-                const drift = Math.sin(u * 3 + Math.cos(v * 2) * 0.9) * 0.35 + Math.cos(v * 5 + u) * 0.22;
+                const drift = Math.sin(u * 5 + Math.cos(v * 3) * 1.1) * 0.42 + Math.cos(v * 9 + u * 2) * 0.24;
                 const grain = Math.sin(x * 19.31 + y * 57.17) * 23456.789;
-                const n = (grain - Math.floor(grain) - 0.5) * 0.14;
-                const t = Math.max(0, Math.min(1, 0.62 + drift * 0.3 + n));
+                const n = (grain - Math.floor(grain) - 0.5) * 0.16;
+                const t = Math.max(0, Math.min(1, 0.54 + drift * 0.36 + n));
                 const idx = (y * 256 + x) * 4;
-                snImg.data[idx] = Math.round(166 + t * 82);
-                snImg.data[idx + 1] = Math.round(196 + t * 56);
-                snImg.data[idx + 2] = Math.round(224 + t * 30);
+                snImg.data[idx] = Math.round(138 + t * 106);
+                snImg.data[idx + 1] = Math.round(174 + t * 76);
+                snImg.data[idx + 2] = Math.round(214 + t * 41);
                 snImg.data[idx + 3] = 255;
             }
         }
         snCtx.putImageData(snImg, 0, 0);
         const snowMap = new THREE.CanvasTexture(snCanvas);
         snowMap.wrapS = THREE.RepeatWrapping; snowMap.wrapT = THREE.RepeatWrapping;
-        snowMap.repeat.set(20, 20);
+        snowMap.repeat.set(26, 26);
         if (THREE.sRGBEncoding) snowMap.encoding = THREE.sRGBEncoding;
         applyTexQuality(snowMap);
-        const snowNormal = heightCanvasToNormalTexture(snCanvas, 1.35);
-        snowNormal.repeat.set(20, 20);
+        const snowNormal = heightCanvasToNormalTexture(snCanvas, 2.1);
+        snowNormal.repeat.set(26, 26);
         applyTexQuality(snowNormal);
 
-        procTexCache = { grassMap, grassNormal, sandMap, sandNormal, snowMap, snowNormal, waterNormal, cloudMap, glowSprite, grassTuftMap, aoMap, rockMap, rockNormal };
+        procTexCache = { grassMap, grassNormal, sandMap, sandNormal, snowMap, snowNormal, waterNormal, cloudMap, glowSprite, grassTuftMap, aoMap, contactShadowMap, rockMap, rockNormal };
         return procTexCache;
     }
 
     function createContactShadow(radius, opacity) {
         const pt = createProceduralTextures();
         const mat = new THREE.MeshBasicMaterial({
-            map: pt.aoMap,
+            map: pt.contactShadowMap || pt.aoMap,
             transparent: true,
-            opacity: opacity !== undefined ? opacity : 0.52,
+            opacity: opacity !== undefined ? opacity : 0.72,
             depthWrite: false,
             polygonOffset: true,
-            polygonOffsetFactor: -1,
-            polygonOffsetUnits: -1
+            polygonOffsetFactor: -4,
+            polygonOffsetUnits: -4
         });
         const r = radius || 1.4;
         const disc = new THREE.Mesh(new THREE.PlaneGeometry(r, r).rotateX(-Math.PI / 2), mat);
-        disc.renderOrder = 1;
+        disc.renderOrder = 2;
+        disc.userData._dqNoOccFade = true;
         return disc;
     }
 

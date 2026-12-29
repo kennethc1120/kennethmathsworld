@@ -967,7 +967,7 @@
         if (!rSys) return "自動";
         const mode = rSys.getQualityMode ? rSys.getQualityMode() : rSys.getQuality();
         const eff = rSys.getQuality();
-        const effLabel = (CFG.QUALITY_PRESETS[eff] || CFG.QUALITY_PRESETS.medium).label.replace(/ · .*$/, "");
+        const effLabel = (CFG.QUALITY_PRESETS[eff] || CFG.QUALITY_PRESETS.medium).label.replace(/[（(].*[）)]| · .*$/, "");
         return mode === "auto" ? `自動(${effLabel})` : (CFG.QUALITY_PRESETS[eff] || CFG.QUALITY_PRESETS.medium).label;
     }
 
@@ -1490,7 +1490,7 @@
             currentInteract = null;
             return null;
         }
-        currentInteract = (rpg ? rpg.findNearestInteractable(player.pos, { inCombat: false }) : null) || (social ? social.findNearestSign(player.pos) : null);
+        currentInteract = (rpg ? rpg.findNearestInteractable(player.pos, { inCombat: false, yaw: player.getYaw() }) : null) || (social ? social.findNearestSign(player.pos) : null);
         return currentInteract;
     }
 
@@ -1608,8 +1608,6 @@
 
     function loop(now) {
         requestAnimationFrame(loop);
-        const qPreset = CFG.QUALITY_PRESETS[rSys.getQuality()] || CFG.QUALITY_PRESETS.medium;
-        if (qPreset.targetFps && qPreset.targetFps <= 30 && (now - lastTime) < 31.5) return;
         const rawDt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
         lastTime = now;
         if (!world || !player) return;

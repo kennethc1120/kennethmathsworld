@@ -120,15 +120,23 @@
 
             const url = (tpl.fromQuestMon ? CFG.PATHS.QUEST_MON : (tpl.fromChar ? CFG.PATHS.CHAR : CFG.PATHS.MON)) + tpl.file;
             const rig = Assets.cloneSkinned(url, { rimLight: true });
-            let root = null, mixer = null;
+            let root = null, mixer = null, activeAction = null;
             const clips = {};
             if (rig) {
                 const modelRotY = tpl.rotY !== undefined ? tpl.rotY : (tpl.fromQuestMon ? 0 : Math.PI);
-                root = Assets.normalizeToGround(rig.scene, tpl.height, modelRotY);
                 if (rig.animations.length) {
                     mixer = new THREE.AnimationMixer(rig.scene);
                     rig.animations.forEach((c) => { clips[c.name] = c; });
+                    const idleClip = resolveClip(clips, "idle");
+                    if (idleClip) {
+                        activeAction = mixer.clipAction(idleClip);
+                        activeAction.setLoop(THREE.LoopRepeat, Infinity);
+                        activeAction.play();
+                        mixer.update(0.05);
+                        rig.scene.updateMatrixWorld(true);
+                    }
                 }
+                root = Assets.normalizeToGround(rig.scene, tpl.height, modelRotY);
             } else {
                 const m = new THREE.Mesh(
                     new THREE.SphereGeometry(tpl.radius, 12, 10),
@@ -146,6 +154,7 @@
             root.traverse((o) => {
                 if (!o.isMesh) return;
                 o.material = Array.isArray(o.material) ? o.material.map((mm) => mm.clone()) : o.material.clone();
+                o.userData._dqOccCloned = true;
                 const arr = Array.isArray(o.material) ? o.material : [o.material];
                 arr.forEach((mm) => mats.push({ mat: mm, origEmissive: mm.emissive ? mm.emissive.getHex() : 0 }));
             });
@@ -177,8 +186,9 @@
 
             // 柔和接觸陰影：低畫質關閉即時陰影時依然企得穩
             if (Assets.createContactShadow) {
-                const cShadow = Assets.createContactShadow(tpl.radius * 2.45, 0.52);
-                cShadow.position.y = 0.032;
+                const shadowScale = tpl.kind === "boss" ? tpl.radius * 2.75 : tpl.radius * 2.55;
+                const cShadow = Assets.createContactShadow(shadowScale, 0.76);
+                cShadow.position.y = 0.085;
                 root.add(cShadow);
             }
 
@@ -193,7 +203,6 @@
                 shieldTagEl = barEl.querySelector(".eb-shield");
             }
 
-            let activeAction = null;
             function playAnim(key, speed, once) {
                 if (!mixer) return;
                 const c = resolveClip(clips, key);
@@ -989,6 +998,18 @@
 
                 const dh = Math.hypot(e.x - e.homeX, e.z - e.homeZ);
                 if (dh > 22) { const back = 22 / dh; e.x = e.homeX + (e.x - e.homeX) * back; e.z = e.homeZ + (e.z - e.homeZ) * back; }
+                // P0：怪物碰撞（唔上寶箱、唔入牆／建築／水體）＋ 同主角保持最小距離避免重疊遮住主角
+                world.resolveColliders(e, e.tpl.radius);
+                const minPlayerSep = CFG.PLAYER.RADIUS + e.tpl.radius + 0.28;
+                const sepDx = e.x - pPos.x, sepDz = e.z - pPos.z;
+                const sepDist = Math.hypot(sepDx, sepDz);
+                if (sepDist < minPlayerSep) {
+                    const nx = sepDist > 0.001 ? sepDx / sepDist : Math.sin(e.yaw + Math.PI);
+                    const nz = sepDist > 0.001 ? sepDz / sepDist : Math.cos(e.yaw + Math.PI);
+                    e.x = pPos.x + nx * minPlayerSep;
+                    e.z = pPos.z + nz * minPlayerSep;
+                    world.resolveColliders(e, e.tpl.radius);
+                }
 
                 const gy = world.getWalkableHeight(e.x, e.z);
                 e.root.position.set(e.x, gy, e.z);
@@ -1024,6 +1045,30 @@
                             if (e.hpFillEl) e.hpFillEl.style.width = Math.max(0, Math.round((e.hp / e.maxHp) * 100)) + "%";
                             if (e.shieldTagEl) e.shieldTagEl.textContent = e.shields > 0 ? `🛡️×${e.shields}` : e.state === "stunned" ? "💫" : "";
                         }
+                    }
+                }
+            }
+
+            // P0：怪物之間水平防重疊分離，避免堆疊穿模
+            for (let i = 0; i < enemies.length; i++) {
+                const a = enemies[i];
+                if (!a.alive) continue;
+                for (let j = i + 1; j < enemies.length; j++) {
+                    const b = enemies[j];
+                    if (!b.alive) continue;
+                    const minD = (a.tpl.radius + b.tpl.radius) * 0.92;
+                    const dx = b.x - a.x, dz = b.z - a.z;
+                    const d = Math.hypot(dx, dz);
+                    if (d < minD) {
+                        const nx = d > 0.001 ? dx / d : 1;
+                        const nz = d > 0.001 ? dz / d : 0;
+                        const push = (minD - d) * 0.5;
+                        a.x -= nx * push; a.z -= nz * push;
+                        b.x += nx * push; b.z += nz * push;
+                        world.resolveColliders(a, a.tpl.radius);
+                        world.resolveColliders(b, b.tpl.radius);
+                        if (a.root) a.root.position.set(a.x, world.getWalkableHeight(a.x, a.z), a.z);
+                        if (b.root) b.root.position.set(b.x, world.getWalkableHeight(b.x, b.z), b.z);
                     }
                 }
             }

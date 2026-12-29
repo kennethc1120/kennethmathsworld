@@ -861,24 +861,25 @@
         function findNearestInteractable(pos, opts) {
             // P0-3：戰鬥期間不彈出任何非戰鬥互動 [E] 提示（神廟／寶箱／NPC／營火）
             if (opts && opts.inCombat) return null;
-            let best = null, bestD = Infinity;
+            const hasYaw = !!(opts && typeof opts.yaw === "number");
+            const fwdX = hasYaw ? Math.sin(opts.yaw) : 0;
+            const fwdZ = hasYaw ? Math.cos(opts.yaw) : 0;
+            const candidates = [];
             for (let i = 0; i < chests.length; i++) {
                 const c = chests[i];
                 if (chestsOpened.includes(c.id)) continue;
                 const locked = c.requireBoss && !bossesDefeated.includes(c.requireBoss);
                 if (locked) continue; // P0-3：已封印寶箱唔搶 [E] 提示，避免睇到 [E] 撳落去開唔到
                 const d = Math.hypot(pos.x - c.x, pos.z - c.z);
-                if (d < c.r && d < bestD) {
-                    bestD = d;
-                    best = { kind: "chest", interactKey: "chest:" + c.id, dist: d, obj: c, title: `🎁 ${c.name}`, sub: "按 E 或點下方按鈕開啟寶箱！", btnLabel: "開啟寶箱" };
+                if (d < c.r) {
+                    candidates.push({ kind: "chest", interactKey: "chest:" + c.id, dist: d, x: c.x, z: c.z, obj: c, title: `🎁 ${c.name}`, sub: "按 E 或點下方按鈕開啟寶箱！", btnLabel: "開啟寶箱" });
                 }
             }
             for (let i = 0; i < npcs.length; i++) {
                 const n = npcs[i];
                 const d = Math.hypot(pos.x - n.x, pos.z - n.z);
-                if (d < n.r && d < bestD) {
-                    bestD = d;
-                    best = { kind: "npc", interactKey: "npc:" + n.id, dist: d, obj: n, title: `${n.avatar} ${n.name}`, sub: n.role, btnLabel: n.id === "blacksmith" ? "打開鐵匠舖" : "對話" };
+                if (d < n.r) {
+                    candidates.push({ kind: "npc", interactKey: "npc:" + n.id, dist: d, x: n.x, z: n.z, obj: n, title: `${n.avatar} ${n.name}`, sub: n.role, btnLabel: n.id === "blacksmith" ? "打開鐵匠舖" : "對話" });
                 }
             }
             const cf = typeof world.getCampfirePos === "function"
@@ -886,25 +887,35 @@
                 : (currentZoneId === "zone1" ? { x: -4.2, z: 6.4 } : null);
             if (cf) {
                 const df = Math.hypot(pos.x - cf.x, pos.z - cf.z);
-                if (df < 2.9 && df < bestD) {
-                    bestD = df;
-                    best = {
+                if (df < 2.9) {
+                    candidates.push({
                         kind: "campfire",
                         interactKey: "campfire",
                         dist: df,
+                        x: cf.x,
+                        z: cf.z,
                         title: currentZoneId === "zone5" ? "🔮 星穹聖火盆" : "🔥 旅人營火",
                         sub: "休息回滿 HP / SP，並立即儲存進度",
                         btnLabel: "休息並存檔"
-                    };
+                    });
                 }
             }
-            if (best) return best;
             const zCfg = DQ.ZONES && DQ.ZONES[currentZoneId];
             const sd = zCfg ? Math.hypot(pos.x - zCfg.shrinePos.x, pos.z - zCfg.shrinePos.z) : Infinity;
             if (zCfg && zCfg.id !== "zone5" && sd < 9.5) {
-                return { kind: "shrine", interactKey: "shrine", dist: sd, title: `🏛️ ${zCfg.name}神廟`, sub: "完成 1 題試煉，全滿回復 HP/SP ＋ 送 💡×1", btnLabel: "開啟試煉" };
+                candidates.push({ kind: "shrine", interactKey: "shrine", dist: sd, x: zCfg.shrinePos.x, z: zCfg.shrinePos.z, title: `🏛️ ${zCfg.name}神廟`, sub: "完成 1 題試煉，全滿回復 HP/SP ＋ 送 💡×1", btnLabel: "開啟試煉" });
             }
-            return null;
+            if (!candidates.length) return null;
+            const KIND_BIAS = { chest: -1.15, npc: -0.35, campfire: 0.0, shrine: 1.5 };
+            let best = null, bestScore = Infinity;
+            for (let i = 0; i < candidates.length; i++) {
+                const cand = candidates[i];
+                const dot = hasYaw ? ((cand.x - pos.x) * fwdX + (cand.z - pos.z) * fwdZ) / Math.max(0.001, cand.dist) : 0;
+                const bias = KIND_BIAS[cand.kind] !== undefined ? KIND_BIAS[cand.kind] : 0;
+                const score = cand.dist - dot * 0.95 + bias;
+                if (score < bestScore) { bestScore = score; best = cand; }
+            }
+            return best;
         }
 
         function interactWith(inter, triggerShrineFn) {
