@@ -683,6 +683,90 @@
                     feedbackEn: "💥 GRAZE (1M)! Remember to express your answer as a percentage (×100%)!"
                 };
             }
+            const pr = String(stepSpec.promptZh || "");
+            if (/(成本|售價|標價|折|盈利|虧蝕|百分)/.test(pr)) {
+                const near = (a, b) => Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= 1e-3 * Math.max(1, Math.abs(b));
+                const costM = pr.match(/成本[^0-9$]*?(?:HK\$|\$)?\s*(\d+(?:\.\d+)?)/);
+                const sellM = pr.match(/售價[^0-9$]*?(?:HK\$|\$)?\s*(\d+(?:\.\d+)?)/);
+                const markM = pr.match(/標價[^0-9$]*?(?:HK\$|\$)?\s*(\d+(?:\.\d+)?)/);
+                const cost = costM ? parseFloat(costM[1]) : NaN;
+                const sell = sellM ? parseFloat(sellM[1]) : NaN;
+                const mark = markM ? parseFloat(markM[1]) : NaN;
+                const pcts = Array.from(pr.matchAll(/(\d+(?:\.\d+)?)\s*%/g), (m) => parseFloat(m[1]));
+                const p = pcts.length ? pcts[pcts.length - 1] : NaN;
+
+                if (stepSpec.unit === "percent" && Number.isFinite(cost) && Number.isFinite(sell) && sell > 0) {
+                    if (near(val, Math.abs(sell - cost) / sell * 100)) {
+                        return {
+                            status: "wrong",
+                            feedbackZh: "❌ 分母用錯咗！盈利／虧蝕百分率嘅分母必須係「成本」，唔係「售價」。",
+                            feedbackEn: "❌ Wrong denominator! Profit/loss percentage must divide by cost, not selling price."
+                        };
+                    }
+                    if (near(val, Math.abs(sell - cost))) {
+                        return {
+                            status: "wrong",
+                            feedbackZh: "❌ 你輸入咗盈利／虧蝕「金額」，題目要求係「百分率（%）」，要除以成本再乘 100%！",
+                            feedbackEn: "❌ That's the dollar amount, not the percentage! Divide by cost and multiply by 100%."
+                        };
+                    }
+                }
+                if (Number.isFinite(p)) {
+                    if (Number.isFinite(cost) && Number.isFinite(sell) && near(val, cost * (1 - p / 100))) {
+                        return {
+                            status: "wrong",
+                            feedbackZh: "❌ 唔係把成本直接打折！請分清「成本、標價、售價」三者關係再列式。",
+                            feedbackEn: "❌ Don't apply the discount directly to cost! Separate cost, marked price, and selling price."
+                        };
+                    }
+                    if (Number.isFinite(sell) && /求標價/.test(pr) && near(val, sell * (1 - p / 100))) {
+                        return {
+                            status: "wrong",
+                            feedbackZh: "❌ 方向搞反咗！已知售價求原標價要用「售價 ÷ (1 − 折扣%)」，唔係把售價再打折（乘折數）！",
+                            feedbackEn: "❌ Wrong direction! Marked price = selling price ÷ (1 − discount%), not multiplying again."
+                        };
+                    }
+                    if (Number.isFinite(cost) && /求售價/.test(pr)) {
+                        if (near(val, cost / (1 + p / 100)) || near(val, cost / (1 - p / 100))) {
+                            return {
+                                status: "wrong",
+                                feedbackZh: "❌ 方向搞反咗！已知成本求售價應該用「乘」，唔係「除」。",
+                                feedbackEn: "❌ Wrong direction! Multiply cost by (1 ± %) to get selling price, don't divide."
+                            };
+                        }
+                        if (/盈利/.test(pr) && near(val, cost * (1 - p / 100))) {
+                            return {
+                                status: "wrong",
+                                feedbackZh: "❌ 加減方向搞反咗！盈利要用 (1 + 百分率)，唔係 (1 − 百分率)。",
+                                feedbackEn: "❌ Wrong sign! Profit uses (1 + %), not (1 − %)."
+                            };
+                        }
+                        if (near(val, cost * (p / 100))) {
+                            return {
+                                status: "wrong",
+                                feedbackZh: "❌ 你計出嚟嘅只係盈利／虧蝕「金額」，未加／減返成本求售價！",
+                                feedbackEn: "❌ That's only the profit/loss amount — add or subtract it with cost to get selling price."
+                            };
+                        }
+                    }
+                    if (Number.isFinite(mark) && /求成本/.test(pr)) {
+                        if (near(val, mark * (1 - p / 100))) {
+                            return {
+                                status: "wrong",
+                                feedbackZh: `❌ 唔可以把標價直接減去 ${p}%！標價較成本高 ${p}%，求成本要用「標價 ÷ (1 + ${p}%)」。`,
+                                feedbackEn: `❌ Don't subtract ${p}% directly from marked price! Use marked price ÷ (1 + ${p}%).`
+                            };
+                        }
+                        if (near(val, mark * (1 + p / 100))) {
+                            return {
+                                status: "wrong",
+                                feedbackZh: "❌ 方向搞反咗！已知標價求成本要用「除 (1 + 加成%)」，唔係「乘」。",
+                                feedbackEn: "❌ Wrong direction! Divide marked price by (1 + markup%), don't multiply."
+                            };
+                        }
+                    }
+                }
+            }
             return { status: "wrong", feedbackZh: "❌ 計算結果有誤，再核對一次！", feedbackEn: "❌ Wrong value. Check your calculation!" };
         }
 

@@ -48,7 +48,7 @@
             <!-- 老師指定任務提示條（URL 參數觸發） -->
             <div id="teacher-banner" class="teacher-banner hidden">
                 <div class="tb-info">
-                    <div class="pill-badge amber">👩‍🏫 老師指定任務模式（已鎖定設定）</div>
+                    <div id="teacher-banner-badge" class="pill-badge amber">👩‍🏫 老師指定任務（未開始）</div>
                     <div id="teacher-summary" class="tb-summary"></div>
                     <div id="teacher-lock-note" class="tb-lock-note hidden"></div>
                 </div>
@@ -209,7 +209,7 @@
                 <span class="target-hint" id="active-hint">按 Tab 切換目標</span>
             </div>
             <div class="target-actions">
-                <button type="button" id="btn-reveal-ans" class="mini-btn warn hidden">💡 提示 L1（方法）</button>
+                <button type="button" id="btn-reveal-ans" class="mini-btn warn hidden">💡 提示 L1（方法・70%分）</button>
                 <button type="button" id="btn-show-sol" class="mini-btn hidden">📘 步驟提示</button>
                 <button type="button" id="btn-skip-q" class="mini-btn hidden">⏭ 跳題</button>
                 <button type="button" id="btn-toggle-pad" class="mini-btn">⌨️ 鍵盤</button>
@@ -351,7 +351,7 @@
             </div>
             <div id="res-teacher-code-box" class="teacher-code-box">
                 <div class="tcb-left">
-                    <div class="tcb-label">📋 作業完成碼（填妥真實學號／姓名後可截圖交功課）</div>
+                    <div id="res-tcb-label" class="tcb-label">📋 作業完成碼（填妥真實學號／姓名後可截圖交功課）</div>
                     <div class="sid-row">
                         <input id="res-student-id" class="sid-input" type="text" maxlength="20" placeholder="輸入學號／姓名，如 5D01 陳大文">
                     </div>
@@ -367,6 +367,7 @@
                 <button type="button" id="btn-revenge" class="warn-btn hidden">🔁 錯題復仇戰</button>
                 <button type="button" id="btn-play-again" class="primary-btn">🔄 再戰一場</button>
                 <button type="button" id="btn-back-lobby" class="ghost-btn">🏠 返回大廳</button>
+                <button type="button" id="btn-exit-teacher" class="ghost-btn hidden">🚪 退出老師任務</button>
             </div>
         </div>
     </div>
@@ -385,13 +386,27 @@
         </div>
     </div>
 
+    <!-- 雲端上載確認彈窗 -->
+    <div id="cloud-confirm-modal" class="overlay hidden" style="z-index:110;">
+        <div class="modal-card" style="max-width:460px;text-align:center;">
+            <div class="pill-badge cyan">☁️ 確認上載戰績至雲端</div>
+            <h2 class="modal-title" style="margin-top:8px;font-size:20px;">請核對以下資料是否為你本人</h2>
+            <div id="cloud-confirm-summary" class="sol-body" style="text-align:left;margin:12px 0;"></div>
+            <p class="sub-copy" style="margin:6px 0 12px;font-size:12.5px;">共用電腦如非本人操作，請按「取消」避免覆寫他人紀錄。</p>
+            <div class="modal-actions-row">
+                <button type="button" id="btn-cloud-confirm-cancel" class="ghost-btn">❌ 取消</button>
+                <button type="button" id="btn-cloud-confirm-ok" class="primary-btn">✅ 確認上載</button>
+            </div>
+        </div>
+    </div>
+
     <!-- 載入核心模組 -->
     <script src="./js/math-render.js?v=20261229m9"></script>
-    <script src="./js/grader.js?v=20261229m10"></script>
+    <script src="./js/grader.js?v=20261229m11"></script>
     <script src="./js/data/booklet_bank.js?v=20261229m9"></script>
     <script src="./js/data/generator.js?v=20261229m10"></script>
     <script src="./js/engine/sfx.js?v=20261229m9"></script>
     <script src="./js/engine/scene3d.js?v=20261229m9"></script>
-    <script src="./js/systems/game.js?v=20261229m10"></script>
+    <script src="./js/systems/game.js?v=20261229m11"></script>
 </body>
 </html>
