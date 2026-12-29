@@ -1,7 +1,17 @@
 """
-Generate stylized anime DSE Maths Hero (Simon / 柏霖 · 數理勇者) GLB in Blender 5.3+
-Inherits Knight.glb's exact Rig_Medium armature so all procedural animations and
-handslot.r / handslot.l weapon & shield sockets in DSE Quest work out of the box.
+Redesign stylized low-poly chibi RPG Hero Simon (數理勇者 · 金髮版) + matching
+ZERO-PURPLE hero sword & shields in Blender 5.3+.
+
+Inspired by the user's 5 reference images (~2.6-head-tall heroic RPG silhouette,
+bold faceted golden-yellow spiky hair, sturdy layered shoulder pauldrons,
+adventurer backpack + rolled parchment scroll + gold/cyan compass medallion,
+royal azure / crimson / white / polished gold / chestnut leather palette).
+
+Exports:
+  - dse-quest/models/hero/Simon_Hero.glb       (Rig_Medium compatible, 128px PBR maps)
+  - dse-quest/models/hero/Hero_Sword.glb       (zero-purple golden-edged broadsword)
+  - dse-quest/models/hero/Hero_Shield_Round.glb (zero-purple oak/blue/gold round shield)
+  - dse-quest/models/hero/Hero_Shield_Rect.glb  (zero-purple azure/white/gold tower shield)
 
 Run:
   blender --background --factory-startup --python dse-quest/tools/generate_simon_hero.py
@@ -16,13 +26,17 @@ from mathutils import Vector, Matrix, Euler
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 DSE_QUEST_DIR = os.path.dirname(SCRIPT_DIR)
-KNIGHT_GLB = os.path.join(DSE_QUEST_DIR, "models", "hero", "Knight.glb")
-OUT_GLB = os.path.join(DSE_QUEST_DIR, "models", "hero", "Simon_Hero.glb")
+HERO_DIR = os.path.join(DSE_QUEST_DIR, "models", "hero")
+KNIGHT_GLB = os.path.join(HERO_DIR, "Knight.glb")
+OUT_GLB = os.path.join(HERO_DIR, "Simon_Hero.glb")
 PREVIEW_PNG = os.environ.get(
     "SIMON_PREVIEW_PNG",
     r"C:\Users\user\.gemini\antigravity\brain\57c3ef02-740e-4c90-aab3-a61d9f93f3a7\scratch\simon_hero_preview.png",
 )
-
+GEAR_PREVIEW_PNG = os.environ.get(
+    "SIMON_GEAR_PREVIEW_PNG",
+    r"C:\Users\user\.gemini\antigravity\brain\57c3ef02-740e-4c90-aab3-a61d9f93f3a7\scratch\simon_gear_preview.png",
+)
 
 TEX_SIZE = 128
 
@@ -86,44 +100,35 @@ def build_pbr_pattern_cache(size=TEX_SIZE):
     t = np.linspace(0.0, 2.0 * math.pi, size, endpoint=False, dtype=np.float32)
     xx, yy = np.meshgrid(t, t)
 
-    # 1. cloth: woven twill / linen cross-hatch + subtle thread noise
+    # 1. cloth: crisp linen/twill cross-hatch
     warp = 0.5 + 0.5 * np.sin(xx * 32.0 + np.sin(yy * 16.0) * 0.25)
     weft = 0.5 + 0.5 * np.sin(yy * 32.0 + np.sin(xx * 16.0) * 0.25)
     checker = np.where(((np.floor(xx / (2.0 * math.pi / 32.0)) + np.floor(yy / (2.0 * math.pi / 32.0))) % 2) == 0, 1.0, 0.0)
-    cloth_h = (warp * checker + weft * (1.0 - checker)) * 0.65
-    cloth_h += (_periodic_noise(size, 16, 16, 11) - 0.5) * 0.22
-    cloth_h += (_periodic_noise(size, 64, 64, 17) - 0.5) * 0.14
-    cloth_h = np.clip(cloth_h, 0.0, 1.0)
-    cloth_ao = 0.88 + cloth_h * 0.22
+    cloth_h = np.clip((warp * checker + weft * (1.0 - checker)) * 0.65 + (_periodic_noise(size, 16, 16, 11) - 0.5) * 0.20, 0.0, 1.0)
+    cloth_ao = 0.90 + cloth_h * 0.18
 
-    # 2. leather: organic pebbled grain + soft crease octaves
+    # 2. leather: pebbled warm grain
     n1 = _periodic_noise(size, 12, 12, 23)
     n2 = _periodic_noise(size, 28, 28, 29)
     n3 = _periodic_noise(size, 56, 56, 37)
-    pebble = np.sin(n2 * math.pi * 2.0 + xx * 0.0) * 0.5 + 0.5
-    crease = np.abs(_periodic_noise(size, 8, 8, 41) - 0.5) * 2.0
-    leather_h = np.clip(0.38 * pebble + 0.32 * n3 + 0.20 * n1 + 0.10 * crease, 0.0, 1.0)
-    leather_ao = 0.84 + leather_h * 0.28
+    pebble = np.sin(n2 * math.pi * 2.0) * 0.5 + 0.5
+    leather_h = np.clip(0.42 * pebble + 0.34 * n3 + 0.24 * n1, 0.0, 1.0)
+    leather_ao = 0.86 + leather_h * 0.24
 
-    # 3. metal: fine anisotropic brushed streaks + micro speckle
-    streak_y = _periodic_noise(size, 8, 64, 53)
-    streak_fine = _periodic_noise(size, 16, 128, 59)
-    speck = _periodic_noise(size, 64, 64, 61)
-    metal_h = np.clip(0.50 * streak_y + 0.35 * streak_fine + 0.15 * speck, 0.0, 1.0)
-    metal_ao = 0.91 + metal_h * 0.16
+    # 3. metal: fine brushed sheen
+    metal_h = np.clip(0.55 * _periodic_noise(size, 8, 64, 53) + 0.45 * _periodic_noise(size, 32, 32, 61), 0.0, 1.0)
+    metal_ao = 0.93 + metal_h * 0.13
 
-    # 4. hair: vertical directional hair-strand grooves
-    strand = 0.5 + 0.5 * np.sin(xx * 28.0 + _periodic_noise(size, 8, 4, 71) * 2.4)
-    strand2 = 0.5 + 0.5 * np.sin(xx * 56.0 + np.sin(yy * 4.0) * 0.6)
-    h_noise = _periodic_noise(size, 32, 8, 73)
-    hair_h = np.clip(0.52 * strand + 0.28 * strand2 + 0.20 * h_noise, 0.0, 1.0)
-    hair_ao = 0.86 + hair_h * 0.24
+    # 4. hair: subtle directional golden strand grooves
+    strand = 0.5 + 0.5 * np.sin(xx * 24.0 + _periodic_noise(size, 8, 4, 71) * 1.8)
+    hair_h = np.clip(0.65 * strand + 0.35 * _periodic_noise(size, 32, 8, 73), 0.0, 1.0)
+    hair_ao = 0.91 + hair_h * 0.16
 
     specs = {
-        "cloth": (cloth_h, cloth_ao, 1.6, 0.08, 0.75),
-        "leather": (leather_h, leather_ao, 2.0, 0.10, 0.75),
-        "metal": (metal_h, metal_ao, 0.8, 0.06, 0.45),
-        "hair": (hair_h, hair_ao, 1.1, 0.05, 0.45),
+        "cloth": (cloth_h, cloth_ao, 1.4, 0.07, 0.65),
+        "leather": (leather_h, leather_ao, 1.8, 0.09, 0.70),
+        "metal": (metal_h, metal_ao, 0.7, 0.05, 0.40),
+        "hair": (hair_h, hair_ao, 0.9, 0.04, 0.40),
     }
 
     cache = {}
@@ -161,7 +166,6 @@ def make_mat(name, base_color, roughness=0.6, metallic=0.0, emission=None, emiss
             nodes = nt.nodes
             links = nt.links
 
-            # Tinted sRGB Albedo image from material's linear base color + pattern AO
             srgb_base = _linear_to_srgb(np.array(base_color[:3], dtype=np.float32))
             ao = entry["ao_map"][..., None]
             alb_rgb = np.clip(srgb_base[None, None, :] * ao, 0.0, 1.0)
@@ -175,9 +179,8 @@ def make_mat(name, base_color, roughness=0.6, metallic=0.0, emission=None, emiss
             tex_alb.location = (-420, 260)
             links.new(tex_alb.outputs["Color"], bsdf.inputs["Base Color"])
 
-            # Non-Color Roughness image centered on base roughness
             r_var = entry["rough_var"]
-            r_map = np.clip(roughness + (0.5 - entry["h_map"]) * (2.0 * r_var), 0.08, 0.96)
+            r_map = np.clip(roughness + (0.5 - entry["h_map"]) * (2.0 * r_var), 0.10, 0.96)
             r_u8 = (r_map * 255.0).astype(np.uint8)
             r_rgba = np.empty((*r_map.shape, 4), dtype=np.uint8)
             r_rgba[..., 0] = r_u8
@@ -191,7 +194,6 @@ def make_mat(name, base_color, roughness=0.6, metallic=0.0, emission=None, emiss
             tex_rough.location = (-420, 0)
             links.new(tex_rough.outputs["Color"], bsdf.inputs["Roughness"])
 
-            # Shared Non-Color Normal map -> ShaderNodeNormalMap -> Principled BSDF Normal
             tex_norm = nodes.new("ShaderNodeTexImage")
             tex_norm.image = entry["norm_img"]
             tex_norm.location = (-600, -260)
@@ -206,42 +208,36 @@ def make_mat(name, base_color, roughness=0.6, metallic=0.0, emission=None, emiss
 def create_materials():
     pbr = build_pbr_pattern_cache(TEX_SIZE)
     return {
-        "skin": make_mat("Skin", (0.94, 0.74, 0.60, 1.0), roughness=0.58),
-        "hair_dark": make_mat("HairDark", (0.04, 0.05, 0.11, 1.0), roughness=0.40, pbr_cat="hair", pbr_cache=pbr),
-        "hair_hi": make_mat("HairHighlight", (0.11, 0.18, 0.38, 1.0), roughness=0.36, pbr_cat="hair", pbr_cache=pbr),
+        # Warm stylized skin & blonde-friendly brows
+        "skin": make_mat("Skin", (0.94, 0.72, 0.56, 1.0), roughness=0.58),
         "eye_white": make_mat("EyeWhite", (0.98, 0.98, 1.0, 1.0), roughness=0.18),
-        "eye_iris": make_mat("EyeIris", (0.12, 0.06, 0.04, 1.0), roughness=0.14),
-        "coat_navy": make_mat("CoatNavy", (0.055, 0.125, 0.28, 1.0), roughness=0.66, pbr_cat="cloth", pbr_cache=pbr),
-        "coat_teal": make_mat("CoatTeal", (0.075, 0.45, 0.49, 1.0), roughness=0.56, pbr_cat="cloth", pbr_cache=pbr),
-        "scarf_red": make_mat("ScarfRed", (0.76, 0.085, 0.13, 1.0), roughness=0.72, pbr_cat="cloth", pbr_cache=pbr),
-        "tunic": make_mat("TunicCream", (0.85, 0.81, 0.73, 1.0), roughness=0.74, pbr_cat="cloth", pbr_cache=pbr),
-        "pants": make_mat("PantsCream", (0.77, 0.72, 0.63, 1.0), roughness=0.78, pbr_cat="cloth", pbr_cache=pbr),
-        "leather": make_mat("LeatherBrown", (0.28, 0.15, 0.08, 1.0), roughness=0.50, pbr_cat="leather", pbr_cache=pbr),
-        "leather_dark": make_mat("LeatherDark", (0.14, 0.075, 0.045, 1.0), roughness=0.46, pbr_cat="leather", pbr_cache=pbr),
-        "gold": make_mat("BrassGold", (0.84, 0.66, 0.25, 1.0), roughness=0.26, metallic=0.86, pbr_cat="metal", pbr_cache=pbr),
-        "silver": make_mat("SilverMetal", (0.80, 0.86, 0.92, 1.0), roughness=0.22, metallic=0.88, pbr_cat="metal", pbr_cache=pbr),
-        "parchment": make_mat("Parchment", (0.78, 0.68, 0.49, 1.0), roughness=0.85, pbr_cat="cloth", pbr_cache=pbr),
-        "calc_body": make_mat("CalcBody", (0.15, 0.17, 0.22, 1.0), roughness=0.35, metallic=0.32),
-        "calc_lcd": make_mat("CalcLCD", (0.50, 0.58, 0.48, 1.0), roughness=0.22),
-        "potion_glow": make_mat(
-            "PotionGlow",
-            (0.10, 0.82, 0.92, 1.0),
-            roughness=0.14,
-            emission=(0.10, 0.80, 0.92, 1.0),
-            emission_strength=1.4,
-        ),
-        "disc_face": make_mat("ProtractorFace", (0.06, 0.21, 0.34, 1.0), roughness=0.38, metallic=0.25, pbr_cat="metal", pbr_cache=pbr),
-        "disc_line": make_mat(
-            "ProtractorLine",
-            (0.45, 0.92, 0.96, 1.0),
-            roughness=0.25,
-            emission=(0.35, 0.85, 0.92, 1.0),
-            emission_strength=0.95,
+        "eye_iris": make_mat("EyeIris", (0.14, 0.08, 0.04, 1.0), roughness=0.14),
+        "brow_gold": make_mat("BrowGold", (0.36, 0.22, 0.07, 1.0), roughness=0.52),
+        # Vibrant spiky GOLDEN-YELLOW hair (3 subtle shades for faceted RPG depth!)
+        "hair_gold": make_mat("HairGold", (0.96, 0.70, 0.08, 1.0), roughness=0.42, pbr_cat="hair", pbr_cache=pbr),
+        "hair_gold_hi": make_mat("HairGoldHi", (1.00, 0.85, 0.22, 1.0), roughness=0.38, pbr_cat="hair", pbr_cache=pbr),
+        "hair_gold_shade": make_mat("HairGoldShade", (0.78, 0.48, 0.04, 1.0), roughness=0.46, pbr_cat="hair", pbr_cache=pbr),
+        # ZERO-PURPLE Heroic Palette: Royal Azure, Cobalt, Crisp White, Crimson, Gold, Chestnut Leather, Teal Gem
+        "armor_blue": make_mat("ArmorBlue", (0.09, 0.30, 0.74, 1.0), roughness=0.58, pbr_cat="cloth", pbr_cache=pbr),
+        "armor_blue_dark": make_mat("ArmorBlueDark", (0.045, 0.14, 0.40, 1.0), roughness=0.64, pbr_cat="cloth", pbr_cache=pbr),
+        "tunic_white": make_mat("TunicWhite", (0.88, 0.86, 0.80, 1.0), roughness=0.72, pbr_cat="cloth", pbr_cache=pbr),
+        "scarf_red": make_mat("ScarfRed", (0.76, 0.09, 0.11, 1.0), roughness=0.68, pbr_cat="cloth", pbr_cache=pbr),
+        "leather": make_mat("LeatherChestnut", (0.34, 0.17, 0.08, 1.0), roughness=0.50, pbr_cat="leather", pbr_cache=pbr),
+        "leather_dark": make_mat("LeatherEspresso", (0.14, 0.068, 0.036, 1.0), roughness=0.46, pbr_cat="leather", pbr_cache=pbr),
+        "gold": make_mat("HeroGold", (0.94, 0.68, 0.12, 1.0), roughness=0.26, metallic=0.84, pbr_cat="metal", pbr_cache=pbr),
+        "steel": make_mat("HeroSteel", (0.82, 0.86, 0.92, 1.0), roughness=0.22, metallic=0.86, pbr_cat="metal", pbr_cache=pbr),
+        "parchment": make_mat("Parchment", (0.82, 0.72, 0.50, 1.0), roughness=0.82, pbr_cat="cloth", pbr_cache=pbr),
+        "teal_gem": make_mat(
+            "CompassCyan",
+            (0.08, 0.80, 0.88, 1.0),
+            roughness=0.16,
+            emission=(0.08, 0.76, 0.86, 1.0),
+            emission_strength=1.25,
         ),
     }
 
 
-def add_part(parts, name, bm, mat, weights, smooth=True):
+def add_part(parts, name, bm, mat, weights=None, smooth=False):
     mesh = bpy.data.meshes.new(name)
     bm.normal_update()
     bm.to_mesh(mesh)
@@ -270,7 +266,7 @@ def add_part(parts, name, bm, mat, weights, smooth=True):
     return obj
 
 
-def bm_sphere(center, scale, segs=16, rings=12, rot=(0, 0, 0)):
+def bm_sphere(center, scale, segs=14, rings=10, rot=(0, 0, 0)):
     bm = bmesh.new()
     bmesh.ops.create_uvsphere(bm, u_segments=segs, v_segments=rings, radius=1.0)
     mat = Matrix.Translation(center) @ Euler(rot, "XYZ").to_matrix().to_4x4() @ Matrix.Diagonal((*scale, 1.0))
@@ -284,11 +280,11 @@ def bm_box(center, size, rot=(0, 0, 0), bevel=0.0):
     mat = Matrix.Translation(center) @ Euler(rot, "XYZ").to_matrix().to_4x4() @ Matrix.Diagonal((*size, 1.0))
     bmesh.ops.transform(bm, matrix=mat, verts=bm.verts)
     if bevel > 0:
-        bmesh.ops.bevel(bm, geom=list(bm.edges), offset=bevel, segments=2, affect="EDGES")
+        bmesh.ops.bevel(bm, geom=list(bm.edges), offset=bevel, segments=1, affect="EDGES")
     return bm
 
 
-def bm_cone(center, r1, r2, depth, segs=16, rot=(0, 0, 0)):
+def bm_cone(center, r1, r2, depth, segs=12, rot=(0, 0, 0)):
     bm = bmesh.new()
     bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=segs, radius1=r1, radius2=r2, depth=depth)
     mat = Matrix.Translation(center) @ Euler(rot, "XYZ").to_matrix().to_4x4()
@@ -296,7 +292,7 @@ def bm_cone(center, r1, r2, depth, segs=16, rot=(0, 0, 0)):
     return bm
 
 
-def bm_capsule(p0, p1, r0, r1=None, segs=14):
+def bm_capsule(p0, p1, r0, r1=None, segs=10):
     if r1 is None:
         r1 = r0
     v0 = Vector(p0)
@@ -315,7 +311,7 @@ def bm_capsule(p0, p1, r0, r1=None, segs=14):
     return bm
 
 
-def bm_torus(center, major_r, minor_r, maj_segs=24, min_segs=10, rot=(0, 0, 0), scale=(1, 1, 1)):
+def bm_torus(center, major_r, minor_r, maj_segs=20, min_segs=8, rot=(0, 0, 0), scale=(1, 1, 1)):
     bm = bmesh.new()
     rings = []
     for i in range(maj_segs):
@@ -326,10 +322,7 @@ def bm_torus(center, major_r, minor_r, maj_segs=24, min_segs=10, rot=(0, 0, 0), 
             phi = (j / min_segs) * math.tau
             cp, sp = math.cos(phi), math.sin(phi)
             r = major_r + minor_r * cp
-            x = r * ct
-            y = r * st
-            z = minor_r * sp
-            ring.append(bm.verts.new((x, y, z)))
+            ring.append(bm.verts.new((r * ct, r * st, minor_r * sp)))
         rings.append(ring)
     for i in range(maj_segs):
         rA = rings[i]
@@ -342,18 +335,17 @@ def bm_torus(center, major_r, minor_r, maj_segs=24, min_segs=10, rot=(0, 0, 0), 
     return bm
 
 
-def bm_hair_spike(base, tip, rx, ry, segs=6):
-    """Sculpted tapered anime hair lock from base to tip."""
+def bm_chunky_spike(base, tip, rx, ry, segs=5):
+    """Bold faceted low-poly RPG hair spike matching the 5 reference images."""
     v0 = Vector(base)
     v1 = Vector(tip)
     diff = v1 - v0
-    length = max(0.02, diff.length)
+    length = max(0.03, diff.length)
     bm = bmesh.new()
-    bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=True, segments=segs, radius1=1.0, radius2=0.06, depth=length)
-    # Taper slightly at base too
+    bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=True, segments=segs, radius1=1.0, radius2=0.04, depth=length)
     for v in bm.verts:
         t = (v.co.z + length * 0.5) / length
-        bulge = math.sin(max(0.05, min(0.95, t)) * math.pi) * 0.35 + (1.0 - t) * 0.72
+        bulge = 0.92 * (1.0 - t * 0.85) + 0.16 * math.sin(t * math.pi)
         v.co.x *= rx * bulge
         v.co.y *= ry * bulge
     q = Vector((0, 0, 1)).rotation_difference(diff.normalized())
@@ -362,6 +354,19 @@ def bm_hair_spike(base, tip, rx, ry, segs=6):
     return bm
 
 
+def apply_cube_uv(obj, cube_size=0.45):
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.cube_project(cube_size=cube_size)
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+
+# =============================================================================
+# 1. REDESIGNED GOLDEN-HAIRED CHIBI RPG SIMON HERO (2.6-head proportions)
+# =============================================================================
 def build_simon_hero():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=KNIGHT_GLB)
@@ -375,7 +380,6 @@ def build_simon_hero():
     if arm is None:
         raise RuntimeError("Could not find Rig_Medium armature in Knight.glb")
 
-    # Purge unused orphan meshes/materials from Knight.glb
     for m in list(bpy.data.meshes):
         if m.users == 0:
             bpy.data.meshes.remove(m)
@@ -387,301 +391,210 @@ def build_simon_hero():
     parts = []
 
     # =========================================================================
-    # 1. HEAD, ANIME FACE & SPIKY DARK NAVY HAIR (bone: head, head Z=1.24..1.86)
+    # 1. STYLISED CHIBI HEAD (~2.6 heads tall) + BOLD SPIKY GOLDEN-YELLOW HAIR
     #    Facing -Y in Blender (= +Z forward in Three.js)
     # =========================================================================
-    # Neck
-    add_part(parts, "Neck", bm_cone((0, 0.0, 1.255), 0.072, 0.064, 0.13, segs=12), mats["skin"], "head")
-    # Cream high shirt collar around neck
-    add_part(parts, "ShirtCollar", bm_cone((0, 0.0, 1.245), 0.095, 0.086, 0.11, segs=14), mats["tunic"], "chest")
+    add_part(parts, "Neck", bm_cone((0, 0.0, 1.21), 0.095, 0.088, 0.14, segs=10), mats["skin"], "head", smooth=False)
 
-    # Sculpted Anime Head (slightly tapered jaw at bottom-front)
-    bm_h = bm_sphere((0, 0.0, 1.50), (0.205, 0.215, 0.235), segs=22, rings=16)
+    # Larger, well-proportioned low-poly stylized RPG head (Z = 1.24 .. 1.78)
+    bm_h = bm_sphere((0, -0.01, 1.50), (0.248, 0.242, 0.258), segs=14, rings=10)
     for v in bm_h.verts:
-        if v.co.z < 1.44:
-            t = (1.44 - v.co.z) / 0.20
-            v.co.x *= max(0.58, 1.0 - t * 0.36)
+        if v.co.z < 1.41:
+            t = (1.41 - v.co.z) / 0.18
+            v.co.x *= max(0.62, 1.0 - t * 0.30)
             if v.co.y < 0:
-                v.co.y -= t * 0.028  # gentle chin forward
-    add_part(parts, "Head", bm_h, mats["skin"], "head")
+                v.co.y -= t * 0.025  # cute heroic chin
+    add_part(parts, "Head", bm_h, mats["skin"], "head", smooth=True)
 
     # Ears
     for sgn in (-1, 1):
-        add_part(parts, f"Ear_{sgn}", bm_sphere((sgn * 0.205, 0.015, 1.485), (0.032, 0.042, 0.058), segs=10, rings=8, rot=(0, 0, sgn * 0.22)), mats["skin"], "head")
+        add_part(parts, f"Ear_{sgn}", bm_sphere((sgn * 0.245, 0.015, 1.47), (0.042, 0.050, 0.068), segs=8, rings=6), mats["skin"], "head", smooth=True)
 
-    # Subtle Anime Nose
-    add_part(parts, "Nose", bm_cone((0, -0.212, 1.465), 0.018, 0.008, 0.032, segs=8, rot=(math.radians(78), 0, 0)), mats["skin"], "head")
+    # Cute stylized nose wedge
+    add_part(parts, "Nose", bm_cone((0, -0.246, 1.455), 0.026, 0.010, 0.042, segs=5, rot=(math.radians(78), 0, 0)), mats["skin"], "head", smooth=False)
 
-    # Expressive Anime Eyes (left & right at Y ~ -0.195)
+    # Expressive RPG eyes & warm golden-brown brows
     for sgn in (-1, 1):
-        ex = sgn * 0.078
-        ey = -0.188
-        ez = 1.505
-        # Sclera
-        add_part(parts, f"EyeW_{sgn}", bm_sphere((ex, ey, ez), (0.046, 0.022, 0.036), segs=12, rings=8, rot=(0, 0, -sgn * 0.22)), mats["eye_white"], "head")
-        # Dark brown iris
-        add_part(parts, f"EyeI_{sgn}", bm_sphere((ex * 0.98, ey - 0.012, ez - 0.002), (0.030, 0.018, 0.031), segs=12, rings=8, rot=(0, 0, -sgn * 0.22)), mats["eye_iris"], "head")
-        # Specular catchlight
-        add_part(parts, f"EyeH_{sgn}", bm_sphere((ex + 0.012, ey - 0.024, ez + 0.011), (0.009, 0.007, 0.009), segs=8, rings=6), mats["eye_white"], "head")
-        # Upper lash line
-        add_part(parts, f"Lash_{sgn}", bm_box((ex, ey - 0.016, ez + 0.029), (0.088, 0.018, 0.013), rot=(0, sgn * 0.08, -sgn * 0.22)), mats["hair_dark"], "head")
-        # Confident anime eyebrow
-        add_part(parts, f"Brow_{sgn}", bm_box((ex, ey - 0.014, ez + 0.064), (0.086, 0.016, 0.014), rot=(0, -sgn * 0.14, -sgn * 0.20)), mats["hair_dark"], "head")
+        ex = sgn * 0.094
+        ey = -0.220
+        ez = 1.495
+        add_part(parts, f"EyeW_{sgn}", bm_sphere((ex, ey, ez), (0.052, 0.024, 0.042), segs=10, rings=7, rot=(0, 0, -sgn * 0.18)), mats["eye_white"], "head", smooth=True)
+        add_part(parts, f"EyeI_{sgn}", bm_sphere((ex * 0.98, ey - 0.013, ez - 0.002), (0.034, 0.018, 0.035), segs=10, rings=7), mats["eye_iris"], "head", smooth=True)
+        add_part(parts, f"EyeH_{sgn}", bm_sphere((ex + 0.014, ey - 0.026, ez + 0.012), (0.011, 0.008, 0.011), segs=6, rings=5), mats["eye_white"], "head", smooth=True)
+        add_part(parts, f"Lash_{sgn}", bm_box((ex, ey - 0.018, ez + 0.034), (0.096, 0.018, 0.014), rot=(0, sgn * 0.06, -sgn * 0.18)), mats["brow_gold"], "head", smooth=False)
+        add_part(parts, f"Brow_{sgn}", bm_box((ex, ey - 0.016, ez + 0.072), (0.098, 0.018, 0.017), rot=(0, -sgn * 0.12, -sgn * 0.16)), mats["brow_gold"], "head", smooth=False)
 
-    # Subtle mouth line
-    add_part(parts, "Mouth", bm_box((0, -0.198, 1.395), (0.046, 0.010, 0.007)), mats["leather"], "head")
+    # Subtle confident smile
+    add_part(parts, "Mouth", bm_box((0, -0.226, 1.375), (0.056, 0.012, 0.008)), mats["leather"], "head", smooth=False)
 
-    # Spiky Layered Dark Navy-Black Anime Hair (full swept anime silhouette, not radial sea-urchin spikes)
-    bm_cap = bm_sphere((0, 0.025, 1.565), (0.242, 0.252, 0.236), segs=22, rings=16)
+    # Bold faceted GOLDEN-YELLOW Hair Crown (full lush silhouette from ALL 360 angles!)
+    bm_cap = bm_sphere((0, 0.025, 1.565), (0.292, 0.298, 0.258), segs=12, rings=8)
     for v in bm_cap.verts:
-        if v.co.z < 1.53 and v.co.y < -0.04:
-            v.co.z = max(v.co.z, 1.555)
-        if v.co.z > 1.66:
-            v.co.z += 0.028 * math.cos(v.co.x * 7.0)  # subtle sculpted crown volume
-    add_part(parts, "HairCap", bm_cap, mats["hair_dark"], "head")
+        if v.co.z < 1.52 and v.co.y < -0.05:
+            v.co.z = max(v.co.z, 1.56)
+    add_part(parts, "HairCap", bm_cap, mats["hair_gold"], "head", smooth=False)
+    add_part(parts, "HairBackMass", bm_sphere((0.0, 0.165, 1.50), (0.270, 0.185, 0.220), segs=10, rings=7), mats["hair_gold_shade"], "head", smooth=False)
 
-    # Secondary upper-back volume puff so hair silhouette looks lush and natural
-    add_part(parts, "HairVolumeTop", bm_sphere((0.01, 0.04, 1.66), (0.225, 0.225, 0.145), segs=18, rings=12), mats["hair_dark"], "head")
-    add_part(parts, "HairVolumeBack", bm_sphere((0.0, 0.14, 1.52), (0.215, 0.145, 0.185), segs=16, rings=12), mats["hair_dark"], "head")
+    # Iconic Heroic Royal-Blue & Gold Headband (matching Image 4/5 silhouette!)
+    add_part(parts, "Headband", bm_torus((0, 0.01, 1.615), 0.280, 0.028, 18, 6, rot=(0.14, 0, 0), scale=(1.02, 1.04, 0.90)), mats["armor_blue"], "head", smooth=False)
+    add_part(parts, "HeadbandCrest", bm_box((0, -0.265, 1.615), (0.095, 0.036, 0.068), rot=(0.16, 0, 0)), mats["gold"], "head", smooth=False)
+    add_part(parts, "HeadbandGem", bm_sphere((0, -0.282, 1.615), (0.022, 0.014, 0.026), segs=6, rings=5), mats["teal_gem"], "head", smooth=False)
+    # Sleek swept golden/white wing fins (subtle nod to Image 4/5 hero!)
+    for sgn in (-1, 1):
+        add_part(parts, f"WingFin_{sgn}", bm_chunky_spike((sgn * 0.255, 0.01, 1.63), (sgn * 0.37, 0.12, 1.88), 0.052, 0.026, segs=4), mats["tunic_white"], "head", smooth=False)
 
-    # Sweeping layered front bangs & side locks hugging the forehead/cheeks
-    bang_specs = [
-        ((-0.15, -0.13, 1.66), (-0.19, -0.19, 1.49), 0.068, 0.042, "hair_dark"),
-        ((-0.08, -0.16, 1.69), (-0.12, -0.225, 1.525), 0.072, 0.040, "hair_dark"),
-        ((-0.01, -0.17, 1.70), (-0.04, -0.235, 1.535), 0.076, 0.042, "hair_dark"),
-        ((0.06, -0.165, 1.69), (0.04, -0.232, 1.530), 0.072, 0.040, "hair_hi"),
-        ((0.13, -0.14, 1.66), (0.16, -0.20, 1.495), 0.068, 0.042, "hair_dark"),
-        # Cheek-framing sideburns
-        ((-0.195, -0.05, 1.58), (-0.218, -0.105, 1.38), 0.052, 0.046, "hair_hi"),
-        ((0.195, -0.05, 1.58), (0.218, -0.105, 1.38), 0.052, 0.046, "hair_dark"),
+    # 20 Chunky Faceted Spiky Golden-Yellow Locks (Front Bangs + Flared Sides + Lush Crown + Back Layers)
+    gold_spikes = [
+        # Front sweeping bangs framing forehead/eyes cleanly (NOT covering eyes!)
+        ((-0.18, -0.16, 1.66), (-0.25, -0.24, 1.46), 0.095, 0.068, "hair_gold"),
+        ((-0.10, -0.20, 1.69), (-0.15, -0.27, 1.54), 0.100, 0.064, "hair_gold_hi"),
+        ((-0.01, -0.21, 1.71), (-0.05, -0.28, 1.55), 0.108, 0.066, "hair_gold"),
+        ((0.08, -0.20, 1.69), (0.06, -0.275, 1.545), 0.100, 0.064, "hair_gold_hi"),
+        ((0.17, -0.17, 1.66), (0.24, -0.245, 1.47), 0.095, 0.068, "hair_gold"),
+        # Bold flared side spikes (iconic Image 1 & 5 spiky silhouette!)
+        ((-0.22, -0.02, 1.64), (-0.42, -0.06, 1.76), 0.115, 0.082, "hair_gold_hi"),
+        ((0.22, -0.02, 1.64), (0.42, -0.06, 1.76), 0.115, 0.082, "hair_gold_hi"),
+        ((-0.23, 0.06, 1.56), (-0.40, 0.09, 1.50), 0.105, 0.075, "hair_gold"),
+        ((0.23, 0.06, 1.56), (0.40, 0.09, 1.50), 0.105, 0.075, "hair_gold"),
+        # Tall spiky top crown
+        ((-0.08, 0.00, 1.74), (-0.16, -0.02, 1.98), 0.132, 0.105, "hair_gold_hi"),
+        ((0.06, 0.01, 1.75), (0.12, -0.02, 2.02), 0.140, 0.110, "hair_gold_hi"),
+        ((-0.16, 0.10, 1.72), (-0.30, 0.22, 1.92), 0.120, 0.095, "hair_gold"),
+        ((0.16, 0.10, 1.72), (0.30, 0.22, 1.92), 0.120, 0.095, "hair_gold"),
+        ((0.00, 0.12, 1.74), (0.00, 0.28, 1.97), 0.138, 0.105, "hair_gold"),
+        # Lush layered back spikes (crucial for 3rd-person camera back view like Image 4!)
+        ((-0.17, 0.18, 1.62), (-0.31, 0.36, 1.66), 0.118, 0.088, "hair_gold"),
+        ((0.17, 0.18, 1.62), (0.31, 0.36, 1.66), 0.118, 0.088, "hair_gold"),
+        ((0.00, 0.20, 1.58), (0.00, 0.40, 1.56), 0.135, 0.092, "hair_gold_hi"),
+        ((-0.15, 0.20, 1.48), (-0.25, 0.35, 1.32), 0.108, 0.078, "hair_gold_shade"),
+        ((0.15, 0.20, 1.48), (0.25, 0.35, 1.32), 0.108, 0.078, "hair_gold_shade"),
+        ((0.00, 0.22, 1.46), (0.00, 0.34, 1.24), 0.132, 0.082, "hair_gold_shade"),
     ]
-    for idx, (b0, b1, rx, ry, mkey) in enumerate(bang_specs):
-        add_part(parts, f"Bang_{idx}", bm_hair_spike(b0, b1, rx, ry, segs=8), mats[mkey], "head")
-
-    # Swept anime top/side/nape feather locks (angled organically along hair flow!)
-    crown_specs = [
-        ((-0.03, -0.02, 1.75), (0.06, -0.08, 1.85), 0.105, 0.085, "hair_dark"),
-        ((-0.11, 0.01, 1.73), (-0.22, -0.04, 1.77), 0.088, 0.072, "hair_hi"),
-        ((0.11, 0.01, 1.73), (0.23, -0.03, 1.76), 0.088, 0.072, "hair_dark"),
-        ((-0.17, 0.07, 1.63), (-0.26, 0.05, 1.52), 0.072, 0.062, "hair_dark"),
-        ((0.17, 0.07, 1.63), (0.26, 0.05, 1.52), 0.072, 0.062, "hair_hi"),
-        ((0.00, 0.14, 1.72), (0.02, 0.25, 1.75), 0.115, 0.082, "hair_dark"),
-        ((-0.11, 0.16, 1.60), (-0.18, 0.24, 1.46), 0.086, 0.068, "hair_hi"),
-        ((0.11, 0.16, 1.60), (0.18, 0.24, 1.46), 0.086, 0.068, "hair_dark"),
-        ((0.00, 0.18, 1.50), (0.00, 0.24, 1.33), 0.120, 0.070, "hair_dark"),
-        ((-0.10, 0.16, 1.46), (-0.15, 0.21, 1.32), 0.082, 0.058, "hair_dark"),
-        ((0.10, 0.16, 1.46), (0.15, 0.21, 1.32), 0.082, 0.058, "hair_dark"),
-    ]
-    for idx, (b0, b1, rx, ry, mkey) in enumerate(crown_specs):
-        add_part(parts, f"Crown_{idx}", bm_hair_spike(b0, b1, rx, ry, segs=8), mats[mkey], "head")
+    for idx, (b0, b1, rx, ry, mkey) in enumerate(gold_spikes):
+        add_part(parts, f"HairSpike_{idx}", bm_chunky_spike(b0, b1, rx, ry, segs=5), mats[mkey], "head", smooth=False)
 
     # =========================================================================
-    # 2. TORSO, INNER CREAM TUNIC, DEEP NAVY COAT & TEAL LAPELS (spine / chest)
+    # 2. COMPACT STURDY TORSO, HEROIC ARMOR & CRIMSON SCARF (zero purple!)
     # =========================================================================
     def torso_weights(co):
-        if co.z >= 1.02:
+        if co.z >= 1.00:
             return {"chest": 1.0}
-        if co.z <= 0.64:
+        if co.z <= 0.62:
             return {"hips": 0.65, "spine": 0.35}
-        t = (co.z - 0.64) / (1.02 - 0.64)
+        t = (co.z - 0.62) / (1.00 - 0.62)
         return {"chest": t, "spine": 1.0 - t}
 
-    # Cream inner tunic core
-    add_part(parts, "InnerTunic", bm_cone((0, -0.015, 0.89), 0.165, 0.205, 0.62, segs=18), mats["tunic"], torso_weights)
-
-    # Navy adventure coat torso (slightly wider than tunic, open V at front)
-    bm_coat = bm_cone((0, 0.008, 0.90), 0.195, 0.245, 0.60, segs=20)
-    for v in bm_coat.verts:
+    # Sturdy white inner tunic base
+    add_part(parts, "InnerTunic", bm_cone((0, -0.01, 0.89), 0.215, 0.255, 0.62, segs=12), mats["tunic_white"], torso_weights, smooth=False)
+    # Royal Azure armored surcoat vest (broader heroic silhouette!)
+    bm_vest = bm_cone((0, 0.005, 0.90), 0.232, 0.285, 0.58, segs=12)
+    for v in bm_vest.verts:
         v.co.y *= 0.86
-        # Carve front opening so cream tunic shows in center-front
-        if v.co.y < -0.10 and abs(v.co.x) < 0.075:
-            v.co.y = -0.125
-    add_part(parts, "CoatTorso", bm_coat, mats["coat_navy"], torso_weights)
+    add_part(parts, "ArmorVest", bm_vest, mats["armor_blue"], torso_weights, smooth=False)
+    # Crisp white chest plate stripe & gold trim (cleanly layered without Z-fighting!)
+    add_part(parts, "ChestVPanel", bm_box((0, -0.185, 0.92), (0.175, 0.048, 0.38), bevel=0.012), mats["tunic_white"], torso_weights, smooth=False)
+    add_part(parts, "ChestGoldTrim", bm_box((0, -0.222, 1.06), (0.30, 0.036, 0.048), bevel=0.008), mats["gold"], "chest", smooth=False)
+    add_part(parts, "CompassEmblem", bm_sphere((0, -0.232, 0.96), (0.048, 0.022, 0.048), segs=8, rings=6), mats["gold"], "chest", smooth=False)
+    add_part(parts, "CompassGem", bm_sphere((0, -0.248, 0.96), (0.024, 0.014, 0.024), segs=6, rings=5), mats["teal_gem"], "chest", smooth=False)
 
-    # Wide Teal-Cyan Lapels smoothly flanking the front V-opening
+    # Clean diagonal warm chestnut leather shoulder strap across front chest
+    add_part(parts, "CrossStrap", bm_box((0.0, -0.214, 0.89), (0.052, 0.028, 0.54), rot=(0.0, 0.48, 0.0)), mats["leather"], torso_weights, smooth=False)
+
+    # Vibrant Crimson Heroic Scarf Collar (NO purple!)
+    add_part(parts, "ScarfCollar", bm_torus((0, 0.0, 1.185), 0.205, 0.062, 16, 8, rot=(0.12, 0, 0), scale=(1.12, 0.96, 0.85)), mats["scarf_red"], "chest", smooth=False)
+    add_part(parts, "ScarfKnot", bm_sphere((-0.10, -0.205, 1.15), (0.064, 0.050, 0.056), segs=8, rings=6), mats["scarf_red"], "chest", smooth=False)
+    # Short neat crimson tail peeking from collar under backpack
+    add_part(parts, "ScarfTip", bm_box((-0.16, 0.24, 1.07), (0.12, 0.036, 0.22), rot=(-0.35, -0.25, 0.2)), mats["scarf_red"], "chest", smooth=False)
+
+    # =========================================================================
+    # 3. ICONIC ADVENTURER BACKPACK + ROLLED SCROLL + COMPASS (like Image 4!)
+    # =========================================================================
+    add_part(parts, "PackBody", bm_box((0.0, 0.245, 0.88), (0.34, 0.19, 0.36), bevel=0.025), mats["leather"], "chest", smooth=False)
+    add_part(parts, "PackFlap", bm_box((0.0, 0.265, 1.01), (0.355, 0.18, 0.14), rot=(0.08, 0, 0), bevel=0.020), mats["leather_dark"], "chest", smooth=False)
+    # Twin vertical pack straps + gold buckles
     for sgn in (-1, 1):
-        add_part(
-            parts,
-            f"Lapel_{sgn}",
-            bm_box((sgn * 0.108, -0.160, 0.94), (0.088, 0.036, 0.44), rot=(0.04, sgn * 0.16, -sgn * 0.24), bevel=0.012),
-            mats["coat_teal"],
-            torso_weights,
-        )
-
-    # Silver Compass-Star Chest Emblem on left chest (+X in Blender = character's left!)
-    add_part(parts, "EmblemRing", bm_torus((0.125, -0.205, 1.06), 0.046, 0.008, 16, 8, rot=(math.radians(82), 0, -0.22)), mats["silver"], "chest")
-    add_part(parts, "EmblemNeedle", bm_cone((0.125, -0.212, 1.06), 0.020, 0.004, 0.095, segs=4, rot=(0, 0.15, 0)), mats["silver"], "chest")
-    add_part(parts, "EmblemCore", bm_sphere((0.125, -0.214, 1.06), (0.014, 0.010, 0.014), segs=8, rings=6), mats["potion_glow"], "chest")
-
-    # Brown leather cross-chest harness strap
-    add_part(parts, "ChestStrap", bm_box((0.0, -0.178, 0.94), (0.045, 0.024, 0.56), rot=(0.05, 0.52, 0.0)), mats["leather"], torso_weights)
+        add_part(parts, f"PackStrap_{sgn}", bm_box((sgn * 0.105, 0.348, 0.88), (0.045, 0.022, 0.32)), mats["leather_dark"], "chest", smooth=False)
+        add_part(parts, f"PackBuckle_{sgn}", bm_box((sgn * 0.105, 0.358, 0.92), (0.062, 0.024, 0.048)), mats["gold"], "chest", smooth=False)
+        # Side pouch
+        add_part(parts, f"PackPouch_{sgn}", bm_box((sgn * 0.20, 0.245, 0.82), (0.08, 0.12, 0.16), bevel=0.015), mats["leather_dark"], "chest", smooth=False)
+    # Horizontal Rolled Cream Parchment Bedroll / Math Scroll across top (Image 4 detail!)
+    add_part(parts, "TopScroll", bm_cone((0.0, 0.255, 1.115), 0.072, 0.072, 0.42, segs=10, rot=(0, math.pi / 2, 0)), mats["parchment"], "chest", smooth=False)
+    for sx in (-0.11, 0.11):
+        add_part(parts, f"ScrollTie_{sx}", bm_torus((sx, 0.255, 1.115), 0.074, 0.014, 12, 6, rot=(0, math.pi / 2, 0)), mats["leather_dark"], "chest", smooth=False)
+    # Simon's Signature Gold & Cyan Compass Medallion centered on back of pack!
+    add_part(parts, "BackCompassRim", bm_torus((0.0, 0.355, 0.84), 0.092, 0.016, 16, 6, rot=(math.pi / 2, 0, 0)), mats["gold"], "chest", smooth=False)
+    add_part(parts, "BackCompassFace", bm_cone((0.0, 0.350, 0.84), 0.086, 0.086, 0.018, segs=14, rot=(math.pi / 2, 0, 0)), mats["armor_blue_dark"], "chest", smooth=False)
+    add_part(parts, "BackCompassGem", bm_sphere((0.0, 0.365, 0.84), (0.036, 0.018, 0.036), segs=8, rings=6), mats["teal_gem"], "chest", smooth=False)
 
     # =========================================================================
-    # 3. VIBRANT CRIMSON SCARF + FLOWING BACK TAILS (chest / spine)
+    # 4. WIDE BELT, GOLD BUCKLE & FLARED TUNIC SKIRT PANELS (hips / upperlegs)
     # =========================================================================
-    # Multi-wrap crimson scarf collar
-    add_part(parts, "ScarfWrap1", bm_torus((0, -0.005, 1.215), 0.165, 0.055, 22, 10, rot=(0.14, 0, 0), scale=(1.08, 0.96, 0.85)), mats["scarf_red"], "chest")
-    add_part(parts, "ScarfWrap2", bm_torus((0, -0.015, 1.165), 0.185, 0.048, 22, 10, rot=(0.24, 0.06, 0), scale=(1.12, 0.95, 0.82)), mats["scarf_red"], "chest")
-    # Front knot & short lapel tuck
-    add_part(parts, "ScarfKnot", bm_sphere((-0.09, -0.185, 1.155), (0.058, 0.046, 0.052), segs=12, rings=8), mats["scarf_red"], "chest")
-    add_part(parts, "ScarfFrontTip", bm_hair_spike((-0.11, -0.19, 1.15), (-0.17, -0.21, 0.98), 0.045, 0.022, segs=6), mats["scarf_red"], "chest")
+    add_part(parts, "Belt", bm_torus((0, 0.0, 0.62), 0.235, 0.044, 16, 8, scale=(1.08, 0.90, 1.18)), mats["leather_dark"], "hips", smooth=False)
+    add_part(parts, "BeltBuckle", bm_box((0, -0.235, 0.62), (0.125, 0.038, 0.095), bevel=0.010), mats["gold"], "hips", smooth=False)
+    add_part(parts, "BeltBuckleIn", bm_box((0, -0.252, 0.62), (0.068, 0.018, 0.052)), mats["leather_dark"], "hips", smooth=False)
 
-    # Two dynamic flowing red scarf tails sweeping back-right (+Y, -X)
-    def scarf_tail_w(co):
-        if co.z >= 0.96:
-            return {"chest": 0.85, "spine": 0.15}
-        return {"chest": 0.35, "spine": 0.65}
-
-    add_part(
-        parts,
-        "ScarfTail1",
-        bm_box((-0.15, 0.25, 0.96), (0.14, 0.032, 0.48), rot=(-0.44, -0.35, 0.22), bevel=0.010),
-        mats["scarf_red"],
-        scarf_tail_w,
-    )
-    add_part(
-        parts,
-        "ScarfTail2",
-        bm_box((-0.04, 0.23, 0.90), (0.11, 0.028, 0.42), rot=(-0.38, -0.18, 0.12), bevel=0.008),
-        mats["scarf_red"],
-        scarf_tail_w,
-    )
-
-    # =========================================================================
-    # 4. UTILITY BELT, SCROLL, DSE CALCULATOR, POTION FLASK & SPLIT COAT-TAILS
-    # =========================================================================
-    # Crimson sash under belt
-    add_part(parts, "RedSash", bm_torus((0, 0.0, 0.605), 0.195, 0.038, 20, 8, scale=(1.05, 0.88, 1.0)), mats["scarf_red"], "hips")
-    # Dark brown leather utility belt
-    add_part(parts, "Belt", bm_torus((0, 0.0, 0.635), 0.205, 0.036, 20, 8, scale=(1.06, 0.90, 1.15)), mats["leather_dark"], "hips")
-    # Brass compass belt buckle
-    add_part(parts, "BeltBuckle", bm_box((0, -0.205, 0.635), (0.095, 0.030, 0.075), bevel=0.008), mats["gold"], "hips")
-    add_part(parts, "BeltBuckleIn", bm_box((0, -0.218, 0.635), (0.048, 0.014, 0.040)), mats["leather_dark"], "hips")
-
-    # Rolled Parchment Math Scroll on right hip (-X, front-side)
-    add_part(parts, "MathScroll", bm_cone((-0.215, -0.145, 0.50), 0.056, 0.056, 0.34, segs=14, rot=(0.25, -0.45, 0.30)), mats["parchment"], "hips")
-    add_part(parts, "ScrollStrap", bm_torus((-0.215, -0.145, 0.50), 0.058, 0.012, 14, 6, rot=(0.25, -0.45, 0.30)), mats["leather_dark"], "hips")
-
-    # Mini DSE Scientific Calculator hanging at front-left waist (+X, -Y)
-    add_part(parts, "CalcBody", bm_box((0.125, -0.215, 0.48), (0.092, 0.026, 0.145), rot=(0.08, 0.04, -0.18), bevel=0.006), mats["calc_body"], "hips")
-    add_part(parts, "CalcFrame", bm_box((0.125, -0.220, 0.48), (0.084, 0.020, 0.136), rot=(0.08, 0.04, -0.18)), mats["silver"], "hips")
-    add_part(parts, "CalcLCD", bm_box((0.125, -0.229, 0.52), (0.068, 0.008, 0.032), rot=(0.08, 0.04, -0.18)), mats["calc_lcd"], "hips")
-    # Tiny calculator button rows
-    for row in range(3):
-        add_part(
-            parts,
-            f"CalcBtns_{row}",
-            bm_box((0.125, -0.228, 0.482 - row * 0.024), (0.064, 0.008, 0.014), rot=(0.08, 0.04, -0.18)),
-            mats["calc_body"],
-            "hips",
-        )
-
-    # Glowing Cyan Math Potion Flask on left hip (+X)
-    add_part(parts, "PotionBody", bm_sphere((0.255, -0.055, 0.485), (0.072, 0.072, 0.074), segs=14, rings=10), mats["potion_glow"], "hips")
-    add_part(parts, "PotionNeck", bm_cone((0.255, -0.055, 0.568), 0.026, 0.022, 0.045, segs=10), mats["silver"], "hips")
-    add_part(parts, "PotionCork", bm_cone((0.255, -0.055, 0.598), 0.020, 0.024, 0.030, segs=10), mats["parchment"], "hips")
-    add_part(parts, "PotionBand", bm_torus((0.255, -0.055, 0.485), 0.074, 0.011, 14, 6, rot=(0.2, 0.2, 0)), mats["leather"], "hips")
-
-    # Split Navy Coat-Tails with Teal Bottom Trim (left, right, back panels weighted cleanly to hips/upperlegs)
-    def coattail_w(side_bone):
+    def skirt_w(side_bone):
         def _w(co):
-            if co.z >= 0.52:
+            if co.z >= 0.54:
                 return {"hips": 0.9, side_bone: 0.1}
-            t = max(0.0, min(1.0, (0.52 - co.z) / 0.24))
+            t = max(0.0, min(1.0, (0.54 - co.z) / 0.22))
             return {"hips": 1.0 - 0.55 * t, side_bone: 0.55 * t}
         return _w
 
     for sgn, bname in ((-1, "upperleg.r"), (1, "upperleg.l")):
-        add_part(
-            parts,
-            f"CoatFlap_{sgn}",
-            bm_box((sgn * 0.215, 0.02, 0.415), (0.055, 0.29, 0.37), rot=(0, -sgn * 0.18, sgn * 0.14), bevel=0.008),
-            mats["coat_navy"],
-            coattail_w(bname),
-        )
-        add_part(
-            parts,
-            f"CoatFlapTrim_{sgn}",
-            bm_box((sgn * 0.248, 0.02, 0.245), (0.058, 0.295, 0.048), rot=(0, -sgn * 0.18, sgn * 0.14), bevel=0.005),
-            mats["coat_teal"],
-            coattail_w(bname),
-        )
-    # Back coat panel
-    add_part(parts, "CoatBack", bm_box((0.0, 0.185, 0.425), (0.34, 0.052, 0.36), rot=(-0.18, 0, 0), bevel=0.008), mats["coat_navy"], "hips")
-    add_part(parts, "CoatBackTrim", bm_box((0.0, 0.218, 0.255), (0.345, 0.055, 0.048), rot=(-0.18, 0, 0), bevel=0.005), mats["coat_teal"], "hips")
+        add_part(parts, f"SkirtSide_{sgn}", bm_box((sgn * 0.245, 0.0, 0.45), (0.065, 0.30, 0.28), rot=(0, -sgn * 0.24, 0), bevel=0.010), mats["armor_blue"], skirt_w(bname), smooth=False)
+        add_part(parts, f"SkirtTrim_{sgn}", bm_box((sgn * 0.278, 0.0, 0.33), (0.068, 0.308, 0.052), rot=(0, -sgn * 0.24, 0)), mats["tunic_white"], skirt_w(bname), smooth=False)
+    add_part(parts, "SkirtFront", bm_box((0.0, -0.215, 0.46), (0.28, 0.055, 0.25), rot=(0.20, 0, 0), bevel=0.010), mats["armor_blue"], "hips", smooth=False)
+    add_part(parts, "SkirtFrontTrim", bm_box((0.0, -0.242, 0.34), (0.285, 0.058, 0.048), rot=(0.20, 0, 0)), mats["gold"], "hips", smooth=False)
+    add_part(parts, "SkirtBack", bm_box((0.0, 0.205, 0.46), (0.34, 0.058, 0.26), rot=(-0.22, 0, 0), bevel=0.010), mats["armor_blue"], "hips", smooth=False)
+    add_part(parts, "SkirtBackTrim", bm_box((0.0, 0.236, 0.34), (0.345, 0.062, 0.050), rot=(-0.22, 0, 0)), mats["tunic_white"], "hips", smooth=False)
 
     # =========================================================================
-    # 5. GEOMETRIC PROTRACTOR / ASTROLABE BACK DISC (chest bone, upper-left back)
-    # =========================================================================
-    disc_center = Vector((0.20, 0.255, 1.05))
-    disc_rot = (math.radians(82), math.radians(-14), math.radians(-16))
-    disc_normal = (Euler(disc_rot, "XYZ").to_matrix() @ Vector((0, 0, 1))).normalized()
-    add_part(parts, "BackDiscFace", bm_cone(disc_center, 0.30, 0.30, 0.034, segs=28, rot=disc_rot), mats["disc_face"], "chest")
-    add_part(parts, "BackDiscRim", bm_torus(disc_center, 0.305, 0.020, 28, 10, rot=disc_rot), mats["silver"], "chest")
-    # Glowing cyan coordinate axes & inner circle flush on BOTH sides of the back disc (so 3rd-person camera sees the grid!)
-    for side_idx, sgn_f in enumerate((1.0, -1.0)):
-        face_off = disc_normal * (0.020 * sgn_f)
-        add_part(parts, f"BackDiscRing_{side_idx}", bm_torus(disc_center + face_off, 0.19, 0.008, 24, 6, rot=disc_rot), mats["disc_line"], "chest")
-        add_part(parts, f"BackDiscAxisX_{side_idx}", bm_box(disc_center + face_off, (0.48, 0.015, 0.010), rot=disc_rot), mats["disc_line"], "chest")
-        add_part(parts, f"BackDiscAxisY_{side_idx}", bm_box(disc_center + face_off, (0.015, 0.48, 0.010), rot=disc_rot), mats["disc_line"], "chest")
-
-    # =========================================================================
-    # 6. ARMS, ROLLED TEAL CUFFS, BROWN LEATHER BRACERS & GLOVES (T-pose ±X)
-    #    upperarm: ±0.212..±0.454, lowerarm: ±0.454..±0.713, hand: ±0.787..±0.899
+    # 5. CHUNKY LAYERED SHOULDER PAULDRONS, ARMS & GAUNTLETS (T-pose ±X)
     # =========================================================================
     for side, sgn in (("l", 1), ("r", -1)):
         ub = f"upperarm.{side}"
         lb = f"lowerarm.{side}"
         wb = f"wrist.{side}"
         hb = f"hand.{side}"
-        # Shoulder pad / navy sleeve cap
-        add_part(parts, f"Shoulder_{side}", bm_sphere((sgn * 0.235, 0.0, 1.115), (0.098, 0.095, 0.098), segs=14, rings=10), mats["coat_navy"], ub)
-        # Upper arm navy sleeve
-        add_part(parts, f"UpperSleeve_{side}", bm_capsule((sgn * 0.22, 0, 1.107), (sgn * 0.43, 0.010, 1.107), 0.088, 0.078), mats["coat_navy"], ub)
-        # Rolled teal cuff near elbow
-        add_part(parts, f"TealCuff_{side}", bm_capsule((sgn * 0.405, 0.008, 1.107), (sgn * 0.475, 0.012, 1.107), 0.092, 0.094), mats["coat_teal"], ub)
-        # Cream inner elbow sleeve peeking out
-        add_part(parts, f"InnerArm_{side}", bm_capsule((sgn * 0.46, 0.012, 1.107), (sgn * 0.54, 0.008, 1.107), 0.068, 0.064), mats["tunic"], lb)
-        # Ornate brown leather forearm bracer
-        add_part(parts, f"Bracer_{side}", bm_capsule((sgn * 0.52, 0.008, 1.107), (sgn * 0.725, 0.0, 1.107), 0.074, 0.062), mats["leather"], lb)
-        # Gold trim band on bracer
-        add_part(parts, f"BracerTrim_{side}", bm_capsule((sgn * 0.535, 0.007, 1.107), (sgn * 0.558, 0.006, 1.107), 0.078, 0.077), mats["gold"], lb)
-        # Wrist cuff
-        add_part(parts, f"Wrist_{side}", bm_capsule((sgn * 0.715, 0.0, 1.107), (sgn * 0.79, 0.0, 1.107), 0.058, 0.056), mats["leather_dark"], wb)
-        # Gloved hand + thumb
-        add_part(parts, f"Hand_{side}", bm_sphere((sgn * 0.845, 0.0, 1.102), (0.068, 0.052, 0.044), segs=12, rings=8), mats["leather_dark"], hb)
-        add_part(parts, f"Thumb_{side}", bm_capsule((sgn * 0.81, -0.032, 1.095), (sgn * 0.855, -0.068, 1.088), 0.022, 0.016), mats["leather_dark"], hb)
+        # Heroic layered shoulder pauldron (matches Images 1, 4 & 5!)
+        add_part(parts, f"Pauldron_{side}", bm_sphere((sgn * 0.285, 0.0, 1.135), (0.142, 0.135, 0.125), segs=10, rings=7, rot=(0, -sgn * 0.28, 0)), mats["armor_blue"], ub, smooth=False)
+        add_part(parts, f"PauldronRim_{side}", bm_torus((sgn * 0.315, 0.0, 1.075), 0.118, 0.022, 12, 6, rot=(0, sgn * 0.52, 0)), mats["gold"], ub, smooth=False)
+        # Sturdy arm sleeves
+        add_part(parts, f"UpperArm_{side}", bm_capsule((sgn * 0.24, 0, 1.105), (sgn * 0.45, 0.008, 1.105), 0.105, 0.095), mats["armor_blue"], ub, smooth=False)
+        # Crimson heroic elbow band
+        add_part(parts, f"ElbowBand_{side}", bm_capsule((sgn * 0.42, 0.008, 1.105), (sgn * 0.495, 0.010, 1.105), 0.106, 0.108), mats["scarf_red"], ub, smooth=False)
+        # Chunky chestnut armored forearm gauntlet
+        add_part(parts, f"Gauntlet_{side}", bm_capsule((sgn * 0.485, 0.010, 1.105), (sgn * 0.725, 0.0, 1.105), 0.096, 0.082), mats["leather"], lb, smooth=False)
+        add_part(parts, f"GauntletGold_{side}", bm_capsule((sgn * 0.505, 0.009, 1.105), (sgn * 0.538, 0.008, 1.105), 0.104, 0.102), mats["gold"], lb, smooth=False)
+        # Wrist cuff + chunky gloved hand
+        add_part(parts, f"Wrist_{side}", bm_capsule((sgn * 0.71, 0.0, 1.105), (sgn * 0.79, 0.0, 1.105), 0.078, 0.074), mats["leather_dark"], wb, smooth=False)
+        add_part(parts, f"Hand_{side}", bm_sphere((sgn * 0.85, 0.0, 1.100), (0.082, 0.068, 0.056), segs=10, rings=7), mats["leather_dark"], hb, smooth=False)
 
     # =========================================================================
-    # 7. CREAM TROUSERS & TALL BROWN ADVENTURE BOOTS WITH TEAL CUFFS
-    #    upperleg: ±0.171, Z=0.519..0.292; lowerleg: Z=0.292..0.145; foot: Z=0.145..0.026
+    # 6. STURDY SHORT CHIBI LEGS & CHUNKY FLARED HERO BOOTS (Z = 0.0 grounded!)
     # =========================================================================
-    # Pelvis / trousers top
-    add_part(parts, "Pelvis", bm_sphere((0, 0.0, 0.53), (0.20, 0.165, 0.125), segs=16, rings=10), mats["pants"], "hips")
+    add_part(parts, "Pelvis", bm_sphere((0, 0.0, 0.52), (0.225, 0.185, 0.135), segs=10, rings=8), mats["armor_blue_dark"], "hips", smooth=False)
 
     for side, sgn in (("l", 1), ("r", -1)):
-        lx = sgn * 0.171
+        lx = sgn * 0.175
         ul = f"upperleg.{side}"
         ll = f"lowerleg.{side}"
         ft = f"foot.{side}"
         to = f"toes.{side}"
-        # Cream trouser thigh
-        add_part(parts, f"Thigh_{side}", bm_capsule((lx, 0.0, 0.535), (lx, -0.008, 0.285), 0.102, 0.088), mats["pants"], ul)
-        # Teal boot knee cuff
-        add_part(parts, f"BootCuff_{side}", bm_capsule((lx, -0.005, 0.315), (lx, 0.005, 0.245), 0.098, 0.094), mats["coat_teal"], ll)
-        # Tall brown leather boot shaft
-        add_part(parts, f"BootShin_{side}", bm_capsule((lx, 0.004, 0.255), (lx, 0.015, 0.115), 0.088, 0.078), mats["leather"], ll)
-        # Ankle strap + brass buckle
-        add_part(parts, f"BootStrap_{side}", bm_capsule((lx, 0.012, 0.155), (lx, 0.014, 0.125), 0.085, 0.084), mats["leather_dark"], ll)
-        add_part(parts, f"BootBuckle_{side}", bm_box((lx + sgn * 0.078, -0.005, 0.140), (0.022, 0.032, 0.028)), mats["gold"], ll)
-        # Boot foot & toe grounded right at Z = 0.0
-        add_part(parts, f"BootHeel_{side}", bm_box((lx, 0.005, 0.058), (0.142, 0.150, 0.116), bevel=0.024), mats["leather"], ft)
-        add_part(parts, f"BootToe_{side}", bm_sphere((lx, -0.115, 0.052), (0.072, 0.105, 0.052), segs=12, rings=8), mats["leather"], to)
-        add_part(parts, f"BootSole_{side}", bm_box((lx, -0.055, 0.016), (0.148, 0.275, 0.032), bevel=0.008), mats["leather_dark"], ft)
+        # Dark cobalt breeches thigh
+        add_part(parts, f"Thigh_{side}", bm_capsule((lx, 0.0, 0.535), (lx, -0.008, 0.285), 0.118, 0.104), mats["armor_blue_dark"], ul, smooth=False)
+        # Crisp white turned boot cuff
+        add_part(parts, f"BootCuff_{side}", bm_capsule((lx, -0.004, 0.315), (lx, 0.004, 0.245), 0.122, 0.114), mats["tunic_white"], ll, smooth=False)
+        add_part(parts, f"BootGoldRim_{side}", bm_capsule((lx, -0.002, 0.248), (lx, 0.006, 0.220), 0.118, 0.112), mats["gold"], ll, smooth=False)
+        # Chunky chestnut leather boot shaft
+        add_part(parts, f"BootShin_{side}", bm_capsule((lx, 0.004, 0.230), (lx, 0.012, 0.105), 0.108, 0.098), mats["leather"], ll, smooth=False)
+        # Heavy flared foot & toe grounded right at Z = 0.0
+        add_part(parts, f"BootHeel_{side}", bm_box((lx, 0.005, 0.068), (0.182, 0.178, 0.136), bevel=0.025), mats["leather"], ft, smooth=False)
+        add_part(parts, f"BootToe_{side}", bm_sphere((lx, -0.128, 0.060), (0.094, 0.122, 0.064), segs=10, rings=7), mats["leather"], to, smooth=False)
+        add_part(parts, f"BootSole_{side}", bm_box((lx, -0.056, 0.020), (0.190, 0.312, 0.040), bevel=0.008), mats["leather_dark"], ft, smooth=False)
 
-    # =========================================================================
-    # 8. JOIN ALL PARTS INTO ONE CLEAN SKINNED MESH & BIND TO Rig_Medium
-    # =========================================================================
+    # Join all parts into one clean skinned mesh
     bpy.ops.object.select_all(action="DESELECT")
     for obj in parts:
         obj.select_set(True)
@@ -690,32 +603,19 @@ def build_simon_hero():
     hero_mesh = bpy.context.view_layer.objects.active
     hero_mesh.name = "Simon_Hero_Mesh"
 
-    # Normalize vertex weights so every vertex sums cleanly to 1.0
     bpy.ops.object.vertex_group_normalize_all(group_select_mode="ALL", lock_active=False)
+    apply_cube_uv(hero_mesh, cube_size=0.45)
 
-    # Generate uniform cube-projected UVs so procedural PBR maps tile seamlessly across all parts
-    bpy.ops.object.select_all(action="DESELECT")
-    hero_mesh.select_set(True)
-    bpy.context.view_layer.objects.active = hero_mesh
-    bpy.ops.object.mode_set(mode="EDIT")
-    bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.cube_project(cube_size=0.45)
-    bpy.ops.object.mode_set(mode="OBJECT")
-
-    # Parent to Rig_Medium & add Armature modifier
     hero_mesh.parent = arm
     mod = hero_mesh.modifiers.new(name="Armature", type="ARMATURE")
     mod.object = arm
 
-    # =========================================================================
-    # 9. EXPORT GLB
-    # =========================================================================
     bpy.ops.object.select_all(action="DESELECT")
     arm.select_set(True)
     hero_mesh.select_set(True)
     bpy.context.view_layer.objects.active = arm
 
-    os.makedirs(os.path.dirname(OUT_GLB), exist_ok=True)
+    os.makedirs(HERO_DIR, exist_ok=True)
     bpy.ops.export_scene.gltf(
         filepath=OUT_GLB,
         export_format="GLB",
@@ -725,12 +625,9 @@ def build_simon_hero():
         export_materials="EXPORT",
         export_animations=False,
     )
-    size_kb = os.path.getsize(OUT_GLB) / 1024.0
-    print(f"EXPORTED: {OUT_GLB} ({size_kb:.1f} KB, verts={len(hero_mesh.data.vertices)}, polys={len(hero_mesh.data.polygons)})")
+    print(f"EXPORTED: {OUT_GLB} ({os.path.getsize(OUT_GLB)/1024.0:.1f} KB, verts={len(hero_mesh.data.vertices)}, polys={len(hero_mesh.data.polygons)})")
 
-    # =========================================================================
-    # 10. RENDER FRONT + 3/4 + BACK PREVIEW SHEET FOR VISUAL VERIFICATION
-    # =========================================================================
+    # 3-view turntable preview (3/4 front, straight front, 3rd-person back)
     try:
         scene = bpy.context.scene
         scene.render.engine = "BLENDER_WORKBENCH"
@@ -741,31 +638,27 @@ def build_simon_hero():
             scene.display.shading.color_type = "MATERIAL"
         scene.render.resolution_x = 960
         scene.render.resolution_y = 640
-        scene.render.film_transparent = False
         scene.world = bpy.data.worlds.new("PreviewWorld")
-        scene.world.color = (0.12, 0.16, 0.24)
+        scene.world.color = (0.14, 0.22, 0.42)
 
-        # Duplicate hero twice (left: 3/4 front, center: straight front, right: back view)
-        def make_turntable_copy(offset_x, rot_z):
+        def make_copy(ox, rz):
             dup = hero_mesh.copy()
             dup.data = hero_mesh.data
             dup.modifiers.clear()
             dup.parent = None
-            dup.location = (offset_x, 0.0, 0.0)
-            dup.rotation_euler = (0.0, 0.0, rot_z)
+            dup.location = (ox, 0.0, 0.0)
+            dup.rotation_euler = (0.0, 0.0, rz)
             bpy.context.collection.objects.link(dup)
-            return dup
 
-        # Center stays at x=0 facing -Y (front), left at x=-1.35 turned 3/4, right at x=+1.35 facing back (+Y)
-        make_turntable_copy(-1.45, math.radians(-35))
-        make_turntable_copy(1.45, math.radians(155))
+        make_copy(-1.55, math.radians(-35))
+        make_copy(1.55, math.radians(155))
 
         cam_data = bpy.data.cameras.new("PreviewCam")
-        cam_data.lens = 45
+        cam_data.lens = 42
         cam = bpy.data.objects.new("PreviewCam", cam_data)
         bpy.context.collection.objects.link(cam)
-        cam.location = (0.0, -5.2, 1.15)
-        direction = Vector((0.0, 0.0, 0.96)) - cam.location
+        cam.location = (0.0, -5.4, 1.15)
+        direction = Vector((0.0, 0.0, 0.98)) - cam.location
         cam.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
         scene.camera = cam
 
@@ -774,8 +667,163 @@ def build_simon_hero():
         bpy.ops.render.render(write_still=True)
         print(f"PREVIEW RENDERED: {PREVIEW_PNG}")
     except Exception as exc:
-        print(f"PREVIEW WARNING (non-fatal): {exc}")
+        print(f"PREVIEW WARNING: {exc}")
+
+
+# =============================================================================
+# 2. ZERO-PURPLE HERO GEAR (matching exact local bounding boxes of old gear!)
+# =============================================================================
+def _export_static_parts(parts, obj_name, filename):
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in parts:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = parts[0]
+    bpy.ops.object.join()
+    obj = bpy.context.view_layer.objects.active
+    obj.name = obj_name
+    out_path = os.path.join(HERO_DIR, filename)
+    bpy.ops.export_scene.gltf(
+        filepath=out_path,
+        export_format="GLB",
+        use_selection=True,
+        export_yup=True,
+        export_materials="EXPORT",
+        export_animations=False,
+    )
+    print(f"EXPORTED: {out_path} ({os.path.getsize(out_path)/1024.0:.1f} KB, polys={len(obj.data.polygons)})")
+    return out_path
+
+
+def build_hero_sword():
+    """Golden-edged broadsword (matching weapon-sword.glb axes: blade along +Z [-0.10..+0.44])."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    steel = make_mat("SwordSteel", (0.86, 0.90, 0.96, 1.0), roughness=0.20, metallic=0.88)
+    gold = make_mat("SwordGold", (0.96, 0.70, 0.14, 1.0), roughness=0.24, metallic=0.86)
+    azure = make_mat("SwordAzure", (0.10, 0.34, 0.80, 1.0), roughness=0.58)
+    gem = make_mat("SwordGem", (0.10, 0.86, 0.92, 1.0), roughness=0.14, emission=(0.10, 0.82, 0.90, 1.0), emission_strength=1.4)
+    parts = []
+
+    # Pommel & royal-blue wrapped grip (Z = -0.10 .. +0.05)
+    add_part(parts, "Pommel", bm_sphere((0, 0, -0.092), (0.028, 0.024, 0.026), segs=8, rings=6), gold)
+    add_part(parts, "Grip", bm_cone((0, 0, -0.022), 0.017, 0.020, 0.13, segs=8), azure)
+    # Sculpted winged gold crossguard (X = -0.125 .. +0.125)
+    add_part(parts, "GuardCenter", bm_box((0, 0, 0.052), (0.10, 0.048, 0.036), bevel=0.006), gold)
+    for sgn in (-1, 1):
+        add_part(parts, f"GuardWing_{sgn}", bm_box((sgn * 0.082, 0, 0.068), (0.095, 0.036, 0.028), rot=(0, -sgn * 0.36, 0)), gold)
+    add_part(parts, "GuardGem", bm_sphere((0, -0.025, 0.052), (0.018, 0.012, 0.018), segs=6, rings=5), gem)
+    # Gleaming broadsword blade (Z = 0.06 .. 0.43) with golden central ridge
+    add_part(parts, "BladeBody", bm_box((0, 0, 0.215), (0.084, 0.020, 0.30)), steel)
+    add_part(parts, "BladeTip", bm_cone((0, 0, 0.402), 0.056, 0.006, 0.088, segs=4, rot=(0, 0, math.pi / 4)), steel)
+    add_part(parts, "BladeGoldRidge", bm_box((0, 0, 0.218), (0.024, 0.028, 0.295)), gold)
+    for sgn in (-1, 1):
+        add_part(parts, f"BladeEdge_{sgn}", bm_box((sgn * 0.040, 0, 0.215), (0.012, 0.014, 0.295)), gold)
+
+    return _export_static_parts(parts, "Hero_Sword", "Hero_Sword.glb")
+
+
+def build_hero_shield_round():
+    """Oak/Royal-Blue/Gold round shield (matching shield-round.glb axes: radius ~0.19, face -Y -> +Z)."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    oak = make_mat("ShieldOak", (0.48, 0.24, 0.10, 1.0), roughness=0.72)
+    azure = make_mat("ShieldAzure", (0.10, 0.34, 0.78, 1.0), roughness=0.62)
+    white = make_mat("ShieldWhite", (0.92, 0.90, 0.85, 1.0), roughness=0.66)
+    gold = make_mat("ShieldGold", (0.95, 0.70, 0.14, 1.0), roughness=0.26, metallic=0.84)
+    parts = []
+
+    rot_face = (math.pi / 2, 0, 0)
+    # Main wooden/blue backing disc
+    add_part(parts, "DiscBack", bm_cone((0, 0.012, 0), 0.184, 0.184, 0.032, segs=16, rot=rot_face), oak)
+    add_part(parts, "DiscAzure", bm_cone((0, -0.008, 0), 0.158, 0.158, 0.022, segs=16, rot=rot_face), azure)
+    # Crisp white inner ring & golden cross bands (matching Image 5 center hero shield!)
+    add_part(parts, "InnerWhite", bm_torus((0, -0.020, 0), 0.118, 0.018, 18, 6, rot=rot_face), white)
+    for k in range(4):
+        ang = k * (math.pi / 2) + math.pi / 4
+        add_part(parts, f"Cross_{k}", bm_box((0, -0.016, 0), (0.33, 0.018, 0.034), rot=(0, ang, 0)), oak)
+    # Polished gold outer rim + bold central dome boss
+    add_part(parts, "OuterRim", bm_torus((0, -0.005, 0), 0.182, 0.022, 18, 8, rot=rot_face), gold)
+    add_part(parts, "Boss", bm_sphere((0, -0.024, 0), (0.056, 0.032, 0.056), segs=10, rings=7), gold)
+    # Rear leather grip
+    add_part(parts, "Handle", bm_box((0, 0.042, 0), (0.028, 0.028, 0.14)), oak)
+
+    return _export_static_parts(parts, "Hero_Shield_Round", "Hero_Shield_Round.glb")
+
+
+def build_hero_shield_rect():
+    """Azure/White/Gold royal tower shield (matching shield-rectangle.glb axes: X [-0.14..+0.14], Z [-0.03..+0.30])."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    azure = make_mat("RectAzure", (0.10, 0.34, 0.78, 1.0), roughness=0.60)
+    white = make_mat("RectWhite", (0.92, 0.90, 0.85, 1.0), roughness=0.66)
+    crimson = make_mat("RectCrimson", (0.80, 0.12, 0.14, 1.0), roughness=0.62)
+    gold = make_mat("RectGold", (0.95, 0.70, 0.14, 1.0), roughness=0.26, metallic=0.84)
+    parts = []
+
+    # Sculpted shield body (face facing -Y -> +Z in glTF)
+    add_part(parts, "Body", bm_box((0, 0.0, 0.145), (0.258, 0.034, 0.285), bevel=0.012), azure)
+    bm_pt = bm_cone((0, 0.0, -0.022), 0.128, 0.020, 0.088, segs=4, rot=(math.pi, 0, math.pi / 4))
+    for v in bm_pt.verts:
+        v.co.y *= 0.24
+    add_part(parts, "LowerPoint", bm_pt, azure)
+    # Crisp vertical white heraldic stripes (Image 1/3/5 style!)
+    for sx in (-0.068, 0.068):
+        add_part(parts, f"Stripe_{sx}", bm_box((sx, -0.018, 0.148), (0.044, 0.010, 0.255)), white)
+    # Gold outer border frame
+    add_part(parts, "TopBar", bm_box((0, -0.010, 0.292), (0.285, 0.044, 0.032)), gold)
+    for sx in (-0.134, 0.134):
+        add_part(parts, f"SideBar_{sx}", bm_box((sx, -0.010, 0.148), (0.028, 0.042, 0.295)), gold)
+    # Central crimson diamond crest + gold emblem
+    add_part(parts, "Crest", bm_cone((0, -0.024, 0.155), 0.062, 0.014, 0.024, segs=4, rot=(math.pi / 2, math.pi / 4, 0)), crimson)
+    add_part(parts, "CrestBoss", bm_sphere((0, -0.034, 0.155), (0.026, 0.016, 0.026), segs=8, rings=6), gold)
+    add_part(parts, "Handle", bm_box((0, 0.036, 0.145), (0.028, 0.028, 0.14)), crimson)
+
+    return _export_static_parts(parts, "Hero_Shield_Rect", "Hero_Shield_Rect.glb")
+
+
+def render_gear_preview(paths):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene = bpy.context.scene
+    scene.render.engine = "BLENDER_WORKBENCH"
+    scene.display.shading.light = "STUDIO"
+    scene.display.shading.color_type = "MATERIAL"
+    scene.render.resolution_x = 900
+    scene.render.resolution_y = 420
+    scene.world = bpy.data.worlds.new("GW")
+    scene.world.color = (0.14, 0.22, 0.42)
+
+    xs = [-0.55, 0.0, 0.55]
+    for fp, gx in zip(paths, xs):
+        before = set(bpy.data.objects)
+        bpy.ops.import_scene.gltf(filepath=fp)
+        added = [o for o in bpy.data.objects if o not in before and o.type == "MESH"]
+        if not added:
+            continue
+        obj = added[0]
+        for mat in obj.data.materials:
+            if mat and mat.use_nodes:
+                bsdf = mat.node_tree.nodes.get("Principled BSDF")
+                if bsdf:
+                    col = bsdf.inputs["Base Color"].default_value
+                    mat.diffuse_color = (col[0], col[1], col[2], 1.0)
+        obj.location = (gx, 0.0, 0.0)
+        obj.rotation_euler = (0.0, 0.0, math.radians(-18))
+
+    cam_data = bpy.data.cameras.new("Cam")
+    cam_data.type = "ORTHO"
+    cam_data.ortho_scale = 1.65
+    cam = bpy.data.objects.new("Cam", cam_data)
+    bpy.context.collection.objects.link(cam)
+    cam.location = (0.0, -2.5, 0.14)
+    cam.rotation_euler = (math.radians(90), 0.0, 0.0)
+    scene.camera = cam
+
+    os.makedirs(os.path.dirname(GEAR_PREVIEW_PNG), exist_ok=True)
+    scene.render.filepath = GEAR_PREVIEW_PNG
+    bpy.ops.render.render(write_still=True)
+    print(f"GEAR PREVIEW RENDERED: {GEAR_PREVIEW_PNG}")
 
 
 if __name__ == "__main__":
     build_simon_hero()
+    p_sword = build_hero_sword()
+    p_round = build_hero_shield_round()
+    p_rect = build_hero_shield_rect()
+    render_gear_preview([p_sword, p_round, p_rect])

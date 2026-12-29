@@ -44,14 +44,18 @@
         });
     }
 
+    function gearUrl(spec) {
+        return (spec && spec.fromHero ? P.HERO : P.CHAR) + spec.file;
+    }
+
     function getRequiredUrls() {
         return [
             P.HERO + CFG.HERO_STYLES.simon.file,
-            P.CHAR + "weapon-sword.glb",
-            P.CHAR + "weapon-spear.glb",
-            P.CHAR + "weapon-bow.glb",
-            P.CHAR + "shield-round.glb",
-            P.CHAR + "shield-rectangle.glb"
+            gearUrl(CFG.WEAPONS.sword),
+            gearUrl(CFG.WEAPONS.spear),
+            gearUrl(CFG.WEAPONS.bow),
+            gearUrl(CFG.SHIELDS.round),
+            gearUrl(CFG.SHIELDS.rect)
         ];
     }
 
@@ -373,7 +377,7 @@
             const spec = CFG.WEAPONS[id] || CFG.WEAPONS.sword;
             weaponId = spec.id;
             if (weaponObj && weaponObj.parent) weaponObj.parent.remove(weaponObj);
-            const raw = Assets.cloneStatic(P.CHAR + spec.file);
+            const raw = Assets.cloneStatic(gearUrl(spec));
             if (!raw) return spec;
             raw.scale.setScalar(spec.scale);
             applyWeaponGlow(raw, weaponLevels[weaponId] || 0);
@@ -401,7 +405,7 @@
             const spec = CFG.SHIELDS[id] || CFG.SHIELDS.round;
             shieldId = spec.id;
             if (shieldObj && shieldObj.parent) shieldObj.parent.remove(shieldObj);
-            const raw = Assets.cloneStatic(P.CHAR + spec.file);
+            const raw = Assets.cloneStatic(gearUrl(spec));
             if (!raw) return spec;
             raw.scale.setScalar(spec.scale);
             if (leftHandBone) {

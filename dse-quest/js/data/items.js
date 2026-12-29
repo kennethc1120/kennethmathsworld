@@ -18,7 +18,7 @@
         WEAPONS: {
             sword: {
                 id: "sword", name: "賢者鐵劍", icon: "⚔️",
-                file: "weapon-sword.glb", scale: 2.55, reach: 3.3, arcColor: 0xffe47a,
+                file: "Hero_Sword.glb", fromHero: true, scale: 2.55, reach: 3.3, arcColor: 0xffe47a,
                 baseDmg: 18, dmgPerLv: 5, unlockCost: 0,
                 upgradeCosts: [40, 70, 110, 160, 220],
                 desc: "攻速均衡、適合 3 連斬連段"
@@ -42,14 +42,14 @@
         SHIELDS: {
             round: {
                 id: "round", name: "勇者圓盾", icon: "🛡️",
-                file: "shield-round.glb", scale: 2.1,
+                file: "Hero_Shield_Round.glb", fromHero: true, scale: 2.1,
                 baseBlock: 0.80, blockPerLv: 0.02, defPerLv: 2,
                 unlockCost: 0, upgradeCosts: [35, 65, 100, 150, 210],
                 desc: "輕便靈活，舉盾移動順暢"
             },
             rect: {
                 id: "rect", name: "堅壁方盾", icon: "🧱",
-                file: "shield-rectangle.glb", scale: 2.0,
+                file: "Hero_Shield_Rect.glb", fromHero: true, scale: 2.0,
                 baseBlock: 0.86, blockPerLv: 0.015, defPerLv: 3,
                 unlockCost: 70, upgradeCosts: [45, 80, 120, 175, 240],
                 desc: "極高減傷率，專剋首領重擊"

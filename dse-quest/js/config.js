@@ -65,14 +65,14 @@
         },
 
         WEAPONS: {
-            sword: { id: "sword", name: "賢者鐵劍", file: "weapon-sword.glb", scale: 2.55, reach: 3.3, arcColor: 0xffe47a, trailAccent: 0xff9f1c, dmg: 18 },
+            sword: { id: "sword", name: "賢者鐵劍", file: "Hero_Sword.glb", fromHero: true, scale: 2.55, reach: 3.3, arcColor: 0xffe47a, trailAccent: 0xff9f1c, dmg: 18 },
             spear: { id: "spear", name: "草原長矛", file: "weapon-spear.glb", scale: 3.45, reach: 4.3, arcColor: 0x38e8ff, trailAccent: 0x0284c7, dmg: 20 },
             bow:   { id: "bow",   name: "精靈長弓", file: "weapon-bow.glb",   scale: 2.95, reach: 10.5, arcColor: 0x34d399, trailAccent: 0xa7f3d0, dmg: 15 }
         },
 
         SHIELDS: {
-            round: { id: "round", name: "圓", file: "shield-round.glb", scale: 2.1 },
-            rect:  { id: "rect",  name: "方", file: "shield-rectangle.glb", scale: 2.0 }
+            round: { id: "round", name: "圓", file: "Hero_Shield_Round.glb", fromHero: true, scale: 2.1 },
+            rect:  { id: "rect",  name: "方", file: "Hero_Shield_Rect.glb",  fromHero: true, scale: 2.0 }
         },
 
         QUALITY_ORDER: ["high", "medium", "low"],

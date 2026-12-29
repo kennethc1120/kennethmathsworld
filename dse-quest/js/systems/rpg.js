@@ -143,7 +143,7 @@
                         const stNow = player && player.getStats ? player.getStats() : null;
                         if (stNow && DQ.CONFIG.WEAPONS && handR) {
                             const wSpec = DQ.CONFIG.WEAPONS[stNow.weaponId] || DQ.CONFIG.WEAPONS.sword;
-                            const wRaw = Assets.cloneStatic(DQ.CONFIG.PATHS.CHAR + wSpec.file);
+                            const wRaw = Assets.cloneStatic((wSpec.fromHero ? DQ.CONFIG.PATHS.HERO : DQ.CONFIG.PATHS.CHAR) + wSpec.file);
                             if (wRaw) {
                                 wRaw.scale.setScalar(wSpec.scale || 1);
                                 handR.add(wRaw);
@@ -151,7 +151,7 @@
                         }
                         if (stNow && DQ.CONFIG.SHIELDS && handL) {
                             const sSpec = DQ.CONFIG.SHIELDS[stNow.shieldId] || DQ.CONFIG.SHIELDS.round;
-                            const sRaw = Assets.cloneStatic(DQ.CONFIG.PATHS.CHAR + sSpec.file);
+                            const sRaw = Assets.cloneStatic((sSpec.fromHero ? DQ.CONFIG.PATHS.HERO : DQ.CONFIG.PATHS.CHAR) + sSpec.file);
                             if (sRaw) {
                                 sRaw.scale.setScalar(sSpec.scale || 1);
                                 sRaw.position.set(0, 0.02, 0.14);
@@ -705,7 +705,7 @@
                 if (shopModal) shopModal.classList.add("style-preview-mode");
                 const heroShort = DQ.getHeroShortName ? DQ.getHeroShortName() : "柏霖";
                 const STYLE_META = [
-                    { id: "simon", icon: "📐", name: "數理勇者", color: "linear-gradient(135deg,#0f2a52,#0e7490,#dc2626)", swatch: "#0e7490", role: "專屬主角", desc: `${heroShort}專屬 3D 造型 · 📐 天賦：移速 +5% · 答題 +2 秒 · 格擋 +6% · 必殺 32 SP`, req: "初始解鎖", unlocked: true },
+                    { id: "simon", icon: "📐", name: "數理勇者", color: "linear-gradient(135deg,#facc15,#1d4ed8,#dc2626)", swatch: "#facc15", role: "專屬主角", desc: `${heroShort}專屬 3D 造型 · 📐 天賦：移速 +5% · 答題 +2 秒 · 格擋 +6% · 必殺 32 SP`, req: "初始解鎖", unlocked: true },
                     { id: "knight", icon: "🛡️", name: "王國騎士", color: "linear-gradient(135deg,#38bdf8,#6366f1)", swatch: "#60a5fa", role: "盾反衛士", desc: "經典造型 · 🛡️ 天賦：盾牌格擋減傷 +6% · 完美盾反視窗放寬", req: "初始解鎖", unlocked: true },
                     { id: "ranger", icon: "🏹", name: "翡翠遊俠", color: "linear-gradient(135deg,#10b981,#0f766e)", swatch: "#34d399", role: "疾風射手", desc: "🏹 天賦：移動與衝刺速度 +10% · 精靈長弓傷害 +15%", req: "初始解鎖", unlocked: true },
                     { id: "mage", icon: "🧙", name: "星輝法師", color: "linear-gradient(135deg,#a855f7,#ec4899)", swatch: "#e879f9", role: "奧術學者", desc: "🧙 天賦：DSE 答題倒數 +4 秒 (24s) · SP 回復 ×2 · 必殺耗氣 28 SP", req: "擊倒 5 隻魔物", unlocked: stats.kills >= 5 || !!(window.DSE_QUEST_UNLOCK_ALL_ZONES) },
