@@ -1164,23 +1164,34 @@
     </div>
 </div>
 
-<!-- 🐺 今日狼人秘密登入通知彈窗（僅當事人本人可見，與首頁共用已讀狀態） -->
+<!-- 🐺 今日秘密身分登入通知彈窗（狼人／守衛／女巫／預言家，僅當事人本人可見） -->
 <div id="wolf-secret-modal" class="wolf-promo-bg" role="dialog" aria-modal="true" aria-labelledby="wolf-secret-heading" onclick="if(event.target===this) closeWolfSecretModal(false)">
-    <div class="wolf-promo-card" style="border-color:#ef4444;box-shadow:0 24px 64px rgba(0,0,0,0.78), 0 0 48px rgba(239,68,68,0.55);">
+    <div id="wolf-secret-card" class="wolf-promo-card" style="border-color:#ef4444;box-shadow:0 24px 64px rgba(0,0,0,0.78), 0 0 48px rgba(239,68,68,0.55);">
         <div class="wolf-promo-body" style="padding:26px 22px 22px;text-align:center;">
-            <div style="font-size:48px;line-height:1;margin-bottom:8px;">🐺</div>
+            <div id="wolf-secret-icon" style="font-size:48px;line-height:1;margin-bottom:8px;">🐺</div>
             <h2 id="wolf-secret-heading" class="wolf-promo-title" style="color:#fecaca;">噓！你是今日的「數學狼人」！</h2>
-            <p class="wolf-promo-sub" style="color:#fee2e2;margin-bottom:14px;">
+            <p id="wolf-secret-desc" class="wolf-promo-sub" style="color:#fee2e2;margin-bottom:14px;">
                 請對全班同學<strong>絕對保密</strong>你的身分！<br>
                 今日（至明早 07:00）擊敗同學道館後，可直接<strong>真搶 1 張非 UR 卡片</strong>（★1 直接消失、★2+ 降 1 星）。
             </p>
-            <div style="padding:10px 14px;border-radius:12px;background:rgba(127,29,29,0.55);border:1px solid rgba(248,113,113,0.65);font-size:13.5px;color:#fde68a;font-weight:800;margin-bottom:16px;">
-                ⚔️ 今日剩餘真搶額度：<span id="arena-wolf-left">5 / 5</span> 次（每名同學限搶 1 次）
+            <div id="wolf-secret-box" style="padding:10px 14px;border-radius:12px;background:rgba(127,29,29,0.55);border:1px solid rgba(248,113,113,0.65);font-size:13.5px;color:#fde68a;font-weight:800;margin-bottom:16px;">
+                ⚔️ 今日真搶額度：<span id="arena-wolf-left">總數不限（每名同學限搶 1 次）</span>
             </div>
             <div class="wolf-promo-actions" style="justify-content:center;margin-left:0;">
-                <button type="button" class="wolf-promo-btn wolf-promo-btn-go" onclick="closeWolfSecretModal(true)">😈 開始潛行狩獵！</button>
+                <button type="button" id="wolf-secret-go-btn" class="wolf-promo-btn wolf-promo-btn-go" onclick="closeWolfSecretModal(true)">😈 開始潛行狩獵！</button>
             </div>
         </div>
+    </div>
+</div>
+
+<!-- 🛡️🧪🔮 神職技能行動面板（守衛／女巫／預言家專用） -->
+<div id="role-action-modal" class="modal-bg" onclick="if(event.target===this) closeRoleActionModal()">
+    <div class="modal-card" style="max-width:560px;max-height:88dvh;overflow-y:auto;border:2px solid #818cf8;box-shadow:0 0 38px rgba(99,102,241,0.42);">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">
+            <h2 id="role-modal-title" style="margin:0;font-size:19px;color:#e0e7ff;">🛡️ 神職行動面板</h2>
+            <button type="button" class="btn" style="padding:6px 12px;" onclick="closeRoleActionModal()">✕ 關閉</button>
+        </div>
+        <div id="role-modal-body" style="display:grid;gap:12px;font-size:13.5px;line-height:1.55;"></div>
     </div>
 </div>
 
@@ -1617,7 +1628,7 @@ function persistSave(skipCloud, flushNow) {
 }
 
 function isActiveWolf() {
-    return Boolean(werewolfState && werewolfState.enabled && werewolfState.isWolf);
+    return Boolean(werewolfState && werewolfState.enabled && werewolfState.isWolf && !werewolfState.poisoned);
 }
 
 function canWolfRealStealGym(gym) {
@@ -1628,9 +1639,40 @@ function canWolfRealStealGym(gym) {
     if (!gEmail || gEmail === myEmail) return false;
     const stolen = Array.isArray(werewolfState.stolenVictims) ? werewolfState.stolenVictims : [];
     if (stolen.includes(gEmail)) return false;
-    const maxS = Number(werewolfState.maxSteals) || 5;
-    if ((Number(werewolfState.stealsTodayCount) || 0) >= maxS) return false;
+    const maxS = Number(werewolfState.maxSteals) || 0;
+    if (maxS > 0 && (Number(werewolfState.stealsTodayCount) || 0) >= maxS) return false;
     return true;
+}
+
+function renderPrevRevealHtml(pr) {
+    if (!pr) return "";
+    const parts = [];
+    if (Array.isArray(pr.wolves) && pr.wolves.length) {
+        const wStr = pr.wolves.map(w => {
+            const cls = w.cls ? `(${escHtml(w.cls)})` : "";
+            const pTag = w.poisoned ? "☠️被毒" : "";
+            return `<strong>${escHtml(w.name)}${cls}</strong>[搶${Number(w.stealCount) || 0}張${pTag ? "·" + pTag : ""}]`;
+        }).join("、");
+        parts.push(`🐺 狼人：${wStr}`);
+    } else if (pr.wolfName) {
+        parts.push(`🐺 狼人：<strong>${escHtml(pr.wolfName)}</strong>（共奪走 ${Number(pr.stealCount) || 0} 張卡）`);
+    }
+    if (pr.guard && pr.guard.name) {
+        const cls = pr.guard.cls ? `(${escHtml(pr.guard.cls)})` : "";
+        parts.push(`🛡️ 守衛：<strong>${escHtml(pr.guard.name)}${cls}</strong>[守${pr.guard.protectedCount || 0}人·擋${pr.guard.blockCount || 0}次]`);
+    }
+    if (pr.witch && pr.witch.name) {
+        const cls = pr.witch.cls ? `(${escHtml(pr.witch.cls)})` : "";
+        const wActs = [];
+        if (pr.witch.healInfo) wActs.push(`救${escHtml(pr.witch.healInfo.victimName)}`);
+        if (pr.witch.poisonInfo) wActs.push(`毒${escHtml(pr.witch.poisonInfo.targetName)}${pr.witch.poisonInfo.isWolf ? "✓中狼" : "✗誤毒"}`);
+        parts.push(`🧪 女巫：<strong>${escHtml(pr.witch.name)}${cls}</strong>[${wActs.length ? wActs.join("·") : "未使用藥水"}]`);
+    }
+    if (pr.seer && pr.seer.name) {
+        const cls = pr.seer.cls ? `(${escHtml(pr.seer.cls)})` : "";
+        parts.push(`🔮 預言家：<strong>${escHtml(pr.seer.name)}${cls}</strong>[驗${pr.seer.checkCount || 0}人·查中${pr.seer.foundWolfCount || 0}狼]`);
+    }
+    return `<div style="font-size:12px;color:#cbd5e1;margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.12);line-height:1.6;">🕵️ 昨日（${escHtml(pr.cycleDate)}）全身分揭曉：${parts.join(" ｜ ")}</div>`;
 }
 
 function renderWerewolfBanner() {
@@ -1640,29 +1682,86 @@ function renderWerewolfBanner() {
         el.style.display = "none";
         return;
     }
-    const prevHtml = werewolfState.prevReveal
-        ? `<div style="font-size:12px;color:#cbd5e1;margin-top:4px;">🕵️ 昨日（${escHtml(werewolfState.prevReveal.cycleDate)}）狼人揭曉：<strong>${escHtml(werewolfState.prevReveal.wolfName)}${werewolfState.prevReveal.wolfCls ? ` (${escHtml(werewolfState.prevReveal.wolfCls)})` : ""}</strong>（共奪走 ${Number(werewolfState.prevReveal.stealCount) || 0} 張卡）</div>`
-        : "";
+    const prevHtml = renderPrevRevealHtml(werewolfState.prevReveal);
     if (!werewolfState.enabled) {
         el.style.display = "block";
         el.style.background = "rgba(30,41,59,0.8)";
         el.style.border = "1px solid rgba(148,163,184,0.35)";
         el.style.color = "#cbd5e1";
-        el.innerHTML = `🐺 <strong>數學狼人模式目前已暫停</strong>（老師重啟後將於每日 07:00 隨機抽出神秘狼人）${prevHtml}`;
+        el.innerHTML = `🐺 <strong>數學狼人殺模式目前已暫停</strong>（老師重啟後將於每日 07:00 隨機抽出 2 狼人＋守衛＋女巫＋預言家）${prevHtml}`;
         return;
     }
-    if (werewolfState.isWolf) {
+    const role = werewolfState.myRole || (werewolfState.isWolf ? "wolf" : "villager");
+    if (role === "wolf") {
         const cnt = Number(werewolfState.stealsTodayCount) || 0;
-        const maxS = Number(werewolfState.maxSteals) || 5;
-        const left = Math.max(0, maxS - cnt);
+        const pWolf = werewolfState.partnerWolf;
+        const partnerTxt = pWolf
+            ? ` 🤝 狼隊友：<strong>${escHtml(pWolf.name)}${pWolf.cls ? ` (${escHtml(pWolf.cls)})` : ""}</strong>${pWolf.poisoned ? "（☠️已被女巫毒封）" : ""}（可互搶！）`
+            : "";
         el.style.display = "block";
         el.style.background = "linear-gradient(135deg,rgba(127,29,29,0.92),rgba(153,27,27,0.8),rgba(30,27,75,0.9))";
         el.style.border = "2px solid #f87171";
         el.style.color = "#fee2e2";
         el.style.boxShadow = "0 0 24px rgba(239,68,68,0.35)";
+        const statusLine = werewolfState.poisoned
+            ? `<div style="margin-top:4px;color:#fde047;font-weight:900;">☠️ 你已被女巫毒中！今日剩餘真搶卡權限已遭封鎖。</div>`
+            : `<div style="margin-top:3px;">挑戰同學道館勝利可直接<strong>真搶 1 張非 UR 卡</strong>（★1 消失、★2+ 降 1 星）。每名同學限搶 1 次、<strong>總數不限</strong>！今日已搶：<strong>${cnt}</strong> 張。${partnerTxt}</div>`;
         el.innerHTML = `
-            <div style="font-weight:900;font-size:15px;color:#fecaca;">🐺 【暗狼密令】你是今日的「數學狼人」！（請保密身分！）</div>
-            <div style="margin-top:3px;">挑戰同學道館勝利後，可直接<strong>從對方卡庫真搶 1 張非 UR 卡片</strong>（★1 直接消失、★2+ 降 1 星）。每名同學限搶 1 次，今日剩餘真搶額度：<strong>${left} / ${maxS}</strong> 次！（明早 07:00 換人並揭曉）</div>
+            <div style="font-weight:900;font-size:15px;color:#fecaca;">🐺 【暗狼密令】你是今日 2 位「數學狼人」之一！（請保密身分！）</div>
+            ${statusLine}
+            ${prevHtml}
+        `;
+    } else if (role === "guard" && werewolfState.guardState) {
+        const gs = werewolfState.guardState;
+        const left = Math.max(0, (gs.maxProtect || 2) - (gs.protected || []).length);
+        el.style.display = "block";
+        el.style.background = "linear-gradient(135deg,rgba(12,74,110,0.92),rgba(30,58,138,0.86),rgba(15,23,42,0.92))";
+        el.style.border = "2px solid #38bdf8";
+        el.style.color = "#e0f2fe";
+        el.style.boxShadow = "0 0 22px rgba(56,189,248,0.28)";
+        el.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+                <div>
+                    <div style="font-weight:900;font-size:15px;color:#bae6fd;">🛡️ 【守衛密令】你是今日的「數學守衛」！</div>
+                    <div style="margin-top:2px;">每日可守護 <strong>2 位同學（可守自己）</strong>，擋下狼人搶卡每次賞 <strong>+150 金幣</strong>！剩餘守護：<strong>${left} / ${gs.maxProtect || 2}</strong> ｜ 今日已擋刀：<strong>${gs.blocksCount || 0}</strong> 次</div>
+                </div>
+                <button type="button" class="btn btn-gold" style="padding:8px 14px;font-size:13px;" onclick="openRoleActionModal()">🛡️ 開啟守衛面板</button>
+            </div>
+            ${prevHtml}
+        `;
+    } else if (role === "witch" && werewolfState.witchState) {
+        const ws = werewolfState.witchState;
+        el.style.display = "block";
+        el.style.background = "linear-gradient(135deg,rgba(88,28,135,0.92),rgba(107,33,168,0.85),rgba(15,23,42,0.92))";
+        el.style.border = "2px solid #c084fc";
+        el.style.color = "#f3e8ff";
+        el.style.boxShadow = "0 0 22px rgba(192,132,252,0.32)";
+        el.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+                <div>
+                    <div style="font-weight:900;font-size:15px;color:#e9d5ff;">🧪 【女巫密令】你是今日的「數學女巫」！</div>
+                    <div style="margin-top:2px;">解藥：<strong>${ws.healUsed ? "已使用" : "可用 (+150G)"}</strong> ｜ 毒藥（刺激版）：<strong>${ws.poisonUsed ? "已使用" : "可用 (毒中狼 +200G)"}</strong></div>
+                </div>
+                <button type="button" class="btn btn-gold" style="padding:8px 14px;font-size:13px;" onclick="openRoleActionModal()">🧪 開啟女巫藥水室</button>
+            </div>
+            ${prevHtml}
+        `;
+    } else if (role === "seer" && werewolfState.seerState) {
+        const ss = werewolfState.seerState;
+        const left = Math.max(0, (ss.maxChecks || 2) - (ss.checks || []).length);
+        el.style.display = "block";
+        el.style.background = "linear-gradient(135deg,rgba(49,46,129,0.92),rgba(67,56,202,0.86),rgba(15,23,42,0.92))";
+        el.style.border = "2px solid #818cf8";
+        el.style.color = "#e0e7ff";
+        el.style.boxShadow = "0 0 22px rgba(129,140,248,0.32)";
+        el.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+                <div>
+                    <div style="font-weight:900;font-size:15px;color:#c7d2fe;">🔮 【預言家密令】你是今日的「數學預言家」！</div>
+                    <div style="margin-top:2px;">每日可私密查驗 <strong>2 位同學</strong>是否為狼人，每查中 1 隻狼賞 <strong>+150 金幣</strong>！剩餘查驗：<strong>${left} / ${ss.maxChecks || 2}</strong></div>
+                </div>
+                <button type="button" class="btn btn-gold" style="padding:8px 14px;font-size:13px;" onclick="openRoleActionModal()">🔮 開啟預言水晶球</button>
+            </div>
             ${prevHtml}
         `;
     } else {
@@ -1671,24 +1770,265 @@ function renderWerewolfBanner() {
         el.style.border = "1.5px solid rgba(167,139,250,0.45)";
         el.style.color = "#e2e8f0";
         el.innerHTML = `
-            <div>🐺 <strong>今日暗狼已潛伏於全班某位同學之中</strong>（每日 07:00 隨機抽出並揭曉昨日狼人）— 狼人擊敗道館可<strong>真搶 1 張非 UR 卡</strong>（★1 直接消失、★2+ 降 1 星，UR 與新手保底卡受保護）！</div>
+            <div>🐺 <strong>今日潛伏 2 位神秘暗狼，另有 🛡️守衛、🧪女巫、🔮預言家暗中行動！</strong>（每日 07:00 隨機抽出並揭曉昨日全體身分）— 狼人踢館勝利可真搶 1 張非 UR 卡（每名狼人對每人限搶 1 張，總數不限）。</div>
             ${prevHtml}
         `;
     }
 }
 
-function showWolfVictimAlerts(alerts) {
+let roleRosterFilter = "";
+function filterRoleRoster(val) {
+    roleRosterFilter = String(val || "").trim().toLowerCase();
+    renderRoleActionModal();
+}
+
+function openRoleActionModal() {
+    if (!werewolfState || !werewolfState.enabled) return;
+    roleRosterFilter = "";
+    renderRoleActionModal();
+    const m = document.getElementById("role-action-modal");
+    if (m) m.classList.add("show");
+}
+
+function closeRoleActionModal() {
+    const m = document.getElementById("role-action-modal");
+    if (m) m.classList.remove("show");
+}
+
+function renderRoleActionModal() {
+    const titleEl = document.getElementById("role-modal-title");
+    const bodyEl = document.getElementById("role-modal-body");
+    if (!titleEl || !bodyEl || !werewolfState) return;
+    const role = werewolfState.myRole;
+    const roster = Array.isArray(werewolfState.studentRoster) ? werewolfState.studentRoster : [];
+    const myEmail = String(session.email || "").trim().toLowerCase();
+    const filteredRoster = roster.filter(s => {
+        if (!roleRosterFilter) return true;
+        return (s.name || "").toLowerCase().includes(roleRosterFilter) || (s.cls || "").toLowerCase().includes(roleRosterFilter);
+    });
+
+    if (role === "guard" && werewolfState.guardState) {
+        const gs = werewolfState.guardState;
+        const protEmails = new Set((gs.protected || []).map(p => String(p.email || "").toLowerCase()));
+        const left = Math.max(0, (gs.maxProtect || 2) - protEmails.size);
+        titleEl.textContent = "🛡️ 守衛行動面板";
+        const protChips = (gs.protected || []).length
+            ? (gs.protected || []).map(p => `<span class="pill pill-mint">🛡️ ${escHtml(p.name)}${p.cls ? ` (${escHtml(p.cls)})` : ""}</span>`).join(" ")
+            : `<span style="color:var(--muted);">尚未選擇守護對象</span>`;
+        const listHtml = left > 0
+            ? filteredRoster.map(s => {
+                const em = s.email.toLowerCase();
+                const isSelf = em === myEmail;
+                const already = protEmails.has(em);
+                return `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-radius:10px;background:rgba(15,23,42,0.65);border:1px solid rgba(56,189,248,0.28);">
+                    <span><strong>${escHtml(s.name)}</strong>${s.cls ? ` <small style="color:#94a3b8;">(${escHtml(s.cls)})</small>` : ""}${isSelf ? ` <span style="color:#38bdf8;font-weight:800;">[自己]</span>` : ""}</span>
+                    <button type="button" class="btn btn-gold" style="padding:5px 12px;font-size:12.5px;" ${already ? "disabled" : ""} onclick="doGuardProtect('${escHtml(s.email)}')">${already ? "已守護" : "🛡️ 守護"}</button>
+                </div>`;
+            }).join("")
+            : `<div style="color:#7dd3fc;font-weight:800;text-align:center;padding:8px;">✅ 今日 2 個守護名額已全數部署！</div>`;
+        bodyEl.innerHTML = `
+            <div style="padding:10px 12px;border-radius:12px;background:rgba(12,74,110,0.45);border:1px solid rgba(56,189,248,0.45);">
+                今日已守護（剩餘 <strong>${left} / ${gs.maxProtect || 2}</strong>，可守自己）：<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;">${protChips}</div>
+            </div>
+            ${left > 0 ? `<input type="text" placeholder="🔍 搜尋同學姓名或班別…" value="${escHtml(roleRosterFilter)}" oninput="filterRoleRoster(this.value)" style="width:100%;padding:9px 12px;border-radius:10px;border:1px solid rgba(148,163,184,0.4);background:rgba(15,23,42,0.85);color:#fff;font-size:13.5px;">` : ""}
+            <div style="display:grid;gap:6px;max-height:280px;overflow-y:auto;">${listHtml}</div>
+        `;
+    } else if (role === "witch" && werewolfState.witchState) {
+        const ws = werewolfState.witchState;
+        titleEl.textContent = "🧪 女巫藥水室";
+        const steals = Array.isArray(ws.todaySteals) ? ws.todaySteals : [];
+        let healHtml = "";
+        if (ws.healUsed) {
+            healHtml = `<div style="color:#86efac;font-weight:800;">✅ 今日解藥已使用${ws.healInfo ? `：已救回「${escHtml(ws.healInfo.victimName)}」的【${escHtml(ws.healInfo.heroName)}】` : ""}</div>`;
+        } else if (!steals.length) {
+            healHtml = `<div style="color:var(--muted);">目前尚未有同學被狼人搶走卡片，稍後再回來查看吧！</div>`;
+        } else {
+            healHtml = steals.map(st => {
+                const tStr = st.time ? new Date(st.time).toLocaleTimeString("zh-HK", { hour12: false, hour: "2-digit", minute: "2-digit" }) : "";
+                return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;background:rgba(20,83,45,0.35);border:1px solid rgba(74,222,128,0.4);">
+                    <div><strong>${escHtml(st.victimName)}</strong>${st.victimCls ? ` (${escHtml(st.victimCls)})` : ""} 失去【${escHtml(st.heroName)}】<div style="font-size:11.5px;color:#94a3b8;">時間：${escHtml(tStr)}</div></div>
+                    <button type="button" class="btn btn-gold" style="padding:5px 10px;font-size:12px;" ${st.savedByWitch ? "disabled" : ""} onclick="doWitchHeal('${escHtml(st.id)}')">${st.savedByWitch ? "已救回" : "🧪 救回 (+150G)"}</button>
+                </div>`;
+            }).join("");
+        }
+        let poisonHtml = "";
+        if (ws.poisonUsed) {
+            const pi = ws.poisonInfo;
+            poisonHtml = `<div style="color:#fca5a5;font-weight:800;">☠️ 今日毒藥已使用${pi ? `：對「${escHtml(pi.targetName)}」下毒（${pi.isWolf ? "✅ 精準毒中真狼人！" : "❌ 誤毒好人"}）` : ""}</div>`;
+        } else {
+            const targets = filteredRoster.filter(s => s.email.toLowerCase() !== myEmail);
+            poisonHtml = `
+                <div style="font-size:12.5px;color:#fde68a;">⚠️ 刺激版毒藥：毒中真狼人 → 封鎖佢今日搶卡權＋扣 1 張非 UR 卡（獎 <strong>+200G</strong>）；毒錯好人 → 好人都會損失 1 張非 UR 卡！</div>
+                <input type="text" placeholder="🔍 搜尋懷疑係狼人嘅同學…" value="${escHtml(roleRosterFilter)}" oninput="filterRoleRoster(this.value)" style="width:100%;padding:8px 12px;border-radius:10px;border:1px solid rgba(248,113,113,0.45);background:rgba(15,23,42,0.85);color:#fff;font-size:13px;">
+                <div style="display:grid;gap:6px;max-height:200px;overflow-y:auto;">
+                    ${targets.map(s => `<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 10px;border-radius:10px;background:rgba(127,29,29,0.28);border:1px solid rgba(248,113,113,0.35);">
+                        <span><strong>${escHtml(s.name)}</strong>${s.cls ? ` <small style="color:#94a3b8;">(${escHtml(s.cls)})</small>` : ""}</span>
+                        <button type="button" class="btn btn-pink" style="padding:5px 10px;font-size:12px;" onclick="doWitchPoison('${escHtml(s.email)}','${escHtml(s.name)}')">☠️ 落毒</button>
+                    </div>`).join("")}
+                </div>
+            `;
+        }
+        bodyEl.innerHTML = `
+            <div style="padding:12px;border-radius:12px;background:rgba(15,23,42,0.7);border:1px solid rgba(74,222,128,0.4);display:grid;gap:8px;">
+                <div style="font-weight:900;color:#86efac;">🧪 1. 解藥（救回受害者被搶卡片，並由狼人收回）</div>
+                ${healHtml}
+            </div>
+            <div style="padding:12px;border-radius:12px;background:rgba(15,23,42,0.7);border:1px solid rgba(248,113,113,0.4);display:grid;gap:8px;">
+                <div style="font-weight:900;color:#fca5a5;">☠️ 2. 毒藥（每日 1 瓶，慎選目標！）</div>
+                ${poisonHtml}
+            </div>
+        `;
+    } else if (role === "seer" && werewolfState.seerState) {
+        const ss = werewolfState.seerState;
+        const checkedSet = new Set((ss.checks || []).map(c => String(c.email || "").toLowerCase()));
+        const left = Math.max(0, (ss.maxChecks || 2) - checkedSet.size);
+        titleEl.textContent = "🔮 預言家水晶球（純私密查驗）";
+        const resHtml = (ss.checks || []).length
+            ? (ss.checks || []).map(c => `<div style="padding:8px 10px;border-radius:10px;background:${c.isWolf ? "rgba(127,29,29,0.5)" : "rgba(20,83,45,0.4)"};border:1px solid ${c.isWolf ? "#f87171" : "#4ade80"};font-weight:800;">
+                ${c.isWolf ? "🐺 狼人陣營！" : "😊 好人陣營"} — ${escHtml(c.name)}${c.cls ? ` (${escHtml(c.cls)})` : ""}
+            </div>`).join("")
+            : `<div style="color:var(--muted);">尚未查驗任何同學</div>`;
+        const targets = filteredRoster.filter(s => s.email.toLowerCase() !== myEmail);
+        const listHtml = left > 0
+            ? targets.map(s => {
+                const already = checkedSet.has(s.email.toLowerCase());
+                return `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-radius:10px;background:rgba(15,23,42,0.65);border:1px solid rgba(129,140,248,0.32);">
+                    <span><strong>${escHtml(s.name)}</strong>${s.cls ? ` <small style="color:#94a3b8;">(${escHtml(s.cls)})</small>` : ""}</span>
+                    <button type="button" class="btn btn-gold" style="padding:5px 12px;font-size:12.5px;" ${already ? "disabled" : ""} onclick="doSeerCheck('${escHtml(s.email)}')">${already ? "已查驗" : "🔮 查驗"}</button>
+                </div>`;
+            }).join("")
+            : `<div style="color:#c7d2fe;font-weight:800;text-align:center;padding:8px;">✅ 今日 2 次查驗已用完！結果僅你本人可見。</div>`;
+        bodyEl.innerHTML = `
+            <div style="padding:10px 12px;border-radius:12px;background:rgba(49,46,129,0.45);border:1px solid rgba(129,140,248,0.45);display:grid;gap:6px;">
+                <div>今日私密查驗紀錄（剩餘 <strong>${left} / ${ss.maxChecks || 2}</strong>，查中狼人獎 +150G）：</div>
+                ${resHtml}
+            </div>
+            ${left > 0 ? `<input type="text" placeholder="🔍 搜尋同學姓名或班別…" value="${escHtml(roleRosterFilter)}" oninput="filterRoleRoster(this.value)" style="width:100%;padding:9px 12px;border-radius:10px;border:1px solid rgba(148,163,184,0.4);background:rgba(15,23,42,0.85);color:#fff;font-size:13.5px;">` : ""}
+            <div style="display:grid;gap:6px;max-height:260px;overflow-y:auto;">${listHtml}</div>
+        `;
+    }
+}
+
+async function doGuardProtect(targetEmail) {
+    try {
+        const res = await fetch(MATHSLAND_AUTH_CONFIG.logEndpoint, {
+            method: "POST", headers: { "Content-Type": "text/plain" },
+            body: JSON.stringify({ action: "werewolf_guard", email: session.email, targetEmail })
+        });
+        const j = await res.json();
+        if (j && j.ok) {
+            if (j.werewolf) werewolfState = j.werewolf;
+            renderWerewolfBanner();
+            renderRoleActionModal();
+            alert(`🛡️ 已成功為「${j.targetName}」施加今日守護盾！`);
+        } else {
+            alert("守護失敗：" + ((j && j.error) || "未知錯誤"));
+        }
+    } catch { alert("網路連線異常，請稍後再試！"); }
+}
+
+async function doWitchHeal(stealId) {
+    try {
+        const res = await fetch(MATHSLAND_AUTH_CONFIG.logEndpoint, {
+            method: "POST", headers: { "Content-Type": "text/plain" },
+            body: JSON.stringify({ action: "werewolf_witch_heal", email: session.email, stealId })
+        });
+        const j = await res.json();
+        if (j && j.ok) {
+            if (j.werewolf) werewolfState = j.werewolf;
+            if (Number(j.coinsAwarded) > 0) {
+                save.coins = (Number(save.coins) || 0) + Number(j.coinsAwarded);
+                persistSave(true, false);
+                updateTopBar();
+            }
+            renderWerewolfBanner();
+            renderRoleActionModal();
+            alert(`🧪 解藥發動成功！已救回「${j.victimName}」的【${j.heroName}】，並由狼人手上收回！\n🪙 獲得獎勵 +${j.coinsAwarded || 0} 金幣！`);
+        } else {
+            alert("使用解藥失敗：" + ((j && j.error) || "未知錯誤"));
+        }
+    } catch { alert("網路連線異常，請稍後再試！"); }
+}
+
+async function doWitchPoison(targetEmail, targetName) {
+    if (!confirm(`☠️ 確定對「${targetName}」投放今日唯一 1 瓶毒藥？\n（毒中狼人即封鎖其搶卡權並扣卡 ＋200G；毒錯好人對方亦會扣 1 張卡！）`)) return;
+    try {
+        const res = await fetch(MATHSLAND_AUTH_CONFIG.logEndpoint, {
+            method: "POST", headers: { "Content-Type": "text/plain" },
+            body: JSON.stringify({ action: "werewolf_witch_poison", email: session.email, targetEmail })
+        });
+        const j = await res.json();
+        if (j && j.ok) {
+            if (j.werewolf) werewolfState = j.werewolf;
+            if (Number(j.coinsAwarded) > 0) {
+                save.coins = (Number(save.coins) || 0) + Number(j.coinsAwarded);
+                persistSave(true, false);
+                updateTopBar();
+            }
+            renderWerewolfBanner();
+            renderRoleActionModal();
+            if (j.isWolf) {
+                alert(`🎯 【神準毒殺！】「${j.targetName}」果然係真狼人！\n已封鎖其今日搶卡權並倒扣 1 張卡，你獲得 🪙 +${j.coinsAwarded || 0} 金幣！`);
+            } else {
+                alert(`😬 「${j.targetName}」其實係好人陣營……毒藥已生效並消耗。`);
+            }
+        } else {
+            alert("投放毒藥失敗：" + ((j && j.error) || "未知錯誤"));
+        }
+    } catch { alert("網路連線異常，請稍後再試！"); }
+}
+
+async function doSeerCheck(targetEmail) {
+    try {
+        const res = await fetch(MATHSLAND_AUTH_CONFIG.logEndpoint, {
+            method: "POST", headers: { "Content-Type": "text/plain" },
+            body: JSON.stringify({ action: "werewolf_seer_check", email: session.email, targetEmail })
+        });
+        const j = await res.json();
+        if (j && j.ok) {
+            if (j.werewolf) werewolfState = j.werewolf;
+            if (Number(j.coinsAwarded) > 0) {
+                save.coins = (Number(save.coins) || 0) + Number(j.coinsAwarded);
+                persistSave(true, false);
+                updateTopBar();
+            }
+            renderWerewolfBanner();
+            renderRoleActionModal();
+            alert(j.isWolf
+                ? `🔮 【私密查驗結果】\n「${j.targetName}」是 🐺【狼人陣營】！！\n🪙 識破暗狼，獲得 +${j.coinsAwarded || 0} 金幣！`
+                : `🔮 【私密查驗結果】\n「${j.targetName}」是 😊【好人陣營】。`);
+        } else {
+            alert("查驗失敗：" + ((j && j.error) || "未知錯誤"));
+        }
+    } catch { alert("網路連線異常，請稍後再試！"); }
+}
+
+function showWolfVictimAlerts(alerts, roleEvents) {
     const box = document.getElementById("wolf-victim-list");
     const modal = document.getElementById("wolf-victim-modal");
-    if (!box || !modal || !Array.isArray(alerts) || !alerts.length) return;
-    box.innerHTML = alerts.map(a => {
-        const modeTxt = a.mode === "downgraded" ? "📉 降 1 星並扣除 1 張" : "💨 已被直接奪走（從卡庫消失）";
+    const listA = Array.isArray(alerts) ? alerts : [];
+    const listE = Array.isArray(roleEvents) ? roleEvents : [];
+    if (!box || !modal || (!listA.length && !listE.length)) return;
+    const htmlA = listA.map(a => {
+        const modeTxt = a.savedByWitch
+            ? "🧪 曾遭搶奪但已被女巫解藥救回！"
+            : (a.mode === "downgraded" ? "📉 降 1 星並扣除 1 張" : "💨 已被直接奪走（從卡庫消失）");
         const timeStr = a.time ? new Date(a.time).toLocaleString("zh-HK", { hour12: false }) : (a.cycleDate || "");
         return `<div style="padding:10px 12px;border-radius:10px;background:rgba(127,29,29,0.45);border:1px solid rgba(248,113,113,0.55);font-size:13.5px;">
             <div style="font-weight:900;color:#fecaca;">🎴 【${escHtml(a.heroName || a.heroId)}】— ${modeTxt}</div>
-            <div style="font-size:12px;color:#fca5a5;margin-top:2px;">襲擊時間：${escHtml(timeStr)} ｜ 狼人身分將於明早 07:00 揭曉</div>
+            <div style="font-size:12px;color:#fca5a5;margin-top:2px;">襲擊時間：${escHtml(timeStr)} ｜ 身分將於明早 07:00 揭曉</div>
         </div>`;
-    }).join("");
+    });
+    const htmlE = listE.map(ev => {
+        const isGood = ev.type === "saved" || ev.type === "guard_block";
+        const bg = isGood ? "rgba(20,83,45,0.45)" : "rgba(88,28,135,0.48)";
+        const bd = isGood ? "rgba(74,222,128,0.55)" : "rgba(192,132,252,0.55)";
+        return `<div style="padding:10px 12px;border-radius:10px;background:${bg};border:1px solid ${bd};font-size:13.5px;">
+            <div style="font-weight:900;color:#f8fafc;">${escHtml(ev.title || "📢 角色事件通知")}</div>
+            <div style="font-size:12.5px;color:#e2e8f0;margin-top:2px;">${escHtml(ev.detail || "")}</div>
+        </div>`;
+    });
+    box.innerHTML = htmlA.concat(htmlE).join("");
     modal.classList.add("show");
 }
 
@@ -1733,10 +2073,12 @@ async function loadCloudSave() {
         renderCheckIn();
         renderDailyQuests();
         renderDeck();
-        if (werewolfState && Array.isArray(werewolfState.pendingVictimAlerts) && werewolfState.pendingVictimAlerts.length) {
-            showWolfVictimAlerts(werewolfState.pendingVictimAlerts);
+        const hasVictim = werewolfState && Array.isArray(werewolfState.pendingVictimAlerts) && werewolfState.pendingVictimAlerts.length > 0;
+        const hasEvents = werewolfState && Array.isArray(werewolfState.pendingRoleEvents) && werewolfState.pendingRoleEvents.length > 0;
+        if (hasVictim || hasEvents) {
+            showWolfVictimAlerts(werewolfState.pendingVictimAlerts, werewolfState.pendingRoleEvents);
         } else if (maybeShowWolfSecretModal()) {
-            // 今日狼人秘密彈窗優先顯示
+            // 今日秘密身分彈窗優先顯示
         } else {
             maybeShowWolfPromo();
         }
@@ -4353,11 +4695,20 @@ async function claimLoot(heroId) {
                         ? "對手該卡片已從雲端卡庫直接消失！"
                         : "對手該卡片已降 1 星並扣除 1 張！";
                     alert(`🐺 【狼人真搶成功！】\n你從「${battle.gym.name}」手上真實搶走了【${h.name}】！\n${effectDesc}\n${res.isNew ? "（全新入隊！）" : `（你的卡突破升至 ★${res.stars}！）`}`);
+                } else if (j.mode === "guard_blocked") {
+                    alert(`🛡️ 【守衛擋刀！】「${battle.gym.name}」正受今日守衛保護，真搶卡失敗！\n改為複製【${h.name}】分身卡給你！${res.isNew ? "（全新入隊！）" : `（突破升至 ★${res.stars}！）`}`);
                 } else {
                     alert(`🛡️ 觸發保護機制（對手卡片不足或不在卡庫），改為複製【${h.name}】分身卡給你！${res.isNew ? "（全新入隊！）" : `（突破升至 ★${res.stars}！）`}`);
                 }
             } else {
-                alert(`🎉 已獲得【${h.name}】分身卡！${res.isNew ? "（全新入隊！）" : `（突破升至 ★${res.stars}！）`}\n（狼人真搶伺服器回覆：${(j && j.error) || "未執行扣卡"}）`);
+                if (j && j.error === "wolf_poisoned") {
+                    werewolfState.poisoned = true;
+                    renderWerewolfBanner();
+                    renderGyms();
+                    alert(`☠️ 你已被女巫毒中，今日真搶權限已被封鎖！改為獲得【${h.name}】分身卡！`);
+                } else {
+                    alert(`🎉 已獲得【${h.name}】分身卡！${res.isNew ? "（全新入隊！）" : `（突破升至 ★${res.stars}！）`}\n（狼人真搶伺服器回覆：${(j && j.error) || "未執行扣卡"}）`);
+                }
             }
             switchPane("deck", document.querySelectorAll("#main-tabs .tab-btn")[1]);
             return;
@@ -4930,13 +5281,50 @@ function closeWolfPromo(markRead, goGyms) {
 }
 
 function maybeShowWolfSecretModal() {
-    if (!isActiveWolf() || !werewolfState || !werewolfState.cycleDate) return false;
-    const key = "ml_wolf_secret_seen_" + String(werewolfState.cycleDate);
+    if (!werewolfState || !werewolfState.enabled || !werewolfState.cycleDate) return false;
+    const role = werewolfState.myRole || (werewolfState.isWolf ? "wolf" : "villager");
+    if (role === "villager") return false;
+    const key = "ml_wolf_secret_seen_" + String(werewolfState.cycleDate) + "_" + role;
     try { if (localStorage.getItem(key) === "1") return false; } catch {}
-    const maxS = Number(werewolfState.maxSteals) || 5;
-    const left = Math.max(0, maxS - (Number(werewolfState.stealsTodayCount) || 0));
-    const leftEl = document.getElementById("arena-wolf-left");
-    if (leftEl) leftEl.textContent = `${left} / ${maxS}`;
+
+    const iconEl = document.getElementById("wolf-secret-icon");
+    const headEl = document.getElementById("wolf-secret-heading");
+    const descEl = document.getElementById("wolf-secret-desc");
+    const boxEl = document.getElementById("wolf-secret-box");
+    const btnEl = document.getElementById("wolf-secret-go-btn");
+    const cardEl = document.getElementById("wolf-secret-card");
+
+    if (role === "wolf") {
+        const pWolf = werewolfState.partnerWolf;
+        const pTxt = pWolf ? `你的狼隊友係 <strong>${escHtml(pWolf.name)}${pWolf.cls ? ` (${escHtml(pWolf.cls)})` : ""}</strong>（可互認、亦可互搶）！` : "";
+        if (iconEl) iconEl.textContent = "🐺";
+        if (headEl) { headEl.textContent = "噓！你是今日的「數學狼人」！"; headEl.style.color = "#fecaca"; }
+        if (descEl) descEl.innerHTML = `請對全班同學<strong>絕對保密</strong>你的身分！<br>今日擊敗同學道館後可直接<strong>真搶 1 張非 UR 卡</strong>（★1 消失、★2+ 降 1 星）。${pTxt ? "<br>" + pTxt : ""}`;
+        if (boxEl) boxEl.innerHTML = `⚔️ 今日真搶額度：<strong>總數不限</strong>（每名同學限搶 1 次，小心守衛擋刀同女巫毒藥！）`;
+        if (btnEl) btnEl.textContent = "😈 開始潛行狩獵！";
+        if (cardEl) cardEl.style.borderColor = "#ef4444";
+    } else if (role === "guard") {
+        if (iconEl) iconEl.textContent = "🛡️";
+        if (headEl) { headEl.textContent = "噓！你是今日的「數學守衛」！"; headEl.style.color = "#bae6fd"; }
+        if (descEl) descEl.innerHTML = `今日全校潛伏 2 位狼人！你可以挑選 <strong>2 位同學（可守自己）</strong>施加守護盾，擋下狼人搶卡！`;
+        if (boxEl) boxEl.innerHTML = `🪙 每成功擋下 1 次狼人搶卡，賞你 <strong>+150 金幣</strong>！`;
+        if (btnEl) btnEl.textContent = "🛡️ 立即部署守護盾！";
+        if (cardEl) cardEl.style.borderColor = "#38bdf8";
+    } else if (role === "witch") {
+        if (iconEl) iconEl.textContent = "🧪";
+        if (headEl) { headEl.textContent = "噓！你是今日的「數學女巫」！"; headEl.style.color = "#e9d5ff"; }
+        if (descEl) descEl.innerHTML = `你擁有 <strong>1 瓶解藥</strong>（救回受害者被搶卡片並由狼人收回，+150G）及 <strong>1 瓶刺激版毒藥</strong>（毒中狼人封鎖搶卡＋扣卡 +200G；毒錯好人亦會扣卡）！`;
+        if (boxEl) boxEl.innerHTML = `🧪 隨時點擊頂部橫幅開啟「女巫藥水室」查看今日被搶名單！`;
+        if (btnEl) btnEl.textContent = "🧪 打開女巫藥水室！";
+        if (cardEl) cardEl.style.borderColor = "#c084fc";
+    } else if (role === "seer") {
+        if (iconEl) iconEl.textContent = "🔮";
+        if (headEl) { headEl.textContent = "噓！你是今日的「數學預言家」！"; headEl.style.color = "#c7d2fe"; }
+        if (descEl) descEl.innerHTML = `你今日可以私密查驗 <strong>2 位同學</strong>嘅陣營（狼人定好人），結果僅你本人可見！`;
+        if (boxEl) boxEl.innerHTML = `🪙 每查中 1 隻真狼人，賞你 <strong>+150 金幣</strong>！`;
+        if (btnEl) btnEl.textContent = "🔮 開啟預言水晶球！";
+        if (cardEl) cardEl.style.borderColor = "#818cf8";
+    }
     const promo = document.getElementById("wolf-promo-modal");
     if (promo) promo.classList.remove("show");
     const secret = document.getElementById("wolf-secret-modal");
@@ -4944,15 +5332,21 @@ function maybeShowWolfSecretModal() {
     return false;
 }
 
-function closeWolfSecretModal(goGyms) {
+function closeWolfSecretModal(goAction) {
     if (werewolfState && werewolfState.cycleDate) {
-        try { localStorage.setItem("ml_wolf_secret_seen_" + String(werewolfState.cycleDate), "1"); } catch {}
+        const role = werewolfState.myRole || (werewolfState.isWolf ? "wolf" : "villager");
+        try { localStorage.setItem("ml_wolf_secret_seen_" + String(werewolfState.cycleDate) + "_" + role, "1"); } catch {}
     }
     const secret = document.getElementById("wolf-secret-modal");
     if (secret) secret.classList.remove("show");
-    if (goGyms) {
-        const tabBtns = document.querySelectorAll("#main-tabs .tab-btn");
-        if (tabBtns[2]) switchPane("gyms", tabBtns[2]);
+    if (goAction) {
+        const role = werewolfState && werewolfState.myRole;
+        if (role === "guard" || role === "witch" || role === "seer") {
+            openRoleActionModal();
+        } else {
+            const tabBtns = document.querySelectorAll("#main-tabs .tab-btn");
+            if (tabBtns[2]) switchPane("gyms", tabBtns[2]);
+        }
     }
 }
 
@@ -4960,10 +5354,10 @@ function closeWolfSecretModal(goGyms) {
 Object.assign(window, {
     buyConsumable, buyRelic, buyTicketWithCoins,
     claimDailyCheckIn, claimDailyQuest, claimRaidClearReward,
-    closeGachaCeremony, closeMegaModal, closeOnlineModal, closeQuizAndResolve, closeWolfPromo, closeWolfSecretModal,
-    createOnlineRoom, doGacha, joinOnlineRoom,
+    closeGachaCeremony, closeMegaModal, closeOnlineModal, closeQuizAndResolve, closeRoleActionModal, closeWolfPromo, closeWolfSecretModal,
+    createOnlineRoom, doGacha, doGuardProtect, doSeerCheck, doWitchHeal, doWitchPoison, filterRoleRoster, joinOnlineRoom,
     loadCloudGyms, loadWorldBoss, nextMegaStep,
-    openHotSeatModal, openMoveQuiz, openOnlineModal,
+    openHotSeatModal, openMoveQuiz, openOnlineModal, openRoleActionModal,
     skipGachaCeremony, startHotSeatBattle, startMegaTrial, startRaidBattle,
     switchPane, syncSquadToCloud, toggleLang, toggleSfx, toggleSwitchRow,
     useFieldItem, useQuizItem
@@ -4994,8 +5388,8 @@ Object.assign(window, {
             <h2 id="wolf-promo-heading" class="wolf-promo-title">🐺 狼人降臨！每日 07:00 數學暗狼模式</h2>
             <p class="wolf-promo-sub">黑夜降臨《數學家大亂鬥》！全班之中有一位神秘狼人正暗中窺視大家的道館——你，會是今晚的獵人還是獵物？</p>
             <div class="wolf-promo-list">
-                <div class="wolf-promo-item"><span>⏰</span><div><strong>每日 07:00 隨機抽出</strong>：系統從全校秘密選出 1 位「數學狼人」，身分全程保密！</div></div>
-                <div class="wolf-promo-item"><span>🎴</span><div><strong>刺激版真搶卡</strong>：狼人踢館勝利可直接從對方卡庫奪走 1 張非 UR 卡（★1 直接消失、★2+ 降 1 星，UR 與新手保底卡受保護）。</div></div>
+                <div class="wolf-promo-item"><span>⏰</span><div><strong>每日 07:00 隨機抽出 5 大角色</strong>：2 位數學狼人（互認隊友）＋ 🛡️守衛 ＋ 🧪女巫 ＋ 🔮預言家，全員身分保密！</div></div>
+                <div class="wolf-promo-item"><span>🎴</span><div><strong>狼人無總上限真搶卡</strong>：每隻狼人踢館勝利可搶每名同學最多 1 張非 UR 卡（總數不限）；守衛可守 2 人擋刀、女巫有解藥＋刺激版毒藥、預言家可查驗 2 人！</div></div>
                 <div class="wolf-promo-item"><span>🕵️</span><div><strong>翌日 07:00 揭曉兇手</strong>：被襲擊的同學會收到神秘戰報，明早全校公布昨日狼人是誰！</div></div>
             </div>
             <div class="wolf-promo-foot">

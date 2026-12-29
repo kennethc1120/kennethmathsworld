@@ -2179,10 +2179,10 @@ if (shouldShowWolfPromo()) {
 }
 
 // 🐺 今日狼人秘密登入彈窗（與 arena 共用 ml_wolf_secret_seen_<cycleDate> 避免同日重複彈出）
-let activeWolfSecretCycle = "";
+let activeWolfSecretKey = "";
 function closeWolfSecretModal(goArena) {
-    if (activeWolfSecretCycle) {
-        try { localStorage.setItem("ml_wolf_secret_seen_" + activeWolfSecretCycle, "1"); } catch {}
+    if (activeWolfSecretKey) {
+        try { localStorage.setItem(activeWolfSecretKey, "1"); } catch {}
     }
     const modal = document.getElementById("wolf-secret-modal");
     if (modal) modal.classList.remove("show");
@@ -2197,19 +2197,48 @@ function closeWolfSecretModal(goArena) {
         const data = await res.json();
         const w = data && data.werewolf;
         if (!w || !w.enabled) return;
-        if (w.isWolf && w.cycleDate) {
-            activeWolfSecretCycle = String(w.cycleDate);
-            const seenKey = "ml_wolf_secret_seen_" + activeWolfSecretCycle;
+        const role = w.myRole || (w.isWolf ? "wolf" : "villager");
+        if (role !== "villager" && w.cycleDate) {
+            const seenKey = "ml_wolf_secret_seen_" + String(w.cycleDate) + "_" + role;
+            activeWolfSecretKey = seenKey;
             if (localStorage.getItem(seenKey) === "1") return;
-            const left = Math.max(0, (Number(w.maxSteals) || 5) - (Number(w.stealsTodayCount) || 0));
-            const leftEl = document.getElementById("home-wolf-left");
-            if (leftEl) leftEl.textContent = `${left} / ${Number(w.maxSteals) || 5}`;
+            const iconEl = document.getElementById("home-wolf-icon");
+            const headEl = document.getElementById("wolf-secret-heading");
+            const descEl = document.getElementById("home-wolf-desc");
+            const boxEl = document.getElementById("home-wolf-box");
+            const goEl = document.getElementById("home-wolf-go-btn");
+            if (role === "wolf") {
+                const pTxt = w.partnerWolf ? `（隊友：${w.partnerWolf.name}）` : "";
+                if (iconEl) iconEl.textContent = "🐺";
+                if (headEl) headEl.textContent = "噓！你是今日的「數學狼人」！" + pTxt;
+                if (descEl) descEl.innerHTML = "請對全班同學<strong>絕對保密</strong>！今日在《數學家大亂鬥》擊敗同學道館後，可直接<strong>真搶 1 張非 UR 卡片</strong>。";
+                if (boxEl) boxEl.textContent = "⚔️ 今日真搶額度：總數不限（每名同學限搶 1 次）";
+                if (goEl) goEl.textContent = "⚔️ 立即潛入大亂鬥狩獵";
+            } else if (role === "guard") {
+                if (iconEl) iconEl.textContent = "🛡️";
+                if (headEl) headEl.textContent = "噓！你是今日的「數學守衛」！";
+                if (descEl) descEl.innerHTML = "今日全校潛伏 2 位狼人！快入大亂鬥為 <strong>2 位同學（可守自己）</strong>施加守護盾，擋刀賞 <strong>+150G</strong>！";
+                if (boxEl) boxEl.textContent = "🛡️ 剩餘守護名額：2 / 2";
+                if (goEl) goEl.textContent = "🛡️ 進入大亂鬥部署守護";
+            } else if (role === "witch") {
+                if (iconEl) iconEl.textContent = "🧪";
+                if (headEl) headEl.textContent = "噓！你是今日的「數學女巫」！";
+                if (descEl) descEl.innerHTML = "你擁有 <strong>1 瓶解藥</strong>（救卡 +150G）與 <strong>1 瓶刺激版毒藥</strong>（毒中狼人 +200G）！";
+                if (boxEl) boxEl.textContent = "🧪 快入大亂鬥開啟女巫藥水室！";
+                if (goEl) goEl.textContent = "🧪 進入女巫藥水室";
+            } else if (role === "seer") {
+                if (iconEl) iconEl.textContent = "🔮";
+                if (headEl) headEl.textContent = "噓！你是今日的「數學預言家」！";
+                if (descEl) descEl.innerHTML = "今日可私密查驗 <strong>2 位同學</strong>是否為狼人，每查中 1 隻狼賞 <strong>+150G</strong>！";
+                if (boxEl) boxEl.textContent = "🔮 剩餘查驗次數：2 / 2";
+                if (goEl) goEl.textContent = "🔮 進入大亂鬥查驗";
+            }
             const promo = document.getElementById("wolf-promo-modal");
             if (promo) promo.classList.remove("show");
             const secret = document.getElementById("wolf-secret-modal");
             if (secret) secret.classList.add("show");
         } else if (Number(w.unreadVictimCount) > 0) {
-            showToast(`🐺 你的道館遭到神秘狼人突襲（${w.unreadVictimCount} 次）！快進《數學家大亂鬥》查看戰報！`);
+            showToast(`🐺 《數學家大亂鬥》有 ${w.unreadVictimCount} 則最新暗狼／神職戰報！快進去查看！`);
         }
     } catch {}
 })();
@@ -2246,9 +2275,9 @@ if (lockedParam === "notes") {
             <h2 id="wolf-promo-heading" class="wolf-promo-title">🐺 狼人降臨！每日 07:00 數學暗狼模式</h2>
             <p class="wolf-promo-sub">黑夜降臨《數學家大亂鬥》！全班之中有一位神秘狼人正暗中窺視大家的道館——你，會是今晚的獵人還是獵物？</p>
             <div class="wolf-promo-list">
-                <div class="wolf-promo-item"><span>⏰</span><div><strong>每日 07:00 隨機抽出</strong>：系統從全校秘密選出 1 位「數學狼人」，身分全程保密！</div></div>
-                <div class="wolf-promo-item"><span>🎴</span><div><strong>刺激版真搶卡</strong>：狼人踢館勝利可直接從對方卡庫奪走 1 張非 UR 卡（★1 直接消失、★2+ 降 1 星，UR 與新手保底卡受保護）。</div></div>
-                <div class="wolf-promo-item"><span>🕵️</span><div><strong>翌日 07:00 揭曉兇手</strong>：被襲擊的同學會收到神秘戰報，明早全校公布昨日狼人是誰！</div></div>
+                <div class="wolf-promo-item"><span>⏰</span><div><strong>每日 07:00 隨機抽出 5 大角色</strong>：2 位數學狼人（互認隊友）＋ 🛡️守衛 ＋ 🧪女巫 ＋ 🔮預言家，身分全程保密！</div></div>
+                <div class="wolf-promo-item"><span>🎴</span><div><strong>狼人無總上限真搶卡</strong>：每隻狼人踢館勝利可搶每名同學最多 1 張非 UR 卡（總數不限）；守衛可守 2 人擋刀、女巫有解藥＋刺激版毒藥、預言家可查驗 2 人！</div></div>
+                <div class="wolf-promo-item"><span>🕵️</span><div><strong>翌日 07:00 全員揭曉</strong>：明早全校公布昨日 2 位狼人及守衛、女巫、預言家身分與立功戰績！</div></div>
             </div>
             <div class="wolf-promo-foot">
                 <label class="wolf-promo-check"><input type="checkbox" id="wolf-promo-never"> 不再顯示此公告</label>
@@ -2264,18 +2293,18 @@ if (lockedParam === "notes") {
 <div id="wolf-secret-modal" class="wolf-promo-bg" role="dialog" aria-modal="true" aria-labelledby="wolf-secret-heading" onclick="if(event.target===this) closeWolfSecretModal(false)">
     <div class="wolf-promo-card" style="border-color:#ef4444;box-shadow:0 24px 64px rgba(0,0,0,0.78), 0 0 48px rgba(239,68,68,0.55);">
         <div class="wolf-promo-body" style="padding:26px 22px 22px;text-align:center;">
-            <div style="font-size:48px;line-height:1;margin-bottom:8px;">🐺</div>
+            <div id="home-wolf-icon" style="font-size:48px;line-height:1;margin-bottom:8px;">🐺</div>
             <h2 id="wolf-secret-heading" class="wolf-promo-title" style="color:#fecaca;">噓！你是今日的「數學狼人」！</h2>
-            <p class="wolf-promo-sub" style="color:#fee2e2;margin-bottom:14px;">
+            <p id="home-wolf-desc" class="wolf-promo-sub" style="color:#fee2e2;margin-bottom:14px;">
                 請對全班同學<strong>絕對保密</strong>你的身分！<br>
                 今日（至明早 07:00）你在《數學家大亂鬥》擊敗同學道館後，可直接<strong>真搶 1 張非 UR 卡片</strong>（★1 直接消失、★2+ 降 1 星）。
             </p>
-            <div style="padding:10px 14px;border-radius:12px;background:rgba(127,29,29,0.55);border:1px solid rgba(248,113,113,0.65);font-size:13.5px;color:#fde68a;font-weight:800;margin-bottom:16px;">
-                ⚔️ 今日剩餘真搶額度：<span id="home-wolf-left">5 / 5</span> 次（每名同學限搶 1 次）
+            <div id="home-wolf-box" style="padding:10px 14px;border-radius:12px;background:rgba(127,29,29,0.55);border:1px solid rgba(248,113,113,0.65);font-size:13.5px;color:#fde68a;font-weight:800;margin-bottom:16px;">
+                ⚔️ 今日真搶額度：總數不限（每名同學限搶 1 次）
             </div>
             <div class="wolf-promo-actions" style="justify-content:center;margin-left:0;">
                 <button type="button" class="wolf-promo-btn wolf-promo-btn-later" onclick="closeWolfSecretModal(false)">🤫 先保密</button>
-                <button type="button" class="wolf-promo-btn wolf-promo-btn-go" onclick="closeWolfSecretModal(true)">⚔️ 立即潛入大亂鬥狩獵</button>
+                <button type="button" id="home-wolf-go-btn" class="wolf-promo-btn wolf-promo-btn-go" onclick="closeWolfSecretModal(true)">⚔️ 立即潛入大亂鬥狩獵</button>
             </div>
         </div>
     </div>

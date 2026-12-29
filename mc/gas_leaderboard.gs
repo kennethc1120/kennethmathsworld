@@ -232,18 +232,13 @@ function buildAdminSummary(ss) {
       wolfEmail: wolfAdminInfo.today.wolfEmail,
       wolfName: wolfAdminInfo.today.wolfName,
       wolfCls: wolfAdminInfo.today.wolfCls,
+      roles: wolfAdminInfo.today.roles,
       enabled: wolfAdminInfo.today.enabled,
       steals: wolfAdminInfo.today.steals,
       maxSteals: WEREWOLF_MAX_STEALS,
       updatedAt: wolfAdminInfo.today.updatedAt
     } : null,
-    prev: wolfAdminInfo.prev ? {
-      cycleDate: wolfAdminInfo.prev.cycleDate,
-      wolfEmail: wolfAdminInfo.prev.wolfEmail,
-      wolfName: wolfAdminInfo.prev.wolfName,
-      wolfCls: wolfAdminInfo.prev.wolfCls,
-      steals: wolfAdminInfo.prev.steals
-    } : null
+    prev: wolfAdminInfo.prev ? buildPrevReveal(wolfAdminInfo.prev) : null
   };
 
   var scores = [];
@@ -521,9 +516,18 @@ function getOrCreateRaidSheet() {
   return sh;
 }
 
-// ==================== 🐺 每日 07:00 數學狼人（方案 A：暗狼模式） ====================
+// ==================== 🐺 每日 07:00 數學狼人殺（2 狼人 + 守衛 + 女巫 + 預言家） ====================
 var WEREWOLF_UR_IDS = { kenneth_chan: 1, santa_claus: 1, newyear_baby: 1 };
-var WEREWOLF_MAX_STEALS = 5;
+var WEREWOLF_MAX_STEALS = 0; // 0 = 總搶卡數無上限（但每隻狼人對每名同學最多搶 1 張）
+var WEREWOLF_COUNT = 2;
+var GUARD_MAX_PROTECT = 2;
+var SEER_MAX_CHECKS = 2;
+var ROLE_REWARD_COINS = {
+  guardBlock: 150,
+  witchHeal: 150,
+  witchPoisonWolf: 200,
+  seerFoundWolf: 150
+};
 
 function getWerewolfCycleDate(nowDate) {
   var dt = nowDate ? new Date(nowDate) : new Date();
@@ -559,9 +563,54 @@ function getOrCreateWerewolfSheet(ss) {
   var sh = targetSs.getSheetByName("ArenaWerewolf");
   if (!sh) {
     sh = targetSs.insertSheet("ArenaWerewolf");
-    sh.appendRow(["CycleDate", "WolfEmail", "WolfName", "WolfCls", "StealsJSON", "Enabled", "UpdatedAt"]);
+    sh.appendRow(["CycleDate", "WolfEmail", "WolfName", "WolfCls", "StealsJSON", "Enabled", "UpdatedAt", "RolesJSON"]);
+  } else if (sh.getLastColumn() < 8) {
+    sh.getRange(1, 8).setValue("RolesJSON");
   }
   return sh;
+}
+
+function normalizeRolesObj(rawRoles, fallbackEmail, fallbackName, fallbackCls) {
+  var r = (rawRoles && typeof rawRoles === "object") ? rawRoles : {};
+  var wolves = Array.isArray(r.wolves) ? r.wolves.filter(function (w) { return w && w.email; }) : [];
+  if (!wolves.length && fallbackEmail) {
+    wolves = [{
+      email: String(fallbackEmail),
+      name: String(fallbackName || "無名勇士"),
+      cls: String(fallbackCls || ""),
+      poisoned: false
+    }];
+  }
+  for (var wi = 0; wi < wolves.length; wi++) {
+    wolves[wi].email = String(wolves[wi].email || "");
+    wolves[wi].name = String(wolves[wi].name || "無名勇士");
+    wolves[wi].cls = String(wolves[wi].cls || "");
+    wolves[wi].poisoned = Boolean(wolves[wi].poisoned);
+  }
+  var guard = (r.guard && r.guard.email) ? {
+    email: String(r.guard.email),
+    name: String(r.guard.name || "無名勇士"),
+    cls: String(r.guard.cls || ""),
+    protected: Array.isArray(r.guard.protected) ? r.guard.protected : [],
+    blocks: Array.isArray(r.guard.blocks) ? r.guard.blocks : []
+  } : null;
+  var witch = (r.witch && r.witch.email) ? {
+    email: String(r.witch.email),
+    name: String(r.witch.name || "無名勇士"),
+    cls: String(r.witch.cls || ""),
+    healUsed: Boolean(r.witch.healUsed),
+    healInfo: r.witch.healInfo || null,
+    poisonUsed: Boolean(r.witch.poisonUsed),
+    poisonInfo: r.witch.poisonInfo || null
+  } : null;
+  var seer = (r.seer && r.seer.email) ? {
+    email: String(r.seer.email),
+    name: String(r.seer.name || "無名勇士"),
+    cls: String(r.seer.cls || ""),
+    checks: Array.isArray(r.seer.checks) ? r.seer.checks : []
+  } : null;
+  var events = Array.isArray(r.events) ? r.events : [];
+  return { wolves: wolves, guard: guard, witch: witch, seer: seer, events: events };
 }
 
 function parseWolfRow(row, rowIdx) {
@@ -570,6 +619,11 @@ function parseWolfRow(row, rowIdx) {
   if (!Array.isArray(steals)) steals = [];
   var enabledVal = row[5];
   var enabled = enabledVal !== false && String(enabledVal).toLowerCase() !== "false";
+  var rawRoles = null;
+  if (row.length >= 8 && row[7]) {
+    try { rawRoles = JSON.parse(row[7]); } catch (err) { rawRoles = null; }
+  }
+  var roles = normalizeRolesObj(rawRoles, row[1], row[2], row[3]);
   return {
     rowIdx: rowIdx || -1,
     cycleDate: normalizeCycleDateCell(row[0]),
@@ -578,7 +632,210 @@ function parseWolfRow(row, rowIdx) {
     wolfCls: String(row[3] || ""),
     steals: steals,
     enabled: enabled,
-    updatedAt: row[6] || ""
+    updatedAt: row[6] || "",
+    roles: roles
+  };
+}
+
+function findWolfInRec(rec, email) {
+  if (!rec || !rec.roles || !email) return null;
+  var low = String(email).trim().toLowerCase();
+  var ws = rec.roles.wolves || [];
+  for (var i = 0; i < ws.length; i++) {
+    if (String(ws[i].email || "").toLowerCase() === low) return ws[i];
+  }
+  return null;
+}
+
+function getRoleOfEmail(rec, email) {
+  if (!rec || !rec.roles || !email) return "villager";
+  var low = String(email).trim().toLowerCase();
+  if (findWolfInRec(rec, low)) return "wolf";
+  if (rec.roles.guard && String(rec.roles.guard.email || "").toLowerCase() === low) return "guard";
+  if (rec.roles.witch && String(rec.roles.witch.email || "").toLowerCase() === low) return "witch";
+  if (rec.roles.seer && String(rec.roles.seer.email || "").toLowerCase() === low) return "seer";
+  return "villager";
+}
+
+function listArenaStudents(ss) {
+  var out = [];
+  var shG = ss.getSheetByName("ArenaGyms");
+  if (!shG) return out;
+  var gv = shG.getDataRange().getValues();
+  for (var g = 1; g < gv.length; g++) {
+    var em = String(gv[g][0] || "").trim();
+    if (!em || isTeacherOrAdminEmail(em)) continue;
+    out.push({
+      email: em,
+      name: String(gv[g][1] || "無名勇士"),
+      cls: String(gv[g][2] || "")
+    });
+  }
+  out.sort(function (a, b) {
+    return (a.cls || "").localeCompare(b.cls || "") || (a.name || "").localeCompare(b.name || "");
+  });
+  return out;
+}
+
+function modifyArenaPlayerSave(ss, targetEmail, opts) {
+  var o = opts || {};
+  var low = String(targetEmail || "").trim().toLowerCase();
+  var shG = ss.getSheetByName("ArenaGyms");
+  if (!shG || !low) return { ok: false, error: "player_not_found" };
+  var gv = shG.getDataRange().getValues();
+  var rIdx = -1;
+  var row = null;
+  for (var i = 1; i < gv.length; i++) {
+    if (String(gv[i][0] || "").trim().toLowerCase() === low) {
+      rIdx = i + 1;
+      row = gv[i];
+      break;
+    }
+  }
+  if (rIdx < 0 || !row) return { ok: false, error: "player_not_found" };
+  var playerName = String(row[1] || "同學");
+  var playerCls = String(row[2] || "");
+  var vSave = null;
+  try { vSave = JSON.parse(row[7] || "{}"); } catch (err) { vSave = null; }
+  if (!vSave || typeof vSave !== "object") vSave = {};
+  if (!vSave.cards || typeof vSave.cards !== "object") vSave.cards = {};
+  var vTeamJson = String(row[3] || "[]");
+  var result = { ok: true, playerName: playerName, playerCls: playerCls, mode: "none", heroId: "", coinsAfter: Number(vSave.coins) || 0 };
+  var dirty = false;
+
+  if (o.removeCardId || o.removeRandomCard) {
+    var pickId = o.removeCardId ? String(o.removeCardId) : "";
+    if (!pickId && o.removeRandomCard) {
+      var allIds = Object.keys(vSave.cards);
+      var eligible = [];
+      for (var k = 0; k < allIds.length; k++) {
+        var cid = allIds[k];
+        if (WEREWOLF_UR_IDS[cid]) continue;
+        var ce = vSave.cards[cid];
+        if (!ce) continue;
+        var stN = Math.max(1, Number(ce.stars) || 1);
+        var ctN = Math.max(1, Number(ce.count) || 1);
+        if (allIds.length <= 3 && stN <= 1 && ctN <= 1) continue;
+        eligible.push(cid);
+      }
+      if (eligible.length) {
+        pickId = eligible[Math.floor(Math.random() * eligible.length)];
+      }
+    }
+    if (pickId && vSave.cards[pickId] && !WEREWOLF_UR_IDS[pickId]) {
+      var uniqueCount = Object.keys(vSave.cards).length;
+      var cardEntry = vSave.cards[pickId];
+      var oldStars = Math.max(1, Number(cardEntry.stars) || 1);
+      var oldCount = Math.max(1, Number(cardEntry.count) || 1);
+      if (uniqueCount <= 3 && oldStars <= 1 && oldCount <= 1 && !o.ignoreMinProtection) {
+        result.mode = "victim_protected";
+        result.reason = "min_cards_protection";
+      } else {
+        result.heroId = pickId;
+        if (oldStars > 1 || oldCount > 1) {
+          cardEntry.count = Math.max(1, oldCount - 1);
+          cardEntry.stars = Math.max(1, oldStars - 1);
+          result.mode = "downgraded";
+        } else {
+          delete vSave.cards[pickId];
+          result.mode = "removed";
+          if (Array.isArray(vSave.team)) {
+            vSave.team = vSave.team.filter(function (tid) { return tid !== pickId; });
+            var remIds = Object.keys(vSave.cards);
+            for (var ri = 0; ri < remIds.length && vSave.team.length < 3; ri++) {
+              if (vSave.team.indexOf(remIds[ri]) === -1) vSave.team.push(remIds[ri]);
+            }
+          }
+          try {
+            var teamArr = JSON.parse(vTeamJson || "[]");
+            if (Array.isArray(teamArr)) {
+              teamArr = teamArr.filter(function (m) { return (m && m.id ? m.id : m) !== pickId; });
+              vTeamJson = JSON.stringify(teamArr);
+            }
+          } catch (err) {}
+        }
+        dirty = true;
+      }
+    } else if (o.removeCardId) {
+      result.mode = "victim_protected";
+      result.reason = "card_not_in_save";
+    }
+  }
+
+  if (o.restoreCard && o.restoreCard.heroId) {
+    var rHeroId = String(o.restoreCard.heroId);
+    if (vSave.cards[rHeroId]) {
+      vSave.cards[rHeroId].stars = Math.min(5, Math.max(1, (Number(vSave.cards[rHeroId].stars) || 1) + 1));
+      vSave.cards[rHeroId].count = Math.max(1, (Number(vSave.cards[rHeroId].count) || 1) + 1);
+      result.mode = "restored_star";
+    } else {
+      vSave.cards[rHeroId] = { stars: 1, count: 1 };
+      result.mode = "restored_card";
+    }
+    result.heroId = rHeroId;
+    dirty = true;
+  }
+
+  if (Number(o.addCoins) > 0) {
+    vSave.coins = (Number(vSave.coins) || 0) + Math.round(Number(o.addCoins));
+    result.coinsAfter = vSave.coins;
+    dirty = true;
+  }
+
+  if (dirty) {
+    delete vSave._sig;
+    vSave._serverModified = true;
+    vSave.updatedAt = Date.now();
+    shG.getRange(rIdx, 4).setValue(vTeamJson);
+    shG.getRange(rIdx, 7).setValue(new Date());
+    shG.getRange(rIdx, 8).setValue(JSON.stringify(vSave));
+  }
+  return result;
+}
+
+function buildPrevReveal(prevRec) {
+  if (!prevRec) return null;
+  var roles = prevRec.roles || normalizeRolesObj(null, prevRec.wolfEmail, prevRec.wolfName, prevRec.wolfCls);
+  var steals = prevRec.steals || [];
+  var wolvesOut = (roles.wolves || []).map(function (w) {
+    var wLow = String(w.email || "").toLowerCase();
+    var wCount = 0;
+    for (var i = 0; i < steals.length; i++) {
+      var st = steals[i];
+      if (!st) continue;
+      if (st.wolfEmail) {
+        if (String(st.wolfEmail).toLowerCase() === wLow) wCount++;
+      } else if (roles.wolves.length === 1) {
+        wCount++;
+      }
+    }
+    return { name: w.name, cls: w.cls, stealCount: wCount, poisoned: Boolean(w.poisoned) };
+  });
+  var firstWolf = wolvesOut[0] || { name: prevRec.wolfName, cls: prevRec.wolfCls, stealCount: steals.length };
+  return {
+    cycleDate: prevRec.cycleDate,
+    wolfName: wolvesOut.map(function (w) { return w.name; }).join("、") || firstWolf.name,
+    wolfCls: wolvesOut.length === 1 ? firstWolf.cls : "",
+    stealCount: steals.length,
+    wolves: wolvesOut,
+    guard: roles.guard ? {
+      name: roles.guard.name,
+      cls: roles.guard.cls,
+      protectedCount: (roles.guard.protected || []).length,
+      blockCount: (roles.guard.blocks || []).length
+    } : null,
+    witch: roles.witch ? {
+      name: roles.witch.name,
+      cls: roles.witch.cls,
+      healInfo: roles.witch.healInfo ? { victimName: roles.witch.healInfo.victimName, heroName: roles.witch.healInfo.heroName } : null,
+      poisonInfo: roles.witch.poisonInfo ? { targetName: roles.witch.poisonInfo.targetName, isWolf: Boolean(roles.witch.poisonInfo.isWolf), lostHeroName: roles.witch.poisonInfo.lostHeroName || "" } : null
+    } : null,
+    seer: roles.seer ? {
+      name: roles.seer.name,
+      cls: roles.seer.cls,
+      checkCount: (roles.seer.checks || []).length,
+      foundWolfCount: (roles.seer.checks || []).filter(function (c) { return c && c.isWolf; }).length
+    } : null
   };
 }
 
@@ -607,7 +864,6 @@ function ensureTodayWerewolf(ss, forceReroll) {
 
     var today = null;
     if (todayRows.length > 0) {
-      // 保留有搶卡紀錄（steals 最多）或最早建立的一列，並清理因舊版 Date Bug 產生的同日重複列
       today = todayRows.slice().sort(function (a, b) {
         return (b.steals.length - a.steals.length) || (a.rowIdx - b.rowIdx);
       })[0];
@@ -645,21 +901,36 @@ function ensureTodayWerewolf(ss, forceReroll) {
           }
         }
       }
-      var pool = candidates.length ? candidates : fallbackCandidates;
+      var pool = (candidates.length ? candidates : fallbackCandidates).slice();
       if (pool.length) {
-        var pickPool = pool;
-        if (forceReroll && today && today.wolfEmail && pool.length > 1) {
-          var curLow = today.wolfEmail.toLowerCase();
-          var filtered = pool.filter(function (c) { return c.email.toLowerCase() !== curLow; });
-          if (filtered.length) pickPool = filtered;
+        // Fisher-Yates 洗牌，抽出最多 5 位不重複同學（2 狼人 + 1 守衛 + 1 女巫 + 1 預言家）
+        for (var si = pool.length - 1; si > 0; si--) {
+          var sj = Math.floor(Math.random() * (si + 1));
+          var tmp = pool[si]; pool[si] = pool[sj]; pool[sj] = tmp;
         }
-        var chosen = pickPool[Math.floor(Math.random() * pickPool.length)];
+        var wolvesPicked = [];
+        for (var wi = 0; wi < Math.min(WEREWOLF_COUNT, pool.length); wi++) {
+          wolvesPicked.push({ email: pool[wi].email, name: pool[wi].name, cls: pool[wi].cls, poisoned: false });
+        }
+        var guardPicked = pool.length > 2 ? { email: pool[2].email, name: pool[2].name, cls: pool[2].cls, protected: [], blocks: [] } : null;
+        var witchPicked = pool.length > 3 ? { email: pool[3].email, name: pool[3].name, cls: pool[3].cls, healUsed: false, healInfo: null, poisonUsed: false, poisonInfo: null } : null;
+        var seerPicked = pool.length > 4 ? { email: pool[4].email, name: pool[4].name, cls: pool[4].cls, checks: [] } : null;
+        var newRoles = {
+          wolves: wolvesPicked,
+          guard: guardPicked,
+          witch: witchPicked,
+          seer: seerPicked,
+          events: []
+        };
+        var wolfEmailStr = wolvesPicked.map(function (w) { return w.email; }).join(",");
+        var wolfNameStr = wolvesPicked.map(function (w) { return w.name; }).join("、");
+        var wolfClsStr = wolvesPicked.map(function (w) { return w.cls; }).join(" / ");
         var enabledKeep = today ? today.enabled : (prev ? prev.enabled : true);
         var nowObj = new Date();
-        var newRow = [cycleDate, chosen.email, chosen.name, chosen.cls, "[]", enabledKeep, nowObj];
+        var newRow = [cycleDate, wolfEmailStr, wolfNameStr, wolfClsStr, "[]", enabledKeep, nowObj, JSON.stringify(newRoles)];
         if (today && today.rowIdx > 0) {
           shW.getRange(today.rowIdx, 1).setNumberFormat("@");
-          shW.getRange(today.rowIdx, 1, 1, 7).setValues([newRow]);
+          shW.getRange(today.rowIdx, 1, 1, 8).setValues([newRow]);
           shW.getRange(today.rowIdx, 1).setNumberFormat("@");
           today = parseWolfRow(newRow, today.rowIdx);
         } else {
@@ -677,9 +948,10 @@ function ensureTodayWerewolf(ss, forceReroll) {
   }
 }
 
-function getPendingVictimAlertsAndMark(ss, wolfInfo, targetEmail) {
-  var alerts = [];
-  if (!targetEmail) return alerts;
+function getPendingAlertsAndEvents(ss, wolfInfo, targetEmail, markAsRead) {
+  var victimAlerts = [];
+  var roleEvents = [];
+  if (!targetEmail) return { victimAlerts: victimAlerts, roleEvents: roleEvents };
   var low = targetEmail.toLowerCase();
   var shW = getOrCreateWerewolfSheet(ss);
   var checkTargets = [];
@@ -687,26 +959,136 @@ function getPendingVictimAlertsAndMark(ss, wolfInfo, targetEmail) {
   if (wolfInfo.today && wolfInfo.today.rowIdx > 0) checkTargets.push(wolfInfo.today);
   for (var t = 0; t < checkTargets.length; t++) {
     var rec = checkTargets[t];
-    var changed = false;
+    var stealsChanged = false;
+    var rolesChanged = false;
     for (var s = 0; s < rec.steals.length; s++) {
       var st = rec.steals[s];
       if (st && String(st.victimEmail || "").toLowerCase() === low && !st.notified) {
-        alerts.push({
+        victimAlerts.push({
           cycleDate: rec.cycleDate,
           time: st.time || "",
           heroId: st.heroId || "",
           heroName: st.heroName || "",
-          mode: st.mode || "removed"
+          mode: st.mode || "removed",
+          savedByWitch: Boolean(st.savedByWitch)
         });
-        st.notified = true;
-        changed = true;
+        if (markAsRead) { st.notified = true; stealsChanged = true; }
       }
     }
-    if (changed) {
+    var evs = (rec.roles && Array.isArray(rec.roles.events)) ? rec.roles.events : [];
+    for (var ei = 0; ei < evs.length; ei++) {
+      var ev = evs[ei];
+      if (ev && String(ev.targetEmail || "").toLowerCase() === low && !ev.notified) {
+        roleEvents.push({
+          cycleDate: rec.cycleDate,
+          type: ev.type || "info",
+          title: ev.title || "",
+          detail: ev.detail || "",
+          coins: Number(ev.coins) || 0,
+          time: ev.time || ""
+        });
+        if (markAsRead) { ev.notified = true; rolesChanged = true; }
+      }
+    }
+    if (stealsChanged) {
       shW.getRange(rec.rowIdx, 5).setValue(JSON.stringify(rec.steals));
     }
+    if (rolesChanged) {
+      shW.getRange(rec.rowIdx, 8).setValue(JSON.stringify(rec.roles));
+    }
   }
-  return alerts;
+  return { victimAlerts: victimAlerts, roleEvents: roleEvents };
+}
+
+function buildWerewolfPayloadForUser(ss, wolfInfo, targetEmail, includeRoster, markAlerts) {
+  var today = wolfInfo.today;
+  var low = String(targetEmail || "").trim().toLowerCase();
+  var myRole = (today && today.enabled && low) ? getRoleOfEmail(today, low) : "villager";
+  var isWolf = myRole === "wolf";
+  var alertsPack = getPendingAlertsAndEvents(ss, wolfInfo, low, Boolean(markAlerts));
+  var payload = {
+    cycleDate: today ? today.cycleDate : wolfInfo.cycleDate,
+    enabled: Boolean(today && today.enabled),
+    myRole: myRole,
+    isWolf: isWolf,
+    maxSteals: WEREWOLF_MAX_STEALS,
+    stealsTodayCount: 0,
+    stolenVictims: [],
+    poisoned: false,
+    partnerWolf: null,
+    guardState: null,
+    witchState: null,
+    seerState: null,
+    studentRoster: null,
+    unreadVictimCount: alertsPack.victimAlerts.length + alertsPack.roleEvents.length,
+    pendingVictimAlerts: markAlerts ? alertsPack.victimAlerts : [],
+    pendingRoleEvents: markAlerts ? alertsPack.roleEvents : [],
+    prevReveal: buildPrevReveal(wolfInfo.prev)
+  };
+  if (!today || !today.enabled) return payload;
+  var roles = today.roles || {};
+  if (myRole === "wolf") {
+    var myWolfObj = findWolfInRec(today, low);
+    payload.poisoned = Boolean(myWolfObj && myWolfObj.poisoned);
+    var mySteals = (today.steals || []).filter(function (x) {
+      if (!x) return false;
+      if (x.wolfEmail) return String(x.wolfEmail).toLowerCase() === low;
+      return true;
+    });
+    payload.stealsTodayCount = mySteals.length;
+    payload.stolenVictims = mySteals.map(function (x) { return String(x.victimEmail || "").toLowerCase(); });
+    var ws = roles.wolves || [];
+    for (var wi = 0; wi < ws.length; wi++) {
+      if (String(ws[wi].email || "").toLowerCase() !== low) {
+        payload.partnerWolf = {
+          name: ws[wi].name,
+          cls: ws[wi].cls,
+          poisoned: Boolean(ws[wi].poisoned)
+        };
+        break;
+      }
+    }
+  } else if (myRole === "guard" && roles.guard) {
+    payload.guardState = {
+      maxProtect: GUARD_MAX_PROTECT,
+      protected: (roles.guard.protected || []).map(function (p) { return { email: p.email, name: p.name, cls: p.cls, time: p.time }; }),
+      blocksCount: (roles.guard.blocks || []).length
+    };
+    if (includeRoster) payload.studentRoster = listArenaStudents(ss);
+  } else if (myRole === "witch" && roles.witch) {
+    payload.witchState = {
+      healUsed: Boolean(roles.witch.healUsed),
+      healInfo: roles.witch.healInfo || null,
+      poisonUsed: Boolean(roles.witch.poisonUsed),
+      poisonInfo: roles.witch.poisonInfo ? {
+        targetName: roles.witch.poisonInfo.targetName,
+        isWolf: Boolean(roles.witch.poisonInfo.isWolf),
+        lostHeroName: roles.witch.poisonInfo.lostHeroName || ""
+      } : null,
+      // 絕不向女巫外洩搶卡狼人身分，只顯示受害者與被搶卡片
+      todaySteals: (today.steals || []).map(function (st, idx) {
+        return {
+          id: st.id || ("st_" + idx),
+          victimName: st.victimName || "同學",
+          victimCls: st.victimCls || "",
+          heroName: st.heroName || st.heroId || "",
+          mode: st.mode || "removed",
+          time: st.time || "",
+          savedByWitch: Boolean(st.savedByWitch)
+        };
+      })
+    };
+    if (includeRoster) payload.studentRoster = listArenaStudents(ss);
+  } else if (myRole === "seer" && roles.seer) {
+    payload.seerState = {
+      maxChecks: SEER_MAX_CHECKS,
+      checks: (roles.seer.checks || []).map(function (c) {
+        return { email: c.email, name: c.name, cls: c.cls, isWolf: Boolean(c.isWolf), time: c.time };
+      })
+    };
+    if (includeRoster) payload.studentRoster = listArenaStudents(ss);
+  }
+  return payload;
 }
 
 function doGet(e) {
@@ -738,43 +1120,14 @@ function doGet(e) {
     }
   }
 
-  // 0C) 🐺 暗狼狀態唯讀查詢（供首頁登入後提示今日狼人或未讀被襲擊通知，不改寫 notified 旗標）
+  // 0C) 🐺 暗狼與神職狀態唯讀查詢（供首頁登入後提示今日身分或未讀通知，不改寫 notified 旗標）
   if (action === "werewolf_status") {
     var wsEmail = String((e && e.parameter && e.parameter.email) || "").trim().toLowerCase();
     var ssWs = SpreadsheetApp.getActiveSpreadsheet();
     var wsInfo = ensureTodayWerewolf(ssWs, false);
-    var wsIsWolf = Boolean(wsEmail && wsInfo.today && wsInfo.today.wolfEmail.toLowerCase() === wsEmail);
-    var unreadVictimCount = 0;
-    if (wsEmail) {
-      var wsTargets = [];
-      if (wsInfo.prev) wsTargets.push(wsInfo.prev);
-      if (wsInfo.today) wsTargets.push(wsInfo.today);
-      for (var wt = 0; wt < wsTargets.length; wt++) {
-        var wsSteals = wsTargets[wt].steals || [];
-        for (var wsIdx = 0; wsIdx < wsSteals.length; wsIdx++) {
-          var stItem = wsSteals[wsIdx];
-          if (stItem && String(stItem.victimEmail || "").toLowerCase() === wsEmail && !stItem.notified) {
-            unreadVictimCount++;
-          }
-        }
-      }
-    }
     return jsonOut({
       ok: true,
-      werewolf: {
-        cycleDate: wsInfo.today ? wsInfo.today.cycleDate : wsInfo.cycleDate,
-        enabled: Boolean(wsInfo.today && wsInfo.today.enabled),
-        isWolf: wsIsWolf,
-        stealsTodayCount: (wsIsWolf && wsInfo.today) ? wsInfo.today.steals.length : 0,
-        maxSteals: WEREWOLF_MAX_STEALS,
-        unreadVictimCount: unreadVictimCount,
-        prevReveal: (wsInfo.prev && wsInfo.prev.wolfEmail) ? {
-          cycleDate: wsInfo.prev.cycleDate,
-          wolfName: wsInfo.prev.wolfName,
-          wolfCls: wsInfo.prev.wolfCls,
-          stealCount: (wsInfo.prev.steals || []).length
-        } : null
-      }
+      werewolf: buildWerewolfPayloadForUser(ssWs, wsInfo, wsEmail, false, false)
     });
   }
 
@@ -850,25 +1203,8 @@ function doGet(e) {
       }
     }
     var wolfInfo = ensureTodayWerewolf(ssLoad, false);
-    var isWolf = Boolean(targetEmail && wolfInfo.today && wolfInfo.today.wolfEmail.toLowerCase() === targetEmail);
-    var pendingAlerts = getPendingVictimAlertsAndMark(ssLoad, wolfInfo, targetEmail);
     var forceCloud = Boolean(foundSave && foundSave._serverModified);
-    // 方案 A（暗狼模式）：絕不向非狼人外洩今日狼人身分
-    var werewolfPayload = {
-      cycleDate: wolfInfo.today ? wolfInfo.today.cycleDate : wolfInfo.cycleDate,
-      enabled: Boolean(wolfInfo.today && wolfInfo.today.enabled),
-      isWolf: isWolf,
-      stealsTodayCount: (isWolf && wolfInfo.today) ? wolfInfo.today.steals.length : 0,
-      maxSteals: WEREWOLF_MAX_STEALS,
-      stolenVictims: (isWolf && wolfInfo.today) ? wolfInfo.today.steals.map(function (x) { return String(x.victimEmail || "").toLowerCase(); }) : [],
-      pendingVictimAlerts: pendingAlerts,
-      prevReveal: (wolfInfo.prev && wolfInfo.prev.wolfEmail) ? {
-        cycleDate: wolfInfo.prev.cycleDate,
-        wolfName: wolfInfo.prev.wolfName,
-        wolfCls: wolfInfo.prev.wolfCls,
-        stealCount: (wolfInfo.prev.steals || []).length
-      } : null
-    };
+    var werewolfPayload = buildWerewolfPayloadForUser(ssLoad, wolfInfo, targetEmail, true, true);
     var hkToday = Utilities.formatDate(new Date(), "Asia/Hong_Kong", "yyyy-MM-dd");
     return jsonOut({ ok: true, save: foundSave, serverDate: hkToday, forceCloud: forceCloud, werewolf: werewolfPayload });
   }
@@ -1523,7 +1859,7 @@ function doPost(e) {
       return jsonOut({ ok: true });
     }
 
-    // 分流 3D：🐺 每日 07:00 數學狼人 — 刺激版真搶卡
+    // 分流 3D：🐺 每日 07:00 數學狼人 — 2 狼人無總上限真搶卡（含守衛擋刀與女巫毒封）
     if (data.action === "werewolf_steal") {
       var wLock = LockService.getScriptLock();
       wLock.waitLock(5000);
@@ -1535,19 +1871,28 @@ function doPost(e) {
         }
         var callerEmail = String(data.wolfEmail || "").trim().toLowerCase();
         var callerName = cleanText(data.wolfName || "神秘狼人", 30);
-        if (!callerEmail || callerEmail !== todayRec.wolfEmail.toLowerCase()) {
+        var wolfObj = findWolfInRec(todayRec, callerEmail);
+        if (!callerEmail || !wolfObj) {
           return jsonOut({ ok: false, error: "not_wolf" });
         }
-        if (todayRec.steals.length >= WEREWOLF_MAX_STEALS) {
-          return jsonOut({ ok: false, error: "steal_limit_reached" });
+        if (wolfObj.poisoned) {
+          return jsonOut({ ok: false, error: "wolf_poisoned" });
         }
         var victimEmail = String(data.victimEmail || "").trim().toLowerCase();
         if (!victimEmail || victimEmail === callerEmail) {
           return jsonOut({ ok: false, error: "invalid_victim" });
         }
+        // 每隻狼人對同一名同學最多搶 1 張（兩隻狼人可各自搶同一位同學 1 張，且可互搶隊友）
+        var myStealsBefore = [];
         for (var sx = 0; sx < todayRec.steals.length; sx++) {
-          if (String(todayRec.steals[sx].victimEmail || "").toLowerCase() === victimEmail) {
-            return jsonOut({ ok: false, error: "already_stole_victim" });
+          var stX = todayRec.steals[sx];
+          if (!stX) continue;
+          var stWolf = String(stX.wolfEmail || "").toLowerCase();
+          if (!stWolf || stWolf === callerEmail) {
+            myStealsBefore.push(stX);
+            if (String(stX.victimEmail || "").toLowerCase() === victimEmail) {
+              return jsonOut({ ok: false, error: "already_stole_victim" });
+            }
           }
         }
         var heroId = String(data.heroId || "").trim();
@@ -1556,93 +1901,83 @@ function doPost(e) {
           return jsonOut({ ok: false, error: "ur_protected" });
         }
 
-        var shGymW = ss.getSheetByName("ArenaGyms");
-        if (!shGymW) return jsonOut({ ok: false, error: "victim_not_found" });
-        var gvW = shGymW.getDataRange().getValues();
-        var vRowIdx = -1;
-        var vRow = null;
-        for (var vi = 1; vi < gvW.length; vi++) {
-          if (String(gvW[vi][0] || "").trim().toLowerCase() === victimEmail) {
-            vRowIdx = vi + 1;
-            vRow = gvW[vi];
-            break;
+        // 🛡️ 檢查守衛今日是否已守護該目標
+        var guardObj = todayRec.roles && todayRec.roles.guard;
+        var isProtectedByGuard = false;
+        var protectedEntry = null;
+        if (guardObj && Array.isArray(guardObj.protected)) {
+          for (var gi = 0; gi < guardObj.protected.length; gi++) {
+            if (String(guardObj.protected[gi].email || "").toLowerCase() === victimEmail) {
+              isProtectedByGuard = true;
+              protectedEntry = guardObj.protected[gi];
+              break;
+            }
           }
         }
-        if (vRowIdx < 0 || !vRow) {
-          return jsonOut({ ok: false, error: "victim_not_found" });
-        }
-        var victimName = String(vRow[1] || "同學");
-        var victimCls = String(vRow[2] || "");
-        var vSave = null;
-        try { vSave = JSON.parse(vRow[7] || "{}"); } catch (err) { vSave = null; }
-        if (!vSave || !vSave.cards || !vSave.cards[heroId]) {
+        if (isProtectedByGuard) {
+          var shWG = getOrCreateWerewolfSheet(ss);
+          guardObj.blocks.push({
+            time: new Date().toISOString(),
+            victimEmail: victimEmail,
+            victimName: (protectedEntry && protectedEntry.name) || "同學",
+            heroName: heroName
+          });
+          todayRec.roles.events.push({
+            id: "ev_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+            targetEmail: guardObj.email,
+            type: "guard_block",
+            title: "🛡️ 守衛擋刀立功！",
+            detail: "你成功擋下神秘狼人對「" + ((protectedEntry && protectedEntry.name) || "同學") + "」的襲擊（保住【" + heroName + "】），獲得 +" + ROLE_REWARD_COINS.guardBlock + " 金幣！",
+            coins: ROLE_REWARD_COINS.guardBlock,
+            time: new Date().toISOString(),
+            notified: false
+          });
+          modifyArenaPlayerSave(ss, guardObj.email, { addCoins: ROLE_REWARD_COINS.guardBlock });
+          shWG.getRange(todayRec.rowIdx, 8).setValue(JSON.stringify(todayRec.roles));
+          shWG.getRange(todayRec.rowIdx, 7).setValue(new Date());
           return jsonOut({
             ok: true,
-            mode: "victim_protected",
-            reason: "card_not_in_save",
-            stealsTodayCount: todayRec.steals.length,
-            maxSteals: WEREWOLF_MAX_STEALS
+            mode: "guard_blocked",
+            heroId: heroId,
+            heroName: heroName,
+            stealsTodayCount: myStealsBefore.length,
+            maxSteals: WEREWOLF_MAX_STEALS,
+            stolenVictims: myStealsBefore.map(function (x) { return String(x.victimEmail || "").toLowerCase(); })
           });
         }
 
-        var uniqueCount = Object.keys(vSave.cards).length;
-        var cardEntry = vSave.cards[heroId];
-        var oldStars = Math.max(1, Number(cardEntry.stars) || 1);
-        var oldCount = Math.max(1, Number(cardEntry.count) || 1);
-        if (uniqueCount <= 3 && oldStars <= 1 && oldCount <= 1) {
+        var modRes = modifyArenaPlayerSave(ss, victimEmail, { removeCardId: heroId });
+        if (!modRes.ok) {
+          return jsonOut({ ok: false, error: modRes.error || "victim_not_found" });
+        }
+        if (modRes.mode === "victim_protected") {
           return jsonOut({
             ok: true,
             mode: "victim_protected",
-            reason: "min_cards_protection",
-            stealsTodayCount: todayRec.steals.length,
-            maxSteals: WEREWOLF_MAX_STEALS
+            reason: modRes.reason || "protected",
+            stealsTodayCount: myStealsBefore.length,
+            maxSteals: WEREWOLF_MAX_STEALS,
+            stolenVictims: myStealsBefore.map(function (x) { return String(x.victimEmail || "").toLowerCase(); })
           });
         }
-
-        var stealMode = "removed";
-        var vTeamJson = String(vRow[3] || "[]");
-        if (oldStars > 1 || oldCount > 1) {
-          cardEntry.count = Math.max(1, oldCount - 1);
-          cardEntry.stars = Math.max(1, oldStars - 1);
-          stealMode = "downgraded";
-        } else {
-          delete vSave.cards[heroId];
-          stealMode = "removed";
-          if (Array.isArray(vSave.team)) {
-            vSave.team = vSave.team.filter(function (tid) { return tid !== heroId; });
-            var remIds = Object.keys(vSave.cards);
-            for (var ri = 0; ri < remIds.length && vSave.team.length < 3; ri++) {
-              if (vSave.team.indexOf(remIds[ri]) === -1) vSave.team.push(remIds[ri]);
-            }
-          }
-          try {
-            var teamArr = JSON.parse(vTeamJson || "[]");
-            if (Array.isArray(teamArr)) {
-              teamArr = teamArr.filter(function (m) { return (m && m.id ? m.id : m) !== heroId; });
-              vTeamJson = JSON.stringify(teamArr);
-            }
-          } catch (err) {}
-        }
-
-        // 清除本機校驗碼並標記由伺服器扣卡，讓受害者下次登入自動強制同步而不誤報作弊
-        delete vSave._sig;
-        vSave._serverModified = true;
-        vSave.updatedAt = Date.now();
-        shGymW.getRange(vRowIdx, 4).setValue(vTeamJson);
-        shGymW.getRange(vRowIdx, 7).setValue(new Date());
-        shGymW.getRange(vRowIdx, 8).setValue(JSON.stringify(vSave));
 
         var shW2 = getOrCreateWerewolfSheet(ss);
-        todayRec.steals.push({
+        var newSteal = {
+          id: "st_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
           time: new Date().toISOString(),
+          wolfEmail: callerEmail,
+          wolfName: callerName,
           victimEmail: victimEmail,
-          victimName: victimName,
-          victimCls: victimCls,
+          victimName: modRes.playerName || "同學",
+          victimCls: modRes.playerCls || "",
           heroId: heroId,
           heroName: heroName,
-          mode: stealMode,
+          mode: modRes.mode,
+          savedByWitch: false,
           notified: false
-        });
+        };
+        todayRec.steals.push(newSteal);
+        myStealsBefore.push(newSteal);
         shW2.getRange(todayRec.rowIdx, 5).setValue(JSON.stringify(todayRec.steals));
         shW2.getRange(todayRec.rowIdx, 7).setValue(new Date());
 
@@ -1650,21 +1985,284 @@ function doPost(e) {
         if (shBatW.getLastRow() === 0) {
           shBatW.appendRow(["Time", "WinnerEmail", "WinnerName", "LoserName", "StolenHero"]);
         }
-        shBatW.appendRow([new Date(), callerEmail, callerName, victimName, "🐺[真搶] " + heroName]);
+        shBatW.appendRow([new Date(), callerEmail, callerName, modRes.playerName || "同學", "🐺[真搶] " + heroName]);
 
         return jsonOut({
           ok: true,
-          mode: stealMode,
+          mode: modRes.mode,
           heroId: heroId,
           heroName: heroName,
           victimEmail: victimEmail,
-          victimName: victimName,
-          stealsTodayCount: todayRec.steals.length,
+          victimName: modRes.playerName || "同學",
+          stealsTodayCount: myStealsBefore.length,
           maxSteals: WEREWOLF_MAX_STEALS,
-          stolenVictims: todayRec.steals.map(function (x) { return String(x.victimEmail || "").toLowerCase(); })
+          stolenVictims: myStealsBefore.map(function (x) { return String(x.victimEmail || "").toLowerCase(); })
         });
       } finally {
         wLock.releaseLock();
+      }
+    }
+
+    // 分流 3D-2：🛡️ 守衛發動守護（每日最多 2 位，可守自己）
+    if (data.action === "werewolf_guard") {
+      var gLock = LockService.getScriptLock();
+      gLock.waitLock(5000);
+      try {
+        var gInfo = ensureTodayWerewolf(ss, false);
+        var gToday = gInfo.today;
+        if (!gToday || !gToday.enabled) return jsonOut({ ok: false, error: "werewolf_disabled" });
+        var gCaller = String(data.email || "").trim().toLowerCase();
+        var gObj = gToday.roles && gToday.roles.guard;
+        if (!gObj || String(gObj.email || "").toLowerCase() !== gCaller) {
+          return jsonOut({ ok: false, error: "not_guard" });
+        }
+        if ((gObj.protected || []).length >= GUARD_MAX_PROTECT) {
+          return jsonOut({ ok: false, error: "guard_limit_reached" });
+        }
+        var gTarget = String(data.targetEmail || "").trim().toLowerCase();
+        if (!gTarget) return jsonOut({ ok: false, error: "invalid_target" });
+        for (var gp = 0; gp < gObj.protected.length; gp++) {
+          if (String(gObj.protected[gp].email || "").toLowerCase() === gTarget) {
+            return jsonOut({ ok: false, error: "already_protected" });
+          }
+        }
+        var studentsG = listArenaStudents(ss);
+        var targetStu = null;
+        for (var si = 0; si < studentsG.length; si++) {
+          if (studentsG[si].email.toLowerCase() === gTarget) { targetStu = studentsG[si]; break; }
+        }
+        if (!targetStu) return jsonOut({ ok: false, error: "target_not_found" });
+        gObj.protected.push({
+          email: targetStu.email,
+          name: targetStu.name,
+          cls: targetStu.cls,
+          time: new Date().toISOString()
+        });
+        var shWG2 = getOrCreateWerewolfSheet(ss);
+        shWG2.getRange(gToday.rowIdx, 8).setValue(JSON.stringify(gToday.roles));
+        shWG2.getRange(gToday.rowIdx, 7).setValue(new Date());
+        return jsonOut({
+          ok: true,
+          targetName: targetStu.name,
+          werewolf: buildWerewolfPayloadForUser(ss, gInfo, gCaller, true, false)
+        });
+      } finally {
+        gLock.releaseLock();
+      }
+    }
+
+    // 分流 3D-3：🧪 女巫使用解藥（還原受害者被搶卡片 ＋ 從狼人收回該卡 ＋ 獎 150 金幣）
+    if (data.action === "werewolf_witch_heal") {
+      var whLock = LockService.getScriptLock();
+      whLock.waitLock(5000);
+      try {
+        var whInfo = ensureTodayWerewolf(ss, false);
+        var whToday = whInfo.today;
+        if (!whToday || !whToday.enabled) return jsonOut({ ok: false, error: "werewolf_disabled" });
+        var whCaller = String(data.email || "").trim().toLowerCase();
+        var whObj = whToday.roles && whToday.roles.witch;
+        if (!whObj || String(whObj.email || "").toLowerCase() !== whCaller) {
+          return jsonOut({ ok: false, error: "not_witch" });
+        }
+        if (whObj.healUsed) return jsonOut({ ok: false, error: "heal_already_used" });
+        var stealId = String(data.stealId || "").trim();
+        var targetSteal = null;
+        for (var sti = 0; sti < whToday.steals.length; sti++) {
+          var candId = whToday.steals[sti].id || ("st_" + sti);
+          if (candId === stealId) { targetSteal = whToday.steals[sti]; break; }
+        }
+        if (!targetSteal) return jsonOut({ ok: false, error: "steal_not_found" });
+        if (targetSteal.savedByWitch) return jsonOut({ ok: false, error: "already_saved" });
+
+        // 1) 還原受害者卡片
+        modifyArenaPlayerSave(ss, targetSteal.victimEmail, { restoreCard: { heroId: targetSteal.heroId } });
+        // 2) 從該狼人卡庫收回已搶走的卡片（防刷卡）
+        if (targetSteal.wolfEmail) {
+          modifyArenaPlayerSave(ss, targetSteal.wolfEmail, { removeCardId: targetSteal.heroId, ignoreMinProtection: true });
+        }
+        // 3) 發放女巫救人金幣獎勵
+        modifyArenaPlayerSave(ss, whCaller, { addCoins: ROLE_REWARD_COINS.witchHeal });
+
+        targetSteal.savedByWitch = true;
+        whObj.healUsed = true;
+        whObj.healInfo = {
+          victimEmail: targetSteal.victimEmail,
+          victimName: targetSteal.victimName,
+          heroName: targetSteal.heroName,
+          time: new Date().toISOString()
+        };
+        whToday.roles.events.push({
+          id: "ev_" + Date.now() + "_s",
+          targetEmail: targetSteal.victimEmail,
+          type: "saved",
+          title: "🧪 女巫解藥奇蹟救回！",
+          detail: "神秘女巫動用了解藥，幫你把被搶走的【" + (targetSteal.heroName || targetSteal.heroId) + "】原封不動還原到卡庫！",
+          coins: 0,
+          time: new Date().toISOString(),
+          notified: false
+        });
+        if (targetSteal.wolfEmail) {
+          whToday.roles.events.push({
+            id: "ev_" + Date.now() + "_r",
+            targetEmail: targetSteal.wolfEmail,
+            type: "recalled",
+            title: "🧪 獵物被女巫解藥收回！",
+            detail: "你今日從「" + (targetSteal.victimName || "同學") + "」搶走的【" + (targetSteal.heroName || targetSteal.heroId) + "】已被女巫用解藥奪回！",
+            coins: 0,
+            time: new Date().toISOString(),
+            notified: false
+          });
+        }
+        var shWH = getOrCreateWerewolfSheet(ss);
+        shWH.getRange(whToday.rowIdx, 5).setValue(JSON.stringify(whToday.steals));
+        shWH.getRange(whToday.rowIdx, 8).setValue(JSON.stringify(whToday.roles));
+        shWH.getRange(whToday.rowIdx, 7).setValue(new Date());
+        return jsonOut({
+          ok: true,
+          coinsAwarded: ROLE_REWARD_COINS.witchHeal,
+          victimName: targetSteal.victimName,
+          heroName: targetSteal.heroName,
+          werewolf: buildWerewolfPayloadForUser(ss, whInfo, whCaller, true, false)
+        });
+      } finally {
+        whLock.releaseLock();
+      }
+    }
+
+    // 分流 3D-4：☠️ 女巫使用毒藥（刺激版：毒中狼人封鎖今日搶卡＋扣 1 張非 UR 卡＋獎 200 金幣；毒錯好人亦扣 1 張卡）
+    if (data.action === "werewolf_witch_poison") {
+      var wpLock = LockService.getScriptLock();
+      wpLock.waitLock(5000);
+      try {
+        var wpInfo = ensureTodayWerewolf(ss, false);
+        var wpToday = wpInfo.today;
+        if (!wpToday || !wpToday.enabled) return jsonOut({ ok: false, error: "werewolf_disabled" });
+        var wpCaller = String(data.email || "").trim().toLowerCase();
+        var wpObj = wpToday.roles && wpToday.roles.witch;
+        if (!wpObj || String(wpObj.email || "").toLowerCase() !== wpCaller) {
+          return jsonOut({ ok: false, error: "not_witch" });
+        }
+        if (wpObj.poisonUsed) return jsonOut({ ok: false, error: "poison_already_used" });
+        var wpTarget = String(data.targetEmail || "").trim().toLowerCase();
+        if (!wpTarget || wpTarget === wpCaller) return jsonOut({ ok: false, error: "invalid_target" });
+
+        var studentsP = listArenaStudents(ss);
+        var pStu = null;
+        for (var pi = 0; pi < studentsP.length; pi++) {
+          if (studentsP[pi].email.toLowerCase() === wpTarget) { pStu = studentsP[pi]; break; }
+        }
+        if (!pStu) return jsonOut({ ok: false, error: "target_not_found" });
+
+        var hitWolf = findWolfInRec(wpToday, wpTarget);
+        var cardLoss = modifyArenaPlayerSave(ss, wpTarget, { removeRandomCard: true });
+        var lostHeroId = (cardLoss && cardLoss.heroId) ? cardLoss.heroId : "";
+        var coinsAwarded = 0;
+
+        if (hitWolf) {
+          hitWolf.poisoned = true;
+          coinsAwarded = ROLE_REWARD_COINS.witchPoisonWolf;
+          modifyArenaPlayerSave(ss, wpCaller, { addCoins: coinsAwarded });
+          wpToday.roles.events.push({
+            id: "ev_" + Date.now() + "_pw",
+            targetEmail: wpTarget,
+            type: "poisoned_wolf",
+            title: "☠️ 你被女巫毒中了！",
+            detail: "女巫精準識破了你的狼人身分！你今日剩餘搶卡權已被封鎖" + (lostHeroId ? "，並損失了 1 張卡片（" + lostHeroId + "）！" : "！"),
+            coins: 0,
+            time: new Date().toISOString(),
+            notified: false
+          });
+        } else {
+          wpToday.roles.events.push({
+            id: "ev_" + Date.now() + "_pi",
+            targetEmail: wpTarget,
+            type: "poisoned_innocent",
+            title: "🧪 你誤中了女巫的毒藥！",
+            detail: "女巫誤把你當成狼人投放了毒藥" + (lostHeroId ? "，你不慎損失了 1 張卡片（" + lostHeroId + "）！" : "（幸好你的卡庫受新手／UR 保護，未損失卡片）！"),
+            coins: 0,
+            time: new Date().toISOString(),
+            notified: false
+          });
+        }
+
+        wpObj.poisonUsed = true;
+        wpObj.poisonInfo = {
+          targetEmail: pStu.email,
+          targetName: pStu.name,
+          isWolf: Boolean(hitWolf),
+          lostHeroName: lostHeroId,
+          time: new Date().toISOString()
+        };
+        var shWP = getOrCreateWerewolfSheet(ss);
+        shWP.getRange(wpToday.rowIdx, 8).setValue(JSON.stringify(wpToday.roles));
+        shWP.getRange(wpToday.rowIdx, 7).setValue(new Date());
+        return jsonOut({
+          ok: true,
+          targetName: pStu.name,
+          isWolf: Boolean(hitWolf),
+          lostHeroId: lostHeroId,
+          coinsAwarded: coinsAwarded,
+          werewolf: buildWerewolfPayloadForUser(ss, wpInfo, wpCaller, true, false)
+        });
+      } finally {
+        wpLock.releaseLock();
+      }
+    }
+
+    // 分流 3D-5：🔮 預言家查驗身分（每日最多 2 位，純私密顯示，查中狼人獎 150 金幣）
+    if (data.action === "werewolf_seer_check") {
+      var scLock = LockService.getScriptLock();
+      scLock.waitLock(5000);
+      try {
+        var scInfo = ensureTodayWerewolf(ss, false);
+        var scToday = scInfo.today;
+        if (!scToday || !scToday.enabled) return jsonOut({ ok: false, error: "werewolf_disabled" });
+        var scCaller = String(data.email || "").trim().toLowerCase();
+        var scObj = scToday.roles && scToday.roles.seer;
+        if (!scObj || String(scObj.email || "").toLowerCase() !== scCaller) {
+          return jsonOut({ ok: false, error: "not_seer" });
+        }
+        if ((scObj.checks || []).length >= SEER_MAX_CHECKS) {
+          return jsonOut({ ok: false, error: "seer_limit_reached" });
+        }
+        var scTarget = String(data.targetEmail || "").trim().toLowerCase();
+        if (!scTarget || scTarget === scCaller) return jsonOut({ ok: false, error: "invalid_target" });
+        for (var ci = 0; ci < scObj.checks.length; ci++) {
+          if (String(scObj.checks[ci].email || "").toLowerCase() === scTarget) {
+            return jsonOut({ ok: false, error: "already_checked" });
+          }
+        }
+        var studentsS = listArenaStudents(ss);
+        var sStu = null;
+        for (var sj = 0; sj < studentsS.length; sj++) {
+          if (studentsS[sj].email.toLowerCase() === scTarget) { sStu = studentsS[sj]; break; }
+        }
+        if (!sStu) return jsonOut({ ok: false, error: "target_not_found" });
+
+        var foundWolf = Boolean(findWolfInRec(scToday, scTarget));
+        var seerCoins = foundWolf ? ROLE_REWARD_COINS.seerFoundWolf : 0;
+        if (seerCoins > 0) {
+          modifyArenaPlayerSave(ss, scCaller, { addCoins: seerCoins });
+        }
+        scObj.checks.push({
+          email: sStu.email,
+          name: sStu.name,
+          cls: sStu.cls,
+          isWolf: foundWolf,
+          time: new Date().toISOString()
+        });
+        var shWS = getOrCreateWerewolfSheet(ss);
+        shWS.getRange(scToday.rowIdx, 8).setValue(JSON.stringify(scToday.roles));
+        shWS.getRange(scToday.rowIdx, 7).setValue(new Date());
+        return jsonOut({
+          ok: true,
+          targetName: sStu.name,
+          isWolf: foundWolf,
+          coinsAwarded: seerCoins,
+          werewolf: buildWerewolfPayloadForUser(ss, scInfo, scCaller, true, false)
+        });
+      } finally {
+        scLock.releaseLock();
       }
     }
 
