@@ -1260,6 +1260,8 @@
                 // 方案 B：魔王城入口拱門與雙石塔
                 if (P.RTS) {
                     placeProp(P.RTS + "RTS_CastleGate.glb", 0.0, 12.0, 8.5, 0, -0.05, 0);
+                    addCollider(-5.2, 12.0, 1.5);
+                    addCollider(5.2, 12.0, 1.5);
                     placeProp(P.RTS + "RTS_StoneTower.glb", -18.0, -20.0, 12.0, 0, -0.1, 2.6);
                     placeProp(P.RTS + "RTS_StoneTower.glb", 18.0, -20.0, 12.0, 0, -0.1, 2.6);
                 }
@@ -2607,6 +2609,10 @@
                     placeProp(P.RTS + "RTS_GoldRocks.glb", -34.0, 22.0, 2.4, 0.4, -0.06, 1.2);
                     placeProp(P.RTS + "RTS_GoldRocks.glb", 34.0, -32.0, 2.4, -0.6, -0.06, 1.2);
                     placeProp(P.RTS + "RTS_CastleGate.glb", 0.0, -36.0, 8.5, 0, -0.05, 0);
+                    addCollider(-4.8, -36.0, 2.2);
+                    addCollider(4.8, -36.0, 2.2);
+                    addCollider(-8.8, -36.0, 2.2);
+                    addCollider(8.8, -36.0, 2.2);
                 }
                 buildMarketStall(9.4, -47.2, -1.9, 0xb91c1c, 0x27272a);
                 placeProp(P.DUNGEON + "crates_stacked.gltf", 7.5, -49.6, 1.5, 0.35, 0, 0.9);

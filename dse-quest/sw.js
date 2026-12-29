@@ -5,7 +5,7 @@
  */
 "use strict";
 
-const CACHE_NAME = "dse-quest-v20261229m50";
+const CACHE_NAME = "dse-quest-v20261229m51";
 const ASSET_EXT_RE = /\.(glb|gltf|bin|webp|png|jpe?g|mp3|ogg|wav|js|css|json|svg)$/i;
 
 self.addEventListener("install", (event) => {
