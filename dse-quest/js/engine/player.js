@@ -28,10 +28,10 @@
             lowerarml: [0, 0, -0.35],
             upperarmr: [-1.12, 0, 0.16],
             lowerarmr: [0, 0, 0.35],
-            upperlegl: [-0.04, 0, 0],
-            upperlegr: [0.04, 0, 0],
-            lowerlegl: [0.08, 0, 0],
-            lowerlegr: [0.08, 0, 0]
+            upperlegl: [0, 0, 0],
+            upperlegr: [0, 0, 0],
+            lowerlegl: [0, 0, 0],
+            lowerlegr: [0, 0, 0]
         };
         rigScene.traverse((o) => {
             const k = normBoneName(o.name);

@@ -378,7 +378,7 @@
             ],
             zone2: [{ id: "sage", name: "探險家 智敏", role: "回血補給 · 鍛造傳送", avatar: "🧭", file: P.HERO + "NPC_Explorer_Anne.glb", x: -30.5, z: 34.5, rotY: -0.55, r: 5.2 }],
             zone3: [{ id: "sage", name: "博士・馬田", role: "回血補給 · 鍛造傳送", avatar: "🪓", file: P.HERO + "Barbarian.glb", x: 29.0, z: 25.5, rotY: -0.65, r: 5.2 }],
-            zone4: [{ id: "sage", name: "特效師Kenny", role: "回血補給 · 鍛造傳送", avatar: "🗡️", file: P.HERO + "NPC_Bard_Henry.glb", x: 5.5, z: -46.0, rotY: Math.PI - 0.45, r: 5.2 }],
+            zone4: [{ id: "sage", name: "特效師Kenny", role: "回血補給 · 鍛造傳送", avatar: "🗡️", file: P.HERO + "NPC_Bard_Henry.glb", x: 5.5, z: -46.0, rotY: -2.35, r: 5.2 }],
             zone5: [{ id: "sage", name: "莊子Kaka", role: "最終決戰補給", avatar: "🔮", file: P.HERO + "Mage.glb", x: -4.4, z: 18.2, rotY: 0.45, r: 5.2 }]
         };
 
@@ -1152,7 +1152,7 @@
             for (let i = 0; i < npcs.length; i++) {
                 const n = npcs[i];
                 if (n.mixer) n.mixer.update(dt);
-                n.root.position.y = n.baseY + Math.sin(time * 2.2 + i * 1.3) * 0.04;
+                n.root.position.y = n.baseY;
                 if (n.ring) n.ring.material.opacity = 0.45 + Math.sin(time * 3 + i) * 0.18;
                 if (n.tagEl && cam && pPos) {
                     const d = Math.hypot(pPos.x - n.x, pPos.z - n.z);

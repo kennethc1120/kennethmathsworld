@@ -173,7 +173,79 @@ def prune_actions_keep(keep_map):
     return list(chosen.keys())
 
 
-def convert_char(src_name, out_path, keep_map, remove_extra_meshes=None):
+def snap_weapons_to_hand(arm, weapon_infos, pose_tweaks=None):
+    """
+    Re-parents weapon meshes back to their bone (e.g. Middle1.L) with clean
+    bone-local coordinates so the grip sits literally inside the fist instead
+    of floating 0.5m away on the chest.
+    """
+    for w_obj, pbone_name in weapon_infos:
+        if w_obj.name not in bpy.data.objects:
+            continue
+        w_obj.parent = arm
+        w_obj.parent_type = 'BONE'
+        w_obj.parent_bone = pbone_name
+        w_obj.matrix_parent_inverse = mathutils.Matrix.Identity(4)
+        w_obj.rotation_mode = 'XYZ'
+        tweak = (pose_tweaks or {}).get(w_obj.name, {})
+        w_obj.location = mathutils.Vector(tweak.get('loc', (0.0, 0.0, 0.0)))
+        rot_deg = tweak.get('rot_deg', (0.0, 0.0, 0.0))
+        w_obj.rotation_euler = (math.radians(rot_deg[0]), math.radians(rot_deg[1]), math.radians(rot_deg[2]))
+        sc = tweak.get('scale', None)
+        if sc is not None:
+            w_obj.scale = (sc, sc, sc)
+
+
+def ensure_idle_arms(arm, act, arm_quats):
+    """
+    Some Quaternius GLBs (e.g. Skeleton, Zombie, Anne, Henry) omit UpperArm/LowerArm
+    F-curves in their Idle clip and rely on leftover pose-bone state, causing T-pose
+    in Three.js after switching clips or resetting pose. Bake explicit constant
+    arm-down (or zombie-reach) keyframes into the action if missing.
+    """
+    if not act or not arm:
+        return
+    if not arm.animation_data:
+        arm.animation_data_create()
+    prev_act = arm.animation_data.action
+    prev_slot = getattr(arm.animation_data, 'action_slot', None)
+    arm.animation_data.action = act
+    if hasattr(arm.animation_data, 'action_slot') and hasattr(act, 'slots') and len(act.slots) > 0:
+        arm.animation_data.action_slot = act.slots[0]
+
+    # Gather existing data paths in Blender 5.3 layered actions or legacy fcurves
+    existing = set()
+    if hasattr(act, 'layers'):
+        for layer in act.layers:
+            for strip in getattr(layer, 'strips', []):
+                for bag in getattr(strip, 'channelbags', []):
+                    for fc in getattr(bag, 'fcurves', []):
+                        existing.add(fc.data_path)
+    elif hasattr(act, 'fcurves'):
+        for fc in act.fcurves:
+            existing.add(fc.data_path)
+
+    f0, f1 = int(round(act.frame_range[0])), int(round(act.frame_range[1]))
+    if f1 <= f0:
+        f1 = f0 + 24
+    for bname, quat in arm_quats.items():
+        pb = arm.pose.bones.get(bname)
+        if not pb:
+            continue
+        dp = f'pose.bones["{bname}"].rotation_quaternion'
+        if dp in existing:
+            continue
+        pb.rotation_mode = 'QUATERNION'
+        pb.rotation_quaternion = mathutils.Quaternion(quat)
+        pb.keyframe_insert(data_path='rotation_quaternion', frame=f0)
+        pb.keyframe_insert(data_path='rotation_quaternion', frame=f1)
+
+    arm.animation_data.action = prev_act
+    if hasattr(arm.animation_data, 'action_slot') and prev_slot is not None:
+        arm.animation_data.action_slot = prev_slot
+
+
+def convert_char(src_name, out_path, keep_map, remove_extra_meshes=None, weapon_tweaks=None, fallback_arm_quats=None):
     reset_scene()
     src_path = os.path.join(CHAR_SRC, src_name)
     bpy.ops.import_scene.gltf(filepath=src_path)
@@ -195,6 +267,17 @@ def convert_char(src_name, out_path, keep_map, remove_extra_meshes=None):
     arm = next((o for o in bpy.data.objects if o.type == 'ARMATURE'), None)
     if arm is None:
         raise RuntimeError(f"No armature found in {src_name}")
+
+    # Record & temporarily unparent BONE-parented weapons so scale normalization doesn't drift them
+    weapon_infos = []
+    for o in list(bpy.data.objects):
+        if o.type == 'MESH' and o.parent == arm and o.parent_type == 'BONE' and o.parent_bone:
+            weapon_infos.append((o, o.parent_bone))
+            bpy.ops.object.select_all(action='DESELECT')
+            o.select_set(True)
+            bpy.context.view_layer.objects.active = o
+            bpy.ops.object.parent_clear(type='CLEAR_KEEP_TRANSFORM')
+            print(f"  DETACH WEAPON: {o.name} (bone={weapon_infos[-1][1]})")
 
     # Detach armature from any wrapper RootNode (e.g. 0.01 scale FBX wrapper) while keeping world transform
     if arm.parent is not None:
@@ -219,15 +302,16 @@ def convert_char(src_name, out_path, keep_map, remove_extra_meshes=None):
 
     kept_names = prune_actions_keep(keep_map)
 
+    skinned_meshes = [o for o in bpy.data.objects if o.type == 'MESH' and o not in [w[0] for w in weapon_infos]]
+
     # Normalize armature scale (e.g. 100x -> 1x) and rescale location F-curves to match
     if abs(arm.scale.x - 1.0) > 0.01 or abs(arm.scale.y - 1.0) > 0.01 or abs(arm.scale.z - 1.0) > 0.01:
         sx, sy, sz = float(arm.scale.x), float(arm.scale.y), float(arm.scale.z)
         print(f"  NORMALIZE ARM SCALE: ({sx:.3f}, {sy:.3f}, {sz:.3f}) -> (1, 1, 1)")
         bpy.ops.object.select_all(action='DESELECT')
         arm.select_set(True)
-        for obj in bpy.data.objects:
-            if obj.type == 'MESH':
-                obj.select_set(True)
+        for obj in skinned_meshes:
+            obj.select_set(True)
         bpy.context.view_layer.objects.active = arm
         bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
         axis_s = (sx, sy, sz)
@@ -241,13 +325,22 @@ def convert_char(src_name, out_path, keep_map, remove_extra_meshes=None):
                         kp.handle_right[1] *= mult
                     fc.update()
 
-    # Check if world scale is ~0.01 (tiny model) or ~1.0 (normal)
+    # Apply scale on detached weapons so their local coordinates are real meters
+    for w_obj, _ in weapon_infos:
+        bpy.ops.object.select_all(action='DESELECT')
+        w_obj.select_set(True)
+        bpy.context.view_layer.objects.active = w_obj
+        bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+
+    # Re-attach weapons directly into their hand bone palm
+    if weapon_infos:
+        snap_weapons_to_hand(arm, weapon_infos, weapon_tweaks)
+
     meshes = [o for o in bpy.data.objects if o.type == 'MESH']
-    mn, mx = world_bbox(meshes)
+    mn, mx = world_bbox(skinned_meshes)
     cur_h = max(mx.z - mn.z, 1e-5)
     print(f"  PRE-EXPORT BBOX H={cur_h:.3f}, minZ={mn.z:.3f}, maxZ={mx.z:.3f}")
     if cur_h < 0.2 or cur_h > 10.0:
-        # Scale uniformly to ~2.2m so Three.js normalizeToGround stays well-conditioned
         mult = 2.2 / cur_h
         print(f"  RESCALE MODEL TO 2.2m (x{mult:.4f})")
         bpy.ops.object.select_all(action='DESELECT')
@@ -266,8 +359,14 @@ def convert_char(src_name, out_path, keep_map, remove_extra_meshes=None):
                         kp.handle_right[1] *= mult
                     fc.update()
 
+    # Bake explicit arm pose into Idle/Walk clips that omit UpperArm/LowerArm F-curves
+    if fallback_arm_quats:
+        for act in list(bpy.data.actions):
+            if any(k in act.name.lower() for k in ('idle',)):
+                ensure_idle_arms(arm, act, fallback_arm_quats)
+
     polys = sum(len(m.data.polygons) for m in meshes)
-    # Export ONLY armature + real skinned meshes
+    # Export ONLY armature + real skinned meshes + attached weapons
     bpy.ops.object.select_all(action='DESELECT')
     arm.select_set(True)
     for obj in meshes:
@@ -292,6 +391,7 @@ def convert_char(src_name, out_path, keep_map, remove_extra_meshes=None):
     vm = [o for o in bpy.data.objects if o.type == 'MESH']
     vmn, vmx = world_bbox(vm)
     idle_q = None
+    w_dist = None
     if va and va.animation_data:
         idle_act = next((a for a in bpy.data.actions if 'idle' in a.name.lower()), None)
         if idle_act:
@@ -306,10 +406,19 @@ def convert_char(src_name, out_path, keep_map, remove_extra_meshes=None):
                 if pb:
                     idle_q = (bname, tuple(round(x, 3) for x in pb.rotation_quaternion))
                     break
+            deps = bpy.context.evaluated_depsgraph_get()
+            va_ev = va.evaluated_get(deps)
+            for w in vm:
+                if w.parent_type == 'BONE' and w.parent_bone:
+                    pb = va_ev.pose.bones.get(w.parent_bone)
+                    if pb:
+                        hp = va_ev.matrix_world @ pb.head
+                        wev = w.evaluated_get(deps)
+                        worg = wev.matrix_world.translation
+                        w_dist = (w.name, round((worg - hp).length, 3))
     print(f"CHAR {os.path.basename(out_path)} | {kb:.1f} KB | polys={polys} | "
           f"arm_scale={[round(x,3) for x in va.scale]} | parent={va.parent.name if va.parent else None} | "
-          f"dims=[{vmx.x-vmn.x:.2f}, {vmx.y-vmn.y:.2f}, {vmx.z-vmn.z:.2f}] | "
-          f"idle_f12={idle_q} | meshes={[m.name for m in vm]} | kept={kept_names}")
+          f"idle_f12={idle_q} | w_grip_dist={w_dist} | kept={kept_names}")
 
 
 def render_preview():

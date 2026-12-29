@@ -261,7 +261,32 @@
         if (rotY) obj.rotation.y = rotY;
         wrap.add(obj);
         wrap.updateMatrixWorld(true);
-        const box = new THREE.Box3().setFromObject(obj);
+        const skinned = [];
+        obj.traverse((o) => { if (o.isSkinnedMesh) skinned.push(o); });
+        function computeBox() {
+            wrap.updateMatrixWorld(true);
+            if (skinned.length > 0) {
+                const b = new THREE.Box3();
+                const v = new THREE.Vector3();
+                for (let s = 0; s < skinned.length; s++) {
+                    const sm = skinned[s];
+                    if (sm.skeleton && sm.skeleton.update) sm.skeleton.update();
+                    const pos = sm.geometry && sm.geometry.attributes && sm.geometry.attributes.position;
+                    if (!pos) continue;
+                    const step = Math.max(1, Math.floor(pos.count / 900));
+                    const useBone = typeof sm.boneTransform === "function" && sm.skeleton;
+                    for (let i = 0; i < pos.count; i += step) {
+                        v.fromBufferAttribute(pos, i);
+                        if (useBone) sm.boneTransform(i, v);
+                        v.applyMatrix4(sm.matrixWorld);
+                        b.expandByPoint(v);
+                    }
+                }
+                if (!b.isEmpty()) return b;
+            }
+            return new THREE.Box3().setFromObject(obj);
+        }
+        let box = computeBox();
         const size = new THREE.Vector3();
         const center = new THREE.Vector3();
         box.getSize(size);
@@ -269,7 +294,7 @@
             const s = targetHeight / size.y;
             obj.scale.multiplyScalar(s);
             wrap.updateMatrixWorld(true);
-            box.setFromObject(obj);
+            box = computeBox();
         }
         box.getCenter(center);
         obj.position.x -= center.x;
