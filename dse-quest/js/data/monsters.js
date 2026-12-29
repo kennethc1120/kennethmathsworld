@@ -138,18 +138,25 @@
             exp: 360, gold: 240, shields: 2, respawnSec: 50, topics: ["ineq", "seq", "stats", "prob"], kind: "boss", mapColor: "#d946ef"
         },
 
-        // ===== Zone 5：終極 5** 魔王城 =====
+        // ===== Zone 5：終極 5** 魔王城（三段式終局遠征：4 先鋒 → 雙護法破封印 → 3 階段魔龍） =====
         ghost_skull_mini: {
-            id: "ghost_skull_mini", name: "暗影判別式騎士", file: "Ghost Skull.glb",
-            height: 3.0, radius: 1.4, hp: 300, atk: 32, speed: 4.0, aggroRange: 16.0, attackRange: 3.5,
-            exp: 180, gold: 130, shields: 1, respawnSec: 60,
-            topics: ["alg","vary","poly","geo","mens","coord","quad","log","trig","ineq","seq","stats","prob"],
+            id: "ghost_skull_mini", name: "暗影代數騎士", file: "Ghost Skull.glb",
+            height: 3.1, radius: 1.4, hp: 310, atk: 30, speed: 4.0, aggroRange: 14.0, attackRange: 3.4,
+            exp: 180, gold: 130, shields: 1, respawnSec: 999, citadelGuardian: true,
+            topics: ["alg","vary","poly","geo","mens","coord"],
             minDiff: 2, kind: "elite", mapColor: "#38e8ff"
         },
+        citadel_mage_mini: {
+            id: "citadel_mage_mini", name: "暗影微積魔導士", file: "Wizard.glb",
+            height: 3.2, radius: 1.4, hp: 310, atk: 30, speed: 3.6, aggroRange: 14.5, attackRange: 3.6,
+            exp: 190, gold: 140, shields: 1, respawnSec: 999, citadelGuardian: true,
+            topics: ["quad","log","trig","ineq","seq","stats","prob"],
+            minDiff: 2, kind: "elite", mapColor: "#c084fc"
+        },
         dragon_final: {
-            id: "dragon_final", name: "終極 DSE 魔龍", file: "Dragon.glb",
-            height: 5.4, radius: 2.4, hp: 680, atk: 38, speed: 3.9, aggroRange: 26.0, attackRange: 5.1,
-            exp: 600, gold: 500, shields: 3, maxPhases: 3, respawnSec: 90,
+            id: "dragon_final", name: "終極 DSE 魔龍", file: "Dragon_FinalBoss.glb", fromQuestMon: true,
+            height: 5.8, radius: 2.5, hp: 720, atk: 38, speed: 4.0, aggroRange: 26.0, attackRange: 5.2,
+            exp: 650, gold: 550, shields: 3, maxPhases: 3, respawnSec: 90,
             topics: ["alg","vary","poly","geo","mens","coord","quad","log","trig","ineq","seq","stats","prob"],
             minDiff: 2, kind: "boss", mapColor: "#f43f5e"
         }
@@ -211,7 +218,15 @@
             { type: "wizard_boss", x: 0.0, z: 4.0 }
         ],
         zone5: [
-            { type: "ghost_skull_mini", x: 0.0, z: -10.0 },
+            // 前段：城橋先鋒（4 隻小怪）
+            { type: "ruins_skeleton", x: -3.2, z: 12.0 },
+            { type: "shadow_zombie",  x:  3.2, z: 10.5 },
+            { type: "ruins_skeleton", x: -3.4, z:  1.5 },
+            { type: "shadow_zombie",  x:  3.4, z: -0.5 },
+            // 中段：雙護法封印台（全數擊敗即解除紫色封印光牆）
+            { type: "ghost_skull_mini",  x: -3.6, z: -11.5 },
+            { type: "citadel_mage_mini", x:  3.6, z: -11.5 },
+            // 終段：3 階段終極魔龍祭壇
             { type: "dragon_final", x: 0.0, z: -38.0 }
         ]
     };

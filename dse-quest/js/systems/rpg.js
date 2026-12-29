@@ -404,7 +404,10 @@
                 { id: "lava_west_rim", name: "西熔崖秘寶箱", x: -44.0, z: -14.0, rotY: 0.9, r: 5.5, rewards: { gold: 140, hints: 2 } },
                 { id: "lava_east_rim", name: "東黑曜石秘寶箱", x: 44.0, z: 18.0, rotY: -1.1, r: 5.5, rewards: { gold: 150, potions: 2 } }
             ],
-            zone5: []
+            zone5: [
+                { id: "citadel_bridge_west", name: "魔王城西翼補給箱", x: -4.1, z: 5.5, rotY: 1.57, r: 4.5, rewards: { gold: 180, potions: 2, hints: 1 } },
+                { id: "citadel_seal_east", name: "封印台前決戰補給箱", x: 4.1, z: -17.5, rotY: -1.57, r: 4.5, rewards: { gold: 260, potions: 2, hints: 2 } }
+            ]
         };
 
         function clearEntities() {

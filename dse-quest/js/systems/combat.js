@@ -6,11 +6,11 @@
     const SFX = DQ.SFX;
 
     const ANIM_CANDIDATES = {
-        idle:   ["CharacterArmature|Idle", "CharacterArmature|Flying_Idle", "idle"],
-        walk:   ["CharacterArmature|Walk", "CharacterArmature|Fast_Flying", "walk"],
-        attack: ["CharacterArmature|Bite_Front", "CharacterArmature|Headbutt", "CharacterArmature|Punch", "spin"],
-        hit:    ["CharacterArmature|HitRecieve", "CharacterArmature|HitReact", "hurt"],
-        death:  ["CharacterArmature|Death", "die", "sleep"]
+        idle:   ["DragonArmature|Dragon_Flying", "CharacterArmature|Idle", "CharacterArmature|Flying_Idle", "idle"],
+        walk:   ["DragonArmature|Dragon_Flying", "CharacterArmature|Walk", "CharacterArmature|Fast_Flying", "walk"],
+        attack: ["DragonArmature|Dragon_Attack", "DragonArmature|Dragon_Attack2", "CharacterArmature|Bite_Front", "CharacterArmature|Headbutt", "CharacterArmature|Punch", "spin"],
+        hit:    ["DragonArmature|Dragon_Hit", "CharacterArmature|HitRecieve", "CharacterArmature|HitReact", "hurt"],
+        death:  ["DragonArmature|Dragon_Death", "CharacterArmature|Death", "die", "sleep"]
     };
 
     function resolveClip(clips, key) {
@@ -33,6 +33,7 @@
             ghost:           { color: 0x7dd3fc, speed: 9.8,  cd: 5.2 },
             wizard_boss:     { color: 0xff5500, speed: 11.5, cd: 4.0 },
             ghost_skull_mini:{ color: 0xc084fc, speed: 11.2, cd: 4.5 },
+            citadel_mage_mini:{ color: 0x38bdf8, speed: 11.4, cd: 4.4 },
             dragon_final:    { color: 0xf43f5e, speed: 12.2, cd: 3.8 }
         };
         const SHOCKWAVE_BOSSES = {
@@ -249,6 +250,9 @@
                 if (sp.tutorial && tutDone) return;
                 spawnOne(sp);
             });
+            if (zoneId === "zone5" && world.setCitadelSealOpen) {
+                world.setCitadelSealOpen(false);
+            }
             return enemies;
         }
 
@@ -325,21 +329,23 @@
                 if (!target.phase2ShieldDone && target.hp <= target.maxHp * 0.66) {
                     target.phase2ShieldDone = true;
                     target.shields = 1;
+                    target.speedMult = 1.15;
                     setShieldVisual(target);
                     vfx.addShake(0.3);
                     SFX.warn();
                     spawnBossShockwave(target, SHOCKWAVE_BOSSES.dragon_final);
-                    vfx.spawnFloatText(new THREE.Vector3(tp.x, tp.y + 1.8, tp.z), "🔥 第 2 階段：魔龍展開烈焰結界！", "crit");
-                    if (cb.onActionFeedback) cb.onActionFeedback("🔥 魔龍第 2 階段：烈焰結界展開！快按 F 答題破盾！", 4000);
+                    vfx.spawnFloatText(new THREE.Vector3(tp.x, tp.y + 1.8, tp.z), "🔥 第 2 階段：魔龍展開烈焰結界！（速度提升）", "crit");
+                    if (cb.onActionFeedback) cb.onActionFeedback("🔥 魔龍第 2 階段：烈焰結界展開且攻速提升！快按 F 答題破盾！", 4000);
                 } else if (!target.phase3ShieldDone && target.hp <= target.maxHp * 0.33) {
                     target.phase3ShieldDone = true;
                     target.shields = 1;
+                    target.speedMult = 1.28;
                     setShieldVisual(target);
-                    vfx.addShake(0.3);
+                    vfx.addShake(0.36);
                     SFX.warn();
                     spawnBossShockwave(target, SHOCKWAVE_BOSSES.dragon_final);
                     vfx.spawnFloatText(new THREE.Vector3(tp.x, tp.y + 1.8, tp.z), "⚡ 終極階段：5** 終焉結界降臨！", "crit");
-                    if (cb.onActionFeedback) cb.onActionFeedback("⚡ 魔龍終極階段：5** 終焉結界降臨！最後一擊！", 4200);
+                    if (cb.onActionFeedback) cb.onActionFeedback("⚡ 魔龍終極決戰階段：5** 終焉結界降臨！一鼓作氣擊敗佢！", 4500);
                 }
             } else if (!target.phase2ShieldDone && target.hp <= target.maxHp * 0.5) {
                 target.phase2ShieldDone = true;
@@ -376,6 +382,17 @@
             if (dropHint) vfx.spawnFloatText(new THREE.Vector3(e.x, p.y + 0.65, e.z), "💡 獲得 50/50 提示卡 +1!", "info");
             if (cb.onKill) cb.onKill(e);
             if (e.tpl.kind === "boss" && cb.onBossDefeated) cb.onBossDefeated(e.tpl.id);
+            if (e.tpl.citadelGuardian && world.setCitadelSealOpen) {
+                const remain = enemies.filter((x) => x.tpl.citadelGuardian && x.alive);
+                if (remain.length === 0) {
+                    world.setCitadelSealOpen(true);
+                    if (SFX.chime) SFX.chime();
+                    vfx.spawnBurst(new THREE.Vector3(0, 2.2, -14.8), { color: 0xc084fc, count: 40, speed: 9.5, size: 0.28 });
+                    if (cb.onActionFeedback) cb.onActionFeedback("⚡ 雙護法已擊敗！魔王城紫色封印牆解除，進軍終極魔龍祭壇！", 4800);
+                } else if (cb.onActionFeedback) {
+                    cb.onActionFeedback(`🛡️ 已擊敗 1 位護法！（尚餘 ${remain.length} 位解除封印牆）`, 3500);
+                }
+            }
             if (e.tpl.id === "tutorial_slime" && cb.onTutorialEvent) cb.onTutorialEvent("slime_defeated");
             if (e.tpl.id === "dragon_final" && cb.onFinalVictory) cb.onFinalVictory(e);
         }
@@ -470,6 +487,7 @@
                     target.playAnim("hit", 1.0, true);
 
                     if (res.linkTime) triggerLinkTime(target, 2.2);
+                    else if (res.usedRetry) vfx.spawnFloatText(new THREE.Vector3(tp.x, tp.y + 0.9, tp.z), `⚔️ 補考破防 ${dmg}（無暴擊）`, "crit");
                     else vfx.spawnFloatText(new THREE.Vector3(tp.x, tp.y + 0.9, tp.z), `⚔️ 破防 ${dmg}!`, "crit");
 
                     vfx.triggerHitStop(0.08, 0.32);
@@ -488,6 +506,15 @@
                     }
                     checkBossPhases(target, tp);
                     if (target.hp <= 0) killEnemy(target);
+                } else if (res.wrongStrikeout) {
+                    // 單次破防內連錯滿 3 題：真正扣除 1 粒心（只剩 1 粒心則會觸發戰敗回村）
+                    const st = player.getStats();
+                    const totalHearts = Math.max(5, Math.ceil(st.maxHp / 20));
+                    const oneHeartDmg = Math.max(20, Math.round(st.maxHp / totalHearts));
+                    player.takeDamage(oneHeartDmg, null, { ignoreIframes: true });
+                    vfx.addShake(0.42);
+                    vfx.spawnFloatText(new THREE.Vector3(player.pos.x, player.pos.y + 2.4, player.pos.z), `💔 連錯 3 題！-1 粒心 (-${oneHeartDmg})`, "crit");
+                    if (cb.onActionFeedback) cb.onActionFeedback(`💔 單次破防連錯 3 題！承受結界反噬扣 1 粒心（-${oneHeartDmg} HP）`, 3800);
                 } else {
                     const backDmg = Math.round(player.getStats().maxHp * 0.12);
                     player.takeGentleQuizDamage(backDmg);
@@ -956,7 +983,7 @@
                                 e.playAnim("idle", 1, false);
                             }
                         } else if (dist > keepDist) {
-                            e.x += (dx / dist) * e.tpl.speed * dt; e.z += (dz / dist) * e.tpl.speed * dt;
+                            e.x += (dx / dist) * e.tpl.speed * (e.speedMult || 1.0) * dt; e.z += (dz / dist) * e.tpl.speed * (e.speedMult || 1.0) * dt;
                             e.playAnim("walk", 1.15, false);
                         } else {
                             e.playAnim("idle", 1, false);

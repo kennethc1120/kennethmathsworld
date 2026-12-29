@@ -342,6 +342,8 @@
         let sunShafts = [];
         let waterShaderUniforms = null;
         let campfirePos = null;
+        let citadelSealActive = false;
+        let citadelSealMesh = null;
         let grassUniforms = null;
         let grassMesh = null;
         let shrineRune = null;
@@ -603,6 +605,8 @@
             buntingGroups = [];
             spinningProps = [];
             waterfallMeshes = [];
+            citadelSealMesh = null;
+            citadelSealActive = false;
             auroraMeshes = [];
             sunShafts = [];
             waterShaderUniforms = null;
@@ -1361,6 +1365,25 @@
                 [14, 2, -10].forEach((az) => {
                     placeProp(P.LANDMARKS + "Citadel_BridgeArch.glb", 0, az, 9.2, 0, 0, 0, { castShadow: false });
                 });
+                // 雙護法紫色封印光牆（z = -14.8，擊敗左右雙護法後解除！）
+                const sealGroup = new THREE.Group();
+                const sealWall = new THREE.Mesh(
+                    new THREE.BoxGeometry(11.6, 5.6, 0.45),
+                    new THREE.MeshBasicMaterial({ color: 0xa855f7, transparent: true, opacity: 0.38, side: THREE.DoubleSide, depthWrite: false })
+                );
+                sealWall.position.set(0, 2.8, -14.8);
+                sealGroup.add(sealWall);
+                for (let sy = 1.0; sy <= 4.6; sy += 1.2) {
+                    const bar = new THREE.Mesh(
+                        new THREE.BoxGeometry(11.6, 0.14, 0.56),
+                        new THREE.MeshBasicMaterial({ color: 0xf0abfc, transparent: true, opacity: 0.85 })
+                    );
+                    bar.position.set(0, sy, -14.8);
+                    sealGroup.add(bar);
+                }
+                zoneGroup.add(trackDyn(sealGroup));
+                citadelSealMesh = sealGroup;
+                citadelSealActive = true;
 
                 // P1：魔王城邊界過渡 — 破敗石欄杆、碎石、分層紫霧牆、浮島碎片環
                 const parapetMat5 = new THREE.MeshStandardMaterial({ color: 0x352554, roughness: 0.86, metalness: 0.12 });
@@ -2868,6 +2891,10 @@
 
         function resolveColliders(pos, radius) {
             if (activeZoneId === "zone5") {
+                // 雙護法紫色封印光牆擋板（解除前不可越過 z = -14.2 進入魔王圓殿）
+                if (citadelSealActive && pos.z < -14.2 && pos.z > -16.8 && Math.abs(pos.x) <= 6.2) {
+                    pos.z = -14.2;
+                }
                 // 限制於石橋 + 圓形大殿範圍內，不跌落虛空
                 const inBridge = Math.abs(pos.x) <= 5.4 && pos.z >= -16 && pos.z <= 26;
                 const dArena = Math.hypot(pos.x, pos.z + 34);
@@ -2970,6 +2997,11 @@
             loadZone,
             update,
             getCurrentZone: () => activeZoneId,
+            setCitadelSealOpen: (open) => {
+                citadelSealActive = !open;
+                if (citadelSealMesh) citadelSealMesh.visible = citadelSealActive;
+            },
+            isCitadelSealOpen: () => !citadelSealActive,
             getCampfirePos: () => (campfirePos ? { x: campfirePos.x, y: campfirePos.y, z: campfirePos.z } : null),
             getMinimapMeta,
             getVisualStats: () => ({

@@ -49,6 +49,8 @@
         let timerId = null;
         let lastTick = 0;
         let hintUsed = false;
+        let wrongInSession = 0;   // 單次破防內累計連錯題數（滿 3 題扣 1 粒心）
+        let usedRetry = false;    // 是否按過「再練 1 題」補考（補中無 Simon 減速暴擊）
 
         function getBank() {
             if (typeof DSE_MC_BANK !== "undefined" && Array.isArray(DSE_MC_BANK)) return DSE_MC_BANK;
@@ -329,7 +331,8 @@
 
             const isCorrect = idx === correctDisplayIdx;
             const timeUsed = activeLimit - remaining;
-            const linkTime = isCorrect && remaining > 0;
+            // 「再練 1 題」補中只算普通破防，不觸發 Simon 減速暴擊
+            const linkTime = isCorrect && !usedRetry && remaining > 0;
 
             // 自動同步寫入錯題本與能力雷達圖
             try {
@@ -351,22 +354,36 @@
                 else if (SFX.correctAnswer) SFX.correctAnswer();
                 if (SFX.shieldBreak) setTimeout(() => SFX.shieldBreak(), 110);
                 setTimeout(() => {
-                    const resObj = { correct: true, linkTime, timeUsed, q: currentQ };
+                    const resObj = { correct: true, linkTime, usedRetry, wrongInSession, timeUsed, q: currentQ };
                     if (gauntlet) advanceOrFinishGauntlet(resObj);
                     else finish(resObj);
                 }, 360);
                 return;
             }
 
-            // 答錯：展開「📘 解題筆記」讓學生看懂才繼續
+            // 答錯：展開「📘 解題筆記」；戰鬥破防模式內累計連錯，滿 3 題強制扣 1 粒心並結束本次破防
             if (SFX.wrongAnswer) SFX.wrongAnswer(); else SFX.wrong();
+            if (!gauntlet && !isReviewMode) {
+                wrongInSession++;
+            }
+            const strikeOut = !gauntlet && !isReviewMode && wrongInSession >= 3;
             if (gauntlet) {
                 if (retryBtn && retryBtn.classList) retryBtn.classList.add("hidden");
                 if (contBtn) contBtn.textContent = gauntlet.step < gauntlet.total ? "下一題 ➔" : "查看試煉評級 🏆";
+            } else if (strikeOut) {
+                if (retryBtn && retryBtn.classList) retryBtn.classList.add("hidden");
+                if (contBtn) contBtn.textContent = "💔 連錯 3 題：承受反噬扣 1 粒心";
+            } else if (!isReviewMode && contBtn) {
+                contBtn.textContent = DEFAULT_CONT_TEXT;
             }
             if (explainBox) {
                 const letters = ["A", "B", "C", "D"];
-                if (expAnsEl) expAnsEl.innerHTML = `正確答案：<strong>${letters[correctDisplayIdx]}</strong> · ${currentDisplayOpts[correctDisplayIdx].text}`;
+                const strikeWarn = (!gauntlet && !isReviewMode)
+                    ? (strikeOut
+                        ? `<div style="margin-top:6px;padding:6px 9px;border-radius:8px;background:rgba(220,38,38,0.28);border:1px solid #f87171;color:#fecaca;font-weight:900;">💔 本次破防已連錯 3/3 題！將強制扣 1 粒心並返回戰鬥！</div>`
+                        : `<div style="margin-top:6px;color:#fde047;font-weight:800;">⚠️ 本次破防已連錯 ${wrongInSession}/3 題（滿 3 題將扣 1 粒心！）</div>`)
+                    : "";
+                if (expAnsEl) expAnsEl.innerHTML = `正確答案：<strong>${letters[correctDisplayIdx]}</strong> · ${currentDisplayOpts[correctDisplayIdx].text}${strikeWarn}`;
                 if (expTrickEl) expTrickEl.innerHTML = currentQ.trick ? `💡 <strong>秒殺技：</strong>${currentQ.trick}` : "";
                 if (expBodyEl) expBodyEl.innerHTML = currentQ.explain ? `📖 <strong>詳解：</strong>${currentQ.explain}` : "";
                 explainBox.classList.remove("hidden");
@@ -377,7 +394,8 @@
         if (contBtn) {
             contBtn.addEventListener("click", () => {
                 if (!answered) return;
-                const resObj = { correct: false, linkTime: false, timeUsed: activeLimit - remaining, q: currentQ };
+                const wrongStrikeout = !gauntlet && !isReviewMode && wrongInSession >= 3;
+                const resObj = { correct: false, linkTime: false, usedRetry, wrongStrikeout, wrongInSession, timeUsed: activeLimit - remaining, q: currentQ };
                 if (gauntlet) advanceOrFinishGauntlet(resObj);
                 else finish(resObj);
             });
@@ -386,11 +404,16 @@
         if (retryBtn) {
             retryBtn.addEventListener("click", () => {
                 if (!active || !currentQ) return;
+                if (!gauntlet && !isReviewMode && wrongInSession >= 3) return;
                 const drillTopic = [currentQ.topic];
                 const lo = (lastQuizCfg && lastQuizCfg.minDiff) || 1;
                 const hi = (lastQuizCfg && lastQuizCfg.maxDiff) || 2;
                 const nextQ = pickQuestion(drillTopic, lo, hi);
                 if (!nextQ) return;
+                if (!gauntlet && !isReviewMode) {
+                    usedRetry = true;
+                    if (titleEl) titleEl.textContent = `${(lastQuizCfg && lastQuizCfg.title) || "✨ DSE 數學破防挑戰"}（補考・無暴擊 · 錯 ${wrongInSession}/3）`;
+                }
                 currentQ = nextQ;
                 const prep = prepareOptions(nextQ);
                 currentDisplayOpts = prep.displayOpts;
@@ -508,6 +531,8 @@
             active = true;
             answered = false;
             hintUsed = false;
+            wrongInSession = 0;
+            usedRetry = false;
 
             if (titleEl) titleEl.textContent = c.title || "✨ DSE 數學破防挑戰";
             if (explainBox) explainBox.classList.add("hidden");
@@ -551,6 +576,8 @@
             active = true;
             answered = false;
             hintUsed = false;
+            wrongInSession = 0;
+            usedRetry = false;
 
             if (titleEl) titleEl.textContent = `${gauntlet.baseTitle}（第 1/${total} 題）`;
             if (retryBtn && retryBtn.classList) retryBtn.classList.add("hidden");

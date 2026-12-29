@@ -1343,10 +1343,16 @@
         if (zId === "zone5") {
             if (rpg.hasClearedCitadel() && gotBadges.length >= 4) return { text: "👑 已全破五大王國！自由探索與挑戰世界王！", targetX: null, targetZ: null };
             if (rpg.hasClearedCitadel() && gotBadges.length < 4) return { text: `🔑 封測已試破魔龍（正式全破尚缺 ${4 - gotBadges.length} 枚徽章）`, targetX: null, targetZ: null };
+            const guardians = combat ? combat.enemies.filter((e) => e.tpl.citadelGuardian && e.alive) : [];
+            if (guardians.length > 0 && !(world.isCitadelSealOpen && world.isCitadelSealOpen())) {
+                const g0 = guardians[0];
+                const d = Math.round(Math.hypot(g0.x - player.pos.x, g0.z - player.pos.z));
+                return { text: `🛡️ 擊敗城橋雙護法解除紫色封印（剩 ${guardians.length}/2） · ${compassDir(g0.x - player.pos.x, g0.z - player.pos.z)} ${d}m`, targetX: g0.x, targetZ: g0.z };
+            }
             const dragon = combat && combat.enemies.find((e) => e.tpl.id === "dragon_final" && e.alive);
             if (dragon) {
                 const d = Math.round(Math.hypot(dragon.x - player.pos.x, dragon.z - player.pos.z));
-                return { text: `🎯 擊敗「終極 DSE 魔龍」 · ${compassDir(dragon.x - player.pos.x, dragon.z - player.pos.z)} ${d}m`, targetX: dragon.x, targetZ: dragon.z };
+                return { text: `🐉 擊敗「終極 DSE 魔龍」 · ${compassDir(dragon.x - player.pos.x, dragon.z - player.pos.z)} ${d}m`, targetX: dragon.x, targetZ: dragon.z };
             }
             return { text: "🎯 沿浮空石橋北進迎戰終極魔龍！", targetX: 0, targetZ: -38 };
         }

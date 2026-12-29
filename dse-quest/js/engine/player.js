@@ -956,23 +956,24 @@
         }
 
         function takeDamage(dmg, fromDir, opts) {
-            if (rollTimer > 0) {
+            const bypass = !!(opts && opts.ignoreIframes);
+            if (!bypass && rollTimer > 0) {
                 sp = Math.min(100, sp + 20);
                 vfx.spawnBurst(new THREE.Vector3(pos.x, pos.y + 1.1, pos.z), { color: 0xffe47a, count: 14, speed: 6 });
                 vfx.spawnFloatText(new THREE.Vector3(pos.x, pos.y + 2.4, pos.z), "💨 完美閃避！SP+20", "crit");
                 return "dodge";
             }
-            if (shielding && shieldParryTimer > 0) {
+            if (!bypass && shielding && shieldParryTimer > 0) {
                 triggerParrySuccess("⚡ 完美盾反！SP+25");
                 return "parry";
             }
-            if (invulnTimer > 0) return "invuln";
+            if (!bypass && invulnTimer > 0) return "invuln";
             // P0-1：LV1 面對首領單擊傷害硬上限 15，確保新手至少有 6–8 下容錯
             let finalDmg = Math.max(1, Math.round(Number(dmg) || 0));
             if (level <= 1 && opts && opts.isBoss) {
                 finalDmg = Math.min(finalDmg, 15);
             }
-            if (shielding) {
+            if (!bypass && shielding) {
                 const baseBlock = DQ.ITEMS && DQ.ITEMS.getShieldBlockRate
                     ? DQ.ITEMS.getShieldBlockRate(shieldId, shieldLevels[shieldId] || 0)
                     : 0.8;
