@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>⌨️ 數式除魔特攻隊 · Typing of the Math 8</title>
-    <link rel="stylesheet" href="./styles.css?v=20261229m9">
+    <link rel="stylesheet" href="./styles.css?v=20261229m10">
     <script src="../shared/mathsland-auth.js"></script>
     <script>
         // 已全校公開開放（保留 MathslandAuth 供 @tcss.edu.hk 同學自動雲端同步戰績）
@@ -70,7 +70,7 @@
             </div>
 
             <!-- 模式 / 題源 / 語言切換 -->
-            <div class="opt-grid">
+            <div class="opt-grid" id="opt-grid">
                 <div class="opt-group">
                     <div class="opt-label">🎮 遊戲節奏</div>
                     <div class="seg-bar" id="mode-seg">
@@ -105,6 +105,7 @@
             </div>
 
             <!-- 關卡路線（對齊原書 p.2） -->
+            <div id="stage-section">
             <div class="section-head">⚔️ 選擇防線關卡（對應原書第 2 頁考核進度）</div>
             <div class="stage-grid">
                 <button type="button" class="stage-card" data-stage="stage1_5">
@@ -132,10 +133,13 @@
                     <div class="st-meta" id="meta-booklet_77">已制霸：0 / 77</div>
                 </button>
             </div>
+            </div>
 
             <!-- 單味專攻 -->
+            <div id="flavour-section">
             <div class="section-head">🎯 單味專攻特訓</div>
             <div class="flavour-grid" id="flavour-grid"></div>
+            </div>
 
             <!-- 載入條 -->
             <div class="load-area" id="load-area">
@@ -205,7 +209,7 @@
                 <span class="target-hint" id="active-hint">按 Tab 切換目標</span>
             </div>
             <div class="target-actions">
-                <button type="button" id="btn-reveal-ans" class="mini-btn warn hidden">👀 睇答案</button>
+                <button type="button" id="btn-reveal-ans" class="mini-btn warn hidden">💡 提示 L1（方法）</button>
                 <button type="button" id="btn-show-sol" class="mini-btn hidden">📘 步驟提示</button>
                 <button type="button" id="btn-skip-q" class="mini-btn hidden">⏭ 跳題</button>
                 <button type="button" id="btn-toggle-pad" class="mini-btn">⌨️ 鍵盤</button>
@@ -335,6 +339,7 @@
                 <div class="rkpi"><div class="rk-l">1M 擦傷次數</div><div class="rk-v pink" id="res-graze">0</div></div>
                 <div class="rkpi"><div class="rk-l">平均速度</div><div class="rk-v" id="res-speed">-</div></div>
             </div>
+            <div id="res-acc-note" class="rank-legend" style="margin-top:4px;"></div>
             <div id="res-rank-legend" class="rank-legend">評級門檻：<strong>S</strong>（通關且正確率 ≥90% 且零提示）｜<strong>A</strong>（通關且 ≥75%）｜<strong>B</strong>（通關且 ≥55%）｜<strong>C</strong>（至少答對 1 題）｜<strong>D</strong>（0 分／未答對任何題目）</div>
             <div id="res-error-wrap" class="res-error-wrap hidden">
                 <div class="section-head" style="margin-top:10px;">🔎 錯因與提示統計</div>
@@ -350,6 +355,7 @@
                     <div class="sid-row">
                         <input id="res-student-id" class="sid-input" type="text" maxlength="20" placeholder="輸入學號／姓名，如 5D01 陳大文">
                     </div>
+                    <div id="res-sid-lock-note" class="tcb-meta" style="margin-top:4px;color:#fbbf24;"></div>
                     <div id="res-completion-code" class="tcb-code">M8-待填學號</div>
                     <div id="res-code-meta" class="tcb-meta"></div>
                 </div>
@@ -381,11 +387,11 @@
 
     <!-- 載入核心模組 -->
     <script src="./js/math-render.js?v=20261229m9"></script>
-    <script src="./js/grader.js?v=20261229m9"></script>
+    <script src="./js/grader.js?v=20261229m10"></script>
     <script src="./js/data/booklet_bank.js?v=20261229m9"></script>
-    <script src="./js/data/generator.js?v=20261229m9"></script>
+    <script src="./js/data/generator.js?v=20261229m10"></script>
     <script src="./js/engine/sfx.js?v=20261229m9"></script>
     <script src="./js/engine/scene3d.js?v=20261229m9"></script>
-    <script src="./js/systems/game.js?v=20261229m9"></script>
+    <script src="./js/systems/game.js?v=20261229m10"></script>
 </body>
 </html>

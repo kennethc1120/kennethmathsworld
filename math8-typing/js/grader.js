@@ -705,14 +705,34 @@
                     feedbackEn: `💥 GRAZE (1M)! Value matches, but trailing zeros don't match required precision!`
                 };
             }
-            if (stepSpec.stepUnit && Math.abs(Math.abs(uNum - aNum) - Number(stepSpec.stepUnit)) <= Number(stepSpec.stepUnit) * 0.05) {
-                return {
-                    status: "graze",
-                    feedbackZh: "💥 擦傷（1M）！進位方向差咗 1 格！睇清楚係「上捨入 / 下捨入 / 四捨五入」。",
-                    feedbackEn: "💥 GRAZE (1M)! Off by 1 unit — check round up / round down / round off!"
-                };
+            const origMatch = stepSpec.originalNum != null
+                ? Number(stepSpec.originalNum)
+                : (() => {
+                    const m = String(stepSpec.promptZh || "").match(/將\s*(-?\d+(?:\.\d+)?)/);
+                    return m ? parseFloat(m[1]) : NaN;
+                })();
+            const unit = Number(stepSpec.stepUnit || 0);
+            if (Number.isFinite(origMatch) && unit > 0) {
+                const eps = unit * 0.05;
+                const floorVal = Math.floor(origMatch / unit + 1e-12) * unit;
+                const ceilVal = Math.ceil(origMatch / unit - 1e-12) * unit;
+                const isOppositeBracket = Math.abs(ceilVal - floorVal) > eps && (
+                    (Math.abs(aNum - floorVal) <= eps && Math.abs(uNum - ceilVal) <= eps) ||
+                    (Math.abs(aNum - ceilVal) <= eps && Math.abs(uNum - floorVal) <= eps)
+                );
+                if (isOppositeBracket) {
+                    return {
+                        status: "graze",
+                        feedbackZh: "💥 擦傷（1M）！進位方向差咗 1 格！睇清楚係「上捨入 / 下捨入 / 四捨五入」。",
+                        feedbackEn: "💥 GRAZE (1M)! Off by 1 unit — check round up / round down / round off!"
+                    };
+                }
             }
-            return { status: "wrong", feedbackZh: "❌ 捨入結果唔正確，再數一次位值！", feedbackEn: "❌ Incorrect rounding. Check place value!" };
+            return {
+                status: "wrong",
+                feedbackZh: "❌ 捨入結果唔正確，請重新核對目標位值及捨入方式（上捨入／下捨入／四捨五入）！",
+                feedbackEn: "❌ Incorrect rounding. Recheck the target place value and rounding mode!"
+            };
         }
 
         // 6. 第 6 味：複合不等式

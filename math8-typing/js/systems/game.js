@@ -122,6 +122,7 @@
     let tutorialActive = false;
     let lastCompletionCode = "";
     let lastTemplateKeys = [];
+    let cloudConfirmedThisResult = false;
     let curStageFlavours = [];
     let waveIdx = 0;
     let waveQueue = [];
@@ -254,13 +255,17 @@
             const rawCount = params.get("count");
             const rawLimit = params.get("limit");
             const rawMode = (params.get("mode") || "").toLowerCase();
+            const rawSource = (params.get("source") || "").toLowerCase();
+            const rawLang = (params.get("lang") || "").toLowerCase();
+            const rawStage = (params.get("stage") || "").toLowerCase();
             const rawTeacher = (params.get("teacher") || "").toLowerCase();
             const rawSig = (params.get("sig") || "").toUpperCase().trim();
+            const rawStudent = (params.get("student") || params.get("sid") || "").trim().slice(0, 20);
 
             const mappedSpeed = rawSpeed === "relaxed" ? "slow" : rawSpeed;
             const hasTeacherSignal = Boolean(rawFlav || rawCount || rawLimit || rawSig || rawTeacher === "1" || rawTeacher === "true");
 
-            // 若本分頁已有已啟動之教師鎖定任務，防止 URL 改 speed=slow 繞過
+            // 若本分頁已有已啟動或已載入之教師鎖定任務，防止改網址參數繞過
             let activeLock = null;
             try {
                 const rawLock = sessionStorage.getItem("math8_active_teacher_lock");
@@ -268,17 +273,26 @@
             } catch (_) {}
 
             if (!hasTeacherSignal) {
-                if (mappedSpeed && SPEED_PRESETS[mappedSpeed] && !activeLock) {
+                if (activeLock) {
+                    const triedOverride = Boolean(rawSpeed || rawMode || rawSource || rawLang || rawStage);
+                    speedKey = activeLock.speed || "normal";
+                    mode = activeLock.mode || "arcade";
+                    teacherConfig = Object.assign({}, activeLock, {
+                        tampered: triedOverride || Boolean(activeLock.tampered),
+                        sigInvalid: false,
+                        lockWarning: triedOverride
+                            ? "⚠️ 老師任務已鎖定，無法透過修改網址進入其他模式或更改設定，已回退至原任務！"
+                            : (activeLock.lockWarning || "")
+                    });
+                    return;
+                }
+                if (mappedSpeed && SPEED_PRESETS[mappedSpeed]) {
                     speedKey = mappedSpeed;
                 }
-                if ((rawMode === "arcade" || rawMode === "practice") && !activeLock) {
+                if (rawMode === "arcade" || rawMode === "practice") {
                     mode = rawMode;
                 }
-                teacherConfig = activeLock || null;
-                if (teacherConfig) {
-                    speedKey = teacherConfig.speed || "normal";
-                    mode = teacherConfig.mode || "arcade";
-                }
+                teacherConfig = null;
                 return;
             }
 
@@ -297,27 +311,67 @@
                     if (match && !flavIds.includes(match.id)) flavIds.push(match.id);
                 });
             }
-            const resolvedFlavours = flavIds.length ? flavIds : FLAVOURS.map((f) => f.id);
-            const parsedCount = rawCount != null && rawCount !== "" ? Math.max(1, Math.min(77, Math.floor(Number(rawCount) || 10))) : 10;
-            const parsedLimit = rawLimit != null && rawLimit !== "" ? Math.max(15, Math.min(3600, Math.floor(Number(rawLimit) || 0))) : 0;
+            let resolvedFlavours = flavIds.length ? flavIds : FLAVOURS.map((f) => f.id);
+            let parsedCount = rawCount != null && rawCount !== "" ? Math.max(1, Math.min(77, Math.floor(Number(rawCount) || 10))) : 10;
+            let parsedLimit = rawLimit != null && rawLimit !== "" ? Math.max(15, Math.min(3600, Math.floor(Number(rawLimit) || 0))) : 0;
             let resolvedSpeed = (mappedSpeed && SPEED_PRESETS[mappedSpeed]) ? mappedSpeed : "normal";
             let resolvedMode = (rawMode === "arcade" || rawMode === "practice") ? rawMode : "arcade";
+            let resolvedSig = rawSig || signTeacherPayload(resolvedFlavours, resolvedSpeed, parsedCount, parsedLimit, resolvedMode);
+            let resolvedStudent = rawStudent || (activeLock && activeLock.studentId) || "";
             let tampered = false;
+            let sigInvalid = false;
             let lockWarning = "";
+
+            const flavDiff = activeLock && (resolvedFlavours.slice().sort().join(",") !== (activeLock.flavours || []).slice().sort().join(","));
+            const paramDiff = activeLock && (
+                flavDiff ||
+                resolvedSpeed !== activeLock.speed ||
+                resolvedMode !== activeLock.mode ||
+                parsedCount !== activeLock.count ||
+                parsedLimit !== (activeLock.limit || 0)
+            );
 
             if (rawSig) {
                 const expected = signTeacherPayload(resolvedFlavours, resolvedSpeed, parsedCount, parsedLimit, resolvedMode);
                 if (rawSig !== expected) {
                     tampered = true;
-                    resolvedSpeed = activeLock ? (activeLock.speed || "normal") : "normal";
-                    resolvedMode = activeLock ? (activeLock.mode || "arcade") : "arcade";
-                    lockWarning = "⚠️ 偵測到連結參數被修改，簽名不符，已鎖定任務設定（無法降速）";
+                    if (activeLock) {
+                        resolvedFlavours = (activeLock.flavours || resolvedFlavours).slice();
+                        resolvedSpeed = activeLock.speed || "normal";
+                        resolvedMode = activeLock.mode || "arcade";
+                        parsedCount = activeLock.count || 10;
+                        parsedLimit = activeLock.limit || 0;
+                        resolvedSig = activeLock.sig || expected;
+                        resolvedStudent = activeLock.studentId || resolvedStudent;
+                        sigInvalid = false;
+                        lockWarning = "⚠️ 偵測到連結參數被篡改，簽名不符，已拒絕更改並回退至原老師任務設定！";
+                    } else {
+                        sigInvalid = true;
+                        resolvedSpeed = "normal";
+                        resolvedMode = "arcade";
+                        lockWarning = "⚠️ 連結簽名無效（參數已被篡改），已拒絕啟動！請使用老師原裝連結。";
+                    }
+                } else if (paramDiff || rawSource || rawLang || rawStage) {
+                    tampered = true;
+                    resolvedFlavours = (activeLock.flavours || resolvedFlavours).slice();
+                    resolvedSpeed = activeLock.speed || "normal";
+                    resolvedMode = activeLock.mode || "arcade";
+                    parsedCount = activeLock.count || 10;
+                    parsedLimit = activeLock.limit || 0;
+                    resolvedSig = activeLock.sig || expected;
+                    resolvedStudent = activeLock.studentId || resolvedStudent;
+                    lockWarning = "⚠️ 老師任務進行中，已拒絕更改題庫／題數／速度／模式並回退至原設定！";
                 }
-            } else if (activeLock && (resolvedSpeed !== activeLock.speed || resolvedMode !== activeLock.mode)) {
+            } else if (paramDiff || (activeLock && (rawSource || rawLang || rawStage))) {
                 tampered = true;
+                resolvedFlavours = (activeLock.flavours || resolvedFlavours).slice();
                 resolvedSpeed = activeLock.speed || "normal";
                 resolvedMode = activeLock.mode || "arcade";
-                lockWarning = "⚠️ 教師任務進行中，已拒絕未簽名的速度／模式更改";
+                parsedCount = activeLock.count || 10;
+                parsedLimit = activeLock.limit || 0;
+                resolvedSig = activeLock.sig || signTeacherPayload(resolvedFlavours, resolvedSpeed, parsedCount, parsedLimit, resolvedMode);
+                resolvedStudent = activeLock.studentId || resolvedStudent;
+                lockWarning = "⚠️ 老師任務進行中，已拒絕未簽名的設定更改並回退至原設定！";
             }
 
             speedKey = resolvedSpeed;
@@ -328,11 +382,27 @@
                 count: parsedCount,
                 limit: parsedLimit,
                 mode: resolvedMode,
-                sig: rawSig || signTeacherPayload(resolvedFlavours, resolvedSpeed, parsedCount, parsedLimit, resolvedMode),
-                signed: Boolean(rawSig && !tampered),
+                sig: resolvedSig,
+                studentId: resolvedStudent,
+                signed: Boolean(rawSig && !tampered && !sigInvalid),
                 tampered,
+                sigInvalid,
                 lockWarning
             };
+            if (!sigInvalid) {
+                try {
+                    sessionStorage.setItem("math8_active_teacher_lock", JSON.stringify({
+                        flavours: resolvedFlavours,
+                        speed: resolvedSpeed,
+                        count: parsedCount,
+                        limit: parsedLimit,
+                        mode: resolvedMode,
+                        sig: resolvedSig,
+                        studentId: resolvedStudent,
+                        signed: teacherConfig.signed
+                    }));
+                } catch (_) {}
+            }
         } catch (_) {
             teacherConfig = null;
         }
@@ -340,28 +410,48 @@
 
     function applyTeacherLockUI() {
         const locked = isTeacherLocked();
-        const mSeg = $("mode-seg");
-        if (mSeg) {
-            mSeg.querySelectorAll(".seg-btn").forEach((x) => {
+        const sigInvalid = Boolean(teacherConfig && teacherConfig.sigInvalid);
+        ["mode-seg", "speed-seg", "source-seg", "lang-seg"].forEach((id) => {
+            const seg = $(id);
+            if (!seg) return;
+            seg.querySelectorAll(".seg-btn").forEach((x) => {
                 x.disabled = locked;
                 x.classList.toggle("locked", locked);
-                x.classList.toggle("active", x.dataset.mode === mode);
+                if (id === "mode-seg") x.classList.toggle("active", x.dataset.mode === mode);
+                if (id === "speed-seg") x.classList.toggle("active", x.dataset.speed === speedKey);
             });
-        }
-        const sSeg = $("speed-seg");
-        if (sSeg) {
-            sSeg.querySelectorAll(".seg-btn").forEach((x) => {
-                x.disabled = locked;
-                x.classList.toggle("locked", locked);
-                x.classList.toggle("active", x.dataset.speed === speedKey);
-            });
-        }
+        });
+        ["btn-quick-start", "opt-grid", "stage-section", "flavour-section", "btn-open-leaderboard", "btn-lobby-teacher-link", "teacher-link-panel"].forEach((id) => {
+            const el = $(id);
+            if (!el) return;
+            el.classList.toggle("teacher-locked-hidden", locked);
+            if (el.tagName === "BUTTON") el.disabled = locked;
+        });
+        document.querySelectorAll(".stage-card, .flav-chip").forEach((el) => {
+            el.disabled = locked || !assetsReady;
+            el.classList.toggle("locked", locked);
+        });
         const spBtn = $("btn-hud-speed");
         if (spBtn) {
             spBtn.disabled = locked;
             spBtn.classList.toggle("locked", locked);
             if (SPEED_PRESETS[speedKey]) {
                 spBtn.textContent = (locked ? "🔒 " : "") + SPEED_PRESETS[speedKey].label;
+            }
+        }
+        const langBtn = $("btn-hud-lang");
+        if (langBtn) {
+            langBtn.disabled = locked;
+            langBtn.classList.toggle("locked", locked);
+        }
+        const tsBtn = $("btn-teacher-start");
+        if (tsBtn) {
+            if (sigInvalid) {
+                tsBtn.disabled = true;
+                tsBtn.textContent = "🚫 連結簽名無效，無法開始";
+            } else {
+                tsBtn.disabled = !assetsReady;
+                tsBtn.textContent = "📋 開始老師指定任務";
             }
         }
     }
@@ -383,7 +473,7 @@
         const spdLabel = (SPEED_PRESETS[teacherConfig.speed] && SPEED_PRESETS[teacherConfig.speed].label) || teacherConfig.speed;
         const limitLabel = teacherConfig.limit > 0 ? `限時 ${teacherConfig.limit} 秒` : "不限時";
         const modeLabel = teacherConfig.mode === "practice" ? "特訓（不扣血）" : "街機生存";
-        const sigTag = teacherConfig.signed ? "🔒 已簽名鎖定" : (teacherConfig.tampered ? "⚠️ 參數異常已保護" : "🔒 任務已鎖定");
+        const sigTag = teacherConfig.sigInvalid ? "🚫 連結簽名無效" : (teacherConfig.signed ? "🔒 已簽名鎖定" : (teacherConfig.tampered ? "⚠️ 參數異常已保護" : "🔒 任務已鎖定"));
         sumEl.textContent = `${sigTag}｜課題：${fNames}｜速度：${spdLabel}｜題數：${teacherConfig.count} 題｜${limitLabel}｜節奏：${modeLabel}`;
         if (noteEl) {
             if (teacherConfig.lockWarning) {
@@ -445,33 +535,39 @@
         syncA11yUI();
     }
 
-    function getResolvedStudentId() {
-        const inputEl = $("res-student-id");
-        const manual = inputEl ? inputEl.value.trim() : "";
-        if (manual) return manual.replace(/\s+/g, "_").slice(0, 20);
+    function getBoundIdentity() {
+        if (teacherConfig && teacherConfig.studentId) {
+            const tid = String(teacherConfig.studentId).trim().replace(/\s+/g, "_").slice(0, 20);
+            if (tid) return { id: tid, name: String(teacherConfig.studentId).trim().slice(0, 24), cls: "", email: "", source: "teacher_link" };
+        }
         const session = window.MathslandAuth && MathslandAuth.getSession ? MathslandAuth.getSession() : null;
         if (session && session.type === "tcss") {
             const emailPrefix = String(session.email || "").split("@")[0].trim();
-            if (emailPrefix) return emailPrefix.toUpperCase().slice(0, 20);
-            if (session.name) return String(session.name).replace(/\s+/g, "_").slice(0, 20);
+            const id = (emailPrefix ? emailPrefix.toUpperCase() : String(session.name || "").replace(/\s+/g, "_")).slice(0, 20);
+            if (id) return { id, name: String(session.name || emailPrefix).trim().slice(0, 24), cls: String(session.cls || ""), email: String(session.email || ""), source: "tcss" };
         }
-        try {
-            const savedSid = (localStorage.getItem("math8_student_id") || "").trim();
-            if (savedSid) return savedSid.replace(/\s+/g, "_").slice(0, 20);
-        } catch (_) {}
+        if (window.MATH8_INVITE_TESTER && window.MATH8_TESTER_NAME) {
+            const nm = String(window.MATH8_TESTER_NAME).trim().slice(0, 24);
+            if (nm) return { id: nm.replace(/\s+/g, "_").slice(0, 20), name: nm, cls: "", email: "", source: "invite" };
+        }
+        return null;
+    }
+
+    function getResolvedStudentId() {
+        const bound = getBoundIdentity();
+        if (bound) return bound.id;
+        const inputEl = $("res-student-id");
+        const manual = inputEl ? inputEl.value.trim() : "";
+        if (manual) return manual.replace(/\s+/g, "_").slice(0, 20);
         return "";
     }
 
     function getResolvedStudentName() {
+        const bound = getBoundIdentity();
+        if (bound) return bound.name;
         const inputEl = $("res-student-id");
         const manual = inputEl ? inputEl.value.trim() : "";
         if (manual) return manual.slice(0, 24);
-        const session = window.MathslandAuth && MathslandAuth.getSession ? MathslandAuth.getSession() : null;
-        if (session && session.name) return String(session.name).trim().slice(0, 24);
-        try {
-            const savedSid = (localStorage.getItem("math8_student_id") || "").trim();
-            if (savedSid) return savedSid.slice(0, 24);
-        } catch (_) {}
         return "";
     }
 
@@ -486,15 +582,17 @@
         } else if (STAGE_DEFS[curStageKey]) {
             fNums = STAGE_DEFS[curStageKey].flavours.map((id) => flavourById(id).num).sort((a, b) => a - b).join("");
         }
+        const bound = getBoundIdentity();
         const rawSid = getResolvedStudentId();
         const sidPart = rawSid ? rawSid.replace(/[^a-zA-Z0-9\u4e00-\u9fff_-]/g, "") : "未填學號";
-        const targetTotal = curStageKey === "teacher_custom"
+        const probsDone = runStats ? (runStats.problemsCompleted || 0) : 0;
+        const stepsDone = runStats ? (runStats.stepsCompleted || 0) : 0;
+        const probTotal = curStageKey === "teacher_custom"
             ? Math.max(1, teacherRunList.length)
-            : (curStageKey === "booklet_77" ? bookletRunList.length : Math.max(runStats ? runStats.attempts : 0, runStats ? runStats.correct : 0));
-        const okCnt = runStats ? runStats.correct : 0;
-        const core = `M8-${sidPart}-TOP${fNums}-${okCnt}of${targetTotal}-${acc}P-${rank}`;
+            : (curStageKey === "booklet_77" ? Math.max(1, bookletRunList.length) : Math.max(probsDone, 1));
+        const core = `M8-${sidPart}-TOP${fNums}-${probsDone}Q${stepsDone}S-${acc}P-${rank}`;
         const sig = fnv1a48(`${core}|${score}|${mode}|${speedKey}|${ymd}|${cleared ? 1 : 0}|M8V2`);
-        return { code: `${core}-${sig}`, ymd, hasRealId: Boolean(rawSid) };
+        return { code: `${core}-${sig}`, ymd, hasRealId: Boolean(rawSid), isBound: Boolean(bound), probsDone, stepsDone, probTotal };
     }
 
     function refreshCompletionCodeUI() {
@@ -502,11 +600,36 @@
         lastCompletionCode = codeInfo.code;
         const codeEl = $("res-completion-code");
         const metaEl = $("res-code-meta");
+        const lockNote = $("res-sid-lock-note");
+        const sidInput = $("res-student-id");
+        if (sidInput) {
+            const bound = getBoundIdentity();
+            if (bound) {
+                sidInput.value = bound.id;
+                sidInput.readOnly = true;
+                sidInput.disabled = true;
+            } else {
+                sidInput.readOnly = false;
+                sidInput.disabled = false;
+            }
+        }
+        if (lockNote) {
+            if (codeInfo.isBound) {
+                lockNote.style.color = "#34d399";
+                lockNote.textContent = "🔒 已由登入帳號／老師連結綁定身分（不可更改）";
+            } else {
+                lockNote.style.color = "#fbbf24";
+                lockNote.textContent = "⚠️ 未登入綁定身分：完成碼只防抄錯，唔係完成憑證";
+            }
+        }
         if (codeEl) codeEl.textContent = codeInfo.code;
         if (metaEl && runStats) {
             const spdLabel = (SPEED_PRESETS[speedKey] && SPEED_PRESETS[speedKey].label) || speedKey;
-            const idNote = codeInfo.hasRealId ? "" : "｜⚠️ 請輸入真實學號／姓名";
-            metaEl.textContent = `${codeInfo.ymd}｜${mode === "practice" ? "特訓" : "街機"}｜${spdLabel}｜分數 ${score.toLocaleString()}｜答對 ${runStats.correct}/${runStats.attempts}${idNote}`;
+            const idNote = codeInfo.hasRealId ? "" : "｜⚠️ 請輸入學號／姓名";
+            const progTxt = (lastResultCleared && codeInfo.probsDone >= codeInfo.probTotal && codeInfo.probTotal > 0)
+                ? `${codeInfo.probTotal}題全完成（${codeInfo.stepsDone}小題）`
+                : `完成 ${codeInfo.probsDone}/${codeInfo.probTotal} 題（${codeInfo.stepsDone}小題）`;
+            metaEl.textContent = `${codeInfo.ymd}｜${mode === "practice" ? "特訓" : "街機"}｜${spdLabel}｜${progTxt}｜分數 ${score.toLocaleString()}${idNote}`;
         }
     }
 
@@ -546,7 +669,7 @@
         });
         const ent = {
             id, problem: tutProb, stepIdx: 0, enemy, startedAt: performance.now(),
-            missed: false, grazed: false, isRescue: false, tutTimeLeft: 30.0
+            missed: false, grazed: false, isRescue: false, tutTimeLeft: 30.0, stepHistory: []
         };
         activeEntities.push(ent);
         lockEntity(id);
@@ -751,6 +874,10 @@
 
     function startStage(stageKey) {
         if (!assetsReady) return;
+        if (isTeacherLocked()) {
+            if (teacherConfig && teacherConfig.sigInvalid) return;
+            if (stageKey !== "teacher_custom") return;
+        }
         if (stageKey === "revenge") {
             if (revengeQueue.length > 0) lastRevengeSnapshot = revengeQueue.slice();
             else if (lastRevengeSnapshot.length > 0) revengeQueue = lastRevengeSnapshot.slice();
@@ -780,7 +907,8 @@
             runTimeLeft = cfg.limit || 0;
             try {
                 sessionStorage.setItem("math8_active_teacher_lock", JSON.stringify({
-                    flavours: cfg.flavours, speed: speedKey, count: cfg.count, limit: cfg.limit || 0, mode
+                    flavours: cfg.flavours, speed: speedKey, count: cfg.count, limit: cfg.limit || 0, mode,
+                    sig: cfg.sig || "", studentId: cfg.studentId || "", signed: Boolean(cfg.signed)
                 }));
             } catch (_) {}
         }
@@ -799,7 +927,8 @@
         playing = true;
         runStats = {
             correct: 0, attempts: 0, graze1M: 0, wrong: 0, skipped: 0, timeouts: 0,
-            hintUsedCount: 0, errorReasons: {},
+            hintUsedCount: 0, hintedSteps: 0, revealedSteps: 0, independentCorrect: 0,
+            problemsCompleted: 0, stepsCompleted: 0, errorReasons: {},
             totalMs: 0, mistakes: [], mistakeCounts: {}, byFlavour: {}
         };
         FLAVOURS.forEach((f) => {
@@ -869,7 +998,7 @@
             id, tier: "rescue", x: pickLaneX(), z: -26, speed: 1.05, cardEl: card, data: { rescue: true }
         });
         activeEntities.push({
-            id, problem: q, stepIdx: 0, enemy, startedAt: performance.now(), missed: false, grazed: false, isRescue: true
+            id, problem: q, stepIdx: 0, enemy, startedAt: performance.now(), missed: false, grazed: false, isRescue: true, stepHistory: []
         });
         if (!lockedId) lockEntity(id);
     }
@@ -892,7 +1021,7 @@
             });
             const ent = {
                 id, problem: prob, stepIdx: 0, enemy, startedAt: performance.now(),
-                missed: false, grazed: false, isRescue: false
+                missed: false, grazed: false, isRescue: false, stepHistory: []
             };
             activeEntities.push(ent);
             alive.push(ent);
@@ -971,6 +1100,76 @@
         return "輸入答案後按 Enter 開火…";
     }
 
+    function extractProblemStem(problem) {
+        if (!problem || !problem.steps || problem.steps.length <= 1) return { zh: "", en: "" };
+        const p0 = problem.steps[0] || {};
+        const p0Zh = String(p0.promptZh || "");
+        const p0En = String(p0.promptEn || "");
+        const mZh = p0Zh.match(/^([\s\S]+?)(?=(?:\n?\(a\)|先求))/);
+        const mEn = p0En.match(/^([\s\S]+?)(?=(?:\n?\(a\)|First find))/i);
+        return {
+            zh: mZh ? mZh[1].trim() : "",
+            en: mEn ? mEn[1].trim() : ""
+        };
+    }
+
+    function formatFullStepPromptHtml(ent) {
+        if (!ent || !ent.problem) return "";
+        const step = ent.problem.steps[ent.stepIdx];
+        if (!step) return "";
+        const parts = [];
+        if (ent.stepIdx > 0) {
+            const stem = extractProblemStem(ent.problem);
+            const stemZh = stem.zh;
+            const stemEn = stem.en;
+            const curZh = String(step.promptZh || "");
+            const curEn = String(step.promptEn || "");
+            let stemHtml = "";
+            if (lang === "en") {
+                if (stemEn && !curEn.includes(stemEn)) stemHtml = Render.renderPrompt(stemEn);
+            } else if (lang === "bi") {
+                const bits = [];
+                if (stemZh && !curZh.includes(stemZh)) bits.push(Render.renderPrompt(stemZh));
+                if (stemEn && !curEn.includes(stemEn)) bits.push(`<span style="color:#94a3b8;">${Render.renderPrompt(stemEn)}</span>`);
+                stemHtml = bits.join("<br>");
+            } else {
+                if (stemZh && !curZh.includes(stemZh)) stemHtml = Render.renderPrompt(stemZh);
+            }
+            if (stemHtml) parts.push(`<div class="prompt-stem">${stemHtml}</div>`);
+
+            const hist = Array.isArray(ent.stepHistory) ? ent.stepHistory : [];
+            if (hist.length > 0) {
+                const curLbl = step.label || `(${String.fromCharCode(97 + ent.stepIdx)})`;
+                const itemsHtml = hist.map((h) => {
+                    const hLbl = Render.escapeHtml(h.label || "");
+                    const hAns = Render.escapeHtml(h.displayAnswer || "");
+                    if (h.wasWrong) {
+                        return `<span class="prev-step-item was-wrong">⚠️ ${hLbl} 正確答案：${hAns}，用呢個數做 ${Render.escapeHtml(curLbl)}</span>`;
+                    }
+                    return `<span class="prev-step-item">✅ ${hLbl} 答案：${hAns}</span>`;
+                }).join("");
+                parts.push(`<div class="prev-steps-bar">${itemsHtml}</div>`);
+            }
+        }
+        parts.push(`<div class="prompt-cur">${formatPromptText(step)}</div>`);
+        return parts.join("");
+    }
+
+    function updateRevealButtonUI(ent) {
+        const btn = $("btn-reveal-ans");
+        if (!btn) return;
+        if (!ent || mode === "practice" || (ent.stepWrongCount || 0) < 1) {
+            btn.classList.add("hidden");
+            return;
+        }
+        const lv = ent.hintLevel || 0;
+        if (lv === 0) btn.textContent = "💡 提示 L1（方法）";
+        else if (lv === 1) btn.textContent = "💡 提示 L2（中間式）";
+        else if (lv === 2) btn.textContent = "👀 提示 L3（睇答案・0分）";
+        else btn.textContent = "📘 重看 L3 解答（0分）";
+        btn.classList.remove("hidden");
+    }
+
     function updateConsoleForLocked() {
         const ent = getLockedEntity();
         const bossHud = $("boss-hud");
@@ -981,6 +1180,7 @@
             $("kp-vars").innerHTML = "";
             $("kp-verdicts").innerHTML = "";
             bossHud.classList.add("hidden");
+            updateRevealButtonUI(null);
             return;
         }
         const f = flavourById(ent.problem.flavour);
@@ -989,11 +1189,9 @@
         $("active-step-tag").textContent = ent.problem.steps.length > 1
             ? `弱點 ${ent.stepIdx + 1}/${ent.problem.steps.length} · ${step.label || ""}`
             : (step.label || "");
-        $("active-prompt-bar").innerHTML = formatPromptText(step);
+        $("active-prompt-bar").innerHTML = formatFullStepPromptHtml(ent);
         $("math-input").placeholder = getSafePlaceholder(step);
-        if ($("btn-reveal-ans")) {
-            $("btn-reveal-ans").classList.toggle("hidden", !((ent.stepWrongCount || 0) >= 1 && !ent.revealedAnswer));
-        }
+        updateRevealButtonUI(ent);
 
         // 動態更新變數鍵與結論快捷鍵
         const varWrap = $("kp-vars");
@@ -1157,12 +1355,19 @@
         if (res.status === "exact") {
             const wasAutoFilled = !!ent.autoFilled || !!ent.revealedAnswer;
             const stepHintLv = ent.hintLevel || 0;
+            const isRevealedZero = wasAutoFilled || stepHintLv >= 3;
             ent.autoFilled = false;
             const elapsedMs = performance.now() - ent.startedAt;
             let isCrit = false;
             let gained = 0;
 
-            if (!wasAutoFilled) {
+            runStats.stepsCompleted = (runStats.stepsCompleted || 0) + 1;
+            if (isRevealedZero) {
+                runStats.revealedSteps = (runStats.revealedSteps || 0) + 1;
+                runStats.hintedSteps = (runStats.hintedSteps || 0) + 1;
+            } else {
+                if (stepHintLv > 0) runStats.hintedSteps = (runStats.hintedSteps || 0) + 1;
+                else runStats.independentCorrect = (runStats.independentCorrect || 0) + 1;
                 runStats.totalMs += elapsedMs;
                 recordStat(fId, "exact");
                 combo++;
@@ -1172,34 +1377,43 @@
                 const comboMult = Math.min(3, 1 + Math.floor(combo / 3) * 0.25);
                 const basePts = ent.enemy.tier === "boss" ? 220 : (ent.enemy.tier === "elite" ? 150 : 100);
                 gained = Math.round(basePts * (isCrit ? 1.3 : 1) * comboMult * btMult);
-                if (stepHintLv === 2) gained = Math.round(gained * 0.5);
-                else if (stepHintLv >= 3) gained = 0;
+                if (stepHintLv === 1) gained = Math.round(gained * 0.75);
+                else if (stepHintLv === 2) gained = Math.round(gained * 0.5);
                 score += gained;
                 fever = Math.min(100, fever + (isCrit ? 22 : (stepHintLv >= 2 ? 6 : 15)));
             }
+
+            // 記錄本小題結果供後續小題顯示（答錯／看過答案會標明「正確答案：…」）
+            ent.stepHistory = Array.isArray(ent.stepHistory) ? ent.stepHistory : [];
+            ent.stepHistory.push({
+                label: step.label || `(${String.fromCharCode(97 + ent.stepIdx)})`,
+                displayAnswer: getStepDisplayAnswer(step),
+                wasWrong: Boolean((ent.stepWrongCount || 0) > 0 || isRevealedZero)
+            });
 
             $("graze-banner").classList.add("hidden");
             if ($("btn-reveal-ans")) $("btn-reveal-ans").classList.add("hidden");
             inputEl.value = "";
             updatePreview();
 
-            scene3d.fireBeamAt(ent.enemy, wasAutoFilled ? 0x67e8f9 : (isCrit ? 0xfef08a : 0x38e8ff), isCrit);
+            scene3d.fireBeamAt(ent.enemy, isRevealedZero ? 0x67e8f9 : (isCrit ? 0xfef08a : 0x38e8ff), isCrit);
             flashScreen(isCrit ? "hit-gold" : "hit-cyan");
 
             ent.stepIdx++;
             if (ent.stepIdx >= ent.problem.steps.length) {
+                runStats.problemsCompleted = (runStats.problemsCompleted || 0) + 1;
                 // 擊倒！示範填入、睇答案或任何一級提示均不計入原書制霸
                 const usedHint = !!(ent.usedHintOnProblem || stepHintLv > 0);
-                if (!wasAutoFilled && !usedHint && !ent.problem.isVariant && ent.problem.id) {
+                if (!isRevealedZero && !usedHint && !ent.problem.isVariant && ent.problem.id) {
                     save.bookletDone[ent.problem.id] = true;
                 }
                 if (curStageKey === "teacher_custom") {
                     teacherAnsweredCount++;
                     $("hud-stage").textContent = `👩‍🏫 老師任務 (${Math.min(teacherRunList.length, teacherAnsweredCount + 1)}/${teacherRunList.length})`;
                 }
-                if (wasAutoFilled) {
+                if (isRevealedZero) {
                     SFX.fire(false, 0);
-                    showFxPop("📘 示範擊破 (+0)", "exact", ent);
+                    showFxPop("📘 提示／示範過關 (+0 · 不計制霸)", "exact", ent);
                 } else if (usedHint) {
                     SFX.fire(false, 0);
                     showFxPop(`💡 提示過關 (+${gained} · 不計制霸)`, "exact", ent);
@@ -1231,7 +1445,7 @@
                 ent.hintLevel = 0;
                 ent.stepWrongCount = 0;
                 ent.revealedAnswer = false;
-                showFxPop(wasAutoFilled ? "📘 示範破除弱點 (+0)" : `🔓 弱點破除！+${gained}`, "boss", ent);
+                showFxPop(isRevealedZero ? "📘 提示破除弱點 (+0)" : `🔓 弱點破除！+${gained}`, "boss", ent);
                 updateConsoleForLocked();
                 refreshEnemyCard(ent);
             }
@@ -1241,13 +1455,16 @@
             recordStat(fId, "graze");
             recordErrorReason(classifyErrorReason(step, res, false));
             ent.grazed = true;
+            ent.stepWrongCount = (ent.stepWrongCount || 0) + 1;
             recordMistakeEntry(ent.problem);
             SFX.graze();
             scene3d.fireBeamAt(ent.enemy, 0xfbbf24, false);
             scene3d.knockbackEnemy(ent.enemy, 6.5);
             flashScreen("hit-amber");
             showFxPop("💥 擦傷 1M！補尾刀！", "graze", ent);
-            showBanner(lang === "en" ? res.feedbackEn : res.feedbackZh, false);
+            const gFb = lang === "en" ? res.feedbackEn : res.feedbackZh;
+            showBanner(`${gFb}（已錯 ${ent.stepWrongCount} 次）`, false);
+            updateRevealButtonUI(ent);
             persistSave();
             updateHud();
         } else {
@@ -1268,9 +1485,9 @@
                 showBanner(`❌ 錯因：${reason}${fbText ? `（${fbText}）` : ""}｜參考答案：${getStepDisplayAnswer(step)}`, true);
             } else {
                 // P0-2：答錯先只俾診斷，唔即刻洩漏參考答案！
-                showBanner(`❌ 錯因：${reason}${fbText ? `（${fbText}）` : ""}｜請再試一次（已錯 ${ent.stepWrongCount} 次，或按「👀 睇答案」扣分查看）`, true);
-                if ($("btn-reveal-ans")) $("btn-reveal-ans").classList.remove("hidden");
+                showBanner(`❌ 錯因：${reason}${fbText ? `（${fbText}）` : ""}｜請再試一次（已錯 ${ent.stepWrongCount} 次，或按「💡 提示」分層查看）`, true);
             }
+            updateRevealButtonUI(ent);
             persistSave();
             updateHud();
         }
@@ -1329,7 +1546,7 @@
         if (SFX.duckBGM) SFX.duckBGM(true);
         const hints = buildStepHints(ent.problem, ent.stepIdx);
         const dispAns = getStepDisplayAnswer(step);
-        if ($("to-prompt")) $("to-prompt").innerHTML = formatPromptText(step);
+        if ($("to-prompt")) $("to-prompt").innerHTML = formatFullStepPromptHtml(ent);
         if ($("to-method")) $("to-method").textContent = `💡 解題方法：${hints.l1}`;
         if ($("to-ans")) $("to-ans").innerHTML = `參考答案：${Render.renderInputPreview(dispAns, step.answerType)}`;
         if ($("btn-timeout-next")) $("btn-timeout-next").textContent = hp <= 0 ? "📊 查看結算" : "▶ 下一題";
@@ -1427,10 +1644,14 @@
         else SFX.gameOver();
         if (SFX.duckBGM) SFX.duckBGM(true);
 
-        const acc = runStats.attempts > 0 ? Math.round((runStats.correct / runStats.attempts) * 100) : 0;
+        const totalAccounted = runStats.attempts + (runStats.revealedSteps || 0);
+        const indepOk = runStats.independentCorrect || 0;
+        const acc = totalAccounted > 0 ? Math.round((indepOk / totalAccounted) * 100) : 0;
         const avgSec = runStats.correct > 0 ? (runStats.totalMs / runStats.correct / 1000).toFixed(1) + "s" : "-";
         const actuallySolved = runStats.correct > 0 && score > 0;
         const hintCount = runStats.hintUsedCount || 0;
+        const hintedSteps = runStats.hintedSteps || 0;
+        const revealedSteps = runStats.revealedSteps || 0;
         let rank = "D";
         if (actuallySolved) {
             if (cleared && acc >= 90 && hintCount === 0) rank = "S";
@@ -1462,6 +1683,10 @@
         $("res-combo").textContent = maxCombo;
         $("res-graze").textContent = runStats.graze1M;
         $("res-speed").textContent = avgSec;
+        const accNoteEl = $("res-acc-note");
+        if (accNoteEl) {
+            accNoteEl.textContent = `正確率計法：獨立答對 ${indepOk} ÷ 總作答 ${totalAccounted} 小題（用過提示／睇答案不計入獨立答對；本場共 ${hintedSteps} 小題使用提示）`;
+        }
 
         // 錯因與提示統計
         const errWrap = $("res-error-wrap");
@@ -1475,13 +1700,13 @@
                 chip.textContent = `${reason} ×${cnt}`;
                 errSum.appendChild(chip);
             });
-            if (hintCount > 0) {
+            if (hintCount > 0 || hintedSteps > 0) {
                 const hChip = document.createElement("span");
                 hChip.className = "err-chip hint";
-                hChip.textContent = `💡 使用提示：${hintCount} 題（不計制霸）`;
+                hChip.textContent = `💡 提示小題：${hintedSteps} 小題（含睇答案 ${revealedSteps} 小題，不計制霸）`;
                 errSum.appendChild(hChip);
             }
-            errWrap.classList.toggle("hidden", entries.length === 0 && hintCount === 0);
+            errWrap.classList.toggle("hidden", entries.length === 0 && hintCount === 0 && hintedSteps === 0);
         }
 
         // 錯題簿（按重複錯誤次數顯示）
@@ -1503,14 +1728,15 @@
             mWrap.classList.toggle("hidden", sortedMistakes.length === 0);
         }
 
-        // 作業完成碼（接真實學號 + 12 位十六進制校驗碼）
+        // 作業完成碼（綁定身分優先；未登入者明示只防抄錯、不預填舊值）
+        cloudConfirmedThisResult = false;
         lastResultCleared = cleared;
         lastResultAcc = acc;
         lastResultRank = rank;
         const sidInput = $("res-student-id");
-        if (sidInput && !sidInput.value.trim()) {
-            const existingSid = getResolvedStudentId();
-            if (existingSid) sidInput.value = existingSid;
+        if (sidInput) {
+            const bound = getBoundIdentity();
+            sidInput.value = bound ? bound.id : "";
         }
         refreshCompletionCodeUI();
         const copyBtn = $("btn-copy-code");
@@ -1536,7 +1762,7 @@
         }
 
         const revBtn = $("btn-revenge");
-        if (runStats.mistakes.length > 0) {
+        if (runStats.mistakes.length > 0 && !isTeacherLocked()) {
             revBtn.classList.remove("hidden");
             revBtn.textContent = `🔁 錯題復仇戰 (${runStats.mistakes.length})`;
             revengeQueue = runStats.mistakes.slice();
@@ -1576,6 +1802,20 @@
         if (!session || session.type !== "tcss" || !ep) {
             statusEl.textContent = "💾 已儲存至本機（登入校內帳號可同步雲端）";
             return;
+        }
+        if (!cloudConfirmedThisResult || isManualClick) {
+            const okConfirm = window.confirm(
+                `即將上載戰績至雲端：\n姓名／學號：${submittedName}\n班別：${session.cls || "（未設定）"}\n帳號：${session.email}\n\n請確認這是你本人（共用電腦請按取消）。`
+            );
+            if (!okConfirm) {
+                statusEl.textContent = "💾 已取消雲端上載（僅存本機）";
+                if (!isManualClick && chk) {
+                    chk.checked = false;
+                    try { localStorage.setItem("math8_cloud_sync_optin", "0"); } catch (_) {}
+                }
+                return;
+            }
+            cloudConfirmedThisResult = true;
         }
         statusEl.textContent = "☁️ 正在同步至雲端…";
         fetch(ep, {
@@ -1799,23 +2039,118 @@
         return false;
     }
 
-    function getFirstStepMethod(problem, step) {
+    function getFirstStepMethod(problem, step, stepIdx) {
         const fl = (problem && problem.flavour) || (step && step.answerType) || "";
         const pr = String((step && step.promptZh) || "");
+        const lbl = String((step && step.label) || "");
+        const sIdx = typeof stepIdx === "number" ? stepIdx : 0;
+
         if (fl === "percent") {
-            if (/成本/.test(pr)) return "先分清「成本、標價、售價」關係：若已知標價求成本，請用 成本 = 標價 ÷ (1 + 加成%)。";
-            if (/標價/.test(pr)) return "若已知售價與折扣，求原標價請用：標價 = 售價 ÷ (1 − 折扣%)。";
-            if (/售價/.test(pr)) return "若已知成本與盈利／虧蝕百分率，請用：售價 = 成本 × (1 ± 百分率)。";
-            return "先找基準量（通常是成本或標價），再計算差額占基準量的百分比：|差額| ÷ 基準量 × 100%。";
+            if (step && step.unit === "percent" || /求.*(?:盈利|虧蝕)百分率|虧蝕%|盈利%/.test(pr + lbl)) {
+                if (/虧蝕/.test(pr + lbl)) {
+                    return "第一步：先計虧蝕金額（成本 − 售價），再除以成本乘 100%：虧蝕百分率 = (成本 − 售價) ÷ 成本 × 100%。";
+                }
+                return "第一步：先計盈利金額（售價 − 成本），再除以成本乘 100%：盈利百分率 = (售價 − 成本) ÷ 成本 × 100%。";
+            }
+            if (/求售價/.test(pr) || /售價/.test(lbl)) {
+                if (/成本/.test(pr)) {
+                    return "第一步：已知成本與盈利／虧蝕百分率，直接用 售價 = 成本 × (1 + 盈利%)（或 1 − 虧蝕%）。";
+                }
+                return "第一步：已知標價與折扣，直接用 售價 = 標價 × (1 − 折扣%)。";
+            }
+            if (/求成本/.test(pr) || /成本/.test(lbl)) {
+                if (/標價/.test(pr)) {
+                    return "第一步：已知標價較成本高出百分率，用 成本 × (1 + 加成%) = 標價，即 成本 = 標價 ÷ (1 + 加成%)。";
+                }
+                return "第一步：已知售價與盈利／虧蝕百分率，用 成本 × (1 ± 百分率) = 售價，移項得 成本 = 售價 ÷ (1 ± 百分率)。";
+            }
+            if (/求標價/.test(pr) || /標價/.test(lbl)) {
+                if (/虧蝕\s*HK\$/.test(pr)) {
+                    return "第一步：設標價為 x，分別以 x 表示成本（x ÷ (1 + 加成%)）與售價（x × 折數），再按「成本 − 售價 = 虧蝕金額」列方程。";
+                }
+                if (/成本/.test(pr)) {
+                    return "第一步：設標價為 x，分別寫出售價 = x × (1 − 折扣%) 與 售價 = 成本 × (1 + 盈利%)，令兩式相等解 x。";
+                }
+                return "第一步：已知售價與折扣，設標價為 x，用 x × (1 − 折扣%) = 售價，即 標價 = 售價 ÷ (1 − 折扣%)。";
+            }
+            if (/小童人數/.test(pr + lbl)) return "第一步：設小童人數為 n，按百分率差寫出成人人數，再利用兩人數之差列方程求 n。";
+            if (/總人數/.test(pr + lbl)) return "第一步：用上一步求得的小童人數計算成人人數，再把兩者相加求總人數。";
+            if (/美欣/.test(pr + lbl)) return "第一步：美欣較可力高出指定百分率，用 美欣得分 = 可力得分 × (1 + 高出%)。";
+            if (/嘉倩/.test(pr + lbl)) return "第一步：可力較嘉倩低指定百分率，用 嘉倩得分 × (1 − 低於%) = 可力得分，即 嘉倩得分 = 可力得分 ÷ (1 − 低於%)。";
+            if ((step && step.answerType === "verdict") || /誰的得分最高|最高分/.test(pr + lbl)) {
+                return "第一步：直接比較前面算出的三人得分，找出數值最高的一位。";
+            }
+            return "第一步：先辨認本小題要求的新值或原值，找準基準量再列式。";
         }
-        if (fl === "indices") return "先展開括號外指數 (aᵐ)ⁿ = aᵐⁿ，再用同底數乘除合併指數，最後把負指數移至分母。";
-        if (fl === "subject") return "先去分母並展開括號，把所有含目標主項的項移到同一邊，抽出公因式後再除過去。";
-        if (fl === "factor") return "先檢查有冇最大公因式（數字與字母都要抽盡），再考慮完全平方或平方差公式 x²−y²=(x+y)(x−y)。";
-        if (fl === "rounding") return "先圈出目標位值（小數點後第 n 位或第 n 位有效數字），睇緊接下一位數字決定捨去／進位／四捨五入，注意尾零。";
-        if (fl === "ineq") return "把未知數移到左邊、常數移到右邊；兩邊同乘或同除負數時必須反轉不等號方向！";
-        if (fl === "variation") return "按題意先寫出變分公式（如部分變分 f(x) = a + bx²），代入已知條件列聯立方程求常數。";
-        if (fl === "coord") return "先畫出草圖或記低坐標變換規則（平移／反射／旋轉 90°），再代入斜率或距離公式。";
-        return "先辨認題型與已知條件，寫出第一步關係式。";
+        if (fl === "factor") {
+            if (sIdx > 0 || /由此/.test(pr)) {
+                return "第一步：把上一小題的因式分解結果直接代入原式，觀察能否抽出公因式或套用平方差公式 A² − B² = (A+B)(A−B)。";
+            }
+            const exprPart = (pr.split("：")[1] || pr).replace(/\$/g, "");
+            if (!/\+/.test(exprPart) && /-/.test(exprPart) && /\^2/.test(exprPart)) {
+                return "第一步：辨認兩項皆為完全平方且中間為減號，寫成 A² − B² 後套用平方差公式 (A+B)(A−B)。";
+            }
+            if (/[a-z]\^3/i.test(exprPart)) {
+                return "第一步：先抽出各項共有的最高次公因式到括號外，再檢查括號內是否仍可分解。";
+            }
+            return "第一步：檢查首尾項是否為完全平方（套用 (A±B)²），否則用十字相乘法分解二次三項式。";
+        }
+        if (fl === "subject") {
+            const v = (step && step.subjectVar) || "目標字母";
+            if (/\\frac[\s\S]*\\frac/.test(pr)) {
+                return `第一步：把含目標主項「${v}」的分式留在等號一邊，另一邊通分合併後取倒數解出 ${v}。`;
+            }
+            if (/\\frac/.test(pr)) {
+                return `第一步：先將分母乘到等號另一邊去分母並展開括號，再把所有含「${v}」的項移到同一邊。`;
+            }
+            return `第一步：先展開括號，把含目標主項「${v}」的項集中到等號同一邊，再抽公因式除過去。`;
+        }
+        if (fl === "indices") {
+            if (/\([^)]+\)\^/.test(pr)) {
+                return "第一步：先套用 (aᵐ)ⁿ = aᵐⁿ 展開括號外的指數，把括號內每個字母的指數乘開。";
+            }
+            return "第一步：用同底數除法法則 aᵐ ÷ aⁿ = aᵐ⁻ⁿ 合併分子與分母指數，最後把負指數移到分母。";
+        }
+        if (fl === "rounding") {
+            const modeTxt = /上捨入/.test(pr) ? "上捨入（只要目標位後有非零數字就進位）"
+                : (/下捨入/.test(pr) ? "下捨入（直接捨去目標位後的數字）"
+                    : "四捨五入（睇緊接下一位是否 ≥5）");
+            const placeTxt = /有效數字/.test(pr) ? "從第一個非零數字起數出目標有效位數"
+                : (/位小數/.test(pr) ? "從小數點後起數出目標小數位（必要時補尾零）"
+                    : (/十位/.test(pr) ? "圈出十位數字" : "圈出個位（整數位）"));
+            return `第一步：先${placeTxt}，再按「${modeTxt}」處理後面數字。`;
+        }
+        if (fl === "ineq") {
+            if ((step && step.answerType === "intlist") || /整數|偶數|奇數/.test(pr)) {
+                return "第一步：在數線上標出 (a) 的解（若有第二條不等式先解出並取交集），再逐一數出符合條件的整數。";
+            }
+            if (/複合|或|及/.test(pr)) {
+                return "第一步：先分別解出兩條不等式（同乘除負數必須反轉不等號），再按「及（交集）」或「或（聯集）」合併範圍。";
+            }
+            return "第一步：先去分母並展開括號，未知數移左、常數移右；最後同除負係數時必須反轉不等號方向。";
+        }
+        if (fl === "variation") {
+            if (step && step.answerType === "verdict") {
+                return "第一步：檢查上一步求得的數量是否為合理正整數，若為小數或負數即代表不可能。";
+            }
+            if (sIdx > 0) {
+                return "第一步：利用 (a) 求得的公式，代入本小題給出的新數值計算或解方程。";
+            }
+            return "第一步：按題目變分關係寫出設式，代入已知數據建立方程求出變分常數。";
+        }
+        if (fl === "coord") {
+            if (step && step.answerType === "verdict") return "第一步：比較前面求出的兩條斜率（相等＝平行或共線；相乘為 −1＝垂直）。";
+            if (/面積/.test(pr)) return "第一步：列出三角形各頂點坐標，找水平或垂直邊作底與高，套用 ½ × 底 × 高。";
+            if (/斜率|m_/.test(pr + lbl)) return "第一步：套用斜率公式 m = (y₂ − y₁) ÷ (x₂ − x₁)，注意分子分母減法順序要一致。";
+            if (/逆時針轉 90°/.test(pr)) return "第一步：繞原點逆時針轉 90° 規則為 (x, y) → (−y, x)。";
+            if (/順時針轉 90°|逆時針轉 270°/.test(pr)) return "第一步：繞原點順時針轉 90°（即逆時針 270°）規則為 (x, y) → (y, −x)。";
+            if (/180°/.test(pr)) return "第一步：繞原點轉 180° 規則為 (x, y) → (−x, −y)。";
+            if (/x\$?\s*軸反射/.test(pr)) return "第一步：沿 x 軸反射時 x 不變、y 變號：(x, y) → (x, −y)。";
+            if (/y\$?\s*軸反射/.test(pr)) return "第一步：沿 y 軸反射時 y 不變、x 變號：(x, y) → (−x, y)。";
+            if (/平移/.test(pr)) return "第一步：左右平移改 x 坐標（右加左減），上下平移改 y 坐標（上加下減）。";
+            return "第一步：先寫出對應的坐標變換規則或斜率公式，再逐個坐標代入。";
+        }
+        return "第一步：先辨認本小題的要求與已知條件，寫出對應關係式。";
     }
 
     function getFallbackIntermediate(problem, step) {
@@ -1863,8 +2198,8 @@
         const stepSol = extractStepSolution(problem, stepIdx);
         const futureTokens = _collectFutureNumbers(problem, stepIdx);
 
-        // L1：只俾方法／第一步（嚴禁最終答案及未來小題數字）
-        let l1 = getFirstStepMethod(problem, step);
+        // L1：只俾本小題方法／第一步（嚴禁最終答案及未來小題數字）
+        let l1 = getFirstStepMethod(problem, step, stepIdx);
         if (containsAnswerLeak(l1, step, futureTokens)) {
             l1 = "先辨認題型與已知條件，列出第一步關係式（尚未顯示最終答案）。";
         }
@@ -1890,12 +2225,13 @@
         const dispAns = getStepDisplayAnswer(step);
         const hints = buildStepHints(ent.problem, ent.stepIdx);
         const lv = ent.hintLevel || 1;
-        $("sol-prompt").innerHTML = formatPromptText(step);
+        if (lv >= 3) ent.revealedAnswer = true;
+        $("sol-prompt").innerHTML = formatFullStepPromptHtml(ent);
         const badge = lv === 1
-            ? "提示第 1/3 級：第一步方法（此題不計制霸）"
+            ? "提示第 1/3 級：本小題方法（答對分數 75%，不計制霸）"
             : lv === 2
                 ? "提示第 2/3 級：關鍵中間式（答對分數減半，不計制霸）"
-                : "提示第 3/3 級：本小題完整解答（自動填入 +0，不計制霸）";
+                : "提示第 3/3 級：本小題完整解答（本小題 0 分，不計制霸）";
         $("sol-ans").innerHTML = lv >= 3
             ? `<div><small>${badge}</small></div>參考答案：${Render.renderInputPreview(dispAns, step.answerType)}`
             : `<div><small>${badge}</small></div><em>尚未顯示本小題最終答案（亦不會劇透後續小題）。</em>`;
@@ -1919,6 +2255,7 @@
         paused = true;
         if (SFX.duckBGM) SFX.duckBGM(true);
         if (!ent.hintLevel) ent.hintLevel = 1;
+        if (ent.hintLevel >= 3) ent.revealedAnswer = true;
         ent.usedHintOnProblem = true;
         if (!ent.hintCounted && runStats) {
             ent.hintCounted = true;
@@ -1932,6 +2269,7 @@
         $("solution-modal").classList.add("hidden");
         paused = false;
         if (SFX.duckBGM) SFX.duckBGM(false);
+        updateRevealButtonUI(getLockedEntity());
         focusInputSafe();
     }
 
@@ -2106,19 +2444,24 @@
             updateHud();
         });
         $("source-seg").addEventListener("click", (e) => {
+            if (isTeacherLocked()) return;
             const b = e.target.closest(".seg-btn");
             if (!b) return;
             source = b.dataset.source;
             $("source-seg").querySelectorAll(".seg-btn").forEach((x) => x.classList.toggle("active", x === b));
         });
         $("lang-seg").addEventListener("click", (e) => {
+            if (isTeacherLocked()) return;
             const b = e.target.closest(".seg-btn");
             if (!b) return;
             lang = b.dataset.lang;
             $("lang-seg").querySelectorAll(".seg-btn").forEach((x) => x.classList.toggle("active", x === b));
         });
         document.querySelectorAll(".stage-card").forEach((c) => {
-            c.addEventListener("click", () => startStage(c.dataset.stage));
+            c.addEventListener("click", () => {
+                if (isTeacherLocked()) return;
+                startStage(c.dataset.stage);
+            });
         });
 
         $("math-input").addEventListener("input", () => {
@@ -2169,6 +2512,7 @@
         });
 
         $("btn-hud-lang").addEventListener("click", () => {
+            if (isTeacherLocked()) return;
             lang = lang === "zh" ? "en" : (lang === "en" ? "bi" : "zh");
             updateHud();
             updateConsoleForLocked();
@@ -2199,18 +2543,7 @@
             $("btn-reveal-ans").addEventListener("click", () => {
                 const ent = getLockedEntity();
                 if (!ent) return;
-                const step = ent.problem.steps[ent.stepIdx];
-                ent.revealedAnswer = true;
-                ent.usedHintOnProblem = true;
-                ent.hintLevel = 3;
-                if (!ent.hintCounted && runStats) {
-                    ent.hintCounted = true;
-                    runStats.hintUsedCount = (runStats.hintUsedCount || 0) + 1;
-                }
-                const hints = buildStepHints(ent.problem, ent.stepIdx);
-                $("btn-reveal-ans").classList.add("hidden");
-                showBanner(`👀 方法：${hints.l1}｜參考答案：${getStepDisplayAnswer(step)}（已扣分／不計制霸）`, false);
-                focusInputSafe();
+                openSolutionModal();
             });
         }
         if ($("btn-timeout-next")) {
@@ -2228,13 +2561,17 @@
         }
         if ($("res-student-id")) {
             $("res-student-id").addEventListener("input", (e) => {
-                const v = e.target.value.trim().slice(0, 20);
-                try { localStorage.setItem("math8_student_id", v); } catch (_) {}
+                const bound = getBoundIdentity();
+                if (bound) {
+                    e.target.value = bound.id;
+                    return;
+                }
                 refreshCompletionCodeUI();
             });
         }
         if ($("btn-lobby-teacher-link")) {
             $("btn-lobby-teacher-link").addEventListener("click", () => {
+                if (isTeacherLocked()) return;
                 const panel = $("teacher-link-panel");
                 const inp = $("teacher-link-input");
                 if (!panel || !inp) return;
@@ -2284,7 +2621,10 @@
         $("btn-revenge").addEventListener("click", () => startStage("revenge"));
         $("btn-play-again").addEventListener("click", () => startStage(curStageKey === "revenge" ? (lastNormalStageKey || "stage1_5") : curStageKey));
         $("btn-back-lobby").addEventListener("click", returnToLobby);
-        $("btn-open-leaderboard").addEventListener("click", openLeaderboard);
+        $("btn-open-leaderboard").addEventListener("click", () => {
+            if (isTeacherLocked()) return;
+            openLeaderboard();
+        });
         $("btn-lb-close").addEventListener("click", () => $("leaderboard-modal").classList.add("hidden"));
 
         const qsBtn = $("btn-quick-start");
@@ -2306,7 +2646,7 @@
         const tsBtn = $("btn-teacher-start");
         if (tsBtn) {
             tsBtn.addEventListener("click", () => {
-                if (!assetsReady || !teacherConfig) return;
+                if (!assetsReady || !teacherConfig || teacherConfig.sigInvalid) return;
                 mode = teacherConfig.mode || mode;
                 speedKey = teacherConfig.speed || speedKey;
                 startStage("teacher_custom");
@@ -2373,7 +2713,7 @@
         parseTeacherParams();
         bindEvents();
         // 暴露純邏輯測試勾子（供自動化驗收檢查提示零洩漏與簽名鎖定）
-        window.Math8SelfTest = { buildStepHints, extractStepSolution, containsAnswerLeak, fnv1a48, signTeacherPayload, getProblemTemplateKey };
+        window.Math8SelfTest = { buildStepHints, extractStepSolution, extractProblemStem, getFirstStepMethod, containsAnswerLeak, fnv1a48, signTeacherPayload, getProblemTemplateKey };
 
         if (window.MATH8_GATE_READY) {
             const gate = await window.MATH8_GATE_READY;

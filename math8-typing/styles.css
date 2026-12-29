@@ -713,7 +713,7 @@ html, body {
     font-weight: 500;
     color: #f8fafc;
     margin-bottom: 5px;
-    max-height: 115px;
+    max-height: 155px;
     overflow-y: auto;
     user-select: text;
     -webkit-user-select: text;
@@ -1167,7 +1167,7 @@ body.colorblind-mode .enemy-card.locked {
     .hud-btn { padding: 4px 7px; font-size: 11.5px; border-radius: 8px; }
     .enemy-card { min-width: 134px; max-width: 220px; padding: 5px 8px; }
     .ec-body { font-size: 12.5px; }
-    .active-prompt-bar { font-size: 13px; max-height: 62px; }
+    .active-prompt-bar { font-size: 13px; max-height: 105px; }
     .math-preview { font-size: 16.5px; }
     #typing-console { padding: 6px 8px max(8px, env(safe-area-inset-bottom)); }
     .kp-key { height: 42px; font-size: 16px; }
@@ -1319,4 +1319,36 @@ body.colorblind-mode .enemy-card.locked {
 .hud-btn:disabled {
     opacity: 0.45 !important;
     cursor: not-allowed !important;
+}
+
+.prompt-stem {
+    font-size: 0.88em;
+    color: #cbd5e1;
+    margin-bottom: 4px;
+    padding-bottom: 4px;
+    border-bottom: 1px dashed rgba(255, 255, 255, 0.16);
+}
+.prev-steps-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    font-size: 0.82em;
+    color: #67e8f9;
+    background: rgba(56, 232, 255, 0.09);
+    border: 1px solid rgba(56, 232, 255, 0.28);
+    border-radius: 7px;
+    padding: 3px 8px;
+    margin-bottom: 5px;
+}
+.prev-step-item.was-wrong {
+    color: #fde68a;
+}
+.sid-input[readonly],
+.sid-input:disabled {
+    opacity: 0.82;
+    cursor: not-allowed;
+    background: rgba(15, 23, 42, 0.7);
+}
+.teacher-locked-hidden {
+    display: none !important;
 }
