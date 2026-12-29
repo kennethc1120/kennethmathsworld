@@ -82,27 +82,50 @@
         let weaponLevels = { sword: 0, spear: 0, bow: 0 };
         let shieldLevels = { round: 0, rect: 0 };
 
-        // 主角腳底貼地接觸陰影 + 柔和定位環（任何畫質或暗處都能一秒定位主角）
+        // 主角腳底貼地接觸陰影 + 雙層高對比定位環 + 綁身自動淡出受擊方向弧圈
         const footMarker = new THREE.Group();
         let footShadowGeo = null;
+        let hitArcMesh = null;
+        let hitArcTimer = 0;
+        const HIT_ARC_DURATION = 0.85;
         try {
             const pTex = Assets.createProceduralTextures ? Assets.createProceduralTextures() : null;
             if (typeof THREE.PlaneGeometry === "function" && typeof THREE.MeshBasicMaterial === "function") {
-                footShadowGeo = new THREE.PlaneGeometry(1.48, 1.48).rotateX(-Math.PI / 2);
+                footShadowGeo = new THREE.PlaneGeometry(1.56, 1.56).rotateX(-Math.PI / 2);
                 const shMat = new THREE.MeshBasicMaterial(Object.assign(
-                    { transparent: true, opacity: pTex && pTex.aoMap ? 0.52 : 0.3, depthWrite: false },
+                    { transparent: true, opacity: pTex && pTex.aoMap ? 0.58 : 0.34, depthWrite: false },
                     pTex && pTex.aoMap ? { map: pTex.aoMap } : { color: 0x0b1220 }
                 ));
                 const shDisc = new THREE.Mesh(footShadowGeo, shMat);
                 footMarker.add(shDisc);
             }
             if (typeof THREE.RingGeometry === "function" && typeof THREE.MeshBasicMaterial === "function") {
-                const ringMesh = new THREE.Mesh(
-                    new THREE.RingGeometry(0.54, 0.78, 32).rotateX(-Math.PI / 2),
-                    new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false })
+                // 外層深黑曜石襯底圈（確保淺色沙地／水面／雪地一眼可見）
+                const outerBand = new THREE.Mesh(
+                    new THREE.RingGeometry(0.46, 0.90, 32).rotateX(-Math.PI / 2),
+                    new THREE.MeshBasicMaterial({ color: 0x070b14, transparent: true, opacity: 0.88, side: THREE.DoubleSide, depthWrite: false, fog: false })
                 );
-                ringMesh.position.y = 0.02;
+                outerBand.position.y = 0.022;
+                footMarker.add(outerBand);
+
+                // 內層高對比亮金定位圈
+                const ringMesh = new THREE.Mesh(
+                    new THREE.RingGeometry(0.56, 0.80, 32).rotateX(-Math.PI / 2),
+                    new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.96, side: THREE.DoubleSide, depthWrite: false, fog: false })
+                );
+                ringMesh.position.y = 0.036;
                 footMarker.add(ringMesh);
+
+                // 綁住主角嘅受擊方向弧圈（自動淡出，絕唔脫離懸浮）
+                const hitArcGeo = new THREE.RingGeometry(0.90, 1.24, 18, 1, -Math.PI * 0.36, Math.PI * 0.72);
+                if (hitArcGeo.rotateX) hitArcGeo.rotateX(-Math.PI / 2);
+                hitArcMesh = new THREE.Mesh(
+                    hitArcGeo,
+                    new THREE.MeshBasicMaterial({ color: 0xff2a55, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, fog: false })
+                );
+                hitArcMesh.position.y = 0.08;
+                hitArcMesh.visible = false;
+                footMarker.add(hitArcMesh);
             }
         } catch (_) {}
         footMarker.position.set(pos.x, pos.y + 0.04, pos.z);
@@ -404,7 +427,7 @@
             bones = {};
             restQuats = {};
 
-            const rig = Assets.cloneSkinned(P.HERO + spec.file, { rimLight: true });
+            const rig = Assets.cloneSkinned(P.HERO + spec.file, { rimLight: true, heroOutline: true });
             if (rig) {
                 visualModel = Assets.normalizeToGround(rig.scene, CFG.PLAYER.HEIGHT, 0);
                 rigWrap.add(visualModel);
@@ -878,6 +901,15 @@
                 const airH = Math.max(0, pos.y - groundY);
                 if (footMarker.scale && footMarker.scale.setScalar) footMarker.scale.setScalar(Math.max(0.58, 1 - airH * 0.14));
             }
+            if (hitArcMesh && hitArcTimer > 0) {
+                hitArcTimer = Math.max(0, hitArcTimer - dt);
+                if (hitArcTimer <= 0) {
+                    hitArcMesh.visible = false;
+                    if (hitArcMesh.material) hitArcMesh.material.opacity = 0;
+                } else if (hitArcMesh.material) {
+                    hitArcMesh.material.opacity = (hitArcTimer / HIT_ARC_DURATION) * 0.92;
+                }
+            }
             updateProceduralPose(dt, stateName, moving);
             updateFairy(dt);
         }
@@ -909,7 +941,7 @@
             return false;
         }
 
-        function takeDamage(dmg, fromDir) {
+        function takeDamage(dmg, fromDir, opts) {
             if (rollTimer > 0) {
                 sp = Math.min(100, sp + 20);
                 vfx.spawnBurst(new THREE.Vector3(pos.x, pos.y + 1.1, pos.z), { color: 0xffe47a, count: 14, speed: 6 });
@@ -921,31 +953,59 @@
                 return "parry";
             }
             if (invulnTimer > 0) return "invuln";
+            // P0-1：LV1 面對首領單擊傷害硬上限 15，確保新手至少有 6–8 下容錯
+            let finalDmg = Math.max(1, Math.round(Number(dmg) || 0));
+            if (level <= 1 && opts && opts.isBoss) {
+                finalDmg = Math.min(finalDmg, 15);
+            }
             if (shielding) {
                 const baseBlock = DQ.ITEMS && DQ.ITEMS.getShieldBlockRate
                     ? DQ.ITEMS.getShieldBlockRate(shieldId, shieldLevels[shieldId] || 0)
                     : 0.8;
                 const blockRate = Math.min(0.97, baseBlock + getStylePerks().blockBonus);
-                const blocked = Math.max(1, Math.round(dmg * (1 - blockRate)));
+                const blocked = Math.max(1, Math.round(finalDmg * (1 - blockRate)));
                 hp = Math.max(1, hp - blocked);
-                invulnTimer = 0.45;
+                invulnTimer = 0.60;
                 SFX.shieldUp();
                 vfx.addShake(0.14);
                 vfx.spawnBurst(new THREE.Vector3(pos.x, pos.y + 1.1, pos.z), { color: 0x38c8ff, count: 14, speed: 6.2 });
                 vfx.spawnFloatText(new THREE.Vector3(pos.x, pos.y + 2.3, pos.z), `🛡️ 格擋 -${blocked}`, "info");
                 return "block";
             }
-            hp = Math.max(0, hp - dmg);
-            invulnTimer = 0.72;
-            hurtFlash = 0.25;
+            hp = Math.max(0, hp - finalDmg);
+            invulnTimer = 1.15; // P0-1：受擊後延長無敵幀，避免連段＋震波瞬間蒸發
+            hurtFlash = 0.28;
             SFX.hurt();
-            vfx.addShake(0.24);
+            vfx.addShake(0.22);
             vfx.spawnBurst(new THREE.Vector3(pos.x, pos.y + 1.0, pos.z), { color: 0xff4d6d, count: 12, speed: 5.5 });
-            vfx.spawnFloatText(new THREE.Vector3(pos.x, pos.y + 2.2, pos.z), `-${dmg}`, "info");
+            vfx.spawnFloatText(new THREE.Vector3(pos.x, pos.y + 2.2, pos.z), `-${finalDmg}`, "info");
             if (fromDir) {
                 const l = Math.hypot(fromDir.x, fromDir.z) || 1;
-                pos.x += (fromDir.x / l) * 0.9;
-                pos.z += (fromDir.z / l) * 0.9;
+                const nx = fromDir.x / l;
+                const nz = fromDir.z / l;
+                // P0-2：綁身受擊方向弧圈朝向攻擊者並於 0.85s 內自動淡出
+                if (hitArcMesh) {
+                    hitArcMesh.rotation.y = Math.atan2(-nx, -nz);
+                    hitArcTimer = HIT_ARC_DURATION;
+                    hitArcMesh.visible = true;
+                    if (hitArcMesh.material) hitArcMesh.material.opacity = 0.92;
+                }
+                // P0-1：擊退距離設安全上限 0.65m，絕不可飛離戰鬥圈／河邊卡死
+                const wasNearBoss = opts && opts.bossPos && Math.hypot(pos.x - opts.bossPos.x, pos.z - opts.bossPos.z) <= 20.0;
+                const knockDist = Math.min(0.65, Math.max(0.25, (opts && opts.knockMax) || 0.65));
+                pos.x += nx * knockDist;
+                pos.z += nz * knockDist;
+                if (world && world.resolveColliders) world.resolveColliders(pos, CFG.PLAYER.RADIUS);
+                if (wasNearBoss && opts.bossPos) {
+                    const bx = pos.x - opts.bossPos.x;
+                    const bz = pos.z - opts.bossPos.z;
+                    const bd = Math.hypot(bx, bz);
+                    if (bd > 19.5) {
+                        const k = 19.5 / bd;
+                        pos.x = opts.bossPos.x + bx * k;
+                        pos.z = opts.bossPos.z + bz * k;
+                    }
+                }
             }
             if (hp <= 0) {
                 hp = maxHp;

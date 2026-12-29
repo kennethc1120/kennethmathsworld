@@ -33,7 +33,7 @@
         },
         orc_boss: {
             id: "orc_boss", name: "代數巨獸酋長", file: "Orc Enemy.glb",
-            height: 3.85, radius: 1.65, hp: 340, atk: 24, speed: 3.4, aggroRange: 16.5, attackRange: 3.9,
+            height: 3.85, radius: 1.65, hp: 340, atk: 14, speed: 3.4, aggroRange: 16.5, attackRange: 3.9,
             exp: 180, gold: 120, shields: 2, respawnSec: 45, topics: ["alg", "vary", "poly"], kind: "boss", mapColor: "#d946ef"
         },
 

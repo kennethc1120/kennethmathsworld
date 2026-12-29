@@ -1403,7 +1403,13 @@
     let lastPoiKey = "";
 
     function refreshCurrentInteract() {
-        currentInteract = (rpg ? rpg.findNearestInteractable(player.pos) : null) || (social ? social.findNearestSign(player.pos) : null);
+        // P0-3：戰鬥期間停用所有非戰鬥互動提示，避免神廟／寶箱搶畫面
+        const inCombat = !!(combat && combat.isInCombat && combat.isInCombat());
+        if (inCombat) {
+            currentInteract = null;
+            return null;
+        }
+        currentInteract = (rpg ? rpg.findNearestInteractable(player.pos, { inCombat: false }) : null) || (social ? social.findNearestSign(player.pos) : null);
         return currentInteract;
     }
 
@@ -1428,8 +1434,10 @@
         if (elixirUseBtn) elixirUseBtn.textContent = `⚡ 飲元氣藥水 (${stats.elixirs})`;
         if (invHint) invHint.textContent = `💡 ${stats.hints}`;
         if (heartsRow) {
+            // P1-6：心心數量按 HP 百分比四捨五入顯示（例如 54/100 → 3/5 心）
             const totalHearts = Math.max(5, Math.ceil(stats.maxHp / 20));
-            const filled = stats.hp >= stats.maxHp ? totalHearts : Math.max(0, Math.min(totalHearts - 1, Math.floor(stats.hp / 20)));
+            const ratio = stats.maxHp > 0 ? stats.hp / stats.maxHp : 0;
+            const filled = stats.hp <= 0 ? 0 : stats.hp >= stats.maxHp ? totalHearts : Math.max(1, Math.min(totalHearts - 1, Math.round(ratio * totalHearts)));
             heartsRow.textContent = "❤️".repeat(filled) + "🖤".repeat(Math.max(0, totalHearts - filled));
         }
         if (hpNumEl) hpNumEl.textContent = `${stats.hp}/${stats.maxHp}`;
@@ -1485,6 +1493,7 @@
             }
         }
         const busy = isAnyModalOpen();
+        const inCombat = !!(combat && combat.isInCombat && combat.isInCombat());
         const inter = refreshCurrentInteract();
         if (inter && poiBanner && !busy) {
             const key = `${inter.kind}|${inter.title}|${inter.btnLabel}`;
@@ -1495,7 +1504,7 @@
                 poiSub.textContent = inter.sub;
             }
             if (poiActionBtn) { poiActionBtn.classList.remove("hidden"); poiActionBtn.textContent = CFG.IS_MOBILE ? `👆 ${inter.btnLabel}` : `E · ${inter.btnLabel}`; }
-        } else {
+        } else if (!inCombat) {
             const poi = world.findNearestPOI(player.pos);
             if (poi && poiBanner && !busy) {
                 const key = `poi|${poi.title}|${poi.sub}`;
@@ -1507,6 +1516,9 @@
                 }
                 if (poiActionBtn) poiActionBtn.classList.add("hidden");
             } else if (poiBanner) { poiBanner.classList.add("hidden"); lastPoiKey = ""; }
+        } else if (poiBanner) {
+            poiBanner.classList.add("hidden");
+            lastPoiKey = "";
         }
         drawMinimap();
     }
@@ -1583,12 +1595,10 @@
                 }
             }
             camCtrl.update(rawDt, player.pos, player.getYaw(), Math.hypot(inp.moveX, inp.moveY) > 0.1, inp.keyTurn, locked && locked.alive ? { x: locked.x, z: locked.z } : null, dynOcc);
-        } else if (rpg && rpg.isStylePreviewOpen && rpg.isStylePreviewOpen() && camCtrl && camCtrl.focusStylePreview) {
-            camCtrl.focusStylePreview(rawDt, player.pos, player.getYaw());
         }
         input.clearEdges();
 
-        if (rpg) rpg.update(rawDt);
+        if (rpg) rpg.update(rawDt, (!isAnyModalOpen() && currentInteract && currentInteract.interactKey) ? currentInteract.interactKey : null);
         if (social) social.update(rawDt);
         if (combat) combat.update(dt, rawDt, player.pos);
         world.update(dt, player.pos);

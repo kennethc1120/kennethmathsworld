@@ -380,9 +380,10 @@
             if (colliderR && colliderR > 0) {
                 addCollider(x, z, colliderR);
                 const occR = Math.max(colliderR, targetH >= 4.2 ? targetH * 0.34 : colliderR * 1.15);
-                if (colliderR >= 0.55) {
-                    occluderMeshes.push({ root: g, x, z, r: occR });
-                    addContactAO(x, z, colliderR * 3.0, colliderR * 3.0, 0.38);
+                if (colliderR >= 0.55 || /Tree|Pine|Palm/i.test(url || "")) {
+                    const effOccR = /Tree|Pine|Palm/i.test(url || "") ? Math.max(occR, 2.6) : occR;
+                    occluderMeshes.push({ root: g, x, z, r: effOccR });
+                    if (colliderR >= 0.55) addContactAO(x, z, colliderR * 3.0, colliderR * 3.0, 0.38);
                 }
             }
             return g;
@@ -822,6 +823,7 @@
                 if (colR && colR > 0) {
                     const [wx, wz] = toWorld(lx, lz);
                     addCollider(wx, wz, colR);
+                    occluderMeshes.push({ root: g, x: wx, z: wz, r: Math.max(1.25, colR * 1.15) });
                 }
                 return g;
             }

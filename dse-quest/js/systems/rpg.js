@@ -39,6 +39,155 @@
         let currentZoneId = "zone1";
         let previewStyleId = null;
         let savedStyleBeforePreview = null;
+        // ===== 獨立全身 3D 造型預覽窗（唔受世界鏡頭／牆身遮擋，直屏橫屏皆清晰） =====
+        let studioState = null;
+
+        function stopStyleStudio() {
+            if (!studioState) return;
+            if (studioState.rafId) {
+                cancelAnimationFrame(studioState.rafId);
+                studioState.rafId = 0;
+            }
+            studioState.active = false;
+        }
+
+        function mountStyleStudio(container, styleId) {
+            if (!container || typeof THREE === "undefined" || typeof THREE.WebGLRenderer !== "function") return;
+            try {
+                if (!studioState) {
+                    const canvas = document.createElement("canvas");
+                    canvas.className = "style-studio-canvas";
+                    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "low-power" });
+                    if (THREE.sRGBEncoding) renderer.outputEncoding = THREE.sRGBEncoding;
+                    renderer.setPixelRatio(Math.min((typeof window !== "undefined" && window.devicePixelRatio) || 1, 2));
+
+                    const sc = new THREE.Scene();
+                    sc.background = new THREE.Color(0x16233d);
+                    sc.add(new THREE.HemisphereLight(0xd8ecff, 0x26324d, 1.05));
+                    const keyL = new THREE.DirectionalLight(0xfff1d6, 1.35);
+                    keyL.position.set(2.8, 4.5, 4.2);
+                    sc.add(keyL);
+                    const rimL = new THREE.DirectionalLight(0x67e8f9, 0.85);
+                    rimL.position.set(-3.0, 2.5, -2.5);
+                    sc.add(rimL);
+
+                    const plinth = new THREE.Mesh(
+                        new THREE.CircleGeometry(1.18, 32).rotateX(-Math.PI / 2),
+                        new THREE.MeshStandardMaterial({ color: 0x223354, roughness: 0.72, metalness: 0.15 })
+                    );
+                    sc.add(plinth);
+                    const pRing = new THREE.Mesh(
+                        new THREE.RingGeometry(1.06, 1.16, 36).rotateX(-Math.PI / 2),
+                        new THREE.MeshBasicMaterial({ color: 0x38e8ff, transparent: true, opacity: 0.65, side: THREE.DoubleSide })
+                    );
+                    pRing.position.y = 0.01;
+                    sc.add(pRing);
+
+                    const cam = new THREE.PerspectiveCamera(34, 1.45, 0.1, 20);
+                    cam.position.set(0, 1.24, 4.25);
+                    cam.lookAt(0, 0.98, 0);
+
+                    const holder = new THREE.Group();
+                    sc.add(holder);
+
+                    let dragging = false;
+                    let lastX = 0;
+                    canvas.addEventListener("pointerdown", (ev) => {
+                        dragging = true;
+                        lastX = ev.clientX;
+                        if (studioState) studioState.autoSpin = false;
+                    });
+                    if (typeof window !== "undefined") {
+                        window.addEventListener("pointerup", () => { dragging = false; });
+                        window.addEventListener("pointermove", (ev) => {
+                            if (!dragging || !studioState || !studioState.active) return;
+                            const dx = ev.clientX - lastX;
+                            lastX = ev.clientX;
+                            studioState.yaw += dx * 0.014;
+                        });
+                    }
+
+                    studioState = {
+                        canvas, renderer, scene: sc, camera: cam, holder,
+                        rafId: 0, active: false, yaw: 0.28, autoSpin: true, loadedId: null
+                    };
+                }
+
+                if (studioState.canvas.parentNode !== container) {
+                    container.appendChild(studioState.canvas);
+                }
+
+                const w = Math.max(220, container.clientWidth || 320);
+                const h = Math.max(180, container.clientHeight || 225);
+                studioState.renderer.setSize(w, h, false);
+                studioState.camera.aspect = w / h;
+                studioState.camera.updateProjectionMatrix();
+
+                const spec = (DQ.CONFIG && DQ.CONFIG.HERO_STYLES && DQ.CONFIG.HERO_STYLES[styleId]) ||
+                    (DQ.CONFIG && DQ.CONFIG.HERO_STYLES && DQ.CONFIG.HERO_STYLES.simon);
+                if (spec && studioState.loadedId !== spec.id) {
+                    while (studioState.holder.children.length > 0) {
+                        studioState.holder.remove(studioState.holder.children[0]);
+                    }
+                    const rig = Assets.cloneSkinned(DQ.CONFIG.PATHS.HERO + spec.file, { rimLight: true });
+                    if (rig && rig.scene) {
+                        if (DQ.Player && DQ.Player.applyIdlePose) DQ.Player.applyIdlePose(rig.scene);
+                        const norm = Assets.normalizeToGround(rig.scene, 1.88, 0);
+                        studioState.holder.add(norm);
+                        let handR = null, handL = null;
+                        rig.scene.traverse((o) => {
+                            const k = DQ.Player && DQ.Player.normBoneName ? DQ.Player.normBoneName(o.name) : String(o.name || "").toLowerCase();
+                            if (k === "handslotr") handR = o;
+                            else if (k === "handslotl") handL = o;
+                        });
+                        const stNow = player && player.getStats ? player.getStats() : null;
+                        if (stNow && DQ.CONFIG.WEAPONS && handR) {
+                            const wSpec = DQ.CONFIG.WEAPONS[stNow.weaponId] || DQ.CONFIG.WEAPONS.sword;
+                            const wRaw = Assets.cloneStatic(DQ.CONFIG.PATHS.CHAR + wSpec.file);
+                            if (wRaw) {
+                                wRaw.scale.setScalar(wSpec.scale || 1);
+                                handR.add(wRaw);
+                            }
+                        }
+                        if (stNow && DQ.CONFIG.SHIELDS && handL) {
+                            const sSpec = DQ.CONFIG.SHIELDS[stNow.shieldId] || DQ.CONFIG.SHIELDS.round;
+                            const sRaw = Assets.cloneStatic(DQ.CONFIG.PATHS.CHAR + sSpec.file);
+                            if (sRaw) {
+                                sRaw.scale.setScalar(sSpec.scale || 1);
+                                sRaw.position.set(0, 0.02, 0.14);
+                                handL.add(sRaw);
+                            }
+                        }
+                    }
+                    studioState.loadedId = spec.id;
+                    studioState.autoSpin = true;
+                }
+
+                studioState.active = true;
+                if (!studioState.rafId) {
+                    const loop = () => {
+                        if (!studioState || !studioState.active) {
+                            if (studioState) studioState.rafId = 0;
+                            return;
+                        }
+                        studioState.rafId = requestAnimationFrame(loop);
+                        if (studioState.autoSpin) studioState.yaw += 0.008;
+                        studioState.holder.rotation.y = studioState.yaw;
+                        const cw = Math.max(220, container.clientWidth || 320);
+                        const ch = Math.max(180, container.clientHeight || 225);
+                        if (studioState.canvas.width !== cw || studioState.canvas.height !== ch) {
+                            studioState.renderer.setSize(cw, ch, false);
+                            studioState.camera.aspect = cw / ch;
+                            studioState.camera.updateProjectionMatrix();
+                        }
+                        studioState.renderer.render(studioState.scene, studioState.camera);
+                    };
+                    studioState.rafId = requestAnimationFrame(loop);
+                }
+            } catch (_) {
+                container.innerHTML = `<div class="style-studio-fallback">👁️ 預覽窗暫不可用（可直接點擊「確認換裝」）</div>`;
+            }
+        }
         let tutorialStep = 0; // 0: 斬教學史萊姆2下 -> 1: F破防答淺題 -> 2: 開新手寶箱 -> 3: 開鐵匠舖 -> 4: 完成
         let stats = { kills: 0, quizCorrect: 0, quizTotal: 0, linkTimeHits: 0 };
         let topicStats = {};
@@ -182,6 +331,9 @@
                 shopModal.classList.toggle("hidden", activeModal !== "shop");
                 shopModal.classList.toggle("style-preview-mode", activeModal === "shop" && currentShopTab === "styles");
             }
+            if (!(activeModal === "shop" && currentShopTab === "styles")) {
+                stopStyleStudio();
+            }
             onModalChange(!!activeModal);
         }
 
@@ -204,6 +356,7 @@
                 if (currentShopTab === "styles" && nextTab !== "styles") revertUnconfirmedStyle();
                 currentShopTab = nextTab;
                 if (shopModal) shopModal.classList.toggle("style-preview-mode", currentShopTab === "styles");
+                if (currentShopTab !== "styles") stopStyleStudio();
                 renderShop();
             });
         });
@@ -568,7 +721,17 @@
                 previewCard.className = "style-preview-card";
                 const statusBadge = isCommitted
                     ? `<span class="si-lv">✅ 目前穿戴中</span>`
-                    : `<span class="si-lock" style="background:rgba(56,189,248,0.22);color:#7dd3fc;">👁️ 3D 預覽中（關閉將還原）</span>`;
+                    : `<span class="si-lock" style="background:rgba(56,189,248,0.22);color:#7dd3fc;">👁️ 獨立 3D 預覽中（關閉將還原）</span>`;
+                const studioBox = document.createElement("div");
+                studioBox.id = "style-studio-box";
+                studioBox.className = "style-studio-box";
+                const studioHint = document.createElement("div");
+                studioHint.className = "style-studio-hint";
+                studioHint.textContent = "👆 拖曳旋轉全身預覽（不受世界鏡頭／牆身遮擋）";
+                studioBox.appendChild(studioHint);
+                shopBodyEl.appendChild(studioBox);
+                mountStyleStudio(studioBox, sel.id);
+
                 previewCard.innerHTML = `<div class="sp-avatar" style="background:${sel.color};">${sel.icon}</div><div class="sp-meta"><div class="sp-title">${sel.name} ${statusBadge}</div><div class="sp-desc">${sel.desc}</div><div class="sp-req">${sel.role} · 解鎖條件：${sel.req} ｜ 主色系：<span class="sp-dot" style="background:${sel.swatch};"></span></div></div>`;
                 const confirmWrap = document.createElement("div");
                 confirmWrap.className = "sp-confirm";
@@ -601,7 +764,8 @@
                     acts.className = "si-acts";
                     const doPreview = async () => {
                         previewStyleId = sm.id;
-                        if (player && player.switchHeroStyle) await player.switchHeroStyle(sm.id);
+                        const sUrl = DQ.CONFIG.PATHS.HERO + (DQ.CONFIG.HERO_STYLES[sm.id] ? DQ.CONFIG.HERO_STYLES[sm.id].file : "Simon_Hero.glb");
+                        if (!Assets.has(sUrl)) await Assets.loadModel(sUrl);
                         renderShop();
                     };
                     acts.appendChild(makeBtn(selected ? "預覽中" : "3D 預覽", selected ? "" : "primary", false, doPreview));
@@ -671,17 +835,19 @@
             return true;
         }
 
-        function findNearestInteractable(pos) {
+        function findNearestInteractable(pos, opts) {
+            // P0-3：戰鬥期間不彈出任何非戰鬥互動 [E] 提示（神廟／寶箱／NPC／營火）
+            if (opts && opts.inCombat) return null;
             let best = null, bestD = Infinity;
             for (let i = 0; i < chests.length; i++) {
                 const c = chests[i];
                 if (chestsOpened.includes(c.id)) continue;
+                const locked = c.requireBoss && !bossesDefeated.includes(c.requireBoss);
+                if (locked) continue; // P0-3：已封印寶箱唔搶 [E] 提示，避免睇到 [E] 撳落去開唔到
                 const d = Math.hypot(pos.x - c.x, pos.z - c.z);
                 if (d < c.r && d < bestD) {
-                    const locked = c.requireBoss && !bossesDefeated.includes(c.requireBoss);
-                    const bName = locked && DQ.MONSTERS[c.requireBoss] ? DQ.MONSTERS[c.requireBoss].name : "首領";
                     bestD = d;
-                    best = { kind: "chest", obj: c, title: locked ? `🔒 ${c.name}` : `🎁 ${c.name}`, sub: locked ? `需先擊敗「${bName}」解除封印！` : "按 E 或點下方按鈕開啟寶箱！", btnLabel: locked ? "封印中" : "開啟寶箱" };
+                    best = { kind: "chest", interactKey: "chest:" + c.id, dist: d, obj: c, title: `🎁 ${c.name}`, sub: "按 E 或點下方按鈕開啟寶箱！", btnLabel: "開啟寶箱" };
                 }
             }
             for (let i = 0; i < npcs.length; i++) {
@@ -689,7 +855,7 @@
                 const d = Math.hypot(pos.x - n.x, pos.z - n.z);
                 if (d < n.r && d < bestD) {
                     bestD = d;
-                    best = { kind: "npc", obj: n, title: `${n.avatar} ${n.name}`, sub: n.role, btnLabel: n.id === "blacksmith" ? "打開鐵匠舖" : "對話" };
+                    best = { kind: "npc", interactKey: "npc:" + n.id, dist: d, obj: n, title: `${n.avatar} ${n.name}`, sub: n.role, btnLabel: n.id === "blacksmith" ? "打開鐵匠舖" : "對話" };
                 }
             }
             const cf = typeof world.getCampfirePos === "function"
@@ -701,6 +867,8 @@
                     bestD = df;
                     best = {
                         kind: "campfire",
+                        interactKey: "campfire",
+                        dist: df,
                         title: currentZoneId === "zone5" ? "🔮 星穹聖火盆" : "🔥 旅人營火",
                         sub: "休息回滿 HP / SP，並立即儲存進度",
                         btnLabel: "休息並存檔"
@@ -709,8 +877,9 @@
             }
             if (best) return best;
             const zCfg = DQ.ZONES && DQ.ZONES[currentZoneId];
-            if (zCfg && zCfg.id !== "zone5" && Math.hypot(pos.x - zCfg.shrinePos.x, pos.z - zCfg.shrinePos.z) < 9.5) {
-                return { kind: "shrine", title: `🏛️ ${zCfg.name}神廟`, sub: "完成 1 題試煉，全滿回復 HP/SP ＋ 送 💡×1", btnLabel: "開啟試煉" };
+            const sd = zCfg ? Math.hypot(pos.x - zCfg.shrinePos.x, pos.z - zCfg.shrinePos.z) : Infinity;
+            if (zCfg && zCfg.id !== "zone5" && sd < 9.5) {
+                return { kind: "shrine", interactKey: "shrine", dist: sd, title: `🏛️ ${zCfg.name}神廟`, sub: "完成 1 題試煉，全滿回復 HP/SP ＋ 送 💡×1", btnLabel: "開啟試煉" };
             }
             return null;
         }
@@ -951,7 +1120,15 @@
             return false;
         }
 
-        function update(dt) {
+        function isTagInHudZone(sx, sy, vw, vh) {
+            if (sx < 290 && sy < 178) return true;
+            if (sx > vw - 220 && sy < 196) return true;
+            if (sy < 104 && sx > vw * 0.24 && sx < vw * 0.76) return true;
+            if (sy > vh - 96) return true;
+            return false;
+        }
+
+        function update(dt, activeInteractKey) {
             time += dt;
             const cam = vfx.camera || window.__dqCam;
             const pPos = player && player.pos;
@@ -965,7 +1142,7 @@
                 if (n.ring) n.ring.material.opacity = 0.45 + Math.sin(time * 3 + i) * 0.18;
                 if (n.tagEl && cam && pPos) {
                     const d = Math.hypot(pPos.x - n.x, pPos.z - n.z);
-                    if (d > 22 || !n.root || !n.root.visible) n.tagEl.classList.add("hidden");
+                    if (d > 14 || !n.root || !n.root.visible) n.tagEl.classList.add("hidden");
                     else {
                         const nx = n.root.position ? n.root.position.x : n.x;
                         const ny = n.root.position ? n.root.position.y : n.baseY;
@@ -975,14 +1152,17 @@
                             continue;
                         }
                         tagProj.set(nx, ny + 2.25, nz).project(cam);
-                        if (tagProj.z < -1 || tagProj.z > 1 || tagProj.x < -0.98 || tagProj.x > 0.98 || tagProj.y < -0.95 || tagProj.y > 0.98) {
+                        const sx = (tagProj.x * 0.5 + 0.5) * winW;
+                        const sy = (-tagProj.y * 0.5 + 0.5) * winH;
+                        if (tagProj.z < -1 || tagProj.z > 1 || tagProj.x < -0.98 || tagProj.x > 0.98 || tagProj.y < -0.95 || tagProj.y > 0.98 || isTagInHudZone(sx, sy, winW, winH)) {
                             n.tagEl.classList.add("hidden");
                         } else {
                             n.tagEl.classList.remove("hidden");
-                            n.tagEl.textContent = d < n.r ? `${n.avatar} ${n.name} [E]` : `${n.avatar} ${n.name}`;
-                            n.tagEl.style.left = (tagProj.x * 0.5 + 0.5) * winW + "px";
-                            n.tagEl.style.top = (-tagProj.y * 0.5 + 0.5) * winH + "px";
-                            const nFade = d <= 14 ? 1 : Math.max(0.2, 1 - (d - 14) / 8);
+                            const showE = activeInteractKey === ("npc:" + n.id);
+                            n.tagEl.textContent = showE ? `${n.avatar} ${n.name} [E]` : `${n.avatar} ${n.name}`;
+                            n.tagEl.style.left = sx + "px";
+                            n.tagEl.style.top = sy + "px";
+                            const nFade = d <= 9 ? 1 : Math.max(0.25, 1 - (d - 9) / 5);
                             n.tagEl.style.opacity = nFade.toFixed(2);
                         }
                     }
@@ -994,7 +1174,7 @@
                 if (c.tagEl && cam && pPos) {
                     if (chestsOpened.includes(c.id)) { c.tagEl.classList.add("hidden"); continue; }
                     const d = Math.hypot(pPos.x - c.x, pPos.z - c.z);
-                    if (d > 22 || !c.root || !c.root.visible) c.tagEl.classList.add("hidden");
+                    if (d > 14 || !c.root || !c.root.visible) c.tagEl.classList.add("hidden");
                     else {
                         const cx = c.root.position ? c.root.position.x : c.x;
                         const baseY = c.root.position ? c.root.position.y : (c.baseY !== undefined ? c.baseY : world.getWalkableHeight(c.x, c.z));
@@ -1004,15 +1184,18 @@
                             continue;
                         }
                         tagProj.set(cx, baseY + 1.75, cz).project(cam);
-                        if (tagProj.z < -1 || tagProj.z > 1 || tagProj.x < -0.98 || tagProj.x > 0.98 || tagProj.y < -0.95 || tagProj.y > 0.98) {
+                        const sx = (tagProj.x * 0.5 + 0.5) * winW;
+                        const sy = (-tagProj.y * 0.5 + 0.5) * winH;
+                        if (tagProj.z < -1 || tagProj.z > 1 || tagProj.x < -0.98 || tagProj.x > 0.98 || tagProj.y < -0.95 || tagProj.y > 0.98 || isTagInHudZone(sx, sy, winW, winH)) {
                             c.tagEl.classList.add("hidden");
                         } else {
                             const locked = c.requireBoss && !bossesDefeated.includes(c.requireBoss);
+                            const showE = !locked && activeInteractKey === ("chest:" + c.id);
                             c.tagEl.classList.remove("hidden");
-                            c.tagEl.textContent = locked ? `🔒 ${c.name}（先擊敗首領）` : (d < c.r ? `🎁 ${c.name} [E]` : `🎁 ${c.name}`);
-                            c.tagEl.style.left = (tagProj.x * 0.5 + 0.5) * winW + "px";
-                            c.tagEl.style.top = (-tagProj.y * 0.5 + 0.5) * winH + "px";
-                            const cFade = d <= 14 ? 1 : Math.max(0.2, 1 - (d - 14) / 8);
+                            c.tagEl.textContent = locked ? `🔒 ${c.name}（先擊敗首領）` : (showE ? `🎁 ${c.name} [E]` : `🎁 ${c.name}`);
+                            c.tagEl.style.left = sx + "px";
+                            c.tagEl.style.top = sy + "px";
+                            const cFade = d <= 9 ? 1 : Math.max(0.25, 1 - (d - 9) / 5);
                             c.tagEl.style.opacity = cFade.toFixed(2);
                         }
                     }

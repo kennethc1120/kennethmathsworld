@@ -152,9 +152,23 @@
                 if (!root) return;
                 root.traverse((obj) => {
                     if (!obj.isMesh || !obj.material) return;
-                    if (localOnly && typeof obj.getWorldPosition === "function") {
-                        obj.getWorldPosition(_occPos);
-                        if (segmentHitT(target.x, target.z, camera.position.x, camera.position.z, _occPos.x, _occPos.z, 1.65) === null) return;
+                    if (localOnly) {
+                        let sphereR = 1.8;
+                        let testOk = false;
+                        if (obj.geometry && typeof obj.geometry.computeBoundingSphere === "function") {
+                            if (!obj.geometry.boundingSphere) obj.geometry.computeBoundingSphere();
+                            if (obj.geometry.boundingSphere && obj.matrixWorld) {
+                                _occPos.copy(obj.geometry.boundingSphere.center).applyMatrix4(obj.matrixWorld);
+                                const sc = obj.scale ? Math.max(Math.abs(obj.scale.x || 1), Math.abs(obj.scale.z || 1)) : 1;
+                                sphereR = Math.max(2.2, (obj.geometry.boundingSphere.radius || 1.8) * sc * 0.85);
+                                testOk = true;
+                            }
+                        }
+                        if (!testOk && typeof obj.getWorldPosition === "function") {
+                            obj.getWorldPosition(_occPos);
+                            testOk = true;
+                        }
+                        if (testOk && segmentHitT(target.x, target.z, camera.position.x, camera.position.z, _occPos.x, _occPos.z, sphereR) === null) return;
                     }
                     fadeMeshLocal(obj, opacityVal);
                 });
@@ -165,13 +179,16 @@
                 if (!oc || !oc.root) continue;
                 const occR = oc.r || 1;
                 const dCam = Math.hypot(oc.x - camera.position.x, oc.z - camera.position.z);
+                const hitT = segmentHitT(target.x, target.z, camera.position.x, camera.position.z, oc.x, oc.z, occR + 0.85);
                 if (dCam < Math.min(occR + 0.8, 2.2)) {
                     hideRoot(oc.root);
-                } else if (segmentHitT(target.x, target.z, camera.position.x, camera.position.z, oc.x, oc.z, Math.min(occR + 0.35, 2.4)) !== null) {
-                    if (occR >= 2.2) {
-                        fadeRoot(oc.root, 0.34, true);
+                } else if (hitT !== null) {
+                    if (dCam < occR + 3.0) {
+                        fadeRoot(oc.root, 0.22, false);
+                    } else if (occR >= 2.2) {
+                        fadeRoot(oc.root, 0.30, true);
                     } else {
-                        fadeRoot(oc.root, 0.30, false);
+                        fadeRoot(oc.root, 0.26, false);
                     }
                 }
             }

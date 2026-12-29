@@ -58,7 +58,16 @@
         let linkTimeTimer = 0;
         let spawnSafeTimer = 5.0;
         let bossEngaged = false;
+        let inCombatNow = false;
         let time = 0;
+
+        function isInsideHudZone(sx, sy, vw, vh) {
+            if (sx < 290 && sy < 178) return true;
+            if (sx > vw - 220 && sy < 196) return true;
+            if (sy < 104 && sx > vw * 0.24 && sx < vw * 0.76) return true;
+            if (sy > vh - 96) return true;
+            return false;
+        }
 
         function setSpawnGrace(sec) {
             spawnSafeTimer = Math.max(0, Number(sec) || 0);
@@ -760,11 +769,15 @@
             const maxConcurrentChasers = curZoneId === "zone1" ? 2 : 3;
             let attackingCount = 0;
             let chasingCount = 0;
+            let anyChaserNear = false;
             for (let i = 0; i < enemies.length; i++) {
                 const ce = enemies[i];
                 if (!ce.alive) continue;
                 if (ce.state === "windup" || ce.state === "attack") attackingCount++;
-                if (ce.tpl.kind !== "boss" && !ce.tpl.tutorial && (ce.state === "chase" || ce.state === "windup" || ce.state === "attack")) chasingCount++;
+                if (ce.tpl.kind !== "boss" && !ce.tpl.tutorial && (ce.state === "chase" || ce.state === "windup" || ce.state === "attack")) {
+                    chasingCount++;
+                    if (Math.hypot(ce.x - pPos.x, ce.z - pPos.z) < 13.0) anyChaserNear = true;
+                }
             }
 
             let activeBoss = null;
@@ -836,6 +849,8 @@
                         e.playAnim("idle", 1, false);
                     }
                 } else if (e.stunTimer > 0) {
+                    if (e.warnRing) e.warnRing.visible = false;
+                    e.warnFlash = false;
                     e.stunTimer -= dt; e.state = "stunned";
                     if (e.stunTimer <= 0) e.state = "chase";
                 } else if (e.state === "windup") {
@@ -853,7 +868,10 @@
                     if (!e.hitDone && e.stateTimer < 0.26) {
                         e.hitDone = true;
                         if (spawnSafeTimer <= 0 && dist < e.tpl.attackRange + CFG.PLAYER.RADIUS) {
-                            const dmgRes = player.takeDamage(e.tpl.atk, { x: dx, z: dz });
+                            const dmgRes = player.takeDamage(e.tpl.atk, { x: dx, z: dz }, {
+                                isBoss: e.tpl.kind === "boss",
+                                bossPos: e.tpl.kind === "boss" ? { x: e.homeX, z: e.homeZ } : null
+                            });
                             if (dmgRes === "dodge") {
                                 triggerLinkTime(e, 0.9);
                                 if (cb.onCombatFeat) cb.onCombatFeat("evade");
@@ -886,8 +904,12 @@
                         e.playAnim("idle", 1, false);
                     }
                 } else if (e.state === "recover") {
+                    if (e.warnRing) e.warnRing.visible = false;
+                    e.warnFlash = false;
                     e.stateTimer -= dt; if (e.stateTimer <= 0) e.state = "chase";
                 } else if (spawnSafeTimer <= 0 && dist < e.tpl.aggroRange && !e.friendly) {
+                    if (e.warnRing) e.warnRing.visible = false;
+                    e.warnFlash = false;
                     const isSpecial = e.tpl.kind === "boss" || e.tpl.tutorial;
                     const canChase = e.state === "chase" || isSpecial || chasingCount < maxConcurrentChasers;
                     if (!canChase) {
@@ -942,6 +964,8 @@
                         }
                     }
                 } else {
+                    if (e.warnRing) e.warnRing.visible = false;
+                    e.warnFlash = false;
                     e.state = "patrol"; e.stateTimer -= dt;
                     if (e.stateTimer <= 0) {
                         e.stateTimer = 2.4 + Math.random() * 2.6;
@@ -972,20 +996,22 @@
                 });
 
                 if (e.barEl) {
-                    const show = (dist < 18 || e.hp < e.maxHp) && e.root && e.root.visible;
+                    const show = (dist < 14 || e.hp < e.maxHp || lockedEnemy === e) && e.root && e.root.visible;
                     if (!show) e.barEl.classList.add("hidden");
                     else {
                         const glEl = typeof document !== "undefined" && document.getElementById ? document.getElementById("gl") : null;
                         const vw = (vfx.canvas && vfx.canvas.clientWidth) || (glEl && glEl.clientWidth) || window.innerWidth;
                         const vh = (vfx.canvas && vfx.canvas.clientHeight) || (glEl && glEl.clientHeight) || window.innerHeight;
                         projVec.set(e.x, gy + e.tpl.height + 0.45, e.z).project(vfx.camera || window.__dqCam);
-                        if (projVec.z < -1 || projVec.z > 1 || projVec.x < -0.98 || projVec.x > 0.98 || projVec.y < -0.95 || projVec.y > 0.98) {
+                        const sx = (projVec.x * 0.5 + 0.5) * vw;
+                        const sy = (-projVec.y * 0.5 + 0.5) * vh;
+                        if (projVec.z < -1 || projVec.z > 1 || projVec.x < -0.98 || projVec.x > 0.98 || projVec.y < -0.95 || projVec.y > 0.98 || isInsideHudZone(sx, sy, vw, vh)) {
                             e.barEl.classList.add("hidden");
                         } else {
                             e.barEl.classList.remove("hidden");
-                            e.barEl.style.left = (projVec.x * 0.5 + 0.5) * vw + "px";
-                            e.barEl.style.top = (-projVec.y * 0.5 + 0.5) * vh + "px";
-                            const fade = dist <= 12 ? 1 : Math.max(0.22, 1 - (dist - 12) / 8);
+                            e.barEl.style.left = sx + "px";
+                            e.barEl.style.top = sy + "px";
+                            const fade = dist <= 9 ? 1 : Math.max(0.25, 1 - (dist - 9) / 6);
                             e.barEl.style.opacity = fade.toFixed(2);
                             if (e.hpFillEl) e.hpFillEl.style.width = Math.max(0, Math.round((e.hp / e.maxHp) * 100)) + "%";
                             if (e.shieldTagEl) e.shieldTagEl.textContent = e.shields > 0 ? `🛡️×${e.shields}` : e.state === "stunned" ? "💫" : "";
@@ -1070,7 +1096,11 @@
                             if (orb.haloMat && orb.haloMat.color) orb.haloMat.color.setHex(0xffe58f);
                             orb.mesh.scale.setScalar(1.25);
                         } else {
-                            const res = player.takeDamage(orb.dmg, { x: orb.dx, z: orb.dz });
+                            const isBossOrb = !!(orb.caster && orb.caster.tpl && orb.caster.tpl.kind === "boss");
+                            const res = player.takeDamage(orb.dmg, { x: orb.dx, z: orb.dz }, {
+                                isBoss: isBossOrb,
+                                bossPos: isBossOrb ? { x: orb.caster.homeX, z: orb.caster.homeZ } : null
+                            });
                             if (res === "dodge") {
                                 if (cb.onCombatFeat) cb.onCombatFeat("evade");
                                 if (orb.caster && orb.caster.alive) triggerLinkTime(orb.caster, 0.9);
@@ -1127,7 +1157,10 @@
                         if (cb.onCombatFeat) cb.onCombatFeat("evade");
                         vfx.spawnFloatText(new THREE.Vector3(pPos.x, pPos.y + 2.3, pPos.z), "⬆️ 跳躍閃開震波！SP+10", "crit");
                     } else {
-                        const res = player.takeDamage(w.dmg, { x: pPos.x - w.x, z: pPos.z - w.z });
+                        const res = player.takeDamage(w.dmg, { x: pPos.x - w.x, z: pPos.z - w.z }, {
+                            isBoss: true,
+                            bossPos: w.boss ? { x: w.boss.homeX, z: w.boss.homeZ } : { x: w.x, z: w.z }
+                        });
                         if (res === "dodge") {
                             if (cb.onCombatFeat) cb.onCombatFeat("evade");
                             if (w.boss && w.boss.alive) triggerLinkTime(w.boss, 0.9);
@@ -1140,6 +1173,7 @@
                 }
             }
 
+            inCombatNow = Boolean(nearBossForMusic || anyChaserNear);
             if (nearBossForMusic !== bossEngaged) {
                 bossEngaged = nearBossForMusic;
                 if (cb.onBossEngage) cb.onBossEngage(bossEngaged);
@@ -1183,6 +1217,7 @@
             getActiveArrows: () => arrows,
             getEnemyOrbs: () => enemyOrbs,
             getEnemyWaves: () => enemyWaves,
+            isInCombat: () => inCombatNow || bossEngaged,
             spawnEnemyOrb,
             spawnBossShockwave,
             loadZone,

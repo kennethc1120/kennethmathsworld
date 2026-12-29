@@ -2075,17 +2075,75 @@ body.is-touch .poi-banner {
     background: linear-gradient(135deg, #f59e0b, #ec4899);
 }
 
-/* ===== M9: 造型即時 3D 預覽靠右停靠 + 可摺疊任務卡 ===== */
+/* ===== M9 + P1-4: 獨立全身 3D 造型預覽窗（直屏橫屏皆不受世界鏡頭遮擋） ===== */
 #shop-modal.style-preview-mode {
-    justify-content: flex-end;
-    background: linear-gradient(90deg, rgba(6, 10, 22, 0.08) 0%, rgba(6, 10, 22, 0.55) 62%, rgba(6, 10, 22, 0.72) 100%);
-    backdrop-filter: none;
-    padding-right: 18px;
+    justify-content: center;
+    align-items: center;
+    background: rgba(6, 10, 22, 0.72);
+    backdrop-filter: blur(6px);
+    padding: 14px;
 }
 
 #shop-modal.style-preview-mode .shop-card {
-    max-width: 376px;
-    margin: auto 0 auto auto;
+    max-width: 480px;
+    width: 100%;
+    max-height: 90vh;
+    display: flex;
+    flex-direction: column;
+    margin: auto;
+}
+
+#shop-modal.style-preview-mode .shop-body {
+    overflow-y: auto;
+}
+
+.style-studio-box {
+    position: relative;
+    width: 100%;
+    height: 235px;
+    margin-bottom: 10px;
+    border-radius: 14px;
+    overflow: hidden;
+    border: 1px solid rgba(56, 232, 255, 0.45);
+    background: linear-gradient(180deg, #1b2c4e 0%, #0f192d 100%);
+    box-shadow: inset 0 0 28px rgba(56, 232, 255, 0.14);
+    touch-action: none;
+}
+
+.style-studio-canvas {
+    width: 100% !important;
+    height: 100% !important;
+    display: block;
+    cursor: grab;
+}
+
+.style-studio-canvas:active {
+    cursor: grabbing;
+}
+
+.style-studio-hint {
+    position: absolute;
+    bottom: 7px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: rgba(7, 11, 22, 0.72);
+    color: #bae6fd;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+.style-studio-fallback {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    color: #bae6fd;
+    font-size: 13px;
+    font-weight: 700;
 }
 
 #shop-modal.style-preview-mode .shop-tabs {
@@ -2101,14 +2159,17 @@ body.is-touch .poi-banner {
 
 @media (max-width: 720px) {
     #shop-modal.style-preview-mode {
-        align-items: flex-end;
+        align-items: center;
         justify-content: center;
-        padding: 0 10px 10px;
-        background: linear-gradient(180deg, rgba(6, 10, 22, 0.05) 0%, rgba(6, 10, 22, 0.25) 42%, rgba(6, 10, 22, 0.82) 100%);
+        padding: 10px;
+        background: rgba(6, 10, 22, 0.80);
     }
     #shop-modal.style-preview-mode .shop-card {
         max-width: 100%;
-        max-height: 52vh;
+        max-height: 92vh;
+    }
+    .style-studio-box {
+        height: 220px;
     }
 }
 

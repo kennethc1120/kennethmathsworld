@@ -73,6 +73,7 @@
         const receiveShadow = opts && opts.receiveShadow !== undefined ? opts.receiveShadow : true;
         const keepTransparent = !!(opts && opts.keepTransparent);
         const wantRim = !!(opts && opts.rimLight);
+        const wantHeroOutline = !!(opts && opts.heroOutline);
 
         root.traverse((obj) => {
             if (!obj.isMesh) return;
@@ -103,8 +104,8 @@
                     }
                     if ((!m.userData || !m.userData._dqCel) && typeof m.onBeforeCompile === "function" && typeof m.clone === "function") {
                         m = m.clone();
-                        const mode = wantRim ? "char" : "env";
-                        m.userData = Object.assign({}, m.userData, { _dqRim: wantRim, _dqCel: mode });
+                        const mode = wantHeroOutline ? "hero" : wantRim ? "char" : "env";
+                        m.userData = Object.assign({}, m.userData, { _dqRim: wantRim, _dqHeroOutline: wantHeroOutline, _dqCel: mode });
                         m.onBeforeCompile = (shader) => {
                             if (!shader || !shader.fragmentShader) return;
                             // 暖陽冷影 + 柔邊賽璐璐分層光影（保留 PBR 法線細節、消除低模灰暗泥膠感）
@@ -122,6 +123,11 @@
                                 );
                             }
                             if (wantRim && shader.fragmentShader.includes("#include <dithering_fragment>")) {
+                                const inkBlock = wantHeroOutline
+                                    ? `float _dqInk = smoothstep(0.60, 0.84, _dqFres);
+                                       gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.028, 0.04, 0.08), _dqInk * 0.90);`
+                                    : `float _dqInk = smoothstep(0.80, 0.95, _dqFres) * (1.0 - _dqTopMask * 0.55);
+                                       gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb * 0.24 + vec3(0.04, 0.045, 0.085), _dqInk * 0.68);`;
                                 shader.fragmentShader = shader.fragmentShader.replace(
                                     "#include <dithering_fragment>",
                                     `{
@@ -132,14 +138,13 @@
                                         float _dqTopMask = smoothstep(-0.25, 0.55, _dqN.y);
                                         float _dqRimBand = smoothstep(0.56, 0.84, _dqFres) * _dqTopMask;
                                         gl_FragColor.rgb += vec3(1.0, 0.93, 0.76) * _dqRimBand * 0.26;
-                                        float _dqInk = smoothstep(0.80, 0.95, _dqFres) * (1.0 - _dqTopMask * 0.55);
-                                        gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb * 0.24 + vec3(0.04, 0.045, 0.085), _dqInk * 0.68);
+                                        ${inkBlock}
                                     }
                                     #include <dithering_fragment>`
                                 );
                             }
                         };
-                        m.customProgramCacheKey = () => (wantRim ? "dq_cel_char_v1" : "dq_cel_env_v1");
+                        m.customProgramCacheKey = () => (wantHeroOutline ? "dq_cel_hero_v2" : wantRim ? "dq_cel_char_v1" : "dq_cel_env_v1");
                         if (isArr) mats[i] = m;
                         else obj.material = m;
                     }
