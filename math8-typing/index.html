@@ -50,9 +50,13 @@
                 <div class="tb-info">
                     <div id="teacher-banner-badge" class="pill-badge amber">👩‍🏫 老師指定任務（未開始）</div>
                     <div id="teacher-summary" class="tb-summary"></div>
+                    <div id="teacher-id-line" class="tb-lock-note hidden" style="color:#a7f3d0;"></div>
                     <div id="teacher-lock-note" class="tb-lock-note hidden"></div>
                 </div>
-                <button type="button" id="btn-teacher-start" class="primary-btn">📋 開始老師指定任務</button>
+                <div style="display:flex;flex-direction:column;gap:6px;align-items:stretch;">
+                    <button type="button" id="btn-teacher-start" class="primary-btn">📋 開始老師指定任務</button>
+                    <button type="button" id="btn-banner-exit-teacher" class="ghost-btn" style="font-size:12.5px;padding:7px 12px;">🚪 退出／更換老師連結</button>
+                </div>
             </div>
 
             <!-- 快速開始 + 輔助設定列 -->
@@ -284,6 +288,7 @@
             <div class="modal-actions-col">
                 <button type="button" id="btn-resume" class="primary-btn">▶ 繼續戰鬥</button>
                 <button type="button" id="btn-restart" class="ghost-btn">🔄 重新開始本關</button>
+                <button type="button" id="btn-pause-exit-teacher" class="ghost-btn hidden">🚪 退出老師任務</button>
                 <button type="button" id="btn-quit" class="ghost-btn">🏠 返回主選單</button>
             </div>
         </div>
@@ -354,8 +359,10 @@
                     <div id="res-tcb-label" class="tcb-label">📋 作業完成碼（填妥真實學號／姓名後可截圖交功課）</div>
                     <div class="sid-row">
                         <input id="res-student-id" class="sid-input" type="text" maxlength="20" placeholder="輸入學號／姓名，如 5D01 陳大文">
+                        <button type="button" id="btn-wrong-id-help" class="mini-btn" style="margin-left:6px;white-space:nowrap;">❓ 身份唔啱？</button>
                     </div>
                     <div id="res-sid-lock-note" class="tcb-meta" style="margin-top:4px;color:#fbbf24;"></div>
+                    <div id="wrong-id-guide" class="tcb-meta hidden" style="margin-top:6px;padding:6px 8px;border-radius:8px;background:rgba(56,232,255,0.10);border:1px solid rgba(56,232,255,0.32);color:#e0f2fe;line-height:1.5;"></div>
                     <div id="res-completion-code" class="tcb-code">M8-待填學號</div>
                     <div id="res-code-meta" class="tcb-meta"></div>
                 </div>
@@ -400,13 +407,26 @@
         </div>
     </div>
 
+    <!-- 老師任務退出／切換確認彈窗 -->
+    <div id="teacher-action-modal" class="overlay hidden" style="z-index:112;">
+        <div class="modal-card" style="max-width:480px;text-align:center;">
+            <div id="tam-badge" class="pill-badge amber">👩‍🏫 確認切換／退出老師任務</div>
+            <h2 id="tam-title" class="modal-title" style="margin-top:8px;font-size:20px;"></h2>
+            <div id="tam-body" class="sol-body" style="text-align:left;margin:12px 0;"></div>
+            <div class="modal-actions-row">
+                <button type="button" id="btn-tam-cancel" class="ghost-btn">取消</button>
+                <button type="button" id="btn-tam-confirm" class="primary-btn">確認</button>
+            </div>
+        </div>
+    </div>
+
     <!-- 載入核心模組 -->
     <script src="./js/math-render.js?v=20261229m9"></script>
-    <script src="./js/grader.js?v=20261229m11"></script>
+    <script src="./js/grader.js?v=20261229m12"></script>
     <script src="./js/data/booklet_bank.js?v=20261229m9"></script>
     <script src="./js/data/generator.js?v=20261229m10"></script>
     <script src="./js/engine/sfx.js?v=20261229m9"></script>
     <script src="./js/engine/scene3d.js?v=20261229m9"></script>
-    <script src="./js/systems/game.js?v=20261229m11"></script>
+    <script src="./js/systems/game.js?v=20261229m12"></script>
 </body>
 </html>

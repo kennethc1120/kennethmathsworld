@@ -126,6 +126,7 @@
     let teacherTaskCompleted = false;
     let lastResultWasTeacher = false;
     let pendingCloudUpload = null;
+    let pendingTeacherAction = null;
     let curStageFlavours = [];
     let waveIdx = 0;
     let waveQueue = [];
@@ -388,11 +389,10 @@
                         lockWarning = `⚠️ 偵測到連結參數被篡改，簽名不符，已拒絕更改並回退至原${stateLabel}設定！`;
                     } else {
                         sigInvalid = true;
-                        resolvedSpeed = "normal";
-                        resolvedMode = "arcade";
+                        // 保留被拒連結本身嘅速度／模式，令警告頁顯示一致（但 sigInvalid=true 禁止啟動）
                         lockWarning = "⚠️ 連結簽名無效（參數已被篡改），已拒絕啟動！請使用老師原裝連結。";
                     }
-                } else if (paramDiff || rawSource || rawLang || rawStage || teacherOffAttempt) {
+                } else if (rawSource || rawLang || rawStage || teacherOffAttempt) {
                     tampered = true;
                     resolvedFlavours = (activeLock.flavours || resolvedFlavours).slice();
                     resolvedSpeed = activeLock.speed || "normal";
@@ -401,7 +401,35 @@
                     parsedLimit = activeLock.limit || 0;
                     resolvedSig = activeLock.sig || expected;
                     resolvedStudent = activeLock.studentId || resolvedStudent;
-                    lockWarning = `⚠️ ${stateLabel}，已拒絕更改題庫／題數／速度／模式並回退至原設定！`;
+                    lockWarning = `⚠️ ${stateLabel}，已拒絕額外覆蓋參數（source/lang/stage/teacher=0）並回退至原設定！`;
+                } else if (activeLock && paramDiff) {
+                    // 有效簽名的新老師連結：不誤報篡改，彈出切換確認框由學生決定是否取代舊任務
+                    const incomingConfig = {
+                        flavours: resolvedFlavours.slice(),
+                        speed: resolvedSpeed,
+                        count: parsedCount,
+                        limit: parsedLimit,
+                        mode: resolvedMode,
+                        sig: rawSig,
+                        studentId: rawStudent,
+                        signed: true,
+                        started: false,
+                        completed: false,
+                        tampered: false,
+                        sigInvalid: false,
+                        lockWarning: ""
+                    };
+                    pendingTeacherAction = { type: "switch", newConfig: incomingConfig };
+                    resolvedFlavours = (activeLock.flavours || resolvedFlavours).slice();
+                    resolvedSpeed = activeLock.speed || "normal";
+                    resolvedMode = activeLock.mode || "arcade";
+                    parsedCount = activeLock.count || 10;
+                    parsedLimit = activeLock.limit || 0;
+                    resolvedSig = activeLock.sig || expected;
+                    resolvedStudent = activeLock.studentId || resolvedStudent;
+                    tampered = false;
+                    sigInvalid = false;
+                    lockWarning = "";
                 }
             } else if (paramDiff || (activeLock && (rawSource || rawLang || rawStage || teacherOffAttempt))) {
                 tampered = true;
@@ -505,10 +533,12 @@
         const banner = $("teacher-banner");
         const sumEl = $("teacher-summary");
         const noteEl = $("teacher-lock-note");
+        const idLine = $("teacher-id-line");
         if (!banner || !sumEl) return;
         if (!teacherConfig) {
             banner.classList.add("hidden");
             if (noteEl) noteEl.classList.add("hidden");
+            if (idLine) idLine.classList.add("hidden");
             applyTeacherLockUI();
             return;
         }
@@ -526,6 +556,16 @@
         }
         const sigTag = teacherConfig.sigInvalid ? "🚫 連結簽名無效" : (teacherConfig.signed ? "🔒 已簽名鎖定" : (teacherConfig.tampered ? "⚠️ 參數異常已保護" : "🔒 任務已鎖定"));
         sumEl.textContent = `${sigTag}｜課題：${fNames}｜速度：${spdLabel}｜題數：${teacherConfig.count} 題｜${limitLabel}｜節奏：${modeLabel}`;
+        if (idLine) {
+            const bound = getBoundIdentity();
+            if (bound) {
+                idLine.textContent = `👤 綁定身分：${bound.cls ? bound.cls + " " : ""}${bound.name}（${bound.id}）｜身分唔啱？${bound.source === "teacher_link" ? "請聯絡老師重發連結或按右方退出。" : "請先退出任務並返回 Mathsland 重新登入本人帳號。"}`;
+                idLine.classList.remove("hidden");
+            } else {
+                idLine.textContent = "👤 未綁定校內身分｜若需交功課核實，請返回 Mathsland 登入 @tcss.edu.hk 帳號或向老師索取專屬連結。";
+                idLine.classList.remove("hidden");
+            }
+        }
         if (noteEl) {
             if (teacherConfig.lockWarning) {
                 noteEl.textContent = teacherConfig.lockWarning;
@@ -536,6 +576,85 @@
         }
         banner.classList.remove("hidden");
         applyTeacherLockUI();
+    }
+
+    function describeTeacherCfg(cfg) {
+        if (!cfg) return "（無）";
+        const fNames = (cfg.flavours || []).length === FLAVOURS.length
+            ? "全 8 味"
+            : (cfg.flavours || []).map((id) => flavourById(id).zh).join("、");
+        const spdLabel = (SPEED_PRESETS[cfg.speed] && SPEED_PRESETS[cfg.speed].label) || cfg.speed;
+        const modeLabel = cfg.mode === "practice" ? "特訓（不扣血）" : "街機生存";
+        const limitLabel = cfg.limit > 0 ? `限時 ${cfg.limit} 秒` : "不限時";
+        return `課題：${fNames}｜速度：${spdLabel}｜題數：${cfg.count} 題｜${limitLabel}｜節奏：${modeLabel}`;
+    }
+
+    function formatTeacherProgressText(ent) {
+        const totalQ = Math.max(1, teacherRunList.length);
+        const doneQ = Math.min(totalQ, teacherAnsweredCount);
+        const curQ = Math.min(totalQ, doneQ + 1);
+        if (ent && ent.problem && ent.problem.steps && ent.problem.steps.length > 1) {
+            const st = ent.problem.steps[ent.stepIdx];
+            const stLbl = (st && st.label) ? st.label : `(${String.fromCharCode(97 + ent.stepIdx)})`;
+            return `👩‍🏫 已完成 ${doneQ}/${totalQ} 題 · 第 ${curQ} 題（${stLbl} ${ent.stepIdx + 1}/${ent.problem.steps.length}）`;
+        }
+        if (doneQ >= totalQ) return `👩‍🏫 已完成 ${totalQ}/${totalQ} 題`;
+        return `👩‍🏫 已完成 ${doneQ}/${totalQ} 題 · 第 ${curQ} 題`;
+    }
+
+    function getWrongIdGuideText() {
+        const bound = getBoundIdentity();
+        if (bound && bound.source === "teacher_link") {
+            return "👉 此身分由老師專屬連結帶入。如姓名／學號有誤，請聯絡老師重新發送正確連結，或按「退出／更換老師連結」返回主頁。";
+        }
+        if (bound && bound.source === "tcss") {
+            return `👉 此身分來自目前登入的校內帳號（${bound.email}）。如非你本人（例如共用電腦），請先退出任務返回 Kenneth Mathsland 登出，再以你自己的 @tcss.edu.hk 帳號重新登入。`;
+        }
+        return "👉 目前未綁定校內登入身分。請返回 Kenneth Mathsland 登入你自己的 @tcss.edu.hk 帳號，或使用老師發給你的專屬連結。";
+    }
+
+    function openExitTeacherModal() {
+        const modal = $("teacher-action-modal");
+        const title = $("tam-title");
+        const body = $("tam-body");
+        const btnOk = $("btn-tam-confirm");
+        const badge = $("tam-badge");
+        pendingTeacherAction = { type: "exit" };
+        if (badge) badge.textContent = "🚪 退出老師任務確認";
+        if (title) title.textContent = "確認退出老師指定任務？";
+        if (body) {
+            body.innerHTML =
+                `<div>退出後將解除老師任務鎖定並返回主頁。</div>` +
+                `<div style="margin-top:6px;"><strong>進度處理：</strong>本場未完成的老師任務進度<strong>將會清除</strong>（已制霸的原書紀錄與本機最佳分不受影響）。</div>` +
+                `<div style="margin-top:6px;">若老師發錯連結需要更換，退出後亦可直接開啟新連結。</div>`;
+        }
+        if (btnOk) btnOk.textContent = "✅ 確認退出並清除本場進度";
+        if (modal) modal.classList.remove("hidden");
+    }
+
+    function openSwitchTeacherModal(newCfg) {
+        const modal = $("teacher-action-modal");
+        const title = $("tam-title");
+        const body = $("tam-body");
+        const btnOk = $("btn-tam-confirm");
+        const badge = $("tam-badge");
+        pendingTeacherAction = { type: "switch", newConfig: newCfg };
+        if (badge) badge.textContent = "🔄 偵測到新老師任務連結";
+        if (title) title.textContent = "是否切換到新的老師任務？";
+        if (body) {
+            body.innerHTML =
+                `<div><strong>目前舊任務：</strong>${Render.escapeHtml(describeTeacherCfg(teacherConfig))}</div>` +
+                `<div style="margin-top:8px;"><strong>新老師任務：</strong>${Render.escapeHtml(describeTeacherCfg(newCfg))}</div>` +
+                `<div style="margin-top:8px;color:#fde68a;">切換後，原未完成任務進度<strong>將會清除</strong>，並改用新老師任務。按「取消」則保留舊任務。</div>`;
+        }
+        if (btnOk) btnOk.textContent = "✅ 切換至新任務";
+        if (modal) modal.classList.remove("hidden");
+    }
+
+    function closeTeacherActionModal() {
+        const modal = $("teacher-action-modal");
+        if (modal) modal.classList.add("hidden");
+        pendingTeacherAction = null;
     }
 
     function syncA11yUI() {
@@ -635,14 +754,27 @@
         }
         const bound = getBoundIdentity();
         const rawSid = getResolvedStudentId();
-        const sidPart = rawSid ? rawSid.replace(/[^a-zA-Z0-9\u4e00-\u9fff_-]/g, "") : "未填學號";
+        let sidPart = "未填學號";
+        if (bound) {
+            const clsP = (bound.cls || "").replace(/[^a-zA-Z0-9\u4e00-\u9fff]/g, "");
+            const nameP = (bound.name || "").replace(/[^a-zA-Z0-9\u4e00-\u9fff]/g, "");
+            const idP = (bound.id || "").replace(/[^a-zA-Z0-9\u4e00-\u9fff_-]/g, "");
+            if (nameP && nameP.toUpperCase() !== idP.toUpperCase()) {
+                sidPart = `${clsP ? clsP + "_" : ""}${nameP}`;
+            } else {
+                sidPart = `${clsP ? clsP + "_" : ""}${idP}`;
+            }
+        } else if (rawSid) {
+            sidPart = rawSid.replace(/[^a-zA-Z0-9\u4e00-\u9fff_-]/g, "");
+        }
         const probsDone = runStats ? (runStats.problemsCompleted || 0) : 0;
         const stepsDone = runStats ? (runStats.stepsCompleted || 0) : 0;
         const probTotal = curStageKey === "teacher_custom"
             ? Math.max(1, teacherRunList.length)
             : (curStageKey === "booklet_77" ? Math.max(1, bookletRunList.length) : Math.max(probsDone, 1));
         const core = `M8-${sidPart}-TOP${fNums}-${probsDone}Q${stepsDone}S-${acc}P-${rank}`;
-        const sig = fnv1a48(`${core}|${score}|${mode}|${speedKey}|${ymd}|${cleared ? 1 : 0}|M8V2`);
+        const idBindStr = bound ? `${bound.cls || ""}|${bound.name || ""}|${bound.id || ""}` : sidPart;
+        const sig = fnv1a48(`${core}|${idBindStr}|${score}|${mode}|${speedKey}|${ymd}|${cleared ? 1 : 0}|M8V2`);
         return { code: `${core}-${sig}`, ymd, hasRealId: Boolean(rawSid), isBound: Boolean(bound), probsDone, stepsDone, probTotal };
     }
 
@@ -657,13 +789,17 @@
         if (sidInput) {
             const bound = getBoundIdentity();
             if (bound) {
-                sidInput.value = bound.id;
+                sidInput.value = `${bound.cls ? bound.cls + " " : ""}${bound.name}（${bound.id}）`;
                 sidInput.readOnly = true;
                 sidInput.disabled = true;
             } else {
                 sidInput.readOnly = false;
                 sidInput.disabled = false;
             }
+        }
+        const wrongGuide = $("wrong-id-guide");
+        if (wrongGuide) {
+            wrongGuide.textContent = getWrongIdGuideText();
         }
         if (tcbLabel) {
             tcbLabel.textContent = codeInfo.isBound
@@ -857,7 +993,7 @@
                 items: base.slice(start, start + 5),
                 maxSim: 1,
                 speed: mode === "practice" ? 0.55 : 0.9,
-                label: `👩‍🏫 老師任務 (${Math.min(base.length, teacherAnsweredCount + 1)}/${base.length})`
+                label: formatTeacherProgressText(null)
             };
         }
         if (stageKey === "booklet_77") {
@@ -1256,6 +1392,9 @@
             : (step.label || "");
         $("active-prompt-bar").innerHTML = formatFullStepPromptHtml(ent);
         $("math-input").placeholder = getSafePlaceholder(step);
+        if (curStageKey === "teacher_custom") {
+            $("hud-stage").textContent = formatTeacherProgressText(ent);
+        }
         updateRevealButtonUI(ent);
 
         // 動態更新變數鍵與結論快捷鍵
@@ -1480,7 +1619,7 @@
                 }
                 if (curStageKey === "teacher_custom") {
                     teacherAnsweredCount++;
-                    $("hud-stage").textContent = `👩‍🏫 老師任務 (${Math.min(teacherRunList.length, teacherAnsweredCount + 1)}/${teacherRunList.length})`;
+                    $("hud-stage").textContent = formatTeacherProgressText(null);
                 }
                 if (isRevealedZero) {
                     SFX.fire(false, 0);
@@ -1665,13 +1804,16 @@
             updatePreview();
             lockEntity(ent.id);
             refreshEnemyCard(ent);
+            if (curStageKey === "teacher_custom") {
+                $("hud-stage").textContent = formatTeacherProgressText(ent);
+            }
             focusInputSafe();
             return;
         }
         if (ent) {
             if (curStageKey === "teacher_custom") {
                 teacherAnsweredCount++;
-                $("hud-stage").textContent = `👩‍🏫 老師任務 (${Math.min(teacherRunList.length, teacherAnsweredCount + 1)}/${teacherRunList.length})`;
+                $("hud-stage").textContent = formatTeacherProgressText(null);
             }
             scene3d.killEnemy(ent.enemy);
             activeEntities = activeEntities.filter((e) => e.id !== ent.id);
@@ -1991,7 +2133,9 @@
                 sumEl.innerHTML =
                     `<div><strong>姓名／學號：</strong>${Render.escapeHtml(submittedName)}</div>` +
                     `<div><strong>班別：</strong>${Render.escapeHtml(clsTxt)}</div>` +
-                    `<div><strong>分數／完成題數：</strong>${score.toLocaleString()} 分｜${probsDone} 題（${stepsDone} 小題）</div>` +
+                    `<div><strong>分數：</strong>${score.toLocaleString()} 分｜${probsDone} 題（${stepsDone} 小題）</div>` +
+                    `<div><strong>正確率：</strong>${lastResultAcc}%</div>` +
+                    `<div><strong>完成碼：</strong><span style="word-break:break-all;">${Render.escapeHtml(lastCompletionCode || "-")}</span></div>` +
                     `<div><strong>雲端帳號：</strong>${Render.escapeHtml(session.email)}</div>`;
             }
             pendingCloudUpload = { isManualClick, submittedName };
@@ -2427,6 +2571,11 @@
     }
 
     function handleEscapeKey(e) {
+        if ($("teacher-action-modal") && !$("teacher-action-modal").classList.contains("hidden")) {
+            e.preventDefault();
+            closeTeacherActionModal();
+            return true;
+        }
         if ($("cloud-confirm-modal") && !$("cloud-confirm-modal").classList.contains("hidden")) {
             e.preventDefault();
             cancelCloudUploadModal();
@@ -2735,10 +2884,60 @@
             $("res-student-id").addEventListener("input", (e) => {
                 const bound = getBoundIdentity();
                 if (bound) {
-                    e.target.value = bound.id;
+                    e.target.value = `${bound.cls ? bound.cls + " " : ""}${bound.name}（${bound.id}）`;
                     return;
                 }
                 refreshCompletionCodeUI();
+            });
+        }
+        if ($("btn-wrong-id-help")) {
+            $("btn-wrong-id-help").addEventListener("click", () => {
+                const g = $("wrong-id-guide");
+                if (!g) return;
+                g.textContent = getWrongIdGuideText();
+                g.classList.toggle("hidden");
+            });
+        }
+        if ($("btn-banner-exit-teacher")) {
+            $("btn-banner-exit-teacher").addEventListener("click", openExitTeacherModal);
+        }
+        if ($("btn-pause-exit-teacher")) {
+            $("btn-pause-exit-teacher").addEventListener("click", openExitTeacherModal);
+        }
+        if ($("btn-tam-cancel")) {
+            $("btn-tam-cancel").addEventListener("click", closeTeacherActionModal);
+        }
+        if ($("btn-tam-confirm")) {
+            $("btn-tam-confirm").addEventListener("click", () => {
+                const act = pendingTeacherAction;
+                closeTeacherActionModal();
+                if (!act) return;
+                if (act.type === "exit") {
+                    clearTeacherLock(true);
+                    returnToLobby();
+                } else if (act.type === "switch" && act.newConfig) {
+                    const nc = act.newConfig;
+                    teacherConfig = Object.assign({}, nc);
+                    speedKey = nc.speed || "normal";
+                    mode = nc.mode || "arcade";
+                    teacherTaskCompleted = false;
+                    try {
+                        sessionStorage.setItem("math8_active_teacher_lock", JSON.stringify({
+                            flavours: nc.flavours,
+                            speed: nc.speed,
+                            count: nc.count,
+                            limit: nc.limit || 0,
+                            mode: nc.mode,
+                            sig: nc.sig,
+                            studentId: nc.studentId || "",
+                            signed: true,
+                            started: false,
+                            completed: false
+                        }));
+                    } catch (_) {}
+                    syncTeacherBanner();
+                    renderLobby();
+                }
             });
         }
         if ($("btn-lobby-teacher-link")) {
@@ -2864,6 +3063,8 @@
         if (!playing) return;
         paused = !paused;
         $("pause-modal").classList.toggle("hidden", !paused);
+        const peBtn = $("btn-pause-exit-teacher");
+        if (peBtn) peBtn.classList.toggle("hidden", !isTeacherLocked());
         if (SFX.duckBGM) SFX.duckBGM(paused);
         if (!paused) focusInputSafe();
     }
@@ -2884,6 +3085,7 @@
         $("pause-modal").classList.add("hidden");
         $("result-modal").classList.add("hidden");
         if ($("cloud-confirm-modal")) $("cloud-confirm-modal").classList.add("hidden");
+        if ($("teacher-action-modal")) $("teacher-action-modal").classList.add("hidden");
         $("hud").classList.add("hidden");
         $("hud-timer").classList.add("hidden");
         $("typing-console").classList.add("hidden");
@@ -2907,6 +3109,9 @@
         // P1-6：立即可開局，毋須等全部 17 個 GLB 下載完成（未載完模型自動用發光幾何體後備）
         assetsReady = true;
         renderLobby();
+        if (pendingTeacherAction && pendingTeacherAction.type === "switch" && pendingTeacherAction.newConfig) {
+            openSwitchTeacherModal(pendingTeacherAction.newConfig);
+        }
         requestAnimationFrame(tick);
 
         scene3d.preloadModels((ratio) => {

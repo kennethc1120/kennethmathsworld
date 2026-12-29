@@ -522,6 +522,20 @@
             if (areExprsEquivalent(rhsCompact, stepSpec.answer, stepSpec.vars || [])) {
                 return { status: "exact", feedbackZh: "🎯 主項成功突破！", feedbackEn: "🎯 Subject isolated!" };
             }
+            if (areExprsEquivalent(`-(${rhsCompact})`, stepSpec.answer, stepSpec.vars || [])) {
+                return {
+                    status: "wrong",
+                    feedbackZh: "❌ 整體正負號反轉咗！移項或同除負係數時，分子或分母各項都要一齊變號。",
+                    feedbackEn: "❌ Overall sign is flipped! Check signs when transposing or dividing by a negative."
+                };
+            }
+            if (areExprsEquivalent(`1/(${rhsCompact})`, stepSpec.answer, stepSpec.vars || [])) {
+                return {
+                    status: "wrong",
+                    feedbackZh: "❌ 分子同分母掉轉咗（取咗倒數）！請再核對主項係數應在分子還是分母。",
+                    feedbackEn: "❌ Numerator and denominator are inverted (reciprocal)!"
+                };
+            }
             return {
                 status: "wrong",
                 feedbackZh: "❌ 移項或正負號出錯，再試一次！",
@@ -687,20 +701,28 @@
             if (/(成本|售價|標價|折|盈利|虧蝕|百分)/.test(pr)) {
                 const near = (a, b) => Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= 1e-3 * Math.max(1, Math.abs(b));
                 const costM = pr.match(/成本[^0-9$]*?(?:HK\$|\$)?\s*(\d+(?:\.\d+)?)/);
-                const sellM = pr.match(/售價[^0-9$]*?(?:HK\$|\$)?\s*(\d+(?:\.\d+)?)/);
+                const sellM = pr.match(/(?:售價[^0-9$]*?(?:HK\$|\$)?\s*(\d+(?:\.\d+)?))|(?:以\s*(?:HK\$|\$)?\s*(\d+(?:\.\d+)?)\s*售出)/);
                 const markM = pr.match(/標價[^0-9$]*?(?:HK\$|\$)?\s*(\d+(?:\.\d+)?)/);
                 const cost = costM ? parseFloat(costM[1]) : NaN;
-                const sell = sellM ? parseFloat(sellM[1]) : NaN;
+                const sell = sellM ? parseFloat(sellM[1] || sellM[2]) : NaN;
                 const mark = markM ? parseFloat(markM[1]) : NaN;
                 const pcts = Array.from(pr.matchAll(/(\d+(?:\.\d+)?)\s*%/g), (m) => parseFloat(m[1]));
                 const p = pcts.length ? pcts[pcts.length - 1] : NaN;
 
                 if (stepSpec.unit === "percent" && Number.isFinite(cost) && Number.isFinite(sell) && sell > 0) {
-                    if (near(val, Math.abs(sell - cost) / sell * 100)) {
+                    const wrongDenPct = Math.abs(sell - cost) / sell * 100;
+                    if (Math.abs(val - wrongDenPct) <= 0.6) {
                         return {
                             status: "wrong",
-                            feedbackZh: "❌ 分母用錯咗！盈利／虧蝕百分率嘅分母必須係「成本」，唔係「售價」。",
-                            feedbackEn: "❌ Wrong denominator! Profit/loss percentage must divide by cost, not selling price."
+                            feedbackZh: "❌ 基準（分母）用錯咗！你用咗「售價」做分母，盈利／虧蝕百分率嘅分母必須係「成本」。",
+                            feedbackEn: "❌ Wrong denominator! You divided by selling price — profit/loss percentage must divide by cost."
+                        };
+                    }
+                    if (cost > 0 && near(val, sell / cost * 100)) {
+                        return {
+                            status: "wrong",
+                            feedbackZh: "❌ 你計咗「售價 ÷ 成本 × 100%」，忘記先用（成本與售價之差）求盈利／虧蝕差額！",
+                            feedbackEn: "❌ You calculated selling price ÷ cost × 100% — subtract cost first to get the profit/loss amount!"
                         };
                     }
                     if (near(val, Math.abs(sell - cost))) {
@@ -881,6 +903,18 @@
                         feedbackEn: "💥 GRAZE (1M)! One inequality solved — now combine with AND/OR!"
                     };
                 }
+            }
+            if (tInv && (
+                (Number.isFinite(tInv.high) && Number.isFinite(uInv.high) && closeNum(uInv.high, -tInv.high)) ||
+                (Number.isFinite(tInv.low) && Number.isFinite(uInv.low) && closeNum(uInv.low, -tInv.low)) ||
+                (Number.isFinite(tInv.high) && Number.isFinite(uInv.low) && closeNum(uInv.low, -tInv.high)) ||
+                (Number.isFinite(tInv.low) && Number.isFinite(uInv.high) && closeNum(uInv.high, -tInv.low))
+            )) {
+                return {
+                    status: "wrong",
+                    feedbackZh: "❌ 臨界值正負號出錯（多咗或漏咗負號）！移項或同除負數時請再核對正負號。",
+                    feedbackEn: "❌ Boundary value has the wrong sign! Recheck signs during transposition."
+                };
             }
             return { status: "wrong", feedbackZh: "❌ 範圍有誤，再檢查通分與移項正負號！", feedbackEn: "❌ Wrong range. Check fractions and signs!" };
         }
