@@ -492,7 +492,7 @@
             let breakTarget = null;
 
             if (e.shields > 0) {
-                const chipRatio = weaponSpec.id === "spear" ? 0.25 : 0.15;
+                const chipRatio = weaponSpec.id === "axe" ? 0.35 : weaponSpec.id === "spear" ? 0.25 : 0.15;
                 const chip = Math.max(2, Math.round(rawDmg * chipRatio));
                 e.hp = Math.max(1, e.hp - chip);
                 e.shieldHits++;
@@ -543,7 +543,7 @@
                         }
                     }
                 }
-                const wMult = weaponSpec.id === "spear" ? 1.55 : weaponSpec.id === "bow" ? 0.75 : 1.0;
+                const wMult = weaponSpec.id === "spear" ? 1.55 : weaponSpec.id === "claymore" ? 1.25 : weaponSpec.id === "axe" ? 1.15 : weaponSpec.id === "bow" ? 0.75 : 1.0;
                 const push = ((step === 3 ? 11.0 : 5.8) * wMult) / (e.tpl.kind === "boss" ? 3.2 : e.tpl.kind === "elite" ? 1.8 : 1);
                 const kLen = Math.hypot(knockX, knockZ) || 1;
                 e.vx += (knockX / kLen) * push;
@@ -621,6 +621,7 @@
             const reach = weaponSpec.reach + (step === 3 ? 1.0 : 0);
             const fwdX = Math.sin(pYaw), fwdZ = Math.cos(pYaw);
             const isSpear = weaponSpec.id === "spear";
+            const isClaymore = weaponSpec.id === "claymore";
             let hitAny = false, breakTarget = null;
 
             for (let i = 0; i < enemies.length; i++) {
@@ -628,9 +629,9 @@
                 if (!e.alive) continue;
                 const dx = e.x - pPos.x, dz = e.z - pPos.z, dist = Math.hypot(dx, dz);
                 if (dist > reach + e.tpl.radius) continue;
-                if (lockedEnemy !== e && dist > (isSpear ? 1.4 : 1.85)) {
+                if (lockedEnemy !== e && dist > (isSpear ? 1.4 : isClaymore ? 2.2 : 1.85)) {
                     const dot = (dx / dist) * fwdX + (dz / dist) * fwdZ;
-                    const minDot = isSpear ? (step < 3 ? 0.36 : -0.1) : (step < 3 ? -0.2 : -1.1);
+                    const minDot = isSpear ? (step < 3 ? 0.36 : -0.1) : isClaymore ? (step < 3 ? -0.45 : -1.1) : (step < 3 ? -0.2 : -1.1);
                     if (dot < minDot) continue;
                 }
 

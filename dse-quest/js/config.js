@@ -46,6 +46,7 @@
 
         PATHS: {
             HERO: "./models/hero/",
+            PROPS: "./models/props/",
             QUEST_MON: "./models/monsters/",
             LANDMARKS: "./models/env/landmarks/",
             CHAR: "../royale/models/character/",
@@ -65,14 +66,17 @@
         },
 
         WEAPONS: {
-            sword: { id: "sword", name: "賢者鐵劍", file: "Hero_Sword.glb", fromHero: true, scale: 2.55, reach: 3.3, arcColor: 0xffe47a, trailAccent: 0xff9f1c, dmg: 18 },
-            spear: { id: "spear", name: "草原長矛", file: "weapon-spear.glb", scale: 3.45, reach: 4.3, arcColor: 0x38e8ff, trailAccent: 0x0284c7, dmg: 20 },
-            bow:   { id: "bow",   name: "精靈長弓", file: "weapon-bow.glb",   scale: 2.95, reach: 10.5, arcColor: 0x34d399, trailAccent: 0xa7f3d0, dmg: 15 }
+            sword:    { id: "sword",    name: "賢者鐵劍", file: "Hero_Sword.glb",    fromHero: true, scale: 2.55, reach: 3.3,  arcColor: 0xffe47a, trailAccent: 0xff9f1c, dmg: 18 },
+            spear:    { id: "spear",    name: "草原長矛", file: "Hero_Spear.glb",    fromHero: true, scale: 3.05, reach: 4.3,  arcColor: 0x38e8ff, trailAccent: 0x0284c7, dmg: 20 },
+            bow:      { id: "bow",      name: "精靈長弓", file: "Hero_Bow.glb",      fromHero: true, scale: 2.75, reach: 10.5, arcColor: 0x34d399, trailAccent: 0xa7f3d0, dmg: 15 },
+            axe:      { id: "axe",      name: "破盾戰斧", file: "Hero_Axe.glb",      fromHero: true, scale: 2.65, reach: 3.5,  arcColor: 0xff9f43, trailAccent: 0xf97316, dmg: 22 },
+            claymore: { id: "claymore", name: "炎陽巨劍", file: "Hero_Claymore.glb", fromHero: true, scale: 2.70, reach: 3.9,  arcColor: 0xff5a5f, trailAccent: 0xfbbf24, dmg: 25 }
         },
 
         SHIELDS: {
-            round: { id: "round", name: "圓", file: "Hero_Shield_Round.glb", fromHero: true, scale: 2.1 },
-            rect:  { id: "rect",  name: "方", file: "Hero_Shield_Rect.glb",  fromHero: true, scale: 2.0 }
+            round:  { id: "round",  name: "圓",   file: "Hero_Shield_Round.glb",  fromHero: true, scale: 2.1 },
+            rect:   { id: "rect",   name: "方",   file: "Hero_Shield_Rect.glb",   fromHero: true, scale: 2.0 },
+            celtic: { id: "celtic", name: "金盾", file: "Hero_Shield_Golden.glb", fromHero: true, scale: 2.15 }
         },
 
         QUALITY_ORDER: ["high", "medium", "low"],

@@ -51,11 +51,8 @@
     function getRequiredUrls() {
         return [
             P.HERO + CFG.HERO_STYLES.simon.file,
-            gearUrl(CFG.WEAPONS.sword),
-            gearUrl(CFG.WEAPONS.spear),
-            gearUrl(CFG.WEAPONS.bow),
-            gearUrl(CFG.SHIELDS.round),
-            gearUrl(CFG.SHIELDS.rect)
+            ...Object.values(CFG.WEAPONS).map(gearUrl),
+            ...Object.values(CFG.SHIELDS).map(gearUrl)
         ];
     }
 
@@ -388,6 +385,12 @@
                 } else if (id === "spear") {
                     raw.position.set(0, -0.02, 0.08);
                     raw.rotation.set(-0.22, 0, 0);
+                } else if (id === "axe") {
+                    raw.position.set(0, 0.04, 0.02);
+                    raw.rotation.set(-0.14, 0, 0);
+                } else if (id === "claymore") {
+                    raw.position.set(0, 0.05, 0.02);
+                    raw.rotation.set(-0.16, 0, 0);
                 } else {
                     raw.position.set(0, 0.04, 0);
                     raw.rotation.set(-0.12, 0, 0);

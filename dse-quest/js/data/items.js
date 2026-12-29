@@ -25,17 +25,31 @@
             },
             spear: {
                 id: "spear", name: "草原長矛", icon: "🔱",
-                file: "weapon-spear.glb", scale: 2.8, reach: 4.3, arcColor: 0x62f2ff,
+                file: "Hero_Spear.glb", fromHero: true, scale: 3.05, reach: 4.3, arcColor: 0x62f2ff,
                 baseDmg: 21, dmgPerLv: 6, unlockCost: 60,
                 upgradeCosts: [45, 80, 125, 180, 240],
                 desc: "超長攻擊距離，輕鬆風箏護盾精英"
             },
             bow: {
                 id: "bow", name: "精靈長弓", icon: "🏹",
-                file: "weapon-bow.glb", scale: 2.4, reach: 10.5, arcColor: 0x7dffb3,
+                file: "Hero_Bow.glb", fromHero: true, scale: 2.75, reach: 10.5, arcColor: 0x7dffb3,
                 baseDmg: 17, dmgPerLv: 5, unlockCost: 80,
                 upgradeCosts: [50, 85, 130, 190, 260],
                 desc: "超遠射程，安全狙擊敵人破盾"
+            },
+            axe: {
+                id: "axe", name: "破盾戰斧", icon: "🪓",
+                file: "Hero_Axe.glb", fromHero: true, scale: 2.65, reach: 3.5, arcColor: 0xff9f43,
+                baseDmg: 22, dmgPerLv: 6, unlockCost: 95,
+                upgradeCosts: [50, 85, 130, 185, 250],
+                desc: "重擊破盾特化，對護盾敵人削韌加倍"
+            },
+            claymore: {
+                id: "claymore", name: "炎陽巨劍", icon: "🗡️",
+                file: "Hero_Claymore.glb", fromHero: true, scale: 2.70, reach: 3.9, arcColor: 0xff5a5f,
+                baseDmg: 25, dmgPerLv: 7, unlockCost: 110,
+                upgradeCosts: [55, 95, 145, 205, 275],
+                desc: "寬幅橫掃高傷害，專攻首領與群怪"
             }
         },
 
@@ -53,6 +67,13 @@
                 baseBlock: 0.86, blockPerLv: 0.015, defPerLv: 3,
                 unlockCost: 70, upgradeCosts: [45, 80, 120, 175, 240],
                 desc: "極高減傷率，專剋首領重擊"
+            },
+            celtic: {
+                id: "celtic", name: "凱爾特金盾", icon: "⚜️",
+                file: "Hero_Shield_Golden.glb", fromHero: true, scale: 2.15,
+                baseBlock: 0.90, blockPerLv: 0.015, defPerLv: 4,
+                unlockCost: 120, upgradeCosts: [55, 95, 145, 210, 280],
+                desc: "王者級黃金聖盾，最高格擋減傷與防禦加成"
             }
         },
 

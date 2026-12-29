@@ -228,6 +228,8 @@
                 P.TOWN + "Prop_Chimney.gltf", P.TOWN + "Prop_Vine1.gltf",
                 P.TOWN + "Prop_Wagon.gltf", P.TOWN + "Prop_Crate.gltf", P.TOWN + "Floor_UnevenBrick.gltf",
                 P.DUNGEON + "barrel_large_decorated.gltf", P.DUNGEON + "crates_stacked.gltf",
+                P.PROPS + "Prop_Potion.glb", P.PROPS + "Prop_Scroll.glb", P.PROPS + "Prop_OpenBook.glb",
+                P.PROPS + "Prop_CoinPouch.glb", P.PROPS + "Prop_Hammer.glb",
                 P.CHAR + "animal-deer.glb", P.CHAR + "animal-fox.glb", P.CHAR + "animal-bunny.glb",
                 P.MON + "Green Blob.glb", P.MON + "Pink Blob.glb", P.MON + "Mushnub.glb",
                 P.MON + "Mushnub Evolved.glb", P.MON + "Orc Enemy.glb"
@@ -848,6 +850,10 @@
                 }
             }
             placeLocal(P.DUNGEON + "sword_shield_gold.gltf", 0, -2.2, 4.2, 0, 0.4, 1.15);
+            if (zCfg.id === "zone1" && P.PROPS) {
+                placeLocal(P.PROPS + "Prop_OpenBook.glb", -2.35, 3.85, 0.16, 0.25, 0.05, 0, { castShadow: false });
+                placeLocal(P.PROPS + "Prop_Scroll.glb", 2.35, 3.85, 0.14, -0.35, 0.05, 0, { castShadow: false });
+            }
 
             const beamCol = zCfg.biome === "desert" ? 0xfbbf24 : zCfg.biome === "volcano" ? 0xff5a1f : zCfg.biome === "citadel" ? 0xd946ef : 0x38e8ff;
             shrineBeam = new THREE.Mesh(
@@ -1624,6 +1630,15 @@
                 placeProp(P.DUNGEON + "crates_stacked.gltf", 7.6, 12.2, 1.65, 0.4, 0, 0.95);
                 placeProp(P.DUNGEON + "sword_shield_gold.gltf", -6.2, 16.2, 2.25, 0.55, 0.55, 0.95);
                 placeProp(P.DUNGEON + "pillar_decorated.gltf", -6.2, 16.2, 0.85, 0, 0, 1.0);
+
+                // 方案 A：RPG 道具升級包 — 鐵匠舖與村長書齋立體擺設（無碰撞）
+                if (P.PROPS) {
+                    placeProp(P.PROPS + "Prop_Hammer.glb", 6.7, 10.6, 1.05, -0.45, 0, 0);
+                    placeProp(P.PROPS + "Prop_CoinPouch.glb", 6.2, 9.3, 0.48, 0.35, 0, 0, { castShadow: false });
+                    placeProp(P.PROPS + "Prop_Potion.glb", 6.6, 9.5, 0.52, 0.15, 0, 0, { castShadow: false });
+                    placeProp(P.PROPS + "Prop_OpenBook.glb", -6.1, 11.2, 0.16, 0.4, 0, 0, { castShadow: false });
+                    placeProp(P.PROPS + "Prop_Scroll.glb", -5.9, 10.7, 0.13, -0.5, 0, 0, { castShadow: false });
+                }
 
                 buildCampfireRing(-4.2, 6.4, 0xff9b3e, 1.95);
 

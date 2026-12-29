@@ -1913,7 +1913,7 @@ body.is-touch .poi-banner {
 
 .drawer-weapon-row {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(3, 1fr);
     gap: 4px;
     padding-bottom: 4px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.14);

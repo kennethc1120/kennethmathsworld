@@ -932,7 +932,10 @@
             btn.style.opacity = st.unlockedWeapons.includes(id) ? "1" : "0.55";
         });
         const shieldBtn = document.getElementById("shield-toggle-btn");
-        if (shieldBtn) shieldBtn.textContent = `🛡️ ${st.shieldId === "rect" ? "方" : "圓"}`;
+        if (shieldBtn) {
+            const sMeta = CFG.SHIELDS && CFG.SHIELDS[st.shieldId];
+            shieldBtn.textContent = `🛡️ ${sMeta ? sMeta.name : (st.shieldId === "rect" ? "方" : "圓")}`;
+        }
         const styleBtn = document.getElementById("hero-style-btn");
         if (styleBtn && CFG.HERO_STYLES[st.heroStyleId]) styleBtn.textContent = `🎭 ${CFG.HERO_STYLES[st.heroStyleId].name}`;
     }
@@ -1050,17 +1053,11 @@
                 if (e.code === "Digit1") { e.preventDefault(); quickEquipWeapon("sword"); }
                 else if (e.code === "Digit2") { e.preventDefault(); quickEquipWeapon("spear"); }
                 else if (e.code === "Digit3") { e.preventDefault(); quickEquipWeapon("bow"); }
-                else if (e.code === "Digit4") {
+                else if (e.code === "Digit4") { e.preventDefault(); quickEquipWeapon("axe"); }
+                else if (e.code === "Digit5") { e.preventDefault(); quickEquipWeapon("claymore"); }
+                else if (e.code === "Digit6") {
                     e.preventDefault();
-                    const st = player.getStats();
-                    const next = st.shieldId === "round" ? "rect" : "round";
-                    if (!st.unlockedShields.includes(next)) {
-                        DQ.SFX.warn();
-                        showActionFeedback("🔒 尚未鍛造「🧱 堅壁方盾」（70 G），按 B 開鐵匠舖解鎖！", 2600);
-                    } else {
-                        DQ.SFX.equip(); player.attachShield(next); syncWeaponToolbar(); triggerSave(false);
-                        showActionFeedback(`🛡️ 已切換：${next === "rect" ? "堅壁方盾" : "勇者圓盾"}`, 1800);
-                    }
+                    cycleShield(false);
                 }
             }
         });
@@ -1125,18 +1122,35 @@
             });
         }
 
+        const SHIELD_ORDER = ["round", "rect", "celtic"];
+        function cycleShield(openShopIfLocked) {
+            if (!player) return;
+            const st = player.getStats();
+            const unlockedList = SHIELD_ORDER.filter((id) => st.unlockedShields.includes(id));
+            if (unlockedList.length <= 1) {
+                const lockedNext = SHIELD_ORDER.find((id) => !st.unlockedShields.includes(id)) || "rect";
+                const meta = DQ.ITEMS && DQ.ITEMS.SHIELDS[lockedNext];
+                if (openShopIfLocked) {
+                    vfx.spawnFloatText(new THREE.Vector3(player.pos.x, player.pos.y + 2.4, player.pos.z), `請到「🔨 鐵匠舖」鍛造${meta ? meta.name : "新盾牌"}！`, "info");
+                    if (rpg) rpg.openShop("shields");
+                } else {
+                    DQ.SFX.warn();
+                    showActionFeedback(`🔒 尚未鍛造「${meta ? meta.icon + " " + meta.name : lockedNext}」（${meta ? meta.unlockCost + " G" : ""}），按 B 開鐵匠舖解鎖！`, 2600);
+                }
+                return;
+            }
+            const curIdx = unlockedList.indexOf(st.shieldId);
+            const next = unlockedList[(curIdx + 1) % unlockedList.length];
+            const nextMeta = DQ.ITEMS && DQ.ITEMS.SHIELDS[next];
+            DQ.SFX.equip(); player.attachShield(next); syncWeaponToolbar(); triggerSave(false);
+            showActionFeedback(`🛡️ 已切換：${nextMeta ? nextMeta.name : next}`, 1800);
+        }
+
         const shieldBtn = document.getElementById("shield-toggle-btn");
         if (shieldBtn) {
             shieldBtn.addEventListener("click", () => {
                 DQ.SFX.unlock();
-                const st = player.getStats();
-                const next = st.shieldId === "round" ? "rect" : "round";
-                if (!st.unlockedShields.includes(next)) {
-                    vfx.spawnFloatText(new THREE.Vector3(player.pos.x, player.pos.y + 2.4, player.pos.z), "請到「🔨 鐵匠舖」鍛造堅壁方盾！", "info");
-                    if (rpg) rpg.openShop("shields");
-                    return;
-                }
-                DQ.SFX.equip(); player.attachShield(next); syncWeaponToolbar(); triggerSave(false);
+                cycleShield(true);
             });
         }
 
