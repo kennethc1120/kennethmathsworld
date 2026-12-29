@@ -277,68 +277,81 @@
     }
 
     function genRounding() {
-        const trap = pick(["trailing_dp", "small_sf", "large_sf"]);
-        if (trap === "trailing_dp") {
-            const intPart = randInt(10, 499);
-            const dec = randInt(1, 8) * 10 + 9; // .x9xx -> 上捨入變 .(x+1)0
-            const tail = randInt(11, 89);
-            const numStr = `${intPart}.${String(dec).padStart(2, "0")}${tail}`;
-            const val = parseFloat(numStr);
-            const upVal = (Math.ceil(val * 100 - 1e-12) / 100).toFixed(2);
-            const offInt = String(Math.round(val));
-            const down1 = (Math.floor(val * 10 + 1e-12) / 10).toFixed(1);
-            return {
-                id: uid("rnd"), flavour: "rounding", isVariant: true, enemyTier: "minion", vars: [],
-                steps: [
-                    { label: "(a)", answerType: "rounding", answer: offInt, stepUnit: 1, promptZh: `將 ${numStr} **四捨五入**至最接近的整數：`, promptEn: `Round off ${numStr} to nearest integer:`, placeholder: "整數", displayAnswer: offInt },
-                    { label: "(b)", answerType: "rounding", answer: down1, stepUnit: 0.1, promptZh: `將 ${numStr} **下捨入**至 1 位小數：`, promptEn: `Round down ${numStr} to 1 d.p.:`, placeholder: "數字", displayAnswer: down1 },
-                    { label: "(c)", answerType: "rounding", answer: upVal, stepUnit: 0.01, promptZh: `將 ${numStr} **上捨入**至 2 位小數（留意尾零！）：`, promptEn: `Round up ${numStr} to 2 d.p. (keep trailing zero!):`, placeholder: "例：308.10", displayAnswer: upVal }
-                ],
-                solutionZh: `(a) ${offInt}  (b) ${down1}  (c) ${upVal}`
-            };
+        // (a) 大數情境：不同數字＋生活化情境（2 位有效數字／十位）
+        const a1 = randInt(1, 8);
+        const a2 = randInt(1, 8);
+        const a3 = randInt(1, 9);
+        const a4 = randInt(1, 9);
+        const decA = randInt(11, 89);
+        const numStrA = `${a1}${a2}${a3}${a4}.${decA}`;
+        const valA = parseFloat(numStrA);
+        const scenA = pick([
+            { zh: "【場館人數】", en: "[Attendance]" },
+            { zh: "【行車里數】", en: "[Mileage]" },
+            { zh: "【貨倉重量】", en: "[Warehouse mass]" }
+        ]);
+        const modeA = pick(["down_2sf", "up_10"]);
+        let ansA, unitA, promptAZh, promptAEn;
+        if (modeA === "down_2sf") {
+            ansA = String(Math.floor(valA / 100) * 100);
+            unitA = 100;
+            promptAZh = `${scenA.zh}將 ${numStrA} **下捨入**至 2 位有效數字：`;
+            promptAEn = `${scenA.en} Round down ${numStrA} to 2 sig. fig.:`;
+        } else {
+            ansA = String(Math.ceil(valA / 10) * 10);
+            unitA = 10;
+            promptAZh = `${scenA.zh}將 ${numStrA} **上捨入**至最接近的十位：`;
+            promptAEn = `${scenA.en} Round up ${numStrA} to nearest ten:`;
         }
-        if (trap === "small_sf") {
-            const z = pick([2, 3]);
-            const d1 = randInt(1, 8);
-            const d2 = randInt(1, 8);
-            const d3 = randInt(1, 9);
-            const d4 = randInt(1, 9);
-            const numStr = `0.${"0".repeat(z)}${d1}${d2}${d3}${d4}`;
-            const val = parseFloat(numStr);
-            const u2 = Math.pow(10, -(z + 2));
-            const up2 = roundWithMode(val, u2, "up").toFixed(z + 2);
-            const dn1 = roundWithMode(val, Math.pow(10, -(z + 1)), "down").toFixed(z + 1);
-            const off2 = roundWithMode(val, u2, "off").toFixed(z + 2);
-            return {
-                id: uid("rnd"), flavour: "rounding", isVariant: true, enemyTier: "minion", vars: [],
-                steps: [
-                    { label: "(a)", answerType: "rounding", answer: dn1, stepUnit: Math.pow(10, -(z + 1)), promptZh: `將 ${numStr} **下捨入**至 1 位有效數字：`, promptEn: `Round down ${numStr} to 1 sig. fig.:`, placeholder: "小數", displayAnswer: dn1 },
-                    { label: "(b)", answerType: "rounding", answer: up2, stepUnit: u2, promptZh: `將 ${numStr} **上捨入**至 2 位有效數字：`, promptEn: `Round up ${numStr} to 2 sig. fig.:`, placeholder: "小數", displayAnswer: up2 },
-                    { label: "(c)", answerType: "rounding", answer: off2, stepUnit: u2, promptZh: `將 ${numStr} **四捨五入**至 2 位有效數字：`, promptEn: `Round off ${numStr} to 2 sig. fig.:`, placeholder: "小數", displayAnswer: off2 }
-                ],
-                solutionZh: `(a) ${dn1}  (b) ${up2}  (c) ${off2}`
-            };
-        }
-        const a = randInt(1, 8);
-        const b = randInt(1, 8);
-        const c = randInt(1, 9);
-        const d = randInt(1, 9);
-        const dec = randInt(10, 89);
-        const numStr = `${a}${b}${c}${d}.${dec}`;
-        const val = parseFloat(numStr);
-        const dn2 = String(Math.floor(val / 100) * 100);
-        const up10 = String(Math.ceil(val / 10) * 10);
-        const intVal = Number(`${a}${b}${c}${d}`);
-        const tenths = intVal * 10 + Math.floor(dec / 10) + ((dec % 10) >= 5 ? 1 : 0);
-        const off1dp = (tenths / 10).toFixed(1);
+
+        // (b) 尾零小數陷阱：獨立新數字（上捨入至 2 位小數，必現 .x0 尾零）
+        const intPartB = randInt(12, 498);
+        const decB = randInt(1, 8) * 10 + 9; // .x9xx -> 上捨入變 .(x+1)0
+        const tailB = randInt(11, 89);
+        const numStrB = `${intPartB}.${String(decB).padStart(2, "0")}${tailB}`;
+        const valB = parseFloat(numStrB);
+        const ansB = (Math.ceil(valB * 100 - 1e-12) / 100).toFixed(2);
+        const scenB = pick([
+            { zh: "【實驗室秤重】", en: "[Lab scale]" },
+            { zh: "【長度量度】", en: "[Length]" },
+            { zh: "【容器容量】", en: "[Capacity]" }
+        ]);
+        const promptBZh = `${scenB.zh}將 ${numStrB} **上捨入**至 2 位小數（留意尾零！）：`;
+        const promptBEn = `${scenB.en} Round up ${numStrB} to 2 d.p. (keep trailing zero!):`;
+
+        // (c) 極小數有效數字陷阱：第三組完全不同數字
+        const z = pick([2, 3]);
+        const d1 = randInt(1, 8);
+        const d2 = randInt(1, 8);
+        const d3 = randInt(1, 9);
+        const d4 = randInt(1, 9);
+        const numStrC = `0.${"0".repeat(z)}${d1}${d2}${d3}${d4}`;
+        const valC = parseFloat(numStrC);
+        const unitC = Math.pow(10, -(z + 2));
+        const modeC = pick(["off_2sf", "down_2sf", "up_2sf"]);
+        const ansC = modeC === "off_2sf"
+            ? roundWithMode(valC, unitC, "off").toFixed(z + 2)
+            : (modeC === "down_2sf"
+                ? roundWithMode(valC, unitC, "down").toFixed(z + 2)
+                : roundWithMode(valC, unitC, "up").toFixed(z + 2));
+        const modeCZh = modeC === "off_2sf" ? "四捨五入" : (modeC === "down_2sf" ? "下捨入" : "上捨入");
+        const modeCEn = modeC === "off_2sf" ? "Round off" : (modeC === "down_2sf" ? "Round down" : "Round up");
+        const scenC = pick([
+            { zh: "【微距厚度】", en: "[Thickness]" },
+            { zh: "【藥劑劑量】", en: "[Dosage]" },
+            { zh: "【樣本誤差】", en: "[Error margin]" }
+        ]);
+        const promptCZh = `${scenC.zh}將 ${numStrC} **${modeCZh}**至 2 位有效數字：`;
+        const promptCEn = `${scenC.en} ${modeCEn} ${numStrC} to 2 sig. fig.:`;
+
         return {
             id: uid("rnd"), flavour: "rounding", isVariant: true, enemyTier: "minion", vars: [],
             steps: [
-                { label: "(a)", answerType: "rounding", answer: dn2, stepUnit: 100, promptZh: `將 ${numStr} **下捨入**至 2 位有效數字：`, promptEn: `Round down ${numStr} to 2 sig. fig.:`, placeholder: "整數", displayAnswer: dn2 },
-                { label: "(b)", answerType: "rounding", answer: up10, stepUnit: 10, promptZh: `將 ${numStr} **上捨入**至最接近的十位：`, promptEn: `Round up ${numStr} to nearest ten:`, placeholder: "整數", displayAnswer: up10 },
-                { label: "(c)", answerType: "rounding", answer: off1dp, stepUnit: 0.1, promptZh: `將 ${numStr} **四捨五入**至 1 位小數：`, promptEn: `Round off ${numStr} to 1 d.p.:`, placeholder: "數字", displayAnswer: off1dp }
+                { label: "(a)", answerType: "rounding", answer: ansA, stepUnit: unitA, originalNum: valA, promptZh: promptAZh, promptEn: promptAEn, placeholder: "整數", displayAnswer: ansA },
+                { label: "(b)", answerType: "rounding", answer: ansB, stepUnit: 0.01, originalNum: valB, promptZh: promptBZh, promptEn: promptBEn, placeholder: "例：123.40", displayAnswer: ansB },
+                { label: "(c)", answerType: "rounding", answer: ansC, stepUnit: unitC, originalNum: valC, promptZh: promptCZh, promptEn: promptCEn, placeholder: "小數", displayAnswer: ansC }
             ],
-            solutionZh: `(a) ${dn2}  (b) ${up10}  (c) ${off1dp}`
+            solutionZh: `(a) ${ansA}  (b) ${ansB}  (c) ${ansC}`
         };
     }
 

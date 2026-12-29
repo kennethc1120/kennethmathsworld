@@ -522,6 +522,20 @@
             if (areExprsEquivalent(rhsCompact, stepSpec.answer, stepSpec.vars || [])) {
                 return { status: "exact", feedbackZh: "🎯 主項成功突破！", feedbackEn: "🎯 Subject isolated!" };
             }
+            if (areExprsEquivalent(`-(${rhsCompact})`, stepSpec.answer, stepSpec.vars || [])) {
+                return {
+                    status: "wrong",
+                    feedbackZh: "❌ 整體正負號反轉咗！移項或同除負係數時，分子或分母各項都要一齊變號。",
+                    feedbackEn: "❌ Overall sign is flipped! Check signs when transposing or dividing by a negative."
+                };
+            }
+            if (areExprsEquivalent(`1/(${rhsCompact})`, stepSpec.answer, stepSpec.vars || [])) {
+                return {
+                    status: "wrong",
+                    feedbackZh: "❌ 分子同分母掉轉咗（取咗倒數）！請再核對主項係數應在分子還是分母。",
+                    feedbackEn: "❌ Numerator and denominator are inverted (reciprocal)!"
+                };
+            }
             return {
                 status: "wrong",
                 feedbackZh: "❌ 移項或正負號出錯，再試一次！",
@@ -683,6 +697,98 @@
                     feedbackEn: "💥 GRAZE (1M)! Remember to express your answer as a percentage (×100%)!"
                 };
             }
+            const pr = String(stepSpec.promptZh || "");
+            if (/(成本|售價|標價|折|盈利|虧蝕|百分)/.test(pr)) {
+                const near = (a, b) => Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= 1e-3 * Math.max(1, Math.abs(b));
+                const costM = pr.match(/成本[^0-9$]*?(?:HK\$|\$)?\s*(\d+(?:\.\d+)?)/);
+                const sellM = pr.match(/(?:售價[^0-9$]*?(?:HK\$|\$)?\s*(\d+(?:\.\d+)?))|(?:以\s*(?:HK\$|\$)?\s*(\d+(?:\.\d+)?)\s*售出)/);
+                const markM = pr.match(/標價[^0-9$]*?(?:HK\$|\$)?\s*(\d+(?:\.\d+)?)/);
+                const cost = costM ? parseFloat(costM[1]) : NaN;
+                const sell = sellM ? parseFloat(sellM[1] || sellM[2]) : NaN;
+                const mark = markM ? parseFloat(markM[1]) : NaN;
+                const pcts = Array.from(pr.matchAll(/(\d+(?:\.\d+)?)\s*%/g), (m) => parseFloat(m[1]));
+                const p = pcts.length ? pcts[pcts.length - 1] : NaN;
+
+                if (stepSpec.unit === "percent" && Number.isFinite(cost) && Number.isFinite(sell) && sell > 0) {
+                    const wrongDenPct = Math.abs(sell - cost) / sell * 100;
+                    if (Math.abs(val - wrongDenPct) <= 0.6) {
+                        return {
+                            status: "wrong",
+                            feedbackZh: "❌ 基準（分母）用錯咗！你用咗「售價」做分母，盈利／虧蝕百分率嘅分母必須係「成本」。",
+                            feedbackEn: "❌ Wrong denominator! You divided by selling price — profit/loss percentage must divide by cost."
+                        };
+                    }
+                    if (cost > 0 && near(val, sell / cost * 100)) {
+                        return {
+                            status: "wrong",
+                            feedbackZh: "❌ 你計咗「售價 ÷ 成本 × 100%」，忘記先用（成本與售價之差）求盈利／虧蝕差額！",
+                            feedbackEn: "❌ You calculated selling price ÷ cost × 100% — subtract cost first to get the profit/loss amount!"
+                        };
+                    }
+                    if (near(val, Math.abs(sell - cost))) {
+                        return {
+                            status: "wrong",
+                            feedbackZh: "❌ 你輸入咗盈利／虧蝕「金額」，題目要求係「百分率（%）」，要除以成本再乘 100%！",
+                            feedbackEn: "❌ That's the dollar amount, not the percentage! Divide by cost and multiply by 100%."
+                        };
+                    }
+                }
+                if (Number.isFinite(p)) {
+                    if (Number.isFinite(cost) && Number.isFinite(sell) && near(val, cost * (1 - p / 100))) {
+                        return {
+                            status: "wrong",
+                            feedbackZh: "❌ 唔係把成本直接打折！請分清「成本、標價、售價」三者關係再列式。",
+                            feedbackEn: "❌ Don't apply the discount directly to cost! Separate cost, marked price, and selling price."
+                        };
+                    }
+                    if (Number.isFinite(sell) && /求標價/.test(pr) && near(val, sell * (1 - p / 100))) {
+                        return {
+                            status: "wrong",
+                            feedbackZh: "❌ 方向搞反咗！已知售價求原標價要用「售價 ÷ (1 − 折扣%)」，唔係把售價再打折（乘折數）！",
+                            feedbackEn: "❌ Wrong direction! Marked price = selling price ÷ (1 − discount%), not multiplying again."
+                        };
+                    }
+                    if (Number.isFinite(cost) && /求售價/.test(pr)) {
+                        if (near(val, cost / (1 + p / 100)) || near(val, cost / (1 - p / 100))) {
+                            return {
+                                status: "wrong",
+                                feedbackZh: "❌ 方向搞反咗！已知成本求售價應該用「乘」，唔係「除」。",
+                                feedbackEn: "❌ Wrong direction! Multiply cost by (1 ± %) to get selling price, don't divide."
+                            };
+                        }
+                        if (/盈利/.test(pr) && near(val, cost * (1 - p / 100))) {
+                            return {
+                                status: "wrong",
+                                feedbackZh: "❌ 加減方向搞反咗！盈利要用 (1 + 百分率)，唔係 (1 − 百分率)。",
+                                feedbackEn: "❌ Wrong sign! Profit uses (1 + %), not (1 − %)."
+                            };
+                        }
+                        if (near(val, cost * (p / 100))) {
+                            return {
+                                status: "wrong",
+                                feedbackZh: "❌ 你計出嚟嘅只係盈利／虧蝕「金額」，未加／減返成本求售價！",
+                                feedbackEn: "❌ That's only the profit/loss amount — add or subtract it with cost to get selling price."
+                            };
+                        }
+                    }
+                    if (Number.isFinite(mark) && /求成本/.test(pr)) {
+                        if (near(val, mark * (1 - p / 100))) {
+                            return {
+                                status: "wrong",
+                                feedbackZh: `❌ 唔可以把標價直接減去 ${p}%！標價較成本高 ${p}%，求成本要用「標價 ÷ (1 + ${p}%)」。`,
+                                feedbackEn: `❌ Don't subtract ${p}% directly from marked price! Use marked price ÷ (1 + ${p}%).`
+                            };
+                        }
+                        if (near(val, mark * (1 + p / 100))) {
+                            return {
+                                status: "wrong",
+                                feedbackZh: "❌ 方向搞反咗！已知標價求成本要用「除 (1 + 加成%)」，唔係「乘」。",
+                                feedbackEn: "❌ Wrong direction! Divide marked price by (1 + markup%), don't multiply."
+                            };
+                        }
+                    }
+                }
+            }
             return { status: "wrong", feedbackZh: "❌ 計算結果有誤，再核對一次！", feedbackEn: "❌ Wrong value. Check your calculation!" };
         }
 
@@ -705,14 +811,34 @@
                     feedbackEn: `💥 GRAZE (1M)! Value matches, but trailing zeros don't match required precision!`
                 };
             }
-            if (stepSpec.stepUnit && Math.abs(Math.abs(uNum - aNum) - Number(stepSpec.stepUnit)) <= Number(stepSpec.stepUnit) * 0.05) {
-                return {
-                    status: "graze",
-                    feedbackZh: "💥 擦傷（1M）！進位方向差咗 1 格！睇清楚係「上捨入 / 下捨入 / 四捨五入」。",
-                    feedbackEn: "💥 GRAZE (1M)! Off by 1 unit — check round up / round down / round off!"
-                };
+            const origMatch = stepSpec.originalNum != null
+                ? Number(stepSpec.originalNum)
+                : (() => {
+                    const m = String(stepSpec.promptZh || "").match(/將\s*(-?\d+(?:\.\d+)?)/);
+                    return m ? parseFloat(m[1]) : NaN;
+                })();
+            const unit = Number(stepSpec.stepUnit || 0);
+            if (Number.isFinite(origMatch) && unit > 0) {
+                const eps = unit * 0.05;
+                const floorVal = Math.floor(origMatch / unit + 1e-12) * unit;
+                const ceilVal = Math.ceil(origMatch / unit - 1e-12) * unit;
+                const isOppositeBracket = Math.abs(ceilVal - floorVal) > eps && (
+                    (Math.abs(aNum - floorVal) <= eps && Math.abs(uNum - ceilVal) <= eps) ||
+                    (Math.abs(aNum - ceilVal) <= eps && Math.abs(uNum - floorVal) <= eps)
+                );
+                if (isOppositeBracket) {
+                    return {
+                        status: "graze",
+                        feedbackZh: "💥 擦傷（1M）！進位方向差咗 1 格！睇清楚係「上捨入 / 下捨入 / 四捨五入」。",
+                        feedbackEn: "💥 GRAZE (1M)! Off by 1 unit — check round up / round down / round off!"
+                    };
+                }
             }
-            return { status: "wrong", feedbackZh: "❌ 捨入結果唔正確，再數一次位值！", feedbackEn: "❌ Incorrect rounding. Check place value!" };
+            return {
+                status: "wrong",
+                feedbackZh: "❌ 捨入結果唔正確，請重新核對目標位值及捨入方式（上捨入／下捨入／四捨五入）！",
+                feedbackEn: "❌ Incorrect rounding. Recheck the target place value and rounding mode!"
+            };
         }
 
         // 6. 第 6 味：複合不等式
@@ -777,6 +903,18 @@
                         feedbackEn: "💥 GRAZE (1M)! One inequality solved — now combine with AND/OR!"
                     };
                 }
+            }
+            if (tInv && (
+                (Number.isFinite(tInv.high) && Number.isFinite(uInv.high) && closeNum(uInv.high, -tInv.high)) ||
+                (Number.isFinite(tInv.low) && Number.isFinite(uInv.low) && closeNum(uInv.low, -tInv.low)) ||
+                (Number.isFinite(tInv.high) && Number.isFinite(uInv.low) && closeNum(uInv.low, -tInv.high)) ||
+                (Number.isFinite(tInv.low) && Number.isFinite(uInv.high) && closeNum(uInv.high, -tInv.low))
+            )) {
+                return {
+                    status: "wrong",
+                    feedbackZh: "❌ 臨界值正負號出錯（多咗或漏咗負號）！移項或同除負數時請再核對正負號。",
+                    feedbackEn: "❌ Boundary value has the wrong sign! Recheck signs during transposition."
+                };
             }
             return { status: "wrong", feedbackZh: "❌ 範圍有誤，再檢查通分與移項正負號！", feedbackEn: "❌ Wrong range. Check fractions and signs!" };
         }
