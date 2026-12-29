@@ -36,6 +36,11 @@
             height: 3.85, radius: 1.65, hp: 340, atk: 14, speed: 3.4, aggroRange: 16.5, attackRange: 3.9,
             exp: 180, gold: 120, shields: 2, respawnSec: 45, topics: ["alg", "vary", "poly"], kind: "boss", mapColor: "#d946ef"
         },
+        forest_bandit: {
+            id: "forest_bandit", name: "草原暗影賊", file: "Forest_Bandit.glb", fromQuestMon: true,
+            height: 1.95, radius: 0.92, hp: 96, atk: 11, speed: 4.1, aggroRange: 9.2, attackRange: 2.6,
+            exp: 36, gold: 24, shields: 0, respawnSec: 24, topics: ["alg", "vary", "poly"], kind: "normal", mapColor: "#22c55e"
+        },
 
         // ===== Zone 2：幾何古代遺跡 =====
         cactoro: {
@@ -162,6 +167,8 @@
             { type: "mushnub",    x: -14.5, z: -13.5 },
             { type: "mushnub_elite", x: -12.0, z: -38.0 },
             { type: "mushnub_elite", x: 13.0,  z: -39.0 },
+            { type: "forest_bandit", x: 18.5,  z: -31.5 },
+            { type: "forest_bandit", x: -20.5, z: -29.0 },
             { type: "orc_boss", x: 0.0, z: -48.5 }
         ],
         zone2: [

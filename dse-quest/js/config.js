@@ -47,6 +47,7 @@
         PATHS: {
             HERO: "./models/hero/",
             PROPS: "./models/props/",
+            RTS: "./models/env/rts/",
             QUEST_MON: "./models/monsters/",
             LANDMARKS: "./models/env/landmarks/",
             CHAR: "../royale/models/character/",

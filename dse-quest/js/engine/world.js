@@ -230,6 +230,9 @@
                 P.DUNGEON + "barrel_large_decorated.gltf", P.DUNGEON + "crates_stacked.gltf",
                 P.PROPS + "Prop_Potion.glb", P.PROPS + "Prop_Scroll.glb", P.PROPS + "Prop_OpenBook.glb",
                 P.PROPS + "Prop_CoinPouch.glb", P.PROPS + "Prop_Hammer.glb",
+                P.RTS + "RTS_Windmill.glb", P.RTS + "RTS_MarketStalls.glb",
+                P.RTS + "RTS_Farm.glb", P.RTS + "RTS_WatchTower.glb",
+                P.QUEST_MON + "Forest_Bandit.glb",
                 P.CHAR + "animal-deer.glb", P.CHAR + "animal-fox.glb", P.CHAR + "animal-bunny.glb",
                 P.MON + "Green Blob.glb", P.MON + "Pink Blob.glb", P.MON + "Mushnub.glb",
                 P.MON + "Mushnub Evolved.glb", P.MON + "Orc Enemy.glb"
@@ -238,7 +241,8 @@
         const zExtras = [];
         if (zoneId === "zone2") {
             zExtras.push(
-                P.HERO + "Ranger.glb",
+                P.HERO + "NPC_Explorer_Anne.glb",
+                P.RTS + "RTS_Temple.glb", P.RTS + "RTS_GoldRocks.glb",
                 P.LANDMARKS + "Ruins_OasisPalace.glb",
                 P.LANDMARKS + "Ruins_PalmTree.glb",
                 P.LANDMARKS + "Ruins_MarketTent.glb",
@@ -251,6 +255,7 @@
         } else if (zoneId === "zone3") {
             zExtras.push(
                 P.HERO + "Barbarian.glb",
+                P.RTS + "RTS_WatchTower.glb", P.RTS + "RTS_Mine.glb",
                 P.LANDMARKS + "Snow_Pine.glb",
                 P.LANDMARKS + "Snow_WatchTower.glb",
                 P.LANDMARKS + "Snow_ExposedCliff.glb",
@@ -263,7 +268,8 @@
             );
         } else if (zoneId === "zone4") {
             zExtras.push(
-                P.HERO + "Rogue_Hooded.glb",
+                P.HERO + "NPC_Bard_Henry.glb",
+                P.RTS + "RTS_Mine.glb", P.RTS + "RTS_GoldRocks.glb", P.RTS + "RTS_CastleGate.glb",
                 P.LANDMARKS + "Volcano_RuinedGate.glb",
                 P.LANDMARKS + "Volcano_AltarSpire.glb",
                 P.NATURE + "DeadTree_1.gltf", P.NATURE + "DeadTree_2.gltf", P.NATURE + "DeadTree_3.gltf",
@@ -273,6 +279,7 @@
         } else if (zoneId === "zone5") {
             zExtras.push(
                 P.HERO + "Mage.glb",
+                P.RTS + "RTS_CastleGate.glb", P.RTS + "RTS_StoneTower.glb",
                 P.LANDMARKS + "Citadel_CathedralRuins.glb",
                 P.LANDMARKS + "Citadel_BridgeArch.glb"
             );
@@ -1065,6 +1072,12 @@
                 });
 
                 // 終極 5** 歌德魔王城主殿立面（位於王座圓陣後方 z = -58）
+                // 方案 B：魔王城入口拱門與雙石塔
+                if (P.RTS) {
+                    placeProp(P.RTS + "RTS_CastleGate.glb", 0.0, 12.0, 8.5, 0, -0.05, 0);
+                    placeProp(P.RTS + "RTS_StoneTower.glb", -18.0, -20.0, 12.0, 0, -0.1, 2.6);
+                    placeProp(P.RTS + "RTS_StoneTower.glb", 18.0, -20.0, 12.0, 0, -0.1, 2.6);
+                }
                 const citGroup = new THREE.Group();
                 const citStone = new THREE.MeshStandardMaterial({ color: 0x2d1f47, roughness: 0.86, metalness: 0.12 });
                 const citRoof = new THREE.MeshStandardMaterial({ color: 0x4c1d95, roughness: 0.72, metalness: 0.2 });
@@ -1639,6 +1652,13 @@
                     placeProp(P.PROPS + "Prop_OpenBook.glb", -6.1, 11.2, 0.16, 0.4, 0, 0, { castShadow: false });
                     placeProp(P.PROPS + "Prop_Scroll.glb", -5.9, 10.7, 0.13, -0.5, 0, 0, { castShadow: false });
                 }
+                // 方案 B：RTS 王國村莊擴建（風車、市集攤檔、農莊、瞭望塔）
+                if (P.RTS) {
+                    placeProp(P.RTS + "RTS_Windmill.glb", -24.0, 18.5, 11.5, 0.45, -0.12, 3.2);
+                    placeProp(P.RTS + "RTS_MarketStalls.glb", 11.8, 14.5, 3.6, -0.65, -0.05, 2.2);
+                    placeProp(P.RTS + "RTS_Farm.glb", -17.5, 24.5, 5.8, 0.25, -0.08, 2.8);
+                    placeProp(P.RTS + "RTS_WatchTower.glb", 13.8, -18.0, 8.8, -0.4, -0.08, 1.9);
+                }
 
                 buildCampfireRing(-4.2, 6.4, 0xff9b3e, 1.95);
 
@@ -1852,6 +1872,12 @@
                 spawnZoneAnimals([
                     [P.CHAR + "animal-eagle.glb", -14, -18, 1.5, 4.2], [P.CHAR + "animal-crab.glb", -27, 25, 0.85, 3.2]
                 ]);
+                // 方案 B：沙漠神廟與金礦岩
+                if (P.RTS) {
+                    placeProp(P.RTS + "RTS_Temple.glb", -22.0, -26.0, 10.5, 0.55, -0.1, 3.6);
+                    placeProp(P.RTS + "RTS_GoldRocks.glb", -14.5, -22.0, 2.4, 0.3, -0.06, 1.2);
+                    placeProp(P.RTS + "RTS_GoldRocks.glb", 22.0, 14.0, 2.4, -0.8, -0.06, 1.2);
+                }
                 // 幾何遺跡夕陽暖金與綠洲波光補光
                 [[0, 4], [-34, 22]].forEach(([lx, lz], idx) => {
                     const lp = new THREE.PointLight(idx === 0 ? 0xfbbf24 : 0x2dd4bf, 1.6, 28, 1.5);
@@ -1991,6 +2017,11 @@
                 spawnZoneAnimals([
                     [P.CHAR + "animal-polar.glb", -24, 18, 1.55, 3.2], [P.CHAR + "animal-penguin.glb", 14, 12, 0.9, 3.6]
                 ]);
+                // 方案 B：雪山瞭望塔與礦坑
+                if (P.RTS) {
+                    placeProp(P.RTS + "RTS_WatchTower.glb", 24.0, 32.0, 8.8, -0.7, -0.08, 1.9);
+                    placeProp(P.RTS + "RTS_Mine.glb", 34.0, -16.0, 6.8, -1.2, -0.1, 2.8);
+                }
                 // 雪山三層弧形極光天幕光帶（翠綠・冰藍・極紫）
                 [0x34d399, 0x38bdf8, 0xa78bfa].forEach((col, idx) => {
                     const aur = new THREE.Mesh(
@@ -2074,6 +2105,13 @@
                 }
                 // 特效師Kenny 火藥前哨營地（營火＋赤黑條紋篷＋物資箱）
                 buildCampfireRing(-4.4, -47.2, 0xff6b2b, 2.05);
+                // 方案 B：火山礦坑、金礦岩與石門拱門（colR: 0 可自由穿過）
+                if (P.RTS) {
+                    placeProp(P.RTS + "RTS_Mine.glb", -40.0, 26.0, 6.8, 0.8, -0.1, 2.8);
+                    placeProp(P.RTS + "RTS_GoldRocks.glb", -34.0, 22.0, 2.4, 0.4, -0.06, 1.2);
+                    placeProp(P.RTS + "RTS_GoldRocks.glb", 34.0, -32.0, 2.4, -0.6, -0.06, 1.2);
+                    placeProp(P.RTS + "RTS_CastleGate.glb", 0.0, -36.0, 8.5, 0, -0.05, 0);
+                }
                 buildMarketStall(9.4, -47.2, -1.9, 0xb91c1c, 0x27272a);
                 placeProp(P.DUNGEON + "crates_stacked.gltf", 7.5, -49.6, 1.5, 0.35, 0, 0.9);
                 placeProp(P.DUNGEON + "barrel_large_decorated.gltf", 8.8, -50.2, 1.1, 0.1, 0, 0.6);
