@@ -285,23 +285,23 @@
             </div>
         </div>
 
-        <!-- 🐺 每日 07:00 數學狼人監察與控制台 -->
+        <!-- 🐺 每日 07:00 狼人殺 2.0 監察與控制台 -->
         <div class="panel" style="border-color:rgba(248,113,113,0.65);background:linear-gradient(135deg,rgba(69,10,10,0.45),rgba(20,28,58,0.92));">
             <div class="panel-head">
-                <h2>🐺 每日 07:00 數學狼人監察與控制台（暗狼模式 × 刺激版）</h2>
+                <h2>🌙 每日 07:00 狼人殺 2.0 監察與控制台（雙狼 × 守衛・女巫・預言家）</h2>
                 <span id="admin-wolf-status" style="font-size:12.5px;color:#fca5a5;font-weight:800;">載入中...</span>
             </div>
             <div id="admin-wolf-summary" style="font-size:13.5px;line-height:1.65;margin-bottom:12px;padding:12px 14px;border-radius:12px;background:rgba(9,14,34,0.72);border:1px solid rgba(248,113,113,0.35);">
                 請先重新整理讀取最新資料（需更新 Google Apps Script 後啟用）。
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
-                <button class="btn btn-gold" onclick="adminWerewolfAction({ reroll: true })">🎲 立即重抽今日狼人</button>
+                <button class="btn btn-gold" onclick="adminWerewolfAction({ reroll: true })">🎲 立即重抽今日 5 大角色</button>
                 <button id="btn-wolf-toggle" class="btn btn-pink" onclick="adminToggleWerewolf()">⏸️ 暫停狼人模式</button>
             </div>
             <div class="table-wrap">
                 <table>
                     <thead>
-                        <tr><th>時間</th><th>受害者</th><th>電郵</th><th>被搶卡片</th><th>扣卡方式</th><th>已通知</th></tr>
+                        <tr><th>時間</th><th>動手狼人</th><th>受害者</th><th>被搶卡片</th><th>狀態／扣卡方式</th><th>已通知</th></tr>
                     </thead>
                     <tbody id="admin-wolf-steals-body"></tbody>
                 </table>
@@ -1100,7 +1100,7 @@ function renderArenaTab() {
     document.getElementById("arena-player-count").textContent = parsedGyms.length;
     document.getElementById("arena-battle-count").textContent = "總對戰奪卡紀錄：" + battles.length + " 場";
 
-    // 🐺 渲染數學狼人控制台
+    // 🐺 渲染數學狼人 2.0 控制台（支援雙狼＋守衛＋女巫＋預言家）
     const wf = adminData.werewolf;
     const wfStatus = document.getElementById("admin-wolf-status");
     const wfSum = document.getElementById("admin-wolf-summary");
@@ -1109,26 +1109,99 @@ function renderArenaTab() {
     if (wf && wf.today) {
         const td = wf.today;
         const steals = Array.isArray(td.steals) ? td.steals : [];
-        const maxS = Number(td.maxSteals) || 5;
-        wfStatus.textContent = `${td.enabled ? "🟢 運作中" : "⏸️ 已暫停"} ｜ 週期：${td.cycleDate} ｜ 今日真搶：${steals.length} / ${maxS}`;
+        const roles = td.roles || {};
+        const wolves = Array.isArray(roles.wolves) && roles.wolves.length
+            ? roles.wolves
+            : (td.wolfEmail ? [{ email: td.wolfEmail, name: td.wolfName, cls: td.wolfCls }] : []);
+        const guard = roles.guard || null;
+        const witch = roles.witch || null;
+        const seer = roles.seer || null;
+
+        wfStatus.textContent = `${td.enabled ? "🟢 運作中" : "⏸️ 已暫停"} ｜ 週期：${td.cycleDate} ｜ 今日真搶：${steals.length} 張（不設總上限）`;
         wfToggle.textContent = td.enabled ? "⏸️ 暫停狼人模式" : "▶️ 啟用狼人模式";
-        const prevTxt = (wf.prev && wf.prev.wolfName)
-            ? `昨日（${escHtml(wf.prev.cycleDate)}）狼人：<strong>${escHtml(wf.prev.wolfName)}</strong>（${escHtml(wf.prev.wolfCls || "-")}，共搶 ${(wf.prev.steals || []).length} 張）`
-            : "昨日狼人：暫無紀錄";
+
+        const fmtRolePerson = p => p && p.name
+            ? `<strong>${escHtml(p.name)}</strong>${p.cls ? ` (${escHtml(p.cls)})` : ""} <span style="color:var(--sky);font-size:11.5px;">${escHtml(p.email || "")}</span>`
+            : `<span style="color:var(--muted);">未抽出</span>`;
+
+        const wolvesHtml = wolves.length ? wolves.map((w, idx) => {
+            const wLow = String(w.email || "").toLowerCase();
+            const wSteals = steals.filter(s => String(s.wolfEmail || td.wolfEmail || "").toLowerCase() === wLow).length;
+            const poisonBadge = w.poisoned ? ` <span class="pill" style="background:rgba(239,68,68,0.3);color:#fca5a5;">☠️ 已被女巫毒封</span>` : "";
+            return `<div style="padding:8px 10px;border-radius:10px;background:rgba(127,29,29,0.28);border:1px solid rgba(248,113,113,0.4);">
+                <div style="color:#fca5a5;font-weight:900;font-size:12px;">🐺 狼人 ${idx + 1}${poisonBadge}</div>
+                <div style="margin-top:2px;">${fmtRolePerson(w)}</div>
+                <div style="font-size:12px;color:#fde68a;margin-top:3px;">今日已搶：<strong>${wSteals}</strong> 張</div>
+            </div>`;
+        }).join("") : `<div style="color:var(--muted);">今日尚未抽出狼人</div>`;
+
+        const guardProt = guard && Array.isArray(guard.protected) && guard.protected.length
+            ? guard.protected.map(p => escHtml(p.name)).join("、")
+            : "尚未部署";
+        const guardBlocks = guard && Array.isArray(guard.blocks) ? guard.blocks.length : 0;
+
+        const witchHealTxt = witch && witch.healUsed
+            ? `✅ 已救「${escHtml((witch.healInfo && witch.healInfo.victimName) || "")}」的【${escHtml((witch.healInfo && witch.healInfo.heroName) || "")}】`
+            : "未使用";
+        const witchPoisonTxt = witch && witch.poisonUsed
+            ? `☠️ 毒「${escHtml((witch.poisonInfo && witch.poisonInfo.targetName) || "")}」（${witch.poisonInfo && witch.poisonInfo.isWolf ? "✅ 真狼" : "❌ 誤毒好人"}）`
+            : "未使用";
+
+        const seerChecksTxt = seer && Array.isArray(seer.checks) && seer.checks.length
+            ? seer.checks.map(c => `${escHtml(c.name)}(${c.isWolf ? "🐺狼" : "😊好"})`).join("、")
+            : "尚未查驗";
+
+        let prevTxt = "昨日戰報：暫無紀錄";
+        if (wf.prev) {
+            const pr = wf.prev.roles || {};
+            const pWolves = Array.isArray(pr.wolves) && pr.wolves.length
+                ? pr.wolves.map(w => `${escHtml(w.name)}${w.cls ? `(${escHtml(w.cls)})` : ""}`).join("、")
+                : escHtml(wf.prev.wolfName || "無");
+            const pExtras = [
+                pr.guard ? `🛡️${escHtml(pr.guard.name)}` : "",
+                pr.witch ? `🧪${escHtml(pr.witch.name)}` : "",
+                pr.seer ? `🔮${escHtml(pr.seer.name)}` : ""
+            ].filter(Boolean).join(" · ");
+            prevTxt = `昨日（${escHtml(wf.prev.cycleDate)}）狼人：<strong>${pWolves}</strong>（共搶 ${(wf.prev.steals || []).length} 張）${pExtras ? ` ｜ 神職：${pExtras}` : ""}`;
+        }
+
         wfSum.innerHTML = `
-            <div>🕵️ <strong>今日秘密狼人（僅老師可見）：</strong><span style="color:#ffd166;font-size:16px;font-weight:900;">${escHtml(td.wolfName || "未抽出")}</span> ${td.wolfCls ? `(${escHtml(td.wolfCls)})` : ""} — <span style="color:var(--sky);">${escHtml(td.wolfEmail || "")}</span></div>
-            <div style="color:var(--muted);font-size:12.5px;margin-top:4px;">${prevTxt}</div>
+            <div style="font-weight:900;color:#fde68a;margin-bottom:8px;">🕵️ 今日 5 大秘密角色實時監察（僅老師可見）</div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;margin-bottom:8px;">
+                ${wolvesHtml}
+                <div style="padding:8px 10px;border-radius:10px;background:rgba(14,116,144,0.28);border:1px solid rgba(56,189,248,0.45);">
+                    <div style="color:#7dd3fc;font-weight:900;font-size:12px;">🛡️ 守衛</div>
+                    <div style="margin-top:2px;">${fmtRolePerson(guard)}</div>
+                    <div style="font-size:12px;color:#bae6fd;margin-top:3px;">守護：${guardProt} ｜ 擋刀：<strong>${guardBlocks}</strong> 次</div>
+                </div>
+                <div style="padding:8px 10px;border-radius:10px;background:rgba(6,95,70,0.3);border:1px solid rgba(52,211,153,0.45);">
+                    <div style="color:#6ee7b7;font-weight:900;font-size:12px;">🧪 女巫</div>
+                    <div style="margin-top:2px;">${fmtRolePerson(witch)}</div>
+                    <div style="font-size:12px;color:#d1fae5;margin-top:3px;">解藥：${witchHealTxt}<br>毒藥：${witchPoisonTxt}</div>
+                </div>
+                <div style="padding:8px 10px;border-radius:10px;background:rgba(88,28,135,0.32);border:1px solid rgba(192,132,252,0.48);">
+                    <div style="color:#d8b4fe;font-weight:900;font-size:12px;">🔮 預言家</div>
+                    <div style="margin-top:2px;">${fmtRolePerson(seer)}</div>
+                    <div style="font-size:12px;color:#e9d5ff;margin-top:3px;">查驗：${seerChecksTxt}</div>
+                </div>
+            </div>
+            <div style="color:var(--muted);font-size:12.5px;">${prevTxt}</div>
         `;
-        wfBody.innerHTML = steals.length ? steals.map(st => `
-            <tr>
+        wfBody.innerHTML = steals.length ? steals.map(st => {
+            const modeBadge = st.savedByWitch
+                ? '<span class="pill" style="background:rgba(16,185,129,0.25);color:#6ee7b7;">🧪 女巫已救回</span>'
+                : (st.mode === "downgraded"
+                    ? '<span class="pill pill-vis">📉 降 1 星 / -1 張</span>'
+                    : '<span class="pill" style="background:rgba(239,68,68,0.22);color:#fca5a5;">💨 直接消失</span>');
+            return `<tr>
                 <td>${fmtTime(st.time)}</td>
+                <td style="color:#fca5a5;font-weight:800;">🐺 ${escHtml(st.wolfName || td.wolfName || "-")}</td>
                 <td style="font-weight:700;">${escHtml(st.victimName)}${st.victimCls ? ` (${escHtml(st.victimCls)})` : ""}</td>
-                <td>${escHtml(st.victimEmail)}</td>
                 <td style="color:#ffd166;font-weight:800;">${escHtml(st.heroName || st.heroId)}</td>
-                <td>${st.mode === "downgraded" ? '<span class="pill pill-vis">📉 降 1 星 / -1 張</span>' : '<span class="pill" style="background:rgba(239,68,68,0.22);color:#fca5a5;">💨 直接消失</span>'}</td>
+                <td>${modeBadge}</td>
                 <td>${st.notified ? "✅ 已讀" : "⏳ 未登入"}</td>
-            </tr>
-        `).join("") : '<tr><td colspan="6" style="text-align:center;color:var(--muted);">今日暫未有狼人真搶紀錄</td></tr>';
+            </tr>`;
+        }).join("") : '<tr><td colspan="6" style="text-align:center;color:var(--muted);">今日暫未有狼人真搶紀錄</td></tr>';
     } else if (wfStatus) {
         wfStatus.textContent = "等待更新後端 Apps Script";
         wfBody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--muted);">尚未收到狼人資料（請先重新部署最新版 mc/gas_leaderboard.gs）</td></tr>';
@@ -1206,7 +1279,7 @@ function renderArenaTab() {
 
 async function adminWerewolfAction(opts) {
     const st = document.getElementById("admin-wolf-status");
-    if (opts && opts.reroll && !confirm("確定要立即重抽今日的「數學狼人」嗎？（原狼人今日紀錄會清空並重新指定一名學生）")) return;
+    if (opts && opts.reroll && !confirm("確定要立即重抽今日的「5 大秘密角色（2 狼人＋守衛＋女巫＋預言家）」嗎？（今日紀錄會清空並重新抽出 5 名同學）")) return;
     if (st) st.textContent = "☁️ 正在更新狼人設定...";
     try {
         const resp = await fetch(MATHSLAND_AUTH_CONFIG.logEndpoint, {
