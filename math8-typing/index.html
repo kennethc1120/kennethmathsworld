@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>⌨️ 數式除魔特攻隊 · Typing of the Math 8</title>
-    <link rel="stylesheet" href="./styles.css?v=20261228m8">
+    <link rel="stylesheet" href="./styles.css?v=20261229m9">
     <script src="../shared/mathsland-auth.js"></script>
     <script>
         // 已全校公開開放（保留 MathslandAuth 供 @tcss.edu.hk 同學自動雲端同步戰績）
@@ -48,8 +48,9 @@
             <!-- 老師指定任務提示條（URL 參數觸發） -->
             <div id="teacher-banner" class="teacher-banner hidden">
                 <div class="tb-info">
-                    <div class="pill-badge amber">👩‍🏫 老師指定任務模式</div>
+                    <div class="pill-badge amber">👩‍🏫 老師指定任務模式（已鎖定設定）</div>
                     <div id="teacher-summary" class="tb-summary"></div>
+                    <div id="teacher-lock-note" class="tb-lock-note hidden"></div>
                 </div>
                 <button type="button" id="btn-teacher-start" class="primary-btn">📋 開始老師指定任務</button>
             </div>
@@ -144,7 +145,15 @@
 
             <div class="title-footer">
                 <button type="button" id="btn-open-leaderboard" class="ghost-btn">🏆 街機排行榜</button>
+                <button type="button" id="btn-lobby-teacher-link" class="ghost-btn">👩‍🏫 產生老師鎖定連結</button>
                 <a href="../index.html" class="ghost-btn">← 返回 Kenneth Mathsland</a>
+            </div>
+            <div id="teacher-link-panel" class="teacher-link-panel hidden">
+                <div class="tlp-title">🔒 已產生簽名鎖定任務連結（使用目前上方節奏／速度，可複製派發）：</div>
+                <div class="tlp-row">
+                    <input id="teacher-link-input" class="sid-input" type="text" readonly>
+                    <button type="button" id="btn-copy-teacher-link" class="ghost-btn">📋 複製連結</button>
+                </div>
             </div>
         </div>
     </div>
@@ -196,6 +205,7 @@
                 <span class="target-hint" id="active-hint">按 Tab 切換目標</span>
             </div>
             <div class="target-actions">
+                <button type="button" id="btn-reveal-ans" class="mini-btn warn hidden">👀 睇答案</button>
                 <button type="button" id="btn-show-sol" class="mini-btn hidden">📘 步驟提示</button>
                 <button type="button" id="btn-skip-q" class="mini-btn hidden">⏭ 跳題</button>
                 <button type="button" id="btn-toggle-pad" class="mini-btn">⌨️ 鍵盤</button>
@@ -289,6 +299,20 @@
         </div>
     </div>
 
+    <!-- 逾時暫停回饋彈窗（必須按「下一題」才會繼續） -->
+    <div id="timeout-modal" class="overlay hidden" style="z-index:95;">
+        <div class="modal-card timeout-card" style="max-width:540px;">
+            <div class="pill-badge pink">⏰ 超時未作答（已暫停）</div>
+            <h2 class="modal-title" style="margin-top:8px;font-size:20px;">💔 防線失血 -1 HP · 記低方法再戰</h2>
+            <div id="to-prompt" class="sol-prompt"></div>
+            <div id="to-method" class="to-method"></div>
+            <div id="to-ans" class="sol-ans"></div>
+            <div class="modal-actions-row">
+                <button type="button" id="btn-timeout-next" class="primary-btn">▶ 下一題</button>
+            </div>
+        </div>
+    </div>
+
     <!-- 結算彈窗 -->
     <div id="result-modal" class="overlay hidden">
         <div class="modal-card" style="max-width:660px;">
@@ -296,9 +320,13 @@
                 <div>
                     <div class="pill-badge cyan" id="res-badge">STAGE CLEAR</div>
                     <h2 class="modal-title" id="res-title">防線大勝利！</h2>
-                    <div class="sub-copy" id="res-cloud-status">💾 已儲存至本機</div>
+                    <div class="sub-copy" id="res-cloud-status">💾 僅存本機（未開啟雲端自動同步）</div>
                 </div>
                 <div class="res-rank" id="res-rank">S</div>
+            </div>
+            <div class="cloud-sync-row">
+                <label class="cloud-opt-label"><input type="checkbox" id="chk-cloud-sync"> ☁️ 結算時自動同步雲端戰績（需填妥真實學號／姓名）</label>
+                <button type="button" id="btn-sync-cloud" class="mini-btn">☁️ 立即上傳戰績</button>
             </div>
             <div class="res-kpis">
                 <div class="rkpi"><div class="rk-l">總分數</div><div class="rk-v cyan" id="res-score">0</div></div>
@@ -312,10 +340,17 @@
                 <div class="section-head" style="margin-top:10px;">🔎 錯因與提示統計</div>
                 <div id="res-error-summary" class="res-error-summary"></div>
             </div>
+            <div id="res-mistakes-wrap" class="res-mistakes-wrap hidden">
+                <div class="section-head" style="margin-top:10px;">📕 錯題簿（按重複錯誤次數）</div>
+                <div id="res-mistakes-list" class="res-mistakes-list"></div>
+            </div>
             <div id="res-teacher-code-box" class="teacher-code-box">
                 <div class="tcb-left">
-                    <div class="tcb-label">📋 作業完成碼（免登入可截圖交功課）</div>
-                    <div id="res-completion-code" class="tcb-code">M8-0000</div>
+                    <div class="tcb-label">📋 作業完成碼（填妥真實學號／姓名後可截圖交功課）</div>
+                    <div class="sid-row">
+                        <input id="res-student-id" class="sid-input" type="text" maxlength="20" placeholder="輸入學號／姓名，如 5D01 陳大文">
+                    </div>
+                    <div id="res-completion-code" class="tcb-code">M8-待填學號</div>
                     <div id="res-code-meta" class="tcb-meta"></div>
                 </div>
                 <button type="button" id="btn-copy-code" class="ghost-btn">📋 複製完成碼</button>
@@ -345,12 +380,12 @@
     </div>
 
     <!-- 載入核心模組 -->
-    <script src="./js/math-render.js?v=20261228m8"></script>
-    <script src="./js/grader.js?v=20261228m8"></script>
-    <script src="./js/data/booklet_bank.js?v=20261228m8"></script>
-    <script src="./js/data/generator.js?v=20261228m8"></script>
-    <script src="./js/engine/sfx.js?v=20261228m8"></script>
-    <script src="./js/engine/scene3d.js?v=20261228m8"></script>
-    <script src="./js/systems/game.js?v=20261228m8"></script>
+    <script src="./js/math-render.js?v=20261229m9"></script>
+    <script src="./js/grader.js?v=20261229m9"></script>
+    <script src="./js/data/booklet_bank.js?v=20261229m9"></script>
+    <script src="./js/data/generator.js?v=20261229m9"></script>
+    <script src="./js/engine/sfx.js?v=20261229m9"></script>
+    <script src="./js/engine/scene3d.js?v=20261229m9"></script>
+    <script src="./js/systems/game.js?v=20261229m9"></script>
 </body>
 </html>

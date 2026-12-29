@@ -144,28 +144,36 @@
             return Promise.all(files.map((file) => {
                 const url = encodeURI(MON_BASE + file);
                 return new Promise((resolve) => {
-                    loader.load(
-                        url,
-                        (gltf) => {
-                            if (gltf && gltf.scene) {
-                                gltf.scene.traverse((o) => {
-                                    if (o.isMesh && o.material && o.material.map && THREE.sRGBEncoding) {
-                                        o.material.map.encoding = THREE.sRGBEncoding;
-                                    }
-                                });
-                            }
-                            modelCache.set(file, gltf);
-                            done++;
-                            if (onProgress) onProgress(done / files.length, file);
-                            resolve();
-                        },
-                        undefined,
-                        () => {
-                            done++;
-                            if (onProgress) onProgress(done / files.length, file);
-                            resolve();
-                        }
-                    );
+                    let settled = false;
+                    const finish = () => {
+                        if (settled) return;
+                        settled = true;
+                        clearTimeout(tid);
+                        done++;
+                        if (onProgress) onProgress(done / files.length, file);
+                        resolve();
+                    };
+                    const tid = setTimeout(finish, 3500);
+                    try {
+                        loader.load(
+                            url,
+                            (gltf) => {
+                                if (!settled && gltf && gltf.scene) {
+                                    gltf.scene.traverse((o) => {
+                                        if (o.isMesh && o.material && o.material.map && THREE.sRGBEncoding) {
+                                            o.material.map.encoding = THREE.sRGBEncoding;
+                                        }
+                                    });
+                                    modelCache.set(file, gltf);
+                                }
+                                finish();
+                            },
+                            undefined,
+                            finish
+                        );
+                    } catch (_) {
+                        finish();
+                    }
                 });
             }));
         }

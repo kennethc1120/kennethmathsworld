@@ -10,9 +10,9 @@
     const SFX = M8.SFX;
 
     const SPEED_PRESETS = {
-        slow:   { key: "slow",   mult: 0.62, label: "🐢 慢速" },
-        normal: { key: "normal", mult: 1.0,  label: "⚖️ 標準" },
-        fast:   { key: "fast",   mult: 1.55, label: "⚡ 急速" }
+        slow:   { key: "slow",   mult: 0.65, label: "🐢 慢速" },
+        normal: { key: "normal", mult: 1.25, label: "⚖️ 標準" },
+        fast:   { key: "fast",   mult: 2.75, label: "⚡ 急速" }
     };
     const SPEED_ORDER = ["slow", "normal", "fast"];
 
@@ -113,9 +113,15 @@
     let bookletRunList = [];
     let teacherConfig = null;
     let teacherRunList = [];
+    let teacherAnsweredCount = 0;
     let runTimeLeft = 0;
+    let timeoutPendingEnt = null;
+    let lastResultCleared = false;
+    let lastResultAcc = 0;
+    let lastResultRank = "D";
     let tutorialActive = false;
     let lastCompletionCode = "";
+    let lastTemplateKeys = [];
     let curStageFlavours = [];
     let waveIdx = 0;
     let waveQueue = [];
@@ -200,6 +206,46 @@
         return `⏱ ${mm}:${ss}`;
     }
 
+    function fnv1a48(str) {
+        let h1 = 0x811c9dc5;
+        let h2 = 0x9e3779b1;
+        for (let i = 0; i < str.length; i++) {
+            const ch = str.charCodeAt(i);
+            h1 ^= ch;
+            h1 = Math.imul(h1, 0x01000193) >>> 0;
+            h2 ^= (ch + i * 31) & 0xff;
+            h2 = Math.imul(h2, 0x01000193) >>> 0;
+        }
+        const p1 = ((h1 ^ (h1 >>> 16)) >>> 0).toString(16).toUpperCase().padStart(8, "0").slice(-8);
+        const p2 = (((h2 ^ (h2 >>> 13)) >>> 0) & 0xffff).toString(16).toUpperCase().padStart(4, "0");
+        return p1 + p2; // 12-hex-char unsigned 48-bit checksum
+    }
+
+    function signTeacherPayload(flavoursArr, speed, count, limit, mVal) {
+        const fKey = (flavoursArr || []).slice().sort().join(",");
+        return fnv1a48(`M8TLOCK|${fKey}|${speed}|${count}|${limit}|${mVal}|v2`).slice(0, 8);
+    }
+
+    function buildSignedTeacherUrl(flavoursArr, speed, count, limit, mVal) {
+        const fList = (flavoursArr && flavoursArr.length ? flavoursArr : FLAVOURS.map((f) => f.id));
+        const fNums = fList.map((id) => flavourById(id).num).sort((a, b) => a - b);
+        const sig = signTeacherPayload(fList, speed, count, limit, mVal);
+        const qs = new URLSearchParams();
+        qs.set("teacher", "1");
+        qs.set("flavours", fNums.join(","));
+        qs.set("speed", speed);
+        qs.set("count", String(count));
+        if (limit > 0) qs.set("limit", String(limit));
+        qs.set("mode", mVal);
+        qs.set("sig", sig);
+        const base = window.location.origin + window.location.pathname;
+        return `${base}?${qs.toString()}`;
+    }
+
+    function isTeacherLocked() {
+        return Boolean(teacherConfig || curStageKey === "teacher_custom");
+    }
+
     function parseTeacherParams() {
         try {
             const params = new URLSearchParams(window.location.search || "");
@@ -209,18 +255,30 @@
             const rawLimit = params.get("limit");
             const rawMode = (params.get("mode") || "").toLowerCase();
             const rawTeacher = (params.get("teacher") || "").toLowerCase();
+            const rawSig = (params.get("sig") || "").toUpperCase().trim();
 
             const mappedSpeed = rawSpeed === "relaxed" ? "slow" : rawSpeed;
-            if (mappedSpeed && SPEED_PRESETS[mappedSpeed]) {
-                speedKey = mappedSpeed;
-            }
-            if (rawMode === "arcade" || rawMode === "practice") {
-                mode = rawMode;
-            }
+            const hasTeacherSignal = Boolean(rawFlav || rawCount || rawLimit || rawSig || rawTeacher === "1" || rawTeacher === "true");
 
-            const hasTeacherSignal = Boolean(rawFlav || rawCount || rawLimit || rawTeacher === "1" || rawTeacher === "true");
+            // 若本分頁已有已啟動之教師鎖定任務，防止 URL 改 speed=slow 繞過
+            let activeLock = null;
+            try {
+                const rawLock = sessionStorage.getItem("math8_active_teacher_lock");
+                if (rawLock) activeLock = JSON.parse(rawLock);
+            } catch (_) {}
+
             if (!hasTeacherSignal) {
-                teacherConfig = null;
+                if (mappedSpeed && SPEED_PRESETS[mappedSpeed] && !activeLock) {
+                    speedKey = mappedSpeed;
+                }
+                if ((rawMode === "arcade" || rawMode === "practice") && !activeLock) {
+                    mode = rawMode;
+                }
+                teacherConfig = activeLock || null;
+                if (teacherConfig) {
+                    speedKey = teacherConfig.speed || "normal";
+                    mode = teacherConfig.mode || "arcade";
+                }
                 return;
             }
 
@@ -239,27 +297,84 @@
                     if (match && !flavIds.includes(match.id)) flavIds.push(match.id);
                 });
             }
+            const resolvedFlavours = flavIds.length ? flavIds : FLAVOURS.map((f) => f.id);
             const parsedCount = rawCount != null && rawCount !== "" ? Math.max(1, Math.min(77, Math.floor(Number(rawCount) || 10))) : 10;
             const parsedLimit = rawLimit != null && rawLimit !== "" ? Math.max(15, Math.min(3600, Math.floor(Number(rawLimit) || 0))) : 0;
+            let resolvedSpeed = (mappedSpeed && SPEED_PRESETS[mappedSpeed]) ? mappedSpeed : "normal";
+            let resolvedMode = (rawMode === "arcade" || rawMode === "practice") ? rawMode : "arcade";
+            let tampered = false;
+            let lockWarning = "";
 
+            if (rawSig) {
+                const expected = signTeacherPayload(resolvedFlavours, resolvedSpeed, parsedCount, parsedLimit, resolvedMode);
+                if (rawSig !== expected) {
+                    tampered = true;
+                    resolvedSpeed = activeLock ? (activeLock.speed || "normal") : "normal";
+                    resolvedMode = activeLock ? (activeLock.mode || "arcade") : "arcade";
+                    lockWarning = "⚠️ 偵測到連結參數被修改，簽名不符，已鎖定任務設定（無法降速）";
+                }
+            } else if (activeLock && (resolvedSpeed !== activeLock.speed || resolvedMode !== activeLock.mode)) {
+                tampered = true;
+                resolvedSpeed = activeLock.speed || "normal";
+                resolvedMode = activeLock.mode || "arcade";
+                lockWarning = "⚠️ 教師任務進行中，已拒絕未簽名的速度／模式更改";
+            }
+
+            speedKey = resolvedSpeed;
+            mode = resolvedMode;
             teacherConfig = {
-                flavours: flavIds.length ? flavIds : FLAVOURS.map((f) => f.id),
-                speed: SPEED_PRESETS[speedKey] ? speedKey : "normal",
+                flavours: resolvedFlavours,
+                speed: resolvedSpeed,
                 count: parsedCount,
                 limit: parsedLimit,
-                mode
+                mode: resolvedMode,
+                sig: rawSig || signTeacherPayload(resolvedFlavours, resolvedSpeed, parsedCount, parsedLimit, resolvedMode),
+                signed: Boolean(rawSig && !tampered),
+                tampered,
+                lockWarning
             };
         } catch (_) {
             teacherConfig = null;
         }
     }
 
+    function applyTeacherLockUI() {
+        const locked = isTeacherLocked();
+        const mSeg = $("mode-seg");
+        if (mSeg) {
+            mSeg.querySelectorAll(".seg-btn").forEach((x) => {
+                x.disabled = locked;
+                x.classList.toggle("locked", locked);
+                x.classList.toggle("active", x.dataset.mode === mode);
+            });
+        }
+        const sSeg = $("speed-seg");
+        if (sSeg) {
+            sSeg.querySelectorAll(".seg-btn").forEach((x) => {
+                x.disabled = locked;
+                x.classList.toggle("locked", locked);
+                x.classList.toggle("active", x.dataset.speed === speedKey);
+            });
+        }
+        const spBtn = $("btn-hud-speed");
+        if (spBtn) {
+            spBtn.disabled = locked;
+            spBtn.classList.toggle("locked", locked);
+            if (SPEED_PRESETS[speedKey]) {
+                spBtn.textContent = (locked ? "🔒 " : "") + SPEED_PRESETS[speedKey].label;
+            }
+        }
+    }
+
     function syncTeacherBanner() {
         const banner = $("teacher-banner");
         const sumEl = $("teacher-summary");
+        const noteEl = $("teacher-lock-note");
         if (!banner || !sumEl) return;
         if (!teacherConfig) {
             banner.classList.add("hidden");
+            if (noteEl) noteEl.classList.add("hidden");
+            applyTeacherLockUI();
             return;
         }
         const fNames = teacherConfig.flavours.length === FLAVOURS.length
@@ -268,13 +383,18 @@
         const spdLabel = (SPEED_PRESETS[teacherConfig.speed] && SPEED_PRESETS[teacherConfig.speed].label) || teacherConfig.speed;
         const limitLabel = teacherConfig.limit > 0 ? `限時 ${teacherConfig.limit} 秒` : "不限時";
         const modeLabel = teacherConfig.mode === "practice" ? "特訓（不扣血）" : "街機生存";
-        sumEl.textContent = `課題：${fNames}｜速度：${spdLabel}｜題數：${teacherConfig.count} 題｜${limitLabel}｜節奏：${modeLabel}`;
+        const sigTag = teacherConfig.signed ? "🔒 已簽名鎖定" : (teacherConfig.tampered ? "⚠️ 參數異常已保護" : "🔒 任務已鎖定");
+        sumEl.textContent = `${sigTag}｜課題：${fNames}｜速度：${spdLabel}｜題數：${teacherConfig.count} 題｜${limitLabel}｜節奏：${modeLabel}`;
+        if (noteEl) {
+            if (teacherConfig.lockWarning) {
+                noteEl.textContent = teacherConfig.lockWarning;
+                noteEl.classList.remove("hidden");
+            } else {
+                noteEl.classList.add("hidden");
+            }
+        }
         banner.classList.remove("hidden");
-
-        const mSeg = $("mode-seg");
-        if (mSeg) mSeg.querySelectorAll(".seg-btn").forEach((x) => x.classList.toggle("active", x.dataset.mode === mode));
-        const sSeg = $("speed-seg");
-        if (sSeg) sSeg.querySelectorAll(".seg-btn").forEach((x) => x.classList.toggle("active", x.dataset.speed === speedKey));
+        applyTeacherLockUI();
     }
 
     function syncA11yUI() {
@@ -325,13 +445,34 @@
         syncA11yUI();
     }
 
-    function fnv1a16(str) {
-        let h = 0x811c9dc5;
-        for (let i = 0; i < str.length; i++) {
-            h ^= str.charCodeAt(i);
-            h = Math.imul(h, 0x01000193) >>> 0;
+    function getResolvedStudentId() {
+        const inputEl = $("res-student-id");
+        const manual = inputEl ? inputEl.value.trim() : "";
+        if (manual) return manual.replace(/\s+/g, "_").slice(0, 20);
+        const session = window.MathslandAuth && MathslandAuth.getSession ? MathslandAuth.getSession() : null;
+        if (session && session.type === "tcss") {
+            const emailPrefix = String(session.email || "").split("@")[0].trim();
+            if (emailPrefix) return emailPrefix.toUpperCase().slice(0, 20);
+            if (session.name) return String(session.name).replace(/\s+/g, "_").slice(0, 20);
         }
-        return ((h ^ (h >>> 16)) & 0xffff).toString(16).toUpperCase().padStart(4, "0");
+        try {
+            const savedSid = (localStorage.getItem("math8_student_id") || "").trim();
+            if (savedSid) return savedSid.replace(/\s+/g, "_").slice(0, 20);
+        } catch (_) {}
+        return "";
+    }
+
+    function getResolvedStudentName() {
+        const inputEl = $("res-student-id");
+        const manual = inputEl ? inputEl.value.trim() : "";
+        if (manual) return manual.slice(0, 24);
+        const session = window.MathslandAuth && MathslandAuth.getSession ? MathslandAuth.getSession() : null;
+        if (session && session.name) return String(session.name).trim().slice(0, 24);
+        try {
+            const savedSid = (localStorage.getItem("math8_student_id") || "").trim();
+            if (savedSid) return savedSid.slice(0, 24);
+        } catch (_) {}
+        return "";
     }
 
     function buildCompletionCode(cleared, acc, rank) {
@@ -345,12 +486,28 @@
         } else if (STAGE_DEFS[curStageKey]) {
             fNums = STAGE_DEFS[curStageKey].flavours.map((id) => flavourById(id).num).sort((a, b) => a - b).join("");
         }
+        const rawSid = getResolvedStudentId();
+        const sidPart = rawSid ? rawSid.replace(/[^a-zA-Z0-9\u4e00-\u9fff_-]/g, "") : "未填學號";
         const targetTotal = curStageKey === "teacher_custom"
-            ? teacherRunList.length
-            : (curStageKey === "booklet_77" ? bookletRunList.length : Math.max(runStats.attempts, runStats.correct));
-        const core = `M8-F${fNums}-${runStats.correct}of${targetTotal}-${acc}P-${rank}`;
-        const sig = fnv1a16(`${core}|${score}|${mode}|${ymd}|${cleared ? 1 : 0}`);
-        return { code: `${core}-${sig}`, ymd };
+            ? Math.max(1, teacherRunList.length)
+            : (curStageKey === "booklet_77" ? bookletRunList.length : Math.max(runStats ? runStats.attempts : 0, runStats ? runStats.correct : 0));
+        const okCnt = runStats ? runStats.correct : 0;
+        const core = `M8-${sidPart}-TOP${fNums}-${okCnt}of${targetTotal}-${acc}P-${rank}`;
+        const sig = fnv1a48(`${core}|${score}|${mode}|${speedKey}|${ymd}|${cleared ? 1 : 0}|M8V2`);
+        return { code: `${core}-${sig}`, ymd, hasRealId: Boolean(rawSid) };
+    }
+
+    function refreshCompletionCodeUI() {
+        const codeInfo = buildCompletionCode(lastResultCleared, lastResultAcc, lastResultRank);
+        lastCompletionCode = codeInfo.code;
+        const codeEl = $("res-completion-code");
+        const metaEl = $("res-code-meta");
+        if (codeEl) codeEl.textContent = codeInfo.code;
+        if (metaEl && runStats) {
+            const spdLabel = (SPEED_PRESETS[speedKey] && SPEED_PRESETS[speedKey].label) || speedKey;
+            const idNote = codeInfo.hasRealId ? "" : "｜⚠️ 請輸入真實學號／姓名";
+            metaEl.textContent = `${codeInfo.ymd}｜${mode === "practice" ? "特訓" : "街機"}｜${spdLabel}｜分數 ${score.toLocaleString()}｜答對 ${runStats.correct}/${runStats.attempts}${idNote}`;
+        }
     }
 
     function shouldRunTutorial(stageKey) {
@@ -461,26 +618,52 @@
     }
 
     // ------------------------------------------------------------------
-    // 題目隊列建立
+    // 題目隊列建立（防 Boss 同模板連打）
     // ------------------------------------------------------------------
-    function pickProblem(flavourId, preferBoss) {
+    function getProblemTemplateKey(prob) {
+        if (!prob) return "";
+        const idBase = String(prob.id || "").replace(/_\d+$/, "");
+        const stepSig = (prob.steps || []).map((s) => `${s.answerType || ""}:${s.label || ""}`).join(",");
+        return `${prob.flavour || ""}|${idBase}|${stepSig}`;
+    }
+
+    function pickProblem(flavourId, preferBoss, avoidKeys, avoidIds) {
         const bookPool = BOOKLET.filter((q) => q.flavour === flavourId);
         const bossPool = bookPool.filter((q) => q.enemyTier === "boss" || q.steps.length >= 2);
         const chosenBook = (preferBoss && bossPool.length ? bossPool : bookPool);
-        if (source === "booklet" && chosenBook.length) {
-            return chosenBook[Math.floor(Math.random() * chosenBook.length)];
+        const avoidK = avoidKeys || new Set();
+        const avoidI = avoidIds || new Set();
+
+        let best = null;
+        for (let attempt = 0; attempt < 12; attempt++) {
+            let cand = null;
+            if (source === "booklet" && chosenBook.length) {
+                cand = chosenBook[Math.floor(Math.random() * chosenBook.length)];
+            } else if (source === "variant") {
+                cand = Gen.generate(flavourId);
+            } else if (Math.random() < 0.55 && chosenBook.length) {
+                cand = chosenBook[Math.floor(Math.random() * chosenBook.length)];
+            } else {
+                cand = Gen.generate(flavourId);
+            }
+            best = cand;
+            if (!cand) continue;
+            const tk = getProblemTemplateKey(cand);
+            if (!avoidI.has(cand.id) && !avoidK.has(tk)) break;
+            if (attempt >= 8 && !avoidI.has(cand.id)) break;
         }
-        if (source === "variant") {
-            return Gen.generate(flavourId);
+        if (best) {
+            if (avoidIds) avoidIds.add(best.id);
+            if (avoidKeys) avoidKeys.add(getProblemTemplateKey(best));
+            lastTemplateKeys.push(getProblemTemplateKey(best));
+            if (lastTemplateKeys.length > 4) lastTemplateKeys.shift();
         }
-        // mixed: 55% 原書 / 45% 無限變體
-        if (Math.random() < 0.55 && chosenBook.length) {
-            return chosenBook[Math.floor(Math.random() * chosenBook.length)];
-        }
-        return Gen.generate(flavourId);
+        return best;
     }
 
     function buildWaveQueue(stageKey, wIdx) {
+        const waveAvoidKeys = new Set(lastTemplateKeys.slice(-2));
+        const waveAvoidIds = new Set();
         if (stageKey === "revenge") {
             const list = revengeQueue.slice();
             revengeQueue = [];
@@ -494,7 +677,7 @@
                 items: base.slice(start, start + 5),
                 maxSim: 1,
                 speed: mode === "practice" ? 0.55 : 0.9,
-                label: `👩‍🏫 老師任務 (${Math.min(base.length, start + 5)}/${base.length})`
+                label: `👩‍🏫 老師任務 (${Math.min(base.length, teacherAnsweredCount + 1)}/${base.length})`
             };
         }
         if (stageKey === "booklet_77") {
@@ -518,10 +701,10 @@
             if (source === "booklet" || source === "mixed") {
                 const b = shuffle(BOOKLET.filter((q) => q.flavour === fid));
                 for (let i = 0; i < cnt; i++) {
-                    items.push(source === "booklet" ? b[i % b.length] : (i % 2 === 0 ? b[i % b.length] : Gen.generate(fid)));
+                    items.push(source === "booklet" ? b[i % b.length] : (i % 2 === 0 ? b[i % b.length] : pickProblem(fid, wIdx === 2, waveAvoidKeys, waveAvoidIds)));
                 }
             } else {
-                for (let i = 0; i < cnt; i++) items.push(Gen.generate(fid));
+                for (let i = 0; i < cnt; i++) items.push(pickProblem(fid, wIdx === 2, waveAvoidKeys, waveAvoidIds));
             }
             return {
                 items,
@@ -536,12 +719,12 @@
         const items = [];
         if (w.finale) {
             // 年終全席終極 Boss：第 8 味坐標或第 7 味變分壓軸！
-            items.push(pickProblem(Math.random() < 0.5 ? "coord" : "variation", true));
+            items.push(pickProblem(Math.random() < 0.5 ? "coord" : "variation", true, waveAvoidKeys, waveAvoidIds));
         } else {
             const pool = shuffle(def.flavours);
             for (let i = 0; i < w.count; i++) {
                 const fid = pool[i % pool.length];
-                items.push(pickProblem(fid, w.boss));
+                items.push(pickProblem(fid, w.boss, waveAvoidKeys, waveAvoidIds));
             }
         }
         return {
@@ -559,6 +742,8 @@
         clearTimeout(graceBannerTimer);
         $("graze-banner").classList.add("hidden");
         $("solution-modal").classList.add("hidden");
+        if ($("timeout-modal")) $("timeout-modal").classList.add("hidden");
+        if ($("btn-reveal-ans")) $("btn-reveal-ans").classList.add("hidden");
         $("bullet-vignette").classList.remove("on");
         $("math-input").value = "";
         $("math-preview").innerHTML = Render.renderInputPreview("", "");
@@ -578,14 +763,26 @@
             bookletRunList = (pending.length ? pending : BOOKLET).slice();
         }
         runTimeLeft = 0;
+        teacherAnsweredCount = 0;
+        timeoutPendingEnt = null;
+        lastTemplateKeys = [];
         if (stageKey === "teacher_custom") {
-            const cfg = teacherConfig || { flavours: FLAVOURS.map((f) => f.id), count: 10, limit: 0 };
+            const cfg = teacherConfig || { flavours: FLAVOURS.map((f) => f.id), count: 10, limit: 0, speed: "normal", mode: "arcade" };
+            speedKey = cfg.speed || speedKey;
+            mode = cfg.mode || mode;
             const pool = shuffle(cfg.flavours);
+            const tAvoidK = new Set();
+            const tAvoidI = new Set();
             teacherRunList = [];
             for (let i = 0; i < cfg.count; i++) {
-                teacherRunList.push(pickProblem(pool[i % pool.length], false));
+                teacherRunList.push(pickProblem(pool[i % pool.length], false, tAvoidK, tAvoidI));
             }
             runTimeLeft = cfg.limit || 0;
+            try {
+                sessionStorage.setItem("math8_active_teacher_lock", JSON.stringify({
+                    flavours: cfg.flavours, speed: speedKey, count: cfg.count, limit: cfg.limit || 0, mode
+                }));
+            } catch (_) {}
         }
         curStageKey = stageKey;
         waveIdx = 0;
@@ -603,7 +800,7 @@
         runStats = {
             correct: 0, attempts: 0, graze1M: 0, wrong: 0, skipped: 0, timeouts: 0,
             hintUsedCount: 0, errorReasons: {},
-            totalMs: 0, mistakes: [], byFlavour: {}
+            totalMs: 0, mistakes: [], mistakeCounts: {}, byFlavour: {}
         };
         FLAVOURS.forEach((f) => {
             runStats.byFlavour[f.id] = { ok: 0, att: 0, graze: 0, timeout: 0 };
@@ -620,6 +817,7 @@
         $("btn-show-sol").classList.toggle("hidden", mode !== "practice");
         $("btn-skip-q").classList.toggle("hidden", mode !== "practice");
 
+        applyTeacherLockUI();
         syncPadVisibility();
         updateHud();
         if (SFX.duckBGM) SFX.duckBGM(false);
@@ -793,6 +991,9 @@
             : (step.label || "");
         $("active-prompt-bar").innerHTML = formatPromptText(step);
         $("math-input").placeholder = getSafePlaceholder(step);
+        if ($("btn-reveal-ans")) {
+            $("btn-reveal-ans").classList.toggle("hidden", !((ent.stepWrongCount || 0) >= 1 && !ent.revealedAnswer));
+        }
 
         // 動態更新變數鍵與結論快捷鍵
         const varWrap = $("kp-vars");
@@ -954,7 +1155,8 @@
         }
 
         if (res.status === "exact") {
-            const wasAutoFilled = !!ent.autoFilled;
+            const wasAutoFilled = !!ent.autoFilled || !!ent.revealedAnswer;
+            const stepHintLv = ent.hintLevel || 0;
             ent.autoFilled = false;
             const elapsedMs = performance.now() - ent.startedAt;
             let isCrit = false;
@@ -965,16 +1167,19 @@
                 recordStat(fId, "exact");
                 combo++;
                 if (combo > maxCombo) maxCombo = combo;
-                isCrit = elapsedMs < 9500 || combo >= 3;
+                isCrit = stepHintLv === 0 && (elapsedMs < 9500 || combo >= 3);
                 const btMult = bulletTimeLeft > 0 ? 2 : 1;
                 const comboMult = Math.min(3, 1 + Math.floor(combo / 3) * 0.25);
                 const basePts = ent.enemy.tier === "boss" ? 220 : (ent.enemy.tier === "elite" ? 150 : 100);
                 gained = Math.round(basePts * (isCrit ? 1.3 : 1) * comboMult * btMult);
+                if (stepHintLv === 2) gained = Math.round(gained * 0.5);
+                else if (stepHintLv >= 3) gained = 0;
                 score += gained;
-                fever = Math.min(100, fever + (isCrit ? 22 : 15));
+                fever = Math.min(100, fever + (isCrit ? 22 : (stepHintLv >= 2 ? 6 : 15)));
             }
 
             $("graze-banner").classList.add("hidden");
+            if ($("btn-reveal-ans")) $("btn-reveal-ans").classList.add("hidden");
             inputEl.value = "";
             updatePreview();
 
@@ -983,17 +1188,21 @@
 
             ent.stepIdx++;
             if (ent.stepIdx >= ent.problem.steps.length) {
-                // 擊倒！示範填入或使用過提示均不計入原書制霸
-                const usedHint = (ent.hintLevel || 0) > 0;
+                // 擊倒！示範填入、睇答案或任何一級提示均不計入原書制霸
+                const usedHint = !!(ent.usedHintOnProblem || stepHintLv > 0);
                 if (!wasAutoFilled && !usedHint && !ent.problem.isVariant && ent.problem.id) {
                     save.bookletDone[ent.problem.id] = true;
+                }
+                if (curStageKey === "teacher_custom") {
+                    teacherAnsweredCount++;
+                    $("hud-stage").textContent = `👩‍🏫 老師任務 (${Math.min(teacherRunList.length, teacherAnsweredCount + 1)}/${teacherRunList.length})`;
                 }
                 if (wasAutoFilled) {
                     SFX.fire(false, 0);
                     showFxPop("📘 示範擊破 (+0)", "exact", ent);
                 } else if (usedHint) {
                     SFX.fire(false, 0);
-                    showFxPop(`💡 提示 Lv${ent.hintLevel} 過關 (+${gained} · 不計制霸)`, "exact", ent);
+                    showFxPop(`💡 提示過關 (+${gained} · 不計制霸)`, "exact", ent);
                 } else if (ent.isRescue) {
                     hp = Math.min(maxHp, hp + 1);
                     SFX.rescue();
@@ -1015,10 +1224,13 @@
                 autoLockNearest();
                 spawnFromQueue();
             } else {
-                // Boss 破一個弱點，大幅擊退並展開下一段
+                // Boss 破一個弱點：重置本小題提示/答錯狀態（但保留整題 usedHintOnProblem 標記）
                 SFX.bossBreak();
                 scene3d.knockbackEnemy(ent.enemy, 12);
                 ent.startedAt = performance.now();
+                ent.hintLevel = 0;
+                ent.stepWrongCount = 0;
+                ent.revealedAnswer = false;
                 showFxPop(wasAutoFilled ? "📘 示範破除弱點 (+0)" : `🔓 弱點破除！+${gained}`, "boss", ent);
                 updateConsoleForLocked();
                 refreshEnemyCard(ent);
@@ -1029,9 +1241,7 @@
             recordStat(fId, "graze");
             recordErrorReason(classifyErrorReason(step, res, false));
             ent.grazed = true;
-            if (!runStats.mistakes.some((m) => m.id === ent.problem.id)) {
-                runStats.mistakes.push(ent.problem);
-            }
+            recordMistakeEntry(ent.problem);
             SFX.graze();
             scene3d.fireBeamAt(ent.enemy, 0xfbbf24, false);
             scene3d.knockbackEnemy(ent.enemy, 6.5);
@@ -1045,22 +1255,36 @@
             recordStat(fId, "wrong");
             recordErrorReason(reason);
             ent.missed = true;
-            if (!runStats.mistakes.some((m) => m.id === ent.problem.id)) {
-                runStats.mistakes.push(ent.problem);
-            }
+            ent.stepWrongCount = (ent.stepWrongCount || 0) + 1;
+            recordMistakeEntry(ent.problem);
             combo = 0;
             SFX.wrong();
             inputEl.classList.remove("shake");
             void inputEl.offsetWidth;
             inputEl.classList.add("shake");
             flashScreen("hit-red");
-            const ansHint = getStepDisplayAnswer(step);
             const fbText = lang === "en" ? (res.feedbackEn || "") : (res.feedbackZh || "");
-            showBanner(`❌ 錯因：${reason}${fbText ? `（${fbText}）` : ""}｜參考答案：${ansHint}`, true);
+            if (ent.revealedAnswer) {
+                showBanner(`❌ 錯因：${reason}${fbText ? `（${fbText}）` : ""}｜參考答案：${getStepDisplayAnswer(step)}`, true);
+            } else {
+                // P0-2：答錯先只俾診斷，唔即刻洩漏參考答案！
+                showBanner(`❌ 錯因：${reason}${fbText ? `（${fbText}）` : ""}｜請再試一次（已錯 ${ent.stepWrongCount} 次，或按「👀 睇答案」扣分查看）`, true);
+                if ($("btn-reveal-ans")) $("btn-reveal-ans").classList.remove("hidden");
+            }
             persistSave();
             updateHud();
         }
         focusInputSafe();
+    }
+
+    function recordMistakeEntry(problem) {
+        if (!runStats || !problem) return;
+        const pid = problem.id || `tmp_${problem.flavour}_${problem.qNo || 0}`;
+        runStats.mistakeCounts = runStats.mistakeCounts || {};
+        runStats.mistakeCounts[pid] = (runStats.mistakeCounts[pid] || 0) + 1;
+        if (!runStats.mistakes.some((m) => m.id === problem.id)) {
+            runStats.mistakes.push(problem);
+        }
     }
 
     function handleEnemyReached(ent) {
@@ -1075,6 +1299,8 @@
             spawnFromQueue();
             return;
         }
+        if (timeoutPendingEnt) return; // 已有逾時彈窗等待學生按「下一題」
+
         const fId = ent.problem.flavour;
         const step = ent.problem.steps[ent.stepIdx];
         runStats.attempts++;
@@ -1086,21 +1312,53 @@
         save.flavourStats[fId] = save.flavourStats[fId] || { ok: 0, att: 0, graze: 0 };
         save.flavourStats[fId].att++;
         recordErrorReason("超時未作答");
+        recordMistakeEntry(ent.problem);
 
         hp = Math.max(0, hp - 1);
         combo = 0;
-        if (!runStats.mistakes.some((m) => m.id === ent.problem.id)) {
-            runStats.mistakes.push(ent.problem);
-        }
         SFX.playerHurt();
         scene3d.triggerShake(0.45);
         flashScreen("hit-red");
         showFxPop("💔 -1 HP！", "hurt", ent);
-        showBanner(`⏰ 超時未作答！參考答案：${getStepDisplayAnswer(step)}（已自動加入錯題本）`, true);
-        scene3d.knockbackEnemy(ent.enemy, 16);
         persistSave();
         updateHud();
-        if (hp <= 0) finishRun(false);
+
+        // P0-3：逾時改為暫停彈窗（顯示一句方法 + 答案 + 「下一題」掣）
+        timeoutPendingEnt = ent;
+        paused = true;
+        if (SFX.duckBGM) SFX.duckBGM(true);
+        const hints = buildStepHints(ent.problem, ent.stepIdx);
+        const dispAns = getStepDisplayAnswer(step);
+        if ($("to-prompt")) $("to-prompt").innerHTML = formatPromptText(step);
+        if ($("to-method")) $("to-method").textContent = `💡 解題方法：${hints.l1}`;
+        if ($("to-ans")) $("to-ans").innerHTML = `參考答案：${Render.renderInputPreview(dispAns, step.answerType)}`;
+        if ($("btn-timeout-next")) $("btn-timeout-next").textContent = hp <= 0 ? "📊 查看結算" : "▶ 下一題";
+        if ($("timeout-modal")) $("timeout-modal").classList.remove("hidden");
+    }
+
+    function confirmTimeoutNext() {
+        const ent = timeoutPendingEnt;
+        timeoutPendingEnt = null;
+        if ($("timeout-modal")) $("timeout-modal").classList.add("hidden");
+        paused = false;
+        if (SFX.duckBGM) SFX.duckBGM(false);
+        if (hp <= 0) {
+            finishRun(false);
+            return;
+        }
+        if (ent) {
+            if (curStageKey === "teacher_custom") {
+                teacherAnsweredCount++;
+                $("hud-stage").textContent = `👩‍🏫 老師任務 (${Math.min(teacherRunList.length, teacherAnsweredCount + 1)}/${teacherRunList.length})`;
+            }
+            scene3d.killEnemy(ent.enemy);
+            activeEntities = activeEntities.filter((e) => e.id !== ent.id);
+        }
+        $("math-input").value = "";
+        updatePreview();
+        autoLockNearest();
+        spawnFromQueue();
+        focusInputSafe();
     }
 
     function activateBulletTime() {
@@ -1135,7 +1393,9 @@
         }
         $("btn-hud-lang").textContent = lang === "zh" ? "🌐 繁" : (lang === "en" ? "🌐 EN" : "🌐 雙");
         const spBtn = $("btn-hud-speed");
-        if (spBtn && SPEED_PRESETS[speedKey]) spBtn.textContent = SPEED_PRESETS[speedKey].label;
+        if (spBtn && SPEED_PRESETS[speedKey]) {
+            spBtn.textContent = (isTeacherLocked() ? "🔒 " : "") + SPEED_PRESETS[speedKey].label;
+        }
         const timerEl = $("hud-timer");
         if (timerEl) {
             if (runTimeLeft > 0) {
@@ -1224,16 +1484,35 @@
             errWrap.classList.toggle("hidden", entries.length === 0 && hintCount === 0);
         }
 
-        // 作業完成碼（免登入可截圖交功課）
-        const codeInfo = buildCompletionCode(cleared, acc, rank);
-        lastCompletionCode = codeInfo.code;
-        const codeEl = $("res-completion-code");
-        const metaEl = $("res-code-meta");
-        if (codeEl) codeEl.textContent = codeInfo.code;
-        if (metaEl) {
-            const spdLabel = (SPEED_PRESETS[speedKey] && SPEED_PRESETS[speedKey].label) || speedKey;
-            metaEl.textContent = `${codeInfo.ymd}｜${mode === "practice" ? "特訓" : "街機"}｜${spdLabel}｜分數 ${score.toLocaleString()}｜答對 ${runStats.correct}/${runStats.attempts}`;
+        // 錯題簿（按重複錯誤次數顯示）
+        const mWrap = $("res-mistakes-wrap");
+        const mList = $("res-mistakes-list");
+        if (mWrap && mList) {
+            mList.innerHTML = "";
+            const mCounts = runStats.mistakeCounts || {};
+            const sortedMistakes = (runStats.mistakes || []).slice().sort((a, b) => (mCounts[b.id] || 1) - (mCounts[a.id] || 1));
+            sortedMistakes.forEach((m) => {
+                const f = flavourById(m.flavour);
+                const cnt = mCounts[m.id] || 1;
+                const firstPrompt = String((m.steps && m.steps[0] && m.steps[0].promptZh) || "").replace(/\$/g, "").slice(0, 38);
+                const row = document.createElement("div");
+                row.className = "mistake-item";
+                row.innerHTML = `<span class="mistake-item-text">${f.icon} ${f.zh}${m.qNo ? ` Q${m.qNo}` : " 變體"} · ${Render.escapeHtml(firstPrompt)}</span><span class="mistake-count-pill">錯 ×${cnt} 次</span>`;
+                mList.appendChild(row);
+            });
+            mWrap.classList.toggle("hidden", sortedMistakes.length === 0);
         }
+
+        // 作業完成碼（接真實學號 + 12 位十六進制校驗碼）
+        lastResultCleared = cleared;
+        lastResultAcc = acc;
+        lastResultRank = rank;
+        const sidInput = $("res-student-id");
+        if (sidInput && !sidInput.value.trim()) {
+            const existingSid = getResolvedStudentId();
+            if (existingSid) sidInput.value = existingSid;
+        }
+        refreshCompletionCodeUI();
         const copyBtn = $("btn-copy-code");
         if (copyBtn) copyBtn.textContent = "📋 複製完成碼";
 
@@ -1266,13 +1545,30 @@
         }
 
         $("result-modal").classList.remove("hidden");
-        syncCloudSave();
+        syncCloudSave(false);
     }
 
-    function syncCloudSave() {
+    function isCloudSyncOptedIn() {
+        try { return localStorage.getItem("math8_cloud_sync_optin") === "1"; } catch (_) { return false; }
+    }
+
+    function syncCloudSave(isManualClick) {
         const statusEl = $("res-cloud-status");
+        const chk = $("chk-cloud-sync");
+        if (chk) chk.checked = isCloudSyncOptedIn();
+
         if (window.MATH8_INVITE_TESTER) {
             statusEl.textContent = "🔑 封測邀請模式（進度僅存本機）";
+            return;
+        }
+        const optedIn = Boolean(isManualClick || isCloudSyncOptedIn());
+        if (!optedIn) {
+            statusEl.textContent = "💾 僅存本機（未開啟雲端自動同步；可勾選開關或按「立即上傳戰績」）";
+            return;
+        }
+        const submittedName = getResolvedStudentName();
+        if (!submittedName) {
+            statusEl.textContent = "💾 僅存本機（請先填寫真實學號／姓名才可上傳雲端）";
             return;
         }
         const session = window.MathslandAuth && MathslandAuth.getSession ? MathslandAuth.getSession() : null;
@@ -1288,7 +1584,7 @@
             body: JSON.stringify({
                 action: "math8_save",
                 email: session.email,
-                name: session.name || session.email,
+                name: submittedName,
                 cls: session.cls || "",
                 bestArcadeScore: save.bestArcadeScore || 0,
                 bookletDoneCount: Object.keys(save.bookletDone || {}).length,
@@ -1374,18 +1670,236 @@
         }
     }
 
+    // ------------------------------------------------------------------
+    // P0-1：真三級分小題提示引擎（嚴格隔離當前小題、絕不洩漏最終答案及後續小題數字）
+    // ------------------------------------------------------------------
+    function _extractStepMarker(lbl, idx) {
+        const raw = String(lbl || "").trim();
+        const m = raw.match(/^\(\s*(?:[a-d]|i{1,3}|iv)\s*\)/i);
+        return m ? m[0].replace(/\s+/g, "").toLowerCase() : `(${String.fromCharCode(97 + idx)})`;
+    }
+
+    function extractStepSolution(problem, stepIdx) {
+        const rawSol = String((problem && problem.solutionZh) || "").trim();
+        if (!rawSol) return "";
+        const steps = (problem && problem.steps) || [];
+        if (steps.length <= 1) return rawSol;
+
+        const markers = steps.map((s, i) => _extractStepMarker(s && s.label, i));
+        const curMarker = markers[stepIdx];
+        const escapedLabel = curMarker.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+        // 支援多行及單行 `(a) ... (b) ... (c) ...` 切片，兼容 `(a) 售價` 等帶中文標籤
+        const reStart = new RegExp(`(?:^|[\\s\\n])${escapedLabel}\\s*`, "i");
+        const mStart = reStart.exec(rawSol);
+        let slice = "";
+        if (mStart) {
+            const startPos = mStart.index + mStart[0].length;
+            let endPos = rawSol.length;
+            for (let j = stepIdx + 1; j < markers.length; j++) {
+                const mk = markers[j].replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+                const reNext = new RegExp(`(?:^|[\\s\\n])${mk}(?=\\s|$)`, "i");
+                const mNext = reNext.exec(rawSol.slice(startPos));
+                if (mNext) {
+                    endPos = Math.min(endPos, startPos + mNext.index);
+                }
+            }
+            slice = rawSol.slice(startPos, endPos).trim();
+        } else {
+            const lines = rawSol.split(/\n+/).map((s) => s.trim()).filter(Boolean);
+            slice = lines[stepIdx] || "";
+        }
+
+        // 額外硬防線：只要仲有後續小題，無條件斬走任何後續 `(b)`/`(c)`/`(d)`/`(ii)`/`(iii)` 之後內容
+        if (stepIdx < steps.length - 1) {
+            const futMarkers = new Set();
+            for (let j = stepIdx + 1; j < markers.length; j++) futMarkers.add(markers[j]);
+            if (curMarker === "(a)") { futMarkers.add("(b)"); futMarkers.add("(c)"); futMarkers.add("(d)"); }
+            if (curMarker === "(b)") { futMarkers.add("(c)"); futMarkers.add("(d)"); }
+            if (curMarker === "(i)") { futMarkers.add("(ii)"); futMarkers.add("(iii)"); }
+            if (curMarker === "(ii)") { futMarkers.add("(iii)"); }
+            futMarkers.forEach((fm) => {
+                const escFut = fm.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+                const idxFut = slice.search(new RegExp(`(?:^|[\\s\\n])${escFut}(?:\\s|$)`, "i"));
+                if (idxFut >= 0) slice = slice.slice(0, idxFut).trim();
+            });
+        }
+        return slice;
+    }
+
+    function _normAnsKey(s) {
+        return String(s || "").toLowerCase().replace(/[\s$%,*()^_{}\[\]\\]/g, "");
+    }
+
+    function _collectAnswerTokens(step) {
+        const out = new Set();
+        const add = (v) => {
+            if (v == null) return;
+            const str = String(v).trim();
+            if (!str) return;
+            out.add(str);
+            const stripped = str.replace(/[$,\s%]/g, "");
+            if (stripped && stripped.length >= 1) out.add(stripped);
+            // 若答案係單純數字/負數，收集其數字本體
+            const numMatch = stripped.match(/^-?\d+(?:\.\d+)?$/);
+            if (numMatch) out.add(numMatch[0]);
+        };
+        if (step) {
+            add(step.displayAnswer);
+            if (Array.isArray(step.answer)) step.answer.forEach(add);
+            else add(step.answer);
+        }
+        return Array.from(out).sort((a, b) => b.length - a.length);
+    }
+
+    function _collectFutureNumbers(problem, stepIdx) {
+        const steps = (problem && problem.steps) || [];
+        if (stepIdx >= steps.length - 1) return [];
+        const curStep = steps[stepIdx] || {};
+        const curPrompt = `${curStep.promptZh || ""} ${curStep.displayAnswer || ""} ${Array.isArray(curStep.answer) ? curStep.answer.join(" ") : (curStep.answer || "")}`;
+        const futureNums = new Set();
+        for (let j = stepIdx + 1; j < steps.length; j++) {
+            const fs = steps[j];
+            const src = `${fs.promptZh || ""} ${fs.displayAnswer || ""} ${Array.isArray(fs.answer) ? fs.answer.join(" ") : (fs.answer || "")}`;
+            const matches = src.match(/\$?\d+(?:\.\d+)?%?/g) || [];
+            matches.forEach((tok) => {
+                const bare = tok.replace(/[$,%]/g, "");
+                if (bare.length >= 2 && !curPrompt.includes(bare)) futureNums.add(bare);
+                if (tok.includes("$") && !curPrompt.includes(tok)) futureNums.add(tok);
+                if (tok.includes("%") && !curPrompt.includes(tok)) futureNums.add(tok);
+            });
+        }
+        return Array.from(futureNums).sort((a, b) => b.length - a.length);
+    }
+
+    function containsAnswerLeak(text, step, futureTokens) {
+        const raw = String(text || "");
+        if (!raw) return false;
+        const normText = _normAnsKey(raw);
+        // 1. 檢查未來小題獨有數字
+        if (futureTokens && futureTokens.length) {
+            for (const ft of futureTokens) {
+                if (raw.includes(ft)) return true;
+            }
+        }
+        // 2. 檢查本小題最終答案
+        const ansList = _collectAnswerTokens(step);
+        for (const ans of ansList) {
+            if (!ans) continue;
+            // 短單數字用詞邊界比對（例如避免 1 誤殺 1M/100）
+            if (/^-?\d+(?:\.\d+)?%?$/.test(ans)) {
+                const esc = ans.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+                const re = new RegExp(`(?<![\\d.])${esc}(?![\\d.])`);
+                if (re.test(raw)) return true;
+            } else {
+                const nk = _normAnsKey(ans);
+                if (nk.length >= 2 && normText.includes(nk)) return true;
+            }
+        }
+        return false;
+    }
+
+    function getFirstStepMethod(problem, step) {
+        const fl = (problem && problem.flavour) || (step && step.answerType) || "";
+        const pr = String((step && step.promptZh) || "");
+        if (fl === "percent") {
+            if (/成本/.test(pr)) return "先分清「成本、標價、售價」關係：若已知標價求成本，請用 成本 = 標價 ÷ (1 + 加成%)。";
+            if (/標價/.test(pr)) return "若已知售價與折扣，求原標價請用：標價 = 售價 ÷ (1 − 折扣%)。";
+            if (/售價/.test(pr)) return "若已知成本與盈利／虧蝕百分率，請用：售價 = 成本 × (1 ± 百分率)。";
+            return "先找基準量（通常是成本或標價），再計算差額占基準量的百分比：|差額| ÷ 基準量 × 100%。";
+        }
+        if (fl === "indices") return "先展開括號外指數 (aᵐ)ⁿ = aᵐⁿ，再用同底數乘除合併指數，最後把負指數移至分母。";
+        if (fl === "subject") return "先去分母並展開括號，把所有含目標主項的項移到同一邊，抽出公因式後再除過去。";
+        if (fl === "factor") return "先檢查有冇最大公因式（數字與字母都要抽盡），再考慮完全平方或平方差公式 x²−y²=(x+y)(x−y)。";
+        if (fl === "rounding") return "先圈出目標位值（小數點後第 n 位或第 n 位有效數字），睇緊接下一位數字決定捨去／進位／四捨五入，注意尾零。";
+        if (fl === "ineq") return "把未知數移到左邊、常數移到右邊；兩邊同乘或同除負數時必須反轉不等號方向！";
+        if (fl === "variation") return "按題意先寫出變分公式（如部分變分 f(x) = a + bx²），代入已知條件列聯立方程求常數。";
+        if (fl === "coord") return "先畫出草圖或記低坐標變換規則（平移／反射／旋轉 90°），再代入斜率或距離公式。";
+        return "先辨認題型與已知條件，寫出第一步關係式。";
+    }
+
+    function getFallbackIntermediate(problem, step) {
+        const fl = (problem && problem.flavour) || (step && step.answerType) || "";
+        if (fl === "percent") return "列出「已知數 ÷ (1 ± 百分率)」或「|差額| ÷ 基準量」，再換算成百分率（尚未顯示最終數值）。";
+        if (fl === "indices") return "分別化簡分子同分母各字母嘅指數，再計算（分子指數 − 分母指數），保留未化簡中間式（尚未顯示最終答案）。";
+        if (fl === "subject") return "展開後將含主項的項放左邊，抽取主項成「(係數式) × 主項 = 右邊式」（尚未顯示最終答案）。";
+        if (fl === "factor") return "先寫出抽公因式或套用公式後嘅中間括號形式，並檢查每個括號仲有冇得再拆（尚未顯示最終答案）。";
+        if (fl === "rounding") return "檢查目標位值下一位是否 ≥5，以及是否需要補尾零保持有效數字位數（尚未顯示最終數值）。";
+        if (fl === "ineq") return "合併同類項成 ax < b 形式，再留意除數 a 係咪負數決定反唔反號（尚未顯示最終答案）。";
+        if (fl === "variation") return "先將兩組已知數據代入設式，相減消去常數項求第二個常數（尚未顯示最終結果）。";
+        if (fl === "coord") return "逐點套用變換公式求出新點坐標，再代入斜率／方程公式（尚未顯示最終答案）。";
+        return "將已知數代入公式列好算式，再自行完成最後一步計算（尚未顯示最終答案）。";
+    }
+
+    function stripFinalAnswerFromStep(stepSol, step, futureTokens) {
+        if (!stepSol) return "";
+        const rawLines = stepSol.split(/\n+/).map((s) => s.trim()).filter(Boolean);
+        const kept = [];
+        for (let i = 0; i < rawLines.length; i++) {
+            let line = rawLines[i];
+            // 去除 [1A] 評分標記
+            if (/\[1A\]/i.test(line) && !/\[1M\]/i.test(line) && rawLines.length > 1) continue;
+            // 若該行係「算式 = 答案」或「=> 答案」，只保留左半邊中間式
+            if (line.includes("=>")) {
+                line = line.split("=>")[0].trim();
+            }
+            const eqParts = line.split("=");
+            if (eqParts.length >= 2) {
+                const lastPart = eqParts[eqParts.length - 1];
+                if (/\[1A\]/i.test(lastPart) || containsAnswerLeak(lastPart, step, [])) {
+                    line = eqParts.slice(0, -1).join("=").trim() + " = ?";
+                }
+            }
+            line = line.replace(/\[1M\+1A\]|\[1A\]/gi, "[1M]").trim();
+            if (!line || line === "= ?" || line === "=") continue;
+            if (containsAnswerLeak(line, step, futureTokens)) continue;
+            kept.push(line);
+        }
+        return kept.join("\n").trim();
+    }
+
+    function buildStepHints(problem, stepIdx) {
+        const step = (problem && problem.steps && problem.steps[stepIdx]) || {};
+        const stepSol = extractStepSolution(problem, stepIdx);
+        const futureTokens = _collectFutureNumbers(problem, stepIdx);
+
+        // L1：只俾方法／第一步（嚴禁最終答案及未來小題數字）
+        let l1 = getFirstStepMethod(problem, step);
+        if (containsAnswerLeak(l1, step, futureTokens)) {
+            l1 = "先辨認題型與已知條件，列出第一步關係式（尚未顯示最終答案）。";
+        }
+
+        // L2：只俾關鍵中間式（嚴禁最終答案及未來小題數字）
+        let l2 = stripFinalAnswerFromStep(stepSol, step, futureTokens);
+        if (!l2 || containsAnswerLeak(l2, step, futureTokens)) {
+            l2 = getFallbackIntermediate(problem, step);
+        }
+
+        // L3：本小題完整解（仍然嚴禁劇透後續小題）
+        let l3 = stepSol || String((problem && problem.solutionZh) || "");
+        if (futureTokens.length && containsAnswerLeak(l3, { answer: "" }, futureTokens)) {
+            l3 = l3.split(/\n+/).filter((ln) => !containsAnswerLeak(ln, { answer: "" }, futureTokens)).join("\n").trim();
+        }
+        if (!l3) l3 = getStepDisplayAnswer(step);
+
+        return { l1, l2, l3 };
+    }
+
     function renderSolutionTier(ent) {
         const step = ent.problem.steps[ent.stepIdx];
-        const dispAns = step.displayAnswer || (Array.isArray(step.answer) ? step.answer.join(", ") : String(step.answer));
-        const rawSol = String(ent.problem.solutionZh || "");
-        const lines = rawSol.split(/\n+/).map((s) => s.trim()).filter(Boolean);
+        const dispAns = getStepDisplayAnswer(step);
+        const hints = buildStepHints(ent.problem, ent.stepIdx);
         const lv = ent.hintLevel || 1;
         $("sol-prompt").innerHTML = formatPromptText(step);
-        const badge = lv === 1 ? "提示第 1/3 級：第一步（此題不計制霸）" : lv === 2 ? "提示第 2/3 級：關鍵一步（此題不計制霸）" : "提示第 3/3 級：完整解答（此題不計制霸）";
+        const badge = lv === 1
+            ? "提示第 1/3 級：第一步方法（此題不計制霸）"
+            : lv === 2
+                ? "提示第 2/3 級：關鍵中間式（答對分數減半，不計制霸）"
+                : "提示第 3/3 級：本小題完整解答（自動填入 +0，不計制霸）";
         $("sol-ans").innerHTML = lv >= 3
             ? `<div><small>${badge}</small></div>參考答案：${Render.renderInputPreview(dispAns, step.answerType)}`
-            : `<div><small>${badge}</small></div><em>提示中尚未顯示最終答案，可按下方「下一級提示」查看。</em>`;
-        const shown = lv === 1 ? (lines.slice(0, 1).join("\n") || "先辨認題型，抽出第一步。") : lv === 2 ? (lines.slice(0, Math.max(2, Math.ceil(lines.length * 0.5))).join("\n") || rawSol) : rawSol;
+            : `<div><small>${badge}</small></div><em>尚未顯示本小題最終答案（亦不會劇透後續小題）。</em>`;
+        const shown = lv === 1 ? hints.l1 : lv === 2 ? hints.l2 : hints.l3;
         $("sol-body").innerHTML = Render.renderSolution ? Render.renderSolution(shown) : Render.escapeHtml(shown);
         const nextBtn = $("btn-sol-fill");
         if (nextBtn) {
@@ -1405,6 +1919,7 @@
         paused = true;
         if (SFX.duckBGM) SFX.duckBGM(true);
         if (!ent.hintLevel) ent.hintLevel = 1;
+        ent.usedHintOnProblem = true;
         if (!ent.hintCounted && runStats) {
             ent.hintCounted = true;
             runStats.hintUsedCount = (runStats.hintUsedCount || 0) + 1;
@@ -1421,6 +1936,10 @@
     }
 
     function handleEscapeKey(e) {
+        if ($("timeout-modal") && !$("timeout-modal").classList.contains("hidden")) {
+            e.preventDefault();
+            return true; // 逾時暫停彈窗必須按「下一題」掣先繼續
+        }
         if (!$("solution-modal").classList.contains("hidden")) {
             e.preventDefault();
             closeSolutionModal();
@@ -1457,8 +1976,8 @@
             if (bulletTimeLeft === 0) $("bullet-vignette").classList.remove("on");
             updateHud();
         } else if (playing && !paused && performance.now() - lastTypeAt < 2500) {
-            // 輸入計算期間自動溫和減速 35%，唔會打字途中被衝撞
-            timeScale *= 0.65;
+            // 輸入計算期間：慢速／標準溫和減速 35%，急速保留高張力（只減 12%）
+            timeScale *= (speedKey === "fast" ? 0.88 : 0.65);
         }
 
         const reached = scene3d.update(dt, {
@@ -1559,6 +2078,7 @@
     // ------------------------------------------------------------------
     function bindEvents() {
         $("mode-seg").addEventListener("click", (e) => {
+            if (isTeacherLocked()) return;
             const b = e.target.closest(".seg-btn");
             if (!b) return;
             mode = b.dataset.mode;
@@ -1568,6 +2088,7 @@
         if (spdSeg) {
             spdSeg.querySelectorAll(".seg-btn").forEach((x) => x.classList.toggle("active", x.dataset.speed === speedKey));
             spdSeg.addEventListener("click", (e) => {
+                if (isTeacherLocked()) return;
                 const b = e.target.closest(".seg-btn");
                 if (!b || !SPEED_PRESETS[b.dataset.speed]) return;
                 speedKey = b.dataset.speed;
@@ -1577,6 +2098,7 @@
             });
         }
         $("btn-hud-speed").addEventListener("click", () => {
+            if (isTeacherLocked()) return;
             const idx = SPEED_ORDER.indexOf(speedKey);
             speedKey = SPEED_ORDER[(idx + 1) % SPEED_ORDER.length];
             try { localStorage.setItem("math8_speed", speedKey); } catch (_) {}
@@ -1673,6 +2195,66 @@
         $("btn-quit").addEventListener("click", returnToLobby);
 
         $("btn-show-sol").addEventListener("click", openSolutionModal);
+        if ($("btn-reveal-ans")) {
+            $("btn-reveal-ans").addEventListener("click", () => {
+                const ent = getLockedEntity();
+                if (!ent) return;
+                const step = ent.problem.steps[ent.stepIdx];
+                ent.revealedAnswer = true;
+                ent.usedHintOnProblem = true;
+                ent.hintLevel = 3;
+                if (!ent.hintCounted && runStats) {
+                    ent.hintCounted = true;
+                    runStats.hintUsedCount = (runStats.hintUsedCount || 0) + 1;
+                }
+                const hints = buildStepHints(ent.problem, ent.stepIdx);
+                $("btn-reveal-ans").classList.add("hidden");
+                showBanner(`👀 方法：${hints.l1}｜參考答案：${getStepDisplayAnswer(step)}（已扣分／不計制霸）`, false);
+                focusInputSafe();
+            });
+        }
+        if ($("btn-timeout-next")) {
+            $("btn-timeout-next").addEventListener("click", confirmTimeoutNext);
+        }
+        if ($("chk-cloud-sync")) {
+            $("chk-cloud-sync").checked = isCloudSyncOptedIn();
+            $("chk-cloud-sync").addEventListener("change", (e) => {
+                try { localStorage.setItem("math8_cloud_sync_optin", e.target.checked ? "1" : "0"); } catch (_) {}
+                syncCloudSave(false);
+            });
+        }
+        if ($("btn-sync-cloud")) {
+            $("btn-sync-cloud").addEventListener("click", () => syncCloudSave(true));
+        }
+        if ($("res-student-id")) {
+            $("res-student-id").addEventListener("input", (e) => {
+                const v = e.target.value.trim().slice(0, 20);
+                try { localStorage.setItem("math8_student_id", v); } catch (_) {}
+                refreshCompletionCodeUI();
+            });
+        }
+        if ($("btn-lobby-teacher-link")) {
+            $("btn-lobby-teacher-link").addEventListener("click", () => {
+                const panel = $("teacher-link-panel");
+                const inp = $("teacher-link-input");
+                if (!panel || !inp) return;
+                const flavs = (teacherConfig && teacherConfig.flavours) || STAGE_DEFS.stage1_5.flavours;
+                const cnt = (teacherConfig && teacherConfig.count) || 10;
+                const lim = (teacherConfig && teacherConfig.limit) || 0;
+                inp.value = buildSignedTeacherUrl(flavs, speedKey, cnt, lim, mode);
+                panel.classList.remove("hidden");
+            });
+        }
+        if ($("btn-copy-teacher-link")) {
+            $("btn-copy-teacher-link").addEventListener("click", () => {
+                const inp = $("teacher-link-input");
+                const btn = $("btn-copy-teacher-link");
+                if (!inp || !inp.value) return;
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(inp.value).then(() => { btn.textContent = "✅ 已複製鎖定連結"; }).catch(() => { inp.select(); });
+                } else { inp.select(); }
+            });
+        }
         $("btn-sol-close").addEventListener("click", closeSolutionModal);
         $("btn-sol-fill").addEventListener("click", () => {
             const ent = getLockedEntity();
@@ -1709,6 +2291,10 @@
         if (qsBtn) {
             qsBtn.addEventListener("click", () => {
                 if (!assetsReady) return;
+                if (isTeacherLocked()) {
+                    startStage("teacher_custom");
+                    return;
+                }
                 mode = "arcade";
                 speedKey = "slow";
                 const mSeg = $("mode-seg");
@@ -1786,23 +2372,32 @@
         initA11yPrefs();
         parseTeacherParams();
         bindEvents();
-        renderLobby();
-        requestAnimationFrame(tick);
+        // 暴露純邏輯測試勾子（供自動化驗收檢查提示零洩漏與簽名鎖定）
+        window.Math8SelfTest = { buildStepHints, extractStepSolution, containsAnswerLeak, fnv1a48, signTeacherPayload, getProblemTemplateKey };
 
         if (window.MATH8_GATE_READY) {
             const gate = await window.MATH8_GATE_READY;
             if (!gate || !gate.ok) return;
         }
-        renderLobby();
 
         scene3d = M8.createScene3D($("gl"));
-        await scene3d.preloadModels((ratio) => {
-            $("load-fill").style.width = Math.max(8, Math.round(ratio * 100)) + "%";
-            $("load-text").textContent = `載入 3D 魔物模型中… ${Math.round(ratio * 100)}%`;
-        });
+        // P1-6：立即可開局，毋須等全部 17 個 GLB 下載完成（未載完模型自動用發光幾何體後備）
         assetsReady = true;
-        $("load-area").classList.add("hidden");
         renderLobby();
+        requestAnimationFrame(tick);
+
+        scene3d.preloadModels((ratio) => {
+            const fill = $("load-fill");
+            const txt = $("load-text");
+            if (fill) fill.style.width = Math.max(8, Math.round(ratio * 100)) + "%";
+            if (txt) txt.textContent = `背景預載 3D 魔物模型中… ${Math.round(ratio * 100)}%（已可直接開局）`;
+        }).then(() => {
+            const la = $("load-area");
+            if (la) la.classList.add("hidden");
+        }).catch(() => {
+            const la = $("load-area");
+            if (la) la.classList.add("hidden");
+        });
     }
 
     init();
