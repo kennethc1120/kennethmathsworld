@@ -242,6 +242,12 @@
     const victoryModal = document.getElementById("victory-modal");
     const victoryStats = document.getElementById("victory-stats");
     const victoryCloseBtn = document.getElementById("victory-close-btn");
+    const defeatModal = document.getElementById("defeat-modal");
+    const defeatCauseEl = document.getElementById("defeat-cause");
+    const defeatTipEl = document.getElementById("defeat-tip");
+    const defeatStatusEl = document.getElementById("defeat-status");
+    const defeatContinueBtn = document.getElementById("defeat-continue-btn");
+    const defeatWrongBtn = document.getElementById("defeat-wrong-btn");
 
     let world = null;
     let player = null;
@@ -258,8 +264,9 @@
     let signOpen = false;
     let mapOpen = false;
     let statsOpen = false;
-    let currentStatsTab = "topics";
+    let currentStatsTab = "progress";
     let victoryOpen = false;
+    let defeatOpen = false;
     let renameOpen = false;
     let lastTime = performance.now();
     let comboHideTimer = 0;
@@ -273,7 +280,7 @@
     }
 
     function isAnyModalOpen() {
-        return (quiz && quiz.isOpen()) || (rpg && rpg.isModalOpen()) || signOpen || mapOpen || statsOpen || victoryOpen || renameOpen || switchingZone;
+        return (quiz && quiz.isOpen()) || (rpg && rpg.isModalOpen()) || signOpen || mapOpen || statsOpen || victoryOpen || defeatOpen || renameOpen || switchingZone;
     }
 
     function updateInputLock() {
@@ -505,7 +512,22 @@
     }
 
     if (mapCloseBtn && mapModal) mapCloseBtn.addEventListener("click", () => { mapOpen = false; mapModal.classList.add("hidden"); updateInputLock(); });
-    if (victoryCloseBtn && victoryModal) victoryCloseBtn.addEventListener("click", () => { victoryOpen = false; victoryModal.classList.add("hidden"); updateInputLock(); });
+    if (victoryCloseBtn && victoryModal) victoryCloseBtn.addEventListener("click", () => { if (DQ.SFX.uiClose) DQ.SFX.uiClose(); victoryOpen = false; victoryModal.classList.add("hidden"); updateInputLock(); });
+    function closeDefeatModal(openWrongTab) {
+        if (!defeatOpen) return;
+        defeatOpen = false;
+        if (defeatModal) defeatModal.classList.add("hidden");
+        if (combat && combat.setSpawnGrace) combat.setSpawnGrace(3.5);
+        if (openWrongTab) {
+            if (DQ.SFX.uiClick) DQ.SFX.uiClick();
+            openStatsModal("wrong");
+            return;
+        }
+        if (DQ.SFX.uiClick) DQ.SFX.uiClick();
+        updateInputLock();
+    }
+    if (defeatContinueBtn) defeatContinueBtn.addEventListener("click", () => closeDefeatModal(false));
+    if (defeatWrongBtn) defeatWrongBtn.addEventListener("click", () => closeDefeatModal(true));
 
     const DSE_TOPICS_META = [
         { id: "alg",   icon: "📐", name: "代數與公式" },
@@ -612,7 +634,56 @@
         statsTabBtns.forEach((b) => b.classList.toggle("active", b.getAttribute("data-stats-tab") === currentStatsTab));
 
         statsBody.innerHTML = "";
-        if (currentStatsTab === "topics") {
+        if (currentStatsTab === "progress") {
+            const prog = rpg.getWorldProgressSummary ? rpg.getWorldProgressSummary() : null;
+            if (prog) {
+                const discCount = prog.bestiary.filter((m) => m.discovered).length;
+                const banner = document.createElement("div");
+                banner.className = "stats-banner-card";
+                const missingText = prog.missingBadges.length > 0
+                    ? `尚差 ${prog.missingBadges.length} 枚徽章（${prog.missingBadges.join("、")}）解封終極 5** 魔王城`
+                    : "已集齊 4 枚賢者徽章，終極 5** 魔王城已解封！";
+                banner.innerHTML = `<div><div class="stats-banner-title">🏅 賢者徽章 ${prog.badgesEarned} / ${prog.badgesTotal} ｜ 📖 魔物圖鑑 ${discCount} / ${prog.bestiary.length}</div><div class="stats-banner-sub">${missingText}</div></div>`;
+                statsBody.appendChild(banner);
+
+                const zHead = document.createElement("div");
+                zHead.className = "drawer-sec-title";
+                zHead.style.margin = "8px 0 4px";
+                zHead.textContent = "🗺️ 五大王國完成度";
+                statsBody.appendChild(zHead);
+
+                prog.zones.forEach((z) => {
+                    const row = document.createElement("div");
+                    row.className = "shop-item" + (z.pct >= 100 ? " equipped" : "");
+                    const badgeTxt = z.hasBadge ? (z.badgeEarned ? "🏅已獲" : "🏅未獲") : "👑終局";
+                    const bossTxt = z.bossDefeated ? "⚔️首領已破" : "⚔️首領待戰";
+                    const info = document.createElement("div");
+                    info.className = "shop-item-info";
+                    info.innerHTML = `<div class="si-title">${z.icon} ${z.name} <span class="si-lv">${z.pct}%</span></div><div class="si-sub">${bossTxt} ｜ ${badgeTxt} ｜ 🎁寶箱 ${z.chestsOpenedCount}/${z.chestsTotal}</div><div class="progress-zone-bar"><div class="progress-zone-fill" style="width:${z.pct}%"></div></div>`;
+                    row.appendChild(info);
+                    statsBody.appendChild(row);
+                });
+
+                const bHead = document.createElement("div");
+                bHead.className = "drawer-sec-title";
+                bHead.style.margin = "10px 0 4px";
+                bHead.textContent = `👾 魔物圖鑑（已紀錄 ${discCount} / ${prog.bestiary.length}）`;
+                statsBody.appendChild(bHead);
+
+                const grid = document.createElement("div");
+                grid.className = "bestiary-grid";
+                prog.bestiary.forEach((m) => {
+                    const card = document.createElement("div");
+                    card.className = "bestiary-card" + (m.discovered ? " discovered" : "");
+                    const kTag = m.kind === "boss" ? "首領" : m.kind === "elite" ? "菁英" : "魔物";
+                    const shTag = m.shields > 0 ? ` · 🛡️×${m.shields}` : "";
+                    const stTxt = m.discovered ? `✅ 已討伐${m.defeatedCount > 0 ? " ×" + m.defeatedCount : ""}` : "❔ 未遭遇";
+                    card.innerHTML = `<div class="bestiary-name">${m.discovered ? m.name : "？？？"}</div><div class="bestiary-meta">${kTag}${shTag} · HP ${m.hp}</div><div class="bestiary-state">${stTxt}</div>`;
+                    grid.appendChild(card);
+                });
+                statsBody.appendChild(grid);
+            }
+        } else if (currentStatsTab === "topics") {
             let weakest = null;
             DSE_TOPICS_META.forEach((t) => {
                 const entry = tStats[t.id] || { ok: 0, total: 0 };
@@ -765,8 +836,8 @@
 
     function openStatsModal(tab) {
         if (!statsModal || !rpg) return;
-        const allowedTabs = ["topics", "wrong", "bounties", "trials"];
-        currentStatsTab = allowedTabs.includes(tab) ? tab : "topics";
+        const allowedTabs = ["progress", "topics", "wrong", "bounties", "trials"];
+        currentStatsTab = allowedTabs.includes(tab) ? tab : "progress";
         statsOpen = true;
         renderStatsModal();
         statsModal.classList.remove("hidden");
@@ -776,7 +847,8 @@
     if (statsCloseBtn) statsCloseBtn.addEventListener("click", closeStatsModal);
     statsTabBtns.forEach((btn) => {
         btn.addEventListener("click", () => {
-            currentStatsTab = btn.getAttribute("data-stats-tab") || "topics";
+            if (DQ.SFX.uiClick) DQ.SFX.uiClick();
+            currentStatsTab = btn.getAttribute("data-stats-tab") || "progress";
             renderStatsModal();
         });
     });
@@ -933,10 +1005,27 @@
         }
 
         if (player.setReviveCallback) {
-            player.setReviveCallback(() => {
+            player.setReviveCallback((info) => {
+                const inf = (info && typeof info === "object") ? info : {};
+                const causeName = inf.causeName || "魔物襲擊";
+                const causeKind = inf.causeKind || "normal";
+                const lastDmg = inf.lastDmg ? `（致命傷 -${inf.lastDmg} HP）` : "";
+                let advice = "觀察敵人紅圈預警，抓準時機按 K 閃避（可觸發減速反擊）或按 L 舉盾！";
+                if (causeKind === "quiz_strikeout") advice = "單次破防連錯 3 題會承受結界反噬！可先按「💡 提示」或到「錯題本」重溫該課題。";
+                else if (causeKind === "shockwave") advice = "首領擴散地面震波可按 Space 跳躍閃避，成功閃開仲會回復 +10 SP！";
+                else if (causeKind === "ranged") advice = "遠程法球飛來時可舉盾 (L) 反彈重擊施法者，或橫向閃避 (K)！";
+                else if (causeKind === "boss") advice = "面對首領建議先破除藍盾令其暈眩，血量偏低時記得按 R 喝藥水或到鐵匠強化武器防具！";
+                if (inf.potionsLeft > 0 && causeKind !== "quiz_strikeout") {
+                    advice += `（背包尚餘 ${inf.potionsLeft} 支藥水，按 R 可即時補血！）`;
+                }
+                if (defeatCauseEl) defeatCauseEl.textContent = `死因：${causeName}${lastDmg}`;
+                if (defeatTipEl) defeatTipEl.textContent = `💡 建議：${advice}`;
+                if (defeatStatusEl) defeatStatusEl.textContent = "✅ HP / SP 已於營火回滿｜裝備、金幣、徽章與寶箱進度全部保留";
+                defeatOpen = true;
+                if (defeatModal) defeatModal.classList.remove("hidden");
                 if (combat && combat.setSpawnGrace) combat.setSpawnGrace(4.5);
                 if (camCtrl && camCtrl.snapBehind) camCtrl.snapBehind(player.getYaw(), player.pos);
-                showActionFeedback("🔥 已於安全營地復活！HP/SP 已回滿，裝備、金幣與寶箱進度全部保留", 4200);
+                updateInputLock();
             });
         }
 
@@ -1047,6 +1136,11 @@
         applyTouchHud(touchHudVisible);
         updateInputLock();
         showZoneToast(DQ.ZONES.zone1);
+        const tutNow = rpg && rpg.getTutorialStep ? rpg.getTutorialStep() : 4;
+        if (startZone === "zone1" && tutNow === 0 && camCtrl && camCtrl.snapBehind && player) {
+            camCtrl.snapBehind(player.getYaw(), player.pos);
+            showActionFeedback("🎯 第一步：上前按 J 斬擊「教學史萊姆」2 下 → 再按 F 數學破防！", 4600);
+        }
     }
 
     function formatQualityLabel() {
@@ -1155,7 +1249,7 @@
         if (shopBtn) shopBtn.addEventListener("click", () => { DQ.SFX.unlock(); if (DQ.SFX.uiClick) DQ.SFX.uiClick(); if (menuDrawer) menuDrawer.classList.add("hidden"); if (rpg) rpg.openShop("weapons"); });
 
         const statsBtn = document.getElementById("stats-open-btn");
-        if (statsBtn) statsBtn.addEventListener("click", () => { DQ.SFX.unlock(); if (DQ.SFX.uiClick) DQ.SFX.uiClick(); if (menuDrawer) menuDrawer.classList.add("hidden"); openStatsModal("topics"); });
+        if (statsBtn) statsBtn.addEventListener("click", () => { DQ.SFX.unlock(); if (DQ.SFX.uiClick) DQ.SFX.uiClick(); if (menuDrawer) menuDrawer.classList.add("hidden"); openStatsModal("progress"); });
 
         // 全域快捷鍵：M 地圖 / B 鐵匠 / N 戰績 / Esc 關閉彈窗（不誤關戰鬥答題）
         window.addEventListener("keydown", (e) => {
@@ -1172,6 +1266,7 @@
                 if (renameOpen) { e.preventDefault(); renameOpen = false; if (renameModal) renameModal.classList.add("hidden"); updateInputLock(); return; }
                 if (signOpen) { e.preventDefault(); signOpen = false; const sm = document.getElementById("sign-modal"); if (sm) sm.classList.add("hidden"); updateInputLock(); return; }
                 if (victoryOpen) { e.preventDefault(); victoryOpen = false; if (victoryModal) victoryModal.classList.add("hidden"); updateInputLock(); return; }
+                if (defeatOpen) { e.preventDefault(); closeDefeatModal(false); return; }
                 if (rpg && rpg.isModalOpen()) { e.preventDefault(); rpg.closeAllModals(); return; }
                 if (menuDrawer && !menuDrawer.classList.contains("hidden")) { e.preventDefault(); menuDrawer.classList.add("hidden"); }
                 return;

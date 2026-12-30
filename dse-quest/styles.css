@@ -2596,3 +2596,102 @@ body.is-touch .action-toast {
     accent-color: #f5d061;
     cursor: pointer;
 }
+
+/* === 階段五：進度圖鑑＆戰敗檢討彈窗 === */
+.progress-zone-bar {
+    height: 7px;
+    border-radius: var(--radius-pill);
+    background: rgba(15, 23, 42, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    margin-top: 6px;
+    overflow: hidden;
+}
+.progress-zone-fill {
+    height: 100%;
+    border-radius: var(--radius-pill);
+    background: linear-gradient(90deg, var(--zone-accent), #f5d061);
+    transition: width 0.35s ease;
+}
+.bestiary-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+    margin-top: var(--space-1);
+}
+.bestiary-card {
+    padding: 8px 10px;
+    border-radius: var(--radius-sm);
+    background: rgba(15, 23, 42, 0.62);
+    border: 1px solid rgba(148, 163, 184, 0.24);
+}
+.bestiary-card.discovered {
+    border-color: rgba(78, 204, 163, 0.55);
+    background: rgba(16, 42, 48, 0.55);
+}
+.bestiary-name {
+    font-size: var(--font-sm);
+    font-weight: 800;
+    color: var(--text);
+}
+.bestiary-meta {
+    font-size: var(--font-xs);
+    color: var(--muted);
+    margin-top: 2px;
+}
+.bestiary-state {
+    font-size: var(--font-xs);
+    font-weight: 700;
+    color: #93c5fd;
+    margin-top: 4px;
+}
+.bestiary-card.discovered .bestiary-state {
+    color: #6ee7b7;
+}
+.defeat-card {
+    max-width: 430px;
+    text-align: center;
+    border-color: rgba(251, 146, 60, 0.65);
+}
+.defeat-icon {
+    font-size: 42px;
+    line-height: 1.1;
+    margin-bottom: 6px;
+}
+.defeat-title {
+    margin: 0 0 10px;
+    font-size: var(--font-xl);
+    color: #fdba74;
+}
+.defeat-cause {
+    padding: 8px 12px;
+    border-radius: var(--radius-sm);
+    background: rgba(127, 29, 29, 0.42);
+    border: 1px solid rgba(251, 113, 133, 0.45);
+    color: #fecdd3;
+    font-size: var(--font-md);
+    font-weight: 700;
+    margin-bottom: 8px;
+}
+.defeat-tip {
+    padding: 9px 12px;
+    border-radius: var(--radius-sm);
+    background: rgba(30, 41, 59, 0.65);
+    color: #fde68a;
+    font-size: var(--font-sm);
+    line-height: 1.5;
+    text-align: left;
+    margin-bottom: 8px;
+}
+.defeat-status {
+    font-size: var(--font-xs);
+    color: #6ee7b7;
+    margin-bottom: 12px;
+}
+.defeat-actions {
+    display: flex;
+    gap: var(--space-2);
+}
+@media (max-width: 480px) {
+    .bestiary-grid { grid-template-columns: 1fr; }
+    #stats-modal .shop-tabs { grid-template-columns: repeat(3, 1fr) !important; }
+}

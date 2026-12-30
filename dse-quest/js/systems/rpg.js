@@ -35,6 +35,7 @@
         let chestsOpened = [];
         let npcGifts = [];
         let bossesDefeated = [];
+        const sessionKillsByType = {};
         let clearedCitadel = false;
         let currentZoneId = "zone1";
         let previewStyleId = null;
@@ -1112,6 +1113,9 @@
             const wid = player && player.getStats ? player.getStats().weaponId : "sword";
             if (wid === "bow" || wid === "spear") recordBountyEvent("ranged_kill", 1);
             const tpl = enemy && enemy.tpl;
+            if (tpl && tpl.id) {
+                sessionKillsByType[tpl.id] = (sessionKillsByType[tpl.id] || 0) + 1;
+            }
             if (tpl && (tpl.kind === "elite" || tpl.kind === "boss" || (Number(tpl.shields) || 0) > 0)) {
                 recordBountyEvent("elite_kill", 1);
             }
@@ -1388,6 +1392,42 @@
                 const total = chests.length;
                 const opened = chests.filter((c) => chestsOpened.includes(c.id)).length;
                 return { opened, total };
+            },
+            getWorldProgressSummary: () => {
+                const zoneOrder = DQ.ZONE_ORDER || ["zone1", "zone2", "zone3", "zone4", "zone5"];
+                const missingBadges = [];
+                const zones = zoneOrder.map((zid) => {
+                    const zCfg = (DQ.ZONES && DQ.ZONES[zid]) || { id: zid, name: zid, icon: "🗺️", recLevel: "" };
+                    const zChests = ZONE_CHESTS[zid] || [];
+                    const openedCnt = zChests.filter((c) => chestsOpened.includes(c.id)).length;
+                    const bossDone = !!(zCfg.bossId && bossesDefeated.includes(zCfg.bossId));
+                    const badgeDone = !!(zCfg.badgeId && badges.includes(zCfg.badgeId));
+                    if (zCfg.badgeId && !badgeDone) missingBadges.push(zCfg.name);
+                    const totalParts = zChests.length + (zCfg.bossId ? 1 : 0) + (zCfg.badgeId ? 1 : 0);
+                    const doneParts = openedCnt + (bossDone ? 1 : 0) + (badgeDone ? 1 : 0);
+                    const pct = totalParts > 0 ? Math.round((doneParts / totalParts) * 100) : 0;
+                    return {
+                        id: zid, name: zCfg.name, icon: zCfg.icon, recLevel: zCfg.recLevel || "",
+                        bossDefeated: bossDone, badgeEarned: badgeDone,
+                        hasBadge: !!zCfg.badgeId,
+                        chestsOpenedCount: openedCnt, chestsTotal: zChests.length, pct
+                    };
+                });
+                const bestiary = Object.values(DQ.MONSTERS || {}).map((m) => {
+                    const cnt = sessionKillsByType[m.id] || 0;
+                    const discovered = bossesDefeated.includes(m.id) || (m.id === "tutorial_slime" && tutorialStep >= 2) || cnt > 0;
+                    return {
+                        id: m.id, name: m.name, kind: m.kind || "normal",
+                        hp: m.hp, shields: m.shields || 0, defeatedCount: cnt, discovered
+                    };
+                });
+                return {
+                    badgesEarned: badges.length,
+                    badgesTotal: 4,
+                    missingBadges,
+                    zones,
+                    bestiary
+                };
             },
             isModalOpen: () => !!activeModal,
             isStylePreviewOpen: () => activeModal === "shop" && currentShopTab === "styles",

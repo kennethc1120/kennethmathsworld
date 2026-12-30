@@ -1092,6 +1092,7 @@
             const bypass = !!(opts && opts.ignoreIframes);
             if (!bypass && rollTimer > 0) {
                 sp = Math.min(100, sp + 20);
+                if (SFX.linkTime) SFX.linkTime();
                 vfx.spawnBurst(new THREE.Vector3(pos.x, pos.y + 1.1, pos.z), { color: 0xffe47a, count: 14, speed: 6 });
                 vfx.spawnFloatText(new THREE.Vector3(pos.x, pos.y + 2.4, pos.z), "💨 完美閃避！SP+20", "crit");
                 return "dodge";
@@ -1146,17 +1147,26 @@
                 knockVz = nz * (knockDist * 7.2);
             }
             if (hp <= 0) {
+                const reviveInfo = {
+                    zoneId: world.getCurrentZone ? world.getCurrentZone() : "zone1",
+                    causeName: (opts && opts.sourceName) || "魔物襲擊",
+                    causeKind: (opts && opts.sourceKind) || "normal",
+                    lastDmg: finalDmg,
+                    level,
+                    potionsLeft: potions
+                };
+                if (SFX.wrong) SFX.wrong();
                 hp = maxHp;
                 sp = 100;
                 invulnTimer = 3.0;
-                const zId = world.getCurrentZone ? world.getCurrentZone() : "zone1";
+                const zId = reviveInfo.zoneId;
                 const zCfg = DQ.ZONES && DQ.ZONES[zId];
                 const rx = (zCfg && zCfg.spawn) ? zCfg.spawn.x : -1.5;
                 const rz = (zCfg && zCfg.spawn) ? zCfg.spawn.z : 9.5;
                 pos.set(rx, world.getWalkableHeight(rx, rz), rz);
                 if (zCfg && zCfg.spawn && zCfg.spawn.yaw !== undefined) yaw = zCfg.spawn.yaw;
                 vfx.spawnFloatText(new THREE.Vector3(pos.x, pos.y + 2.5, pos.z), "🔥 於營火安全復活！", "crit");
-                if (onReviveCb) onReviveCb(zId);
+                if (onReviveCb) onReviveCb(reviveInfo);
             }
             return "hit";
         }

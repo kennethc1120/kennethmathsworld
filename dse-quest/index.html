@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>⚔️ DSE 討伐戰 · Legend of DSE</title>
-    <link rel="stylesheet" href="./styles.css?v=20261230m66">
+    <link rel="stylesheet" href="./styles.css?v=20261230m67">
     <script>
         window.MathJax = {
             tex: { inlineMath: [["\\(", "\\)"]] },
@@ -484,11 +484,12 @@
                 </div>
                 <div class="shop-gold" id="stats-acc-pill">🎯 100%</div>
             </div>
-            <div class="shop-tabs" style="grid-template-columns: repeat(4, 1fr);">
-                <button type="button" class="shop-tab active" data-stats-tab="topics">📊 13 課題</button>
+            <div class="shop-tabs" style="grid-template-columns: repeat(5, 1fr);">
+                <button type="button" class="shop-tab active" data-stats-tab="progress">📖 進度圖鑑</button>
+                <button type="button" class="shop-tab" data-stats-tab="topics">📊 課題</button>
                 <button type="button" class="shop-tab" data-stats-tab="wrong" id="stats-wrong-tab">📕 錯題 (0)</button>
                 <button type="button" class="shop-tab" data-stats-tab="bounties" id="stats-bounty-tab">📜 懸賞</button>
-                <button type="button" class="shop-tab" data-stats-tab="trials" id="stats-trial-tab">🏆 摘星試煉</button>
+                <button type="button" class="shop-tab" data-stats-tab="trials" id="stats-trial-tab">🏆 試煉</button>
             </div>
             <div class="shop-body" id="stats-body" style="max-height: 54vh; overflow-y: auto;"></div>
             <button type="button" id="stats-close-btn" class="dlg-close-btn">關閉戰績書</button>
@@ -539,6 +540,21 @@
         </div>
     </div>
 
+    <!-- 戰敗檢討與營火復活彈窗（階段五閉環） -->
+    <div id="defeat-modal" class="overlay qz-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="defeat-title">
+        <div class="dlg-card defeat-card">
+            <div class="defeat-icon">🔥</div>
+            <h2 class="defeat-title" id="defeat-title">戰敗撤退 · 營火復活</h2>
+            <div class="defeat-cause" id="defeat-cause">死因：魔物襲擊</div>
+            <div class="defeat-tip" id="defeat-tip">建議：觀察紅圈預警，善用閃避 (K) 或舉盾 (L) 反擊！</div>
+            <div class="defeat-status" id="defeat-status">✅ HP / SP 已回滿｜裝備、金幣、徽章與寶箱進度全部保留</div>
+            <div class="defeat-actions">
+                <button type="button" id="defeat-continue-btn" class="start-btn" style="flex:1;margin:0;padding:11px;">🔥 繼續冒險</button>
+                <button type="button" id="defeat-wrong-btn" class="dlg-close-btn" style="margin:0;width:auto;padding:11px 16px;">📕 重溫錯題</button>
+            </div>
+        </div>
+    </div>
+
     <!-- 傳送王國載入進度覆層（有進度條，唔黑屏卡死） -->
     <div id="zone-loading-overlay" class="zone-loading-overlay hidden" role="status" aria-live="polite">
         <div class="zone-load-card">
@@ -551,27 +567,27 @@
     </div>
 
     <!-- 依序載入引擎與系統模組 -->
-    <script src="./js/config.js?v=20261230m66"></script>
-    <script src="./js/data/zones.js?v=20261230m66"></script>
-    <script src="./js/data/monsters.js?v=20261230m66"></script>
-    <script src="./js/data/items.js?v=20261230m66"></script>
-    <script src="./js/engine/assets.js?v=20261230m66"></script>
-    <script src="./js/engine/renderer.js?v=20261230m66"></script>
-    <script src="./js/engine/vfx.js?v=20261230m66"></script>
-    <script src="./js/engine/world.js?v=20261230m66"></script>
-    <script src="./js/engine/player.js?v=20261230m66"></script>
-    <script src="./js/engine/camera.js?v=20261230m66"></script>
-    <script src="./js/engine/input.js?v=20261230m66"></script>
-    <script src="./js/systems/save.js?v=20261230m66"></script>
-    <script src="./js/systems/social.js?v=20261230m66"></script>
-    <script src="./js/systems/quiz.js?v=20261230m66"></script>
-    <script src="./js/systems/combat.js?v=20261230m66"></script>
-    <script src="./js/systems/rpg.js?v=20261230m66"></script>
-    <script src="./js/main.js?v=20261230m66"></script>
+    <script src="./js/config.js?v=20261230m67"></script>
+    <script src="./js/data/zones.js?v=20261230m67"></script>
+    <script src="./js/data/monsters.js?v=20261230m67"></script>
+    <script src="./js/data/items.js?v=20261230m67"></script>
+    <script src="./js/engine/assets.js?v=20261230m67"></script>
+    <script src="./js/engine/renderer.js?v=20261230m67"></script>
+    <script src="./js/engine/vfx.js?v=20261230m67"></script>
+    <script src="./js/engine/world.js?v=20261230m67"></script>
+    <script src="./js/engine/player.js?v=20261230m67"></script>
+    <script src="./js/engine/camera.js?v=20261230m67"></script>
+    <script src="./js/engine/input.js?v=20261230m67"></script>
+    <script src="./js/systems/save.js?v=20261230m67"></script>
+    <script src="./js/systems/social.js?v=20261230m67"></script>
+    <script src="./js/systems/quiz.js?v=20261230m67"></script>
+    <script src="./js/systems/combat.js?v=20261230m67"></script>
+    <script src="./js/systems/rpg.js?v=20261230m67"></script>
+    <script src="./js/main.js?v=20261230m67"></script>
     <script>
         if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
             window.addEventListener("load", function () {
-                navigator.serviceWorker.register("./sw.js?v=20261230m66").catch(function () {});
+                navigator.serviceWorker.register("./sw.js?v=20261230m67").catch(function () {});
             });
         }
     </script>

@@ -57,6 +57,8 @@
 
         let lockedEnemy = null;
         let linkTimeTimer = 0;
+        let firstBreakShowcaseDone = false;
+        let globalAttackStaggerTimer = 0;
         let spawnSafeTimer = 5.0;
         let bossEngaged = false;
         let inCombatNow = false;
@@ -546,8 +548,17 @@
                     target.playAnim("hit", 1.0, true);
 
                     if (res.linkTime) triggerLinkTime(target, 2.2);
+                    else if (!firstBreakShowcaseDone) {
+                        firstBreakShowcaseDone = true;
+                        linkTimeTimer = Math.max(linkTimeTimer, 1.35);
+                        if (linkVignette) linkVignette.classList.remove("hidden");
+                        if (SFX.linkTime) SFX.linkTime();
+                        vfx.spawnFloatText(new THREE.Vector3(tp.x, tp.y + 1.15, tp.z), `⚡ 首次破防！護盾粉碎 ${dmg}`, "crit");
+                        if (cb.onActionFeedback) cb.onActionFeedback("⚡ 首次數學破防成功！護盾粉碎，魔物陷入暈眩（趁機連斬！）", 3800);
+                    }
                     else if (res.usedRetry) vfx.spawnFloatText(new THREE.Vector3(tp.x, tp.y + 0.9, tp.z), `⚔️ 補考破防 ${dmg}（無暴擊）`, "crit");
                     else vfx.spawnFloatText(new THREE.Vector3(tp.x, tp.y + 0.9, tp.z), `⚔️ 破防 ${dmg}!`, "crit");
+                    if (res.linkTime && !firstBreakShowcaseDone) firstBreakShowcaseDone = true;
 
                     vfx.triggerHitStop(0.08, 0.32);
                     vfx.spawnFloatText(tp, `💥 ${dmg}`, "crit");
@@ -570,7 +581,7 @@
                     const st = player.getStats();
                     const totalHearts = Math.max(5, Math.ceil(st.maxHp / 20));
                     const oneHeartDmg = Math.max(20, Math.round(st.maxHp / totalHearts));
-                    player.takeDamage(oneHeartDmg, null, { ignoreIframes: true });
+                    player.takeDamage(oneHeartDmg, null, { ignoreIframes: true, sourceName: "結界反噬（破防連錯 3 題）", sourceKind: "quiz_strikeout" });
                     vfx.addShake(0.42);
                     vfx.spawnFloatText(new THREE.Vector3(player.pos.x, player.pos.y + 2.4, player.pos.z), `💔 連錯 3 題！-1 粒心 (-${oneHeartDmg})`, "crit");
                     if (cb.onActionFeedback) cb.onActionFeedback(`💔 單次破防連錯 3 題！承受結界反噬扣 1 粒心（-${oneHeartDmg} HP）`, 3800);
@@ -866,6 +877,7 @@
         function update(dt, rawDt, pPos) {
             time += rawDt;
             if (spawnSafeTimer > 0) spawnSafeTimer = Math.max(0, spawnSafeTimer - rawDt);
+            if (globalAttackStaggerTimer > 0) globalAttackStaggerTimer = Math.max(0, globalAttackStaggerTimer - dt);
             if (linkTimeTimer > 0) {
                 linkTimeTimer = Math.max(0, linkTimeTimer - rawDt);
                 if (linkTimeTimer <= 0 && linkVignette) linkVignette.classList.add("hidden");
@@ -980,7 +992,9 @@
                         if (spawnSafeTimer <= 0 && dist < e.tpl.attackRange + CFG.PLAYER.RADIUS) {
                             const dmgRes = player.takeDamage(e.tpl.atk, { x: dx, z: dz }, {
                                 isBoss: e.tpl.kind === "boss",
-                                bossPos: e.tpl.kind === "boss" ? { x: e.homeX, z: e.homeZ } : null
+                                bossPos: e.tpl.kind === "boss" ? { x: e.homeX, z: e.homeZ } : null,
+                                sourceName: e.tpl.name,
+                                sourceKind: e.tpl.kind === "boss" ? "boss" : "normal"
                             });
                             if (dmgRes === "dodge") {
                                 triggerLinkTime(e, 0.9);
@@ -1039,8 +1053,9 @@
                         const keepDist = e.tpl.id === "tutorial_slime" ? 3.2 : e.tpl.attackRange * 0.92;
                         e.state = "chase"; e.yaw = Math.atan2(dx, dz);
                         if (dist <= e.tpl.attackRange * 0.92 && (e.tpl.id !== "tutorial_slime" || e.hp < e.maxHp)) {
-                            if (attackingCount < maxConcurrentAttacks) {
+                            if (attackingCount < maxConcurrentAttacks && globalAttackStaggerTimer <= 0) {
                                 attackingCount++;
+                                globalAttackStaggerTimer = 0.72;
                                 e.state = "windup";
                                 e.stateTimer = (curZoneId === "zone1" && e.tpl.kind === "normal") ? 0.84 : 0.68;
                                 e.playAnim("idle", 1, false);
@@ -1282,7 +1297,9 @@
                             const isBossOrb = !!(orb.caster && orb.caster.tpl && orb.caster.tpl.kind === "boss");
                             const res = player.takeDamage(orb.dmg, { x: orb.dx, z: orb.dz }, {
                                 isBoss: isBossOrb,
-                                bossPos: isBossOrb ? { x: orb.caster.homeX, z: orb.caster.homeZ } : null
+                                bossPos: isBossOrb ? { x: orb.caster.homeX, z: orb.caster.homeZ } : null,
+                                sourceName: (orb.caster && orb.caster.tpl && orb.caster.tpl.name) ? `${orb.caster.tpl.name}（遠程法球）` : "遠程法球",
+                                sourceKind: "ranged"
                             });
                             if (res === "dodge") {
                                 if (cb.onCombatFeat) cb.onCombatFeat("evade");
@@ -1342,7 +1359,9 @@
                     } else {
                         const res = player.takeDamage(w.dmg, { x: pPos.x - w.x, z: pPos.z - w.z }, {
                             isBoss: true,
-                            bossPos: w.boss ? { x: w.boss.homeX, z: w.boss.homeZ } : { x: w.x, z: w.z }
+                            bossPos: w.boss ? { x: w.boss.homeX, z: w.boss.homeZ } : { x: w.x, z: w.z },
+                            sourceName: (w.boss && w.boss.tpl && w.boss.tpl.name) ? `${w.boss.tpl.name}（地面震波）` : "首領震波",
+                            sourceKind: "shockwave"
                         });
                         if (res === "dodge") {
                             if (cb.onCombatFeat) cb.onCombatFeat("evade");
