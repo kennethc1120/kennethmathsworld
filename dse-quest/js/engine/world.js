@@ -917,7 +917,7 @@
             const shaftSpecs = {
                 zone1: [[-5.5, 1.0], [0.0, -24.0], [0.0, -56.0]],
                 zone2: [[-34.0, 22.0], [0.0, 4.0], [50.0, -22.0]],
-                zone3: [[4.0, 0.0], [28.0, 28.0], [-44.0, -40.0]],
+                zone3: [],
                 zone4: [[-10.0, -12.0], [10.0, 8.0], [0.0, 4.0]],
                 zone5: [[-9.0, -14.0], [9.0, -14.0], [-6.5, -36.0], [6.5, -36.0], [0.0, -42.0]]
             };
@@ -2570,14 +2570,58 @@
                     placeProp(P.RTS + "RTS_WatchTower.glb", 24.0, 32.0, 8.8, -0.7, -0.08, 1.9);
                     placeProp(P.RTS + "RTS_Mine.glb", 34.0, -16.0, 6.8, -1.2, -0.1, 2.8);
                 }
-                // 雪山三層弧形極光天幕光帶（翠綠・冰藍・極紫）
-                [0x34d399, 0x38bdf8, 0xa78bfa].forEach((col, idx) => {
+                // 雪山三層柔邊羽化極光天幕絲帶（四邊 smoothstep 淡出，零硬邊長方形）
+                [0x10b981, 0x0ea5e9, 0x8b5cf6].forEach((col, idx) => {
+                    const aurOp = 0.18 + (idx === 1 ? 0.04 : idx === 0 ? 0.0 : -0.02);
+                    const aurMat = typeof THREE.ShaderMaterial === "function"
+                        ? new THREE.ShaderMaterial({
+                            transparent: true,
+                            side: THREE.DoubleSide,
+                            blending: THREE.AdditiveBlending,
+                            depthWrite: false,
+                            fog: false,
+                            uniforms: {
+                                uColor: { value: new THREE.Color(col) },
+                                uColorTop: { value: new THREE.Color(idx === 0 ? 0x38bdf8 : idx === 1 ? 0xa78bfa : 0x34d399) },
+                                uTime: { value: 0 },
+                                uPhase: { value: idx * 2.15 },
+                                uOpacity: { value: aurOp }
+                            },
+                            vertexShader: `
+                                varying vec2 vUv;
+                                void main() {
+                                    vUv = uv;
+                                    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+                                }
+                            `,
+                            fragmentShader: `
+                                uniform vec3 uColor;
+                                uniform vec3 uColorTop;
+                                uniform float uTime;
+                                uniform float uPhase;
+                                uniform float uOpacity;
+                                varying vec2 vUv;
+                                void main() {
+                                    float xFade = smoothstep(0.0, 0.24, vUv.x) * (1.0 - smoothstep(0.76, 1.0, vUv.x));
+                                    float wave = sin(vUv.x * 14.0 + uTime * 0.45 + uPhase) * 0.08 + sin(vUv.x * 27.0 - uTime * 0.32 + uPhase * 1.4) * 0.04;
+                                    float y = clamp(vUv.y + wave, 0.0, 1.0);
+                                    float yFade = smoothstep(0.0, 0.28, y) * (1.0 - smoothstep(0.48, 0.96, y));
+                                    float curtain = 0.55 + 0.45 * (sin(vUv.x * 28.0 + uTime * 0.55 + uPhase) * 0.5 + 0.5);
+                                    float ribbon = 0.65 + 0.35 * (cos(vUv.x * 46.0 - uTime * 0.72 + uPhase * 0.8) * 0.5 + 0.5);
+                                    float alpha = xFade * yFade * curtain * ribbon * uOpacity;
+                                    vec3 grad = mix(uColor, uColorTop, smoothstep(0.15, 0.85, y));
+                                    gl_FragColor = vec4(grad, alpha);
+                                }
+                            `
+                        })
+                        : new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.06, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
                     const aur = new THREE.Mesh(
-                        new THREE.CylinderGeometry(95, 95, 22, 32, 1, true, -0.55, 1.1),
-                        new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.15, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })
+                        new THREE.CylinderGeometry(98, 98, 28, 48, 1, true, -0.68, 1.36),
+                        aurMat
                     );
-                    aur.position.set((idx - 1) * 14, 48 + idx * 5, -14);
+                    aur.position.set((idx - 1) * 12, 50 + idx * 5, -14);
                     aur.rotation.y = Math.PI + (idx - 1) * 0.24;
+                    aur.userData = { baseOpacity: aurOp, phase: idx * 1.7 };
                     zoneGroup.add(trackDyn(aur));
                     auroraMeshes.push(aur);
                 });
@@ -2838,7 +2882,17 @@
             }
             for (let i = 0; i < auroraMeshes.length; i++) {
                 const au = auroraMeshes[i];
-                if (au && au.material) au.material.opacity = 0.12 + Math.sin(worldTime * 0.8 + i * 1.7) * 0.06;
+                if (!au || !au.material) continue;
+                if (au.material.uniforms) {
+                    if (au.material.uniforms.uTime) au.material.uniforms.uTime.value = worldTime;
+                    if (au.material.uniforms.uOpacity) {
+                        const ud = au.userData || {};
+                        const baseOp = ud.baseOpacity !== undefined ? ud.baseOpacity : 0.18;
+                        au.material.uniforms.uOpacity.value = baseOp + Math.sin(worldTime * 0.65 + (ud.phase || i * 1.7)) * 0.03;
+                    }
+                } else {
+                    au.material.opacity = 0.05 + Math.sin(worldTime * 0.8 + i * 1.7) * 0.02;
+                }
             }
             for (let i = 0; i < sunShafts.length; i++) {
                 const sh = sunShafts[i];
