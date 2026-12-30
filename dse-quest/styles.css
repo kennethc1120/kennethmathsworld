@@ -90,9 +90,22 @@ html, body {
     -webkit-overflow-scrolling: touch;
     touch-action: pan-y;
     background:
-        radial-gradient(circle at 50% 20%, rgba(56, 232, 255, 0.14), transparent 55%),
-        linear-gradient(180deg, rgba(10, 22, 38, 0.72) 0%, rgba(12, 24, 38, 0.88) 100%);
+        radial-gradient(ellipse at 50% 18%, rgba(255, 224, 150, 0.22), transparent 52%),
+        radial-gradient(ellipse at 20% 78%, rgba(78, 204, 163, 0.16), transparent 48%),
+        linear-gradient(180deg, rgba(20, 56, 108, 0.88) 0%, rgba(30, 82, 134, 0.80) 42%, rgba(26, 62, 74, 0.88) 76%, rgba(12, 24, 38, 0.94) 100%);
     backdrop-filter: blur(6px);
+}
+
+#title-overlay::before {
+    content: "";
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 36vh;
+    pointer-events: none;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 320' preserveAspectRatio='none'%3E%3Cpath d='M0 240 L160 150 L290 210 L460 110 L620 190 L790 95 L960 185 L1090 130 L1200 205 L1200 320 L0 320 Z' fill='%23122a40' fill-opacity='0.62'/%3E%3Cpath d='M0 270 L180 195 L350 245 L540 165 L710 235 L890 155 L1060 225 L1200 180 L1200 320 L0 320 Z' fill='%230b1a29' fill-opacity='0.78'/%3E%3C/svg%3E") bottom center / cover no-repeat;
+    z-index: -1;
 }
 
 .title-card {
@@ -252,8 +265,15 @@ kbd {
     height: 100%;
     width: 6%;
     border-radius: 999px;
-    background: linear-gradient(90deg, var(--emerald), var(--sheikah), var(--gold));
+    background: linear-gradient(90deg, var(--emerald), var(--sheikah), var(--gold), var(--emerald));
+    background-size: 200% 100%;
+    animation: loadShimmer 2.0s linear infinite;
     transition: width 0.25s ease;
+}
+
+@keyframes loadShimmer {
+    0% { background-position: 0% 50%; }
+    100% { background-position: 200% 50%; }
 }
 
 .load-text {
@@ -748,34 +768,55 @@ body.is-touch .poi-banner {
 
 @media (max-width: 680px), (orientation: portrait) and (max-width: 900px) {
     .minimap-wrap {
-        width: 72px;
-        height: 72px;
+        width: 64px;
+        height: 64px;
     }
     .status-panel {
-        min-width: 122px;
-        max-width: 192px;
-        padding: 4px 7px;
-        gap: 2px;
+        min-width: 112px;
+        max-width: 168px;
+        padding: 3px 6px;
+        gap: 1px;
+    }
+    .status-top {
+        font-size: 11px;
     }
     .hearts-row {
-        font-size: 10.5px;
+        font-size: 9.5px;
         gap: 1px;
-        line-height: 1.1;
+        line-height: 1.05;
+    }
+    .hp-num {
+        font-size: 9.5px;
     }
     .inv-row {
-        gap: 4px;
-        font-size: 10px;
-        margin-top: 2px;
+        gap: 3px;
+        font-size: 9.5px;
+        margin-top: 1px;
         flex-wrap: nowrap;
     }
     .inv-use-pill {
         padding: 1px 4px;
     }
+    .chip-row {
+        gap: 3px;
+        flex-wrap: wrap;
+        max-width: min(60vw, 224px);
+    }
+    .zone-chip, .cloud-chip, .perf-chip {
+        font-size: 9.5px;
+        padding: 2px 6px;
+    }
     .quest-tracker {
-        max-width: min(56vw, 200px);
-        font-size: 10px;
-        padding: 4px 7px;
-        line-height: 1.25;
+        max-width: min(52vw, 182px);
+        font-size: 9.5px;
+        padding: 3px 7px;
+        line-height: 1.2;
+    }
+    #action-pad .act-btn {
+        opacity: 0.78;
+    }
+    #action-pad .act-btn:active, #action-pad .act-btn.pressed {
+        opacity: 1.0;
     }
     .tool-group {
         display: grid;
@@ -1104,6 +1145,20 @@ body.is-touch .poi-banner {
     line-height: 1.65;
     color: #f4f7ff;
     margin-bottom: 12px;
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    overflow-x: auto;
+}
+
+.qz-card mjx-container {
+    max-width: 100% !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    display: inline-block;
+    vertical-align: middle;
+    font-size: clamp(0.84em, 2.8vw, 1em);
 }
 
 .qz-options {
@@ -1131,6 +1186,17 @@ body.is-touch .poi-banner {
     font-size: 14.5px;
     cursor: pointer;
     transition: transform 0.1s, background 0.15s;
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+
+.qz-opt-txt {
+    min-width: 0;
+    flex: 1;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    overflow-x: auto;
 }
 
 .qz-opt:hover:not(:disabled) {
@@ -1180,6 +1246,11 @@ body.is-touch .poi-banner {
     border: 1.5px solid var(--gold);
     font-size: 13.5px;
     line-height: 1.6;
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    overflow-x: auto;
 }
 
 .qz-exp-head {
@@ -1192,15 +1263,21 @@ body.is-touch .poi-banner {
     color: #4ade80;
     font-weight: 800;
     margin-bottom: 5px;
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .qz-exp-trick {
     color: #ffe08a;
     margin-bottom: 5px;
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .qz-exp-body {
     color: #e4effa;
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .qz-continue-btn {
@@ -2361,6 +2438,17 @@ body.is-touch .poi-banner {
     transition: width 0.16s ease-out;
 }
 .zone-load-text { margin-top: 8px; font-size: 12px; color: rgba(226, 232, 240, 0.88); }
+
+.drawer-hint {
+    font-size: 10px;
+    line-height: 1.3;
+    color: #93c5fd;
+    background: rgba(15, 23, 42, 0.55);
+    border: 1px solid rgba(56, 189, 248, 0.25);
+    border-radius: 7px;
+    padding: 4px 6px;
+    margin: 2px 0;
+}
 
 .vol-row {
     display: flex;

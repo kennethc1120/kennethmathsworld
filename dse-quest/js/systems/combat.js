@@ -149,6 +149,8 @@
             }
 
             root.position.set(specCfg.x, world.getWalkableHeight(specCfg.x, specCfg.z), specCfg.z);
+            root.userData = Object.assign({}, root.userData, { _dqIsEnemy: true, _dqNoOccFade: true });
+            root.traverse((ch) => { if (ch) ch.userData = Object.assign({}, ch.userData, { _dqIsEnemy: true, _dqNoOccFade: true }); });
             group.add(root);
 
             const mats = [];
@@ -163,32 +165,34 @@
             let shieldMesh = null, shieldRing = null;
             if (tpl.shields > 0) {
                 shieldMesh = new THREE.Mesh(
-                    new THREE.IcosahedronGeometry(tpl.radius * 1.38, 1),
-                    new THREE.MeshBasicMaterial({ color: tpl.id === "dragon_final" ? 0xd946ef : 0x38e8ff, transparent: true, opacity: 0.24, wireframe: true, blending: THREE.AdditiveBlending, depthWrite: false })
+                    new THREE.IcosahedronGeometry(tpl.radius * 1.06, 1),
+                    new THREE.MeshBasicMaterial({ color: tpl.id === "dragon_final" ? 0xd946ef : 0x38e8ff, transparent: true, opacity: 0.20, wireframe: true, blending: THREE.AdditiveBlending, depthWrite: false })
                 );
-                shieldMesh.position.y = tpl.height * 0.52;
+                shieldMesh.position.y = tpl.height * 0.50;
                 root.add(shieldMesh);
 
                 shieldRing = new THREE.Mesh(
-                    new THREE.RingGeometry(tpl.radius * 1.25, tpl.radius * 1.5, 24).rotateX(-Math.PI / 2),
-                    new THREE.MeshBasicMaterial({ color: tpl.id === "dragon_final" ? 0xf0abfc : 0x5ef2ff, transparent: true, opacity: 0.72, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+                    new THREE.RingGeometry(tpl.radius * 0.94, tpl.radius * 1.12, 24).rotateX(-Math.PI / 2),
+                    new THREE.MeshBasicMaterial({ color: tpl.id === "dragon_final" ? 0xf0abfc : 0x5ef2ff, transparent: true, opacity: 0.66, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
                 );
-                shieldRing.position.y = 0.25;
+                shieldRing.position.y = 0.20;
                 root.add(shieldRing);
             }
 
+            const wOuter = Math.max(tpl.radius * 1.12, tpl.attackRange * 0.88);
+            const wInner = Math.max(0.1, wOuter - 0.16);
             const warnRing = new THREE.Mesh(
-                new THREE.RingGeometry(tpl.radius * 0.7, tpl.attackRange * 0.92, 24).rotateX(-Math.PI / 2),
-                new THREE.MeshBasicMaterial({ color: 0xff3b5c, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false })
+                new THREE.RingGeometry(wInner, wOuter, 32).rotateX(-Math.PI / 2),
+                new THREE.MeshBasicMaterial({ color: 0xff5533, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false })
             );
-            warnRing.position.y = 0.14;
+            warnRing.position.y = 0.10;
             warnRing.visible = false;
             root.add(warnRing);
 
             // 柔和接觸陰影：低畫質關閉即時陰影時依然明確貼地（P0 強化陰影對比與貼地精度）
             if (Assets.createContactShadow) {
-                const shadowScale = tpl.kind === "boss" ? tpl.radius * 2.85 : tpl.radius * 2.65;
-                const cShadow = Assets.createContactShadow(shadowScale, 0.86);
+                const shadowScale = tpl.kind === "boss" ? tpl.radius * 2.95 : tpl.radius * 2.75;
+                const cShadow = Assets.createContactShadow(shadowScale, 0.90);
                 cShadow.position.y = 0.045;
                 root.add(cShadow);
             }
@@ -234,7 +238,7 @@
                 phase3ShieldDone: false,
                 shieldHits: 0, friendly: !!specCfg.friendly,
                 state: "patrol", stateTimer: 1.5, patrolTargetX: specCfg.x, patrolTargetZ: specCfg.z,
-                flash: 0, warnFlash: false, stunTimer: 0, deathFade: 0, respawnTimer: 0, alive: true, hitDone: false,
+                flash: 0, hitSquashTimer: 0, warnFlash: false, stunTimer: 0, deathFade: 0, respawnTimer: 0, alive: true, hitDone: false,
                 rangedCd: 3.0 + (enemies.length % 3) * 1.1, waveCd: 5.2
             };
             enemies.push(ent);
@@ -551,6 +555,7 @@
                 const dmg = Math.round(rawDmg * mult);
                 e.hp -= dmg;
                 e.flash = 0.22;
+                e.hitSquashTimer = 0.26;
                 // 新手教學史萊姆：需 2 次明確揮擊（真實遊玩加入 0.35s 防連點去抖）展開藍色護盾引導按 F 答第一題
                 if (e.tpl.id === "tutorial_slime" && !e.tutShieldShown) {
                     const debounced = time > 0 && e.tutLastHitTime > 0 && (time - e.tutLastHitTime) < 0.35;
@@ -567,16 +572,16 @@
                             e.shields = 1;
                             if (!e.shieldMesh) {
                                 e.shieldMesh = new THREE.Mesh(
-                                    new THREE.IcosahedronGeometry(e.tpl.radius * 1.38, 1),
-                                    new THREE.MeshBasicMaterial({ color: 0x38e8ff, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false })
+                                    new THREE.IcosahedronGeometry(e.tpl.radius * 1.06, 1),
+                                    new THREE.MeshBasicMaterial({ color: 0x38e8ff, transparent: true, opacity: 0.20, wireframe: true, blending: THREE.AdditiveBlending, depthWrite: false })
                                 );
-                                e.shieldMesh.position.y = e.tpl.height * 0.52;
+                                e.shieldMesh.position.y = e.tpl.height * 0.50;
                                 e.root.add(e.shieldMesh);
                                 e.shieldRing = new THREE.Mesh(
-                                    new THREE.RingGeometry(e.tpl.radius * 1.25, e.tpl.radius * 1.5, 24).rotateX(-Math.PI / 2),
-                                    new THREE.MeshBasicMaterial({ color: 0x5ef2ff, transparent: true, opacity: 0.78, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+                                    new THREE.RingGeometry(e.tpl.radius * 0.94, e.tpl.radius * 1.12, 24).rotateX(-Math.PI / 2),
+                                    new THREE.MeshBasicMaterial({ color: 0x5ef2ff, transparent: true, opacity: 0.66, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
                                 );
-                                e.shieldRing.position.y = 0.25;
+                                e.shieldRing.position.y = 0.20;
                                 e.root.add(e.shieldRing);
                             }
                             setShieldVisual(e);
@@ -900,7 +905,7 @@
                 } else if (e.state === "windup") {
                     e.stateTimer -= dt; e.yaw = Math.atan2(dx, dz);
                     e.warnRing.visible = true;
-                    e.warnRing.material.opacity = 0.45 + Math.sin(time * 26) * 0.25;
+                    e.warnRing.material.opacity = 0.36 + Math.sin(time * 22) * 0.16;
                     e.warnFlash = true;
                     if (e.stateTimer <= 0) {
                         e.state = "attack"; e.stateTimer = 0.42; e.hitDone = false;
@@ -1025,9 +1030,9 @@
 
                 const dh = Math.hypot(e.x - e.homeX, e.z - e.homeZ);
                 if (dh > 22) { const back = 22 / dh; e.x = e.homeX + (e.x - e.homeX) * back; e.z = e.homeZ + (e.z - e.homeZ) * back; }
-                // P0：怪物碰撞（唔上寶箱、唔入牆／建築／水體）＋ 同主角保持最小距離避免重疊遮住主角
+                // P0：怪物碰撞（唔上寶箱、唔入牆／建築／水體）＋ 同主角保持最小距離避免重疊遮住主角及劍盾
                 world.resolveColliders(e, e.tpl.radius);
-                const minPlayerSep = CFG.PLAYER.RADIUS + e.tpl.radius + 0.28;
+                const minPlayerSep = CFG.PLAYER.RADIUS + e.tpl.radius + 0.44;
                 const sepDx = e.x - pPos.x, sepDz = e.z - pPos.z;
                 const sepDist = Math.hypot(sepDx, sepDz);
                 if (sepDist < minPlayerSep) {
@@ -1041,14 +1046,19 @@
                 const gy = world.getWalkableHeight(e.x, e.z);
                 e.root.position.set(e.x, gy, e.z);
                 e.root.rotation.y = e.yaw;
-                // P2：史萊姆壓扁回彈動畫（體積守恆伸縮）＋ 受擊微彈
+                // P1：史萊姆壓扁回彈動畫（體積守恆伸縮）＋ 受擊彈性 squash & rebound
+                if (e.hitSquashTimer > 0) e.hitSquashTimer = Math.max(0, e.hitSquashTimer - rawDt);
                 const isSlime = /blob|slime/i.test(e.tpl.id || "");
                 if (isSlime && e.alive) {
                     const freq = e.state === "chase" ? 8.2 : 4.2;
                     const amp = e.state === "chase" ? 0.14 : 0.065;
                     const wave = Math.sin(time * freq + e.id * 1.37);
-                    const hitSquash = e.flash > 0 ? -0.18 : 0;
-                    const sy = Math.max(0.68, 1.0 + wave * amp + hitSquash);
+                    let hitSquash = 0;
+                    if (e.hitSquashTimer > 0) {
+                        const p = 1 - e.hitSquashTimer / 0.26;
+                        hitSquash = -0.38 * Math.exp(-p * 3.2) * Math.cos(p * Math.PI * 2.4);
+                    }
+                    const sy = Math.max(0.62, Math.min(1.22, 1.0 + wave * amp + hitSquash));
                     const sxz = 1.0 / Math.sqrt(sy);
                     e.root.scale.set(sxz, sy, sxz);
                 } else if (e.alive && e.root.scale.x !== 1) {

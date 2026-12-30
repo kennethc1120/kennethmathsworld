@@ -540,6 +540,7 @@
         let wasShielding = false;
         let onAttackHitCallback = null;
         let onReviveCb = null;
+        let onLandCallback = null;
 
         const STYLE_PERKS = {
             simon:  { blockBonus: 0.06, parryWindow: 0.34, moveMult: 1.05, bowDmgMult: 1.05, spRegenMult: 1.15, ultSpCost: 32, quizBonusSec: 2.0, rollCostMult: 0.90, linkCritMult: 2.6,  label: "全能數理勇者 · 移速 +5% · 答題 +2 秒 · 格擋 +6%" },
@@ -559,6 +560,10 @@
 
         function setReviveCallback(fn) {
             onReviveCb = fn;
+        }
+
+        function setLandCallback(fn) {
+            onLandCallback = fn;
         }
 
         function triggerAttack() {
@@ -854,11 +859,13 @@
                     pos.x += moveVec.x * spd * dt;
                     pos.z += moveVec.z * spd * dt;
 
-                    const targetYaw = shielding ? camYaw + Math.PI : Math.atan2(moveVec.x, moveVec.z);
+                    const targetYaw = lockPosRef
+                        ? Math.atan2(lockPosRef.x - pos.x, lockPosRef.z - pos.z)
+                        : (shielding ? camYaw + Math.PI : Math.atan2(moveVec.x, moveVec.z));
                     let diff = targetYaw - yaw;
                     while (diff > Math.PI) diff -= Math.PI * 2;
                     while (diff < -Math.PI) diff += Math.PI * 2;
-                    yaw += diff * Math.min(1, dt * 13);
+                    yaw += diff * Math.min(1, dt * (lockPosRef ? 16 : 13));
 
                     stateName = shielding ? "shield" : sprinting ? "sprint" : "walk";
                     if (grounded && sprinting) {
@@ -868,6 +875,13 @@
                             vfx.spawnDust(pos, 2);
                         }
                     }
+                } else if (lockPosRef) {
+                    const targetYaw = Math.atan2(lockPosRef.x - pos.x, lockPosRef.z - pos.z);
+                    let diff = targetYaw - yaw;
+                    while (diff > Math.PI) diff -= Math.PI * 2;
+                    while (diff < -Math.PI) diff += Math.PI * 2;
+                    yaw += diff * Math.min(1, dt * 16);
+                    if (shielding) stateName = "shield";
                 } else if (shielding) {
                     stateName = "shield";
                     const targetYaw = camYaw + Math.PI;
@@ -892,7 +906,10 @@
             velY -= CFG.PLAYER.GRAVITY * dt;
             pos.y += velY * dt;
             if (pos.y <= groundY) {
-                if (!grounded && velY < -4.2) vfx.spawnDust(pos, 6);
+                if (!grounded && velY < -3.8) {
+                    vfx.spawnDust(pos, 8);
+                    if (onLandCallback) onLandCallback(Math.min(1.0, Math.abs(velY) / 14));
+                }
                 pos.y = groundY;
                 velY = 0;
                 grounded = true;
@@ -1241,6 +1258,7 @@
             switchHeroStyle,
             setAttackCallback,
             setReviveCallback,
+            setLandCallback,
             setLockTarget,
             setGuideTarget,
             takeDamage,

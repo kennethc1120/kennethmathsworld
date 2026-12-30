@@ -21,8 +21,17 @@
         let manualGrace = 0;
         const target = new THREE.Vector3(0, 2.2, 10.5);
         const desired = new THREE.Vector3();
+        let landingDip = 0;
+        let landingDipVel = 0;
         const fadedMats = new Map();
+        const fadeActiveSet = new Set();
         const hiddenRoots = new Set();
+
+        function triggerLandingDip(strength) {
+            const s = Math.max(0.2, Math.min(1.0, Number(strength) || 0.6));
+            landingDip = Math.min(landingDip, -0.22 * s);
+            landingDipVel = -0.6 * s;
+        }
 
         function restoreFaded() {
             if (world && world.setCameraOcclusion) world.setCameraOcclusion(camera.position, target, false);
@@ -30,6 +39,7 @@
                 if (root) root.visible = true;
             });
             hiddenRoots.clear();
+            fadeActiveSet.clear();
             fadedMats.forEach((orig, mat) => {
                 if (mat) {
                     mat.opacity = orig.opacity;
@@ -95,8 +105,17 @@
             const combatExtraPull = (combatState && combatState.inCombat && camera.aspect < 1) ? 1.4 : 0;
             let effDist = distance + portraitPull + combatZoomOffset + combatExtraPull;
 
+            // 落地鏡頭輕微彈性下沉回饋
+            if (landingDip !== 0 || landingDipVel !== 0) {
+                landingDipVel += (-landingDip * 85 - landingDipVel * 14) * dt;
+                landingDip += landingDipVel * dt;
+                if (Math.abs(landingDip) < 0.004 && Math.abs(landingDipVel) < 0.02) {
+                    landingDip = 0;
+                    landingDipVel = 0;
+                }
+            }
             const lookX = playerPos.x;
-            const lookY = playerPos.y + 1.85;
+            const lookY = playerPos.y + 1.85 + landingDip;
             const lookZ = playerPos.z;
             const dampFollow = 1 - Math.exp(-10.5 * dt);
             const dampFollowY = 1 - Math.exp(-8.5 * dt);
@@ -141,9 +160,30 @@
             camera.lookAt(target.x + sx * 0.35, target.y + sy * 0.35, target.z);
             syncCameraMatrices();
 
-            // 遮擋主角視線嘅靜態障礙物：大型建築只局部淡化真正擋住視線嘅子網格，避免成棟屋變鬼影洗白前景
-            restoreFaded();
+            // 嚴格遮擋白名單：只淡化建築／石柱／燈柱／樹（NPC 及怪物永遠保持 100% 不透明）
+            hiddenRoots.forEach((root) => { if (root) root.visible = true; });
+            hiddenRoots.clear();
+            fadeActiveSet.clear();
             const _occPos = new THREE.Vector3();
+            const markFadeMat = (m, targetOpacity) => {
+                if (!m) return;
+                if (!fadedMats.has(m)) {
+                    fadedMats.set(m, {
+                        opacity: m.opacity !== undefined ? m.opacity : 1,
+                        transparent: !!m.transparent,
+                        depthWrite: m.depthWrite !== undefined ? m.depthWrite : true,
+                        target: targetOpacity
+                    });
+                    m.transparent = true;
+                    // 保留 depthWrite = true 避免多部件建築／石柱出現灰色破圖直條
+                    m.depthWrite = true;
+                    m.needsUpdate = true;
+                } else {
+                    const st = fadedMats.get(m);
+                    st.target = Math.min(st.target, targetOpacity);
+                }
+                fadeActiveSet.add(m);
+            };
             const fadeMeshLocal = (obj, opacityVal) => {
                 if (!obj || !obj.isMesh || !obj.material) return;
                 if (!obj.userData._dqOccCloned) {
@@ -151,19 +191,13 @@
                     obj.userData._dqOccCloned = true;
                 }
                 const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-                mats.forEach((m) => {
-                    if (!m || fadedMats.has(m)) return;
-                    fadedMats.set(m, { opacity: m.opacity !== undefined ? m.opacity : 1, transparent: !!m.transparent, depthWrite: m.depthWrite !== undefined ? m.depthWrite : true });
-                    m.transparent = true;
-                    m.opacity = opacityVal;
-                    m.depthWrite = false;
-                    m.needsUpdate = true;
-                });
+                mats.forEach((m) => markFadeMat(m, opacityVal));
             };
+            const isExcluded = (node) => !node || (node.userData && (node.userData._dqIsNpc || node.userData._dqIsEnemy || node.userData._dqNoOccFade));
             const fadeRoot = (root, opacityVal, localOnly) => {
-                if (!root || (root.userData && root.userData._dqIsNpc)) return;
+                if (isExcluded(root)) return;
                 root.traverse((obj) => {
-                    if (!obj.isMesh || !obj.material || (obj.userData && (obj.userData._dqNoOccFade || obj.userData._dqIsNpc))) return;
+                    if (!obj.isMesh || !obj.material || isExcluded(obj)) return;
                     if (localOnly) {
                         let sphereR = 1.8;
                         let testOk = false;
@@ -189,7 +223,7 @@
             const occs = world.getOccluders ? world.getOccluders() : [];
             for (let i = 0; i < occs.length; i++) {
                 const oc = occs[i];
-                if (!oc || !oc.root) continue;
+                if (!oc || !oc.root || isExcluded(oc.root)) continue;
                 const occR = oc.r || 1;
                 const dCam = Math.hypot(oc.x - camera.position.x, oc.z - camera.position.z);
                 const hitT = segmentHitT(target.x, target.z, camera.position.x, camera.position.z, oc.x, oc.z, occR + 0.85, 0.0);
@@ -197,29 +231,30 @@
                     hideRoot(oc.root);
                 } else if (hitT !== null) {
                     if (dCam < occR + 3.0) {
-                        fadeRoot(oc.root, 0.22, false);
+                        fadeRoot(oc.root, 0.34, false);
                     } else if (occR >= 2.2) {
-                        fadeRoot(oc.root, 0.30, true);
+                        fadeRoot(oc.root, 0.40, true);
                     } else {
-                        fadeRoot(oc.root, 0.26, false);
+                        fadeRoot(oc.root, 0.36, false);
                     }
                 }
             }
-            if (Array.isArray(dynamicOccluders)) {
-                for (let i = 0; i < dynamicOccluders.length; i++) {
-                    const dy = dynamicOccluders[i];
-                    if (!dy || !dy.root || (dy.root.userData && dy.root.userData._dqIsNpc)) continue;
-                    const r = dy.r || 1.0;
-                    const dCam = Math.hypot(dy.x - camera.position.x, dy.z - camera.position.z);
-                    if (dCam < 1.15 + r * 0.35) {
-                        hideRoot(dy.root);
-                    } else if (dCam < 2.2 + r * 0.55) {
-                        fadeRoot(dy.root, 0.18, false);
-                    } else if (segmentHitT(target.x, target.z, camera.position.x, camera.position.z, dy.x, dy.z, r + 0.78, 0.0) !== null) {
-                        fadeRoot(dy.root, 0.26, false);
-                    }
+            // 平滑漸變不透明度（避免每幀跳變閃爍與破圖直條）
+            const fadeLerp = 1 - Math.exp(-12 * dt);
+            fadedMats.forEach((orig, mat) => {
+                if (!mat) { fadedMats.delete(mat); return; }
+                const goal = fadeActiveSet.has(mat) ? orig.target : orig.opacity;
+                mat.opacity += (goal - mat.opacity) * fadeLerp;
+                if (fadeActiveSet.has(mat)) {
+                    orig.target = orig.opacity;
+                } else if (Math.abs(mat.opacity - orig.opacity) < 0.02) {
+                    mat.opacity = orig.opacity;
+                    mat.transparent = orig.transparent;
+                    mat.depthWrite = orig.depthWrite;
+                    mat.needsUpdate = true;
+                    fadedMats.delete(mat);
                 }
-            }
+            });
         }
 
         function snapBehind(playerYaw, playerPos) {
@@ -275,6 +310,7 @@
             update,
             snapBehind,
             focusStylePreview,
+            triggerLandingDip,
             getYaw: () => yaw
         };
     }

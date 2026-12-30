@@ -118,7 +118,7 @@
                                         float _dqBand = mix(0.72, 1.12, smoothstep(0.06, 0.30, _dqDirLum)) * mix(1.0, 1.07, smoothstep(0.42, 0.72, _dqDirLum));
                                         reflectedLight.directDiffuse = reflectedLight.directDiffuse * mix(1.0, _dqBand, 0.44) * vec3(1.03, 1.01, 0.96);
                                         float _dqShad = 1.0 - smoothstep(0.04, 0.30, _dqDirLum);
-                                        reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(${wantRim && !wantHeroOutline ? "0.18, 0.22, 0.30" : "0.065, 0.088, 0.155"}) * _dqShad;
+                                        reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(${wantRim && !wantHeroOutline ? "0.24, 0.28, 0.36" : "0.065, 0.088, 0.155"}) * _dqShad;
                                     }`
                                 );
                             }
@@ -135,16 +135,16 @@
                                         vec3 _dqV = normalize(vViewPosition);
                                         float _dqNdotV = clamp(abs(dot(_dqN, _dqV)), 0.0, 1.0);
                                         float _dqFres = 1.0 - _dqNdotV;
-                                        float _dqTopMask = smoothstep(${wantHeroOutline ? "-0.25" : "-0.55"}, 0.55, _dqN.y);
-                                        float _dqRimBand = smoothstep(0.50, 0.84, _dqFres) * _dqTopMask;
-                                        gl_FragColor.rgb += vec3(${wantHeroOutline ? "1.0, 0.93, 0.76" : "0.86, 0.95, 1.0"}) * _dqRimBand * ${wantHeroOutline ? "0.28" : "0.42"};
+                                        float _dqTopMask = smoothstep(${wantHeroOutline ? "-0.25" : "-0.75"}, 0.45, _dqN.y);
+                                        float _dqRimBand = smoothstep(${wantHeroOutline ? "0.50, 0.84" : "0.42, 0.82"}, _dqFres) * _dqTopMask;
+                                        gl_FragColor.rgb += vec3(${wantHeroOutline ? "1.0, 0.93, 0.76" : "0.88, 0.96, 1.0"}) * _dqRimBand * ${wantHeroOutline ? "0.28" : "0.52"};
                                         ${inkBlock}
                                     }
                                     #include <dithering_fragment>`
                                 );
                             }
                         };
-                        m.customProgramCacheKey = () => (wantHeroOutline ? "dq_cel_hero_v3" : wantRim ? "dq_cel_char_v2" : "dq_cel_env_v2");
+                        m.customProgramCacheKey = () => (wantHeroOutline ? "dq_cel_hero_v3" : wantRim ? "dq_cel_char_v3" : "dq_cel_env_v2");
                         if (isArr) mats[i] = m;
                         else obj.material = m;
                     }

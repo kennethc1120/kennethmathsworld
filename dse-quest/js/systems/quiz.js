@@ -121,13 +121,15 @@
             };
         }
 
-        // 統一由同一數據源生成詳解內嘅選項字母，避免洗牌後「正確答案 C、詳解寫答案：A」矛盾
+        // 統一由同一數據源（correctLetter）生成詳解內嘅選項字母，避免洗牌後「綠標 D、詳解寫答案：A/B」矛盾
         function syncExplainLetters(text, correctLetter) {
             if (!text) return "";
-            const L = String(correctLetter || "A");
+            const L = String(correctLetter || "A").toUpperCase();
             return String(text)
-                .replace(/(正確答案|答案|故選|應選|因此選|所以選)(\s*[：:為是]?\s*)[A-D](?![a-zA-Z0-9])/g, `$1$2${L}`)
-                .replace(/\b(Answer|Ans|Option)(\s*[：:is]?\s*)[A-D]\b/gi, `$1$2${L}`);
+                .replace(/(正確答案|答案|故選|應選|因此選|所以選|選項)(\s*[：:為是]?\s*)[（(]?([A-D])[）)]?(?![a-zA-Z0-9])/g, `$1$2${L}`)
+                .replace(/(^|[，。；：、\s])(選)(\s*[：:為是]?\s*)[（(]?([A-D])[）)]?(?=\s|[。；，）)]|$)/g, `$1$2$3${L}`)
+                .replace(/\b(Answer|Ans|Option)(\s*[：:is]?\s*)[(]?([A-D])[)]?(?![a-zA-Z0-9])/gi, `$1$2${L}`)
+                .replace(/(?:[。.]|\s)[（(]([A-D])[）)]\s*$/g, `（${L}）`);
         }
 
         function typeset(el) {
@@ -387,14 +389,19 @@
             }
             if (explainBox) {
                 const letters = ["A", "B", "C", "D"];
+                const correctLetter = letters[correctDisplayIdx] || "A";
+                const correctOptText = (currentDisplayOpts[correctDisplayIdx] && currentDisplayOpts[correctDisplayIdx].text) || "";
                 const strikeWarn = (!gauntlet && !isReviewMode)
                     ? (strikeOut
                         ? `<div style="margin-top:6px;padding:6px 9px;border-radius:8px;background:rgba(220,38,38,0.28);border:1px solid #f87171;color:#fecaca;font-weight:900;">💔 本次破防已連錯 3/3 題！將強制扣 1 粒心並返回戰鬥！</div>`
                         : `<div style="margin-top:6px;color:#fde047;font-weight:800;">⚠️ 本次破防已連錯 ${wrongInSession}/3 題（滿 3 題將扣 1 粒心！）</div>`)
                     : "";
-                if (expAnsEl) expAnsEl.innerHTML = `正確答案：<strong>${letters[correctDisplayIdx]}</strong> · ${currentDisplayOpts[correctDisplayIdx].text}${strikeWarn}`;
-                if (expTrickEl) expTrickEl.innerHTML = currentQ.trick ? `💡 <strong>秒殺技：</strong>${syncExplainLetters(currentQ.trick, letters[correctDisplayIdx])}` : "";
-                if (expBodyEl) expBodyEl.innerHTML = currentQ.explain ? `📖 <strong>詳解：</strong>${syncExplainLetters(currentQ.explain, letters[correctDisplayIdx])}` : "";
+                if (expAnsEl) expAnsEl.innerHTML = `正確答案：<strong>${correctLetter}</strong> · ${correctOptText}${strikeWarn}`;
+                if (expTrickEl) expTrickEl.innerHTML = currentQ.trick ? `💡 <strong>秒殺技：</strong>${syncExplainLetters(currentQ.trick, correctLetter)}` : "";
+                if (expBodyEl) {
+                    const syncedBody = currentQ.explain ? syncExplainLetters(currentQ.explain, correctLetter) : "";
+                    expBodyEl.innerHTML = syncedBody ? `📖 <strong>詳解：</strong>${syncedBody}` : "";
+                }
                 explainBox.classList.remove("hidden");
                 typeset(explainBox);
             }

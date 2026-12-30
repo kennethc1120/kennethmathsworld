@@ -847,6 +847,12 @@
             } else if (hc === 0) prevHitCount = 0;
         });
 
+        if (player.setLandCallback) {
+            player.setLandCallback((strength) => {
+                if (camCtrl && camCtrl.triggerLandingDip) camCtrl.triggerLandingDip(strength);
+            });
+        }
+
         if (player.setReviveCallback) {
             player.setReviveCallback(() => {
                 if (combat && combat.setSpawnGrace) combat.setSpawnGrace(4.5);
@@ -1666,16 +1672,8 @@
                 player.setGuideTarget(guideObj && typeof guideObj.targetX === "number" ? { x: guideObj.targetX, z: guideObj.targetZ } : null);
             }
             player.update(dt, inp, camCtrl.getYaw());
+            // P0-3 嚴格遮擋白名單：NPC 及怪物永遠保持 100% 不透明，不傳入動態遮擋淡化
             const dynOcc = [];
-            // P0：NPC 絕對不可變半透明鬼影，不加入 dynamicOccluders（只讓大型敵人避免擋死視線）
-            if (combat && combat.enemies) {
-                for (let i = 0; i < combat.enemies.length; i++) {
-                    const en = combat.enemies[i];
-                    if (en && en.alive && en.root && en.tpl && en.tpl.kind === "boss") {
-                        dynOcc.push({ root: en.root, x: en.x, z: en.z, r: (en.tpl && en.tpl.radius) || 1.4 });
-                    }
-                }
-            }
             const combatState = combat ? {
                 inCombat: !!(combat.isInCombat && combat.isInCombat()),
                 bossActive: !!(combat.isBossEngaged && combat.isBossEngaged())
@@ -1697,14 +1695,7 @@
             perfElapsed += rawDt;
             if (perfElapsed >= 0.5) {
                 perfLastFps = Math.round(perfFrames / perfElapsed);
-                const isDevPerf = /[?&]dev=1(?:&|$)/.test(window.location.search || "");
-                if (isDevPerf) {
-                    const drsPct = rSys.getDrsScale ? Math.round(rSys.getDrsScale() * 100) : 100;
-                    const dc = rSys.getDrawCalls ? rSys.getDrawCalls() : 0;
-                    perfBadge.textContent = `📊 ${perfLastFps} FPS · ${formatQualityLabel()} · ${drsPct}% · ${dc} DC`;
-                } else {
-                    perfBadge.textContent = `📊 ${perfLastFps} FPS · ${formatQualityLabel()}`;
-                }
+                perfBadge.textContent = `📊 ${perfLastFps} FPS · ${formatQualityLabel()}`;
                 perfFrames = 0;
                 perfElapsed = 0;
             }

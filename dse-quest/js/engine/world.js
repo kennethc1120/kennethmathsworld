@@ -756,9 +756,14 @@
                         "#include <color_fragment>",
                         `#include <color_fragment>
                         {
+                            // 去重複（Anti-tiling）：旋轉多頻噪音＋細微色差，打散沙／草／石板平鋪重複感
+                            vec2 rq = vec2(vDqWorldPos.x * 0.866 - vDqWorldPos.z * 0.5, vDqWorldPos.x * 0.5 + vDqWorldPos.z * 0.866);
                             float macroN = sin(vDqWorldPos.x * 0.055) * cos(vDqWorldPos.z * 0.055);
+                            float rotN = sin(rq.x * 0.14 + cos(rq.y * 0.11) * 1.3) * cos(rq.y * 0.13 - sin(rq.x * 0.09) * 1.1);
                             float microN = sin(vDqWorldPos.x * 0.31 + vDqWorldPos.z * 0.23) * cos(vDqWorldPos.z * 0.29 - vDqWorldPos.x * 0.17);
-                            diffuseColor.rgb *= (1.0 + macroN * 0.065 + microN * 0.032);
+                            float toneVar = 1.0 + macroN * 0.07 + rotN * 0.048 + microN * 0.036;
+                            vec3 warmShift = vec3(1.0 + rotN * 0.025, 1.0, 1.0 - rotN * 0.025);
+                            diffuseColor.rgb *= toneVar * warmShift;
                             float slope = 1.0 - clamp(abs(vDqWorldNormal.y), 0.0, 1.0);
                             float rockMask = smoothstep(0.16, 0.44, slope);
                             float strata = 0.88 + 0.12 * sin(vDqWorldPos.y * 2.8 + vDqWorldPos.x * 0.25);
@@ -2803,7 +2808,9 @@
                 sp.scale.set(base, base * (1.1 + Math.sin(worldTime * 15 + i * 2.3) * 0.12), 1);
             }
             if (fireLight && campfirePos) {
-                fireLight.intensity = 1.9 + Math.sin(worldTime * 12) * 0.32;
+                const flick = Math.sin(worldTime * 11.7) * 0.18 + Math.sin(worldTime * 23.4 + 1.3) * 0.10 + Math.cos(worldTime * 6.3) * 0.08;
+                fireLight.intensity = Math.max(0.9, 1.55 + flick);
+                fireLight.distance = 13.5 + flick * 3.8;
                 emberAcc += dt;
                 if (emberAcc > 0.16 && playerPos.distanceTo(campfirePos) < 42) {
                     emberAcc = 0;

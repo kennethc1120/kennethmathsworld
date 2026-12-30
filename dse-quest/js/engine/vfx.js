@@ -85,9 +85,9 @@
 
         function spawnSlash(origin, yaw, step, color, accentColor) {
             const isSpin = step === 3;
-            const arc = isSpin ? Math.PI * 1.94 : Math.PI * 1.06;
-            const outerR = isSpin ? 3.72 : 3.22;
-            const innerR = isSpin ? 1.65 : 1.48;
+            const arc = isSpin ? Math.PI * 1.96 : Math.PI * 1.14;
+            const outerR = isSpin ? 3.95 : 3.45;
+            const innerR = isSpin ? 1.55 : 1.38;
             const mainCol = color !== undefined ? color : (isSpin ? 0x38e8ff : 0xffe885);
             const geo = new THREE.RingGeometry(innerR, outerR, isSpin ? 30 : 18, 1, -arc / 2, arc);
             const mat = new THREE.MeshBasicMaterial({
@@ -116,7 +116,7 @@
                 spinRate: step === 2 ? -10 : isSpin ? 14 : 9
             });
             if (accentColor !== undefined) {
-                const rimGeo = new THREE.RingGeometry(outerR - 0.14, outerR + 0.16, isSpin ? 30 : 18, 1, -arc / 2, arc);
+                const rimGeo = new THREE.RingGeometry(outerR - 0.36, outerR + 0.22, isSpin ? 30 : 18, 1, -arc / 2, arc);
                 const rimMat = new THREE.MeshBasicMaterial({
                     color: accentColor,
                     side: THREE.DoubleSide,
@@ -134,7 +134,7 @@
                     mat: rimMat,
                     geo: rimGeo,
                     age: 0,
-                    life: isSpin ? 0.38 : 0.24,
+                    life: isSpin ? 0.42 : 0.28,
                     spinRate: step === 2 ? -10 : isSpin ? 14 : 9
                 });
             }
