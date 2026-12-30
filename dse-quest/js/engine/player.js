@@ -464,6 +464,7 @@
                             }
                             heroMats.push({
                                 mat: cm,
+                                isDetail: /eye|pupil|face|hair/i.test(o.name || "") || /eye|pupil|face|hair/i.test(cm.name || ""),
                                 origEmissive: cm.emissive ? cm.emissive.getHex() : 0,
                                 origEmissiveInt: cm.emissiveIntensity !== undefined ? cm.emissiveIntensity : 0
                             });
@@ -788,10 +789,11 @@
             if (stateName === "jump" || stateName === "fall") {
                 poseBone("spine", -0.08, 0, 0, a);
                 poseBone("chest", -0.06, 0, 0, a);
-                poseBone("upperarml", -0.65, 0, -0.35, a);
-                poseBone("lowerarml", 0, 0, -0.55, a);
-                poseBone("upperarmr", -0.65, 0, 0.35, a);
-                poseBone("lowerarmr", 0, 0, 0.55, a);
+                poseBone("upperarml", -0.58, 0, -0.35, a);
+                poseBone("lowerarml", 0, 0, -0.52, a);
+                // 持武器右手向外下方舒展，杜絕跳躍時劍身穿過頭部／金髮
+                poseBone("upperarmr", 0.26, -0.22, -0.44, a);
+                poseBone("lowerarmr", 0, 0, -0.18, a);
                 poseBone("upperlegl", -0.55, 0, 0, a);
                 poseBone("lowerlegl", 0.78, 0, 0, a);
                 poseBone("upperlegr", 0.38, 0, 0, a);
@@ -1024,15 +1026,15 @@
             if (invulnTimer > 0) invulnTimer = Math.max(0, invulnTimer - dt);
             if (hurtFlash > 0) hurtFlash = Math.max(0, hurtFlash - dt);
 
-            // 主角受擊貼合輪廓純白閃光（完結即刻還原原本材質發光）
+            // 主角受擊暖白閃光（保留眼睛、臉部與金髮層次，唔洗成死白）
             if (heroMats.length > 0) {
                 const flRatio = hurtFlash > 0 ? (hurtFlash / 0.22) : 0;
                 for (let hi = 0; hi < heroMats.length; hi++) {
                     const hm = heroMats[hi];
-                    if (!hm || !hm.mat) continue;
+                    if (!hm || !hm.mat || hm.isDetail) continue;
                     if (flRatio > 0.01) {
-                        if (hm.mat.emissive) hm.mat.emissive.setHex(0xffffff);
-                        if (hm.mat.emissiveIntensity !== undefined) hm.mat.emissiveIntensity = flRatio * 1.15;
+                        if (hm.mat.emissive) hm.mat.emissive.setHex(0xfff4dc);
+                        if (hm.mat.emissiveIntensity !== undefined) hm.mat.emissiveIntensity = flRatio * 0.42;
                     } else {
                         if (hm.mat.emissive) hm.mat.emissive.setHex(hm.origEmissive);
                         if (hm.mat.emissiveIntensity !== undefined) hm.mat.emissiveIntensity = hm.origEmissiveInt;

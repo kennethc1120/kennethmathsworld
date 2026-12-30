@@ -162,11 +162,10 @@
             camera.lookAt(target.x + sx * 0.35, target.y + sy * 0.35, target.z);
             syncCameraMatrices();
 
-            // 嚴格遮擋白名單：只淡化建築／石柱／燈柱／樹（NPC 及怪物永遠保持 100% 不透明）
+            // 嚴格遮擋白名單：只淡化建築／石柱／燈柱／樹／寶箱／攤檔（NPC 及怪物永遠保持 100% 不透明）
             hiddenRoots.forEach((root) => { if (root) root.visible = true; });
             hiddenRoots.clear();
             fadeActiveSet.clear();
-            const _occPos = new THREE.Vector3();
             const markFadeMat = (m, targetOpacity) => {
                 if (!m) return;
                 if (!fadedMats.has(m)) {
@@ -177,8 +176,6 @@
                         target: targetOpacity
                     });
                     m.transparent = true;
-                    // 保留 depthWrite = true 避免多部件建築／石柱出現灰色破圖直條
-                    m.depthWrite = true;
                     m.needsUpdate = true;
                 } else {
                     const st = fadedMats.get(m);
@@ -196,57 +193,45 @@
                 mats.forEach((m) => markFadeMat(m, opacityVal));
             };
             const isExcluded = (node) => !node || (node.userData && (node.userData._dqIsNpc || node.userData._dqIsEnemy || node.userData._dqNoOccFade));
-            const fadeRoot = (root, opacityVal, localOnly) => {
+            const fadeRoot = (root, opacityVal) => {
                 if (isExcluded(root)) return;
                 root.traverse((obj) => {
                     if (!obj.isMesh || !obj.material || isExcluded(obj)) return;
-                    if (localOnly) {
-                        let sphereR = 1.8;
-                        let testOk = false;
-                        if (obj.geometry && typeof obj.geometry.computeBoundingSphere === "function") {
-                            if (!obj.geometry.boundingSphere) obj.geometry.computeBoundingSphere();
-                            if (obj.geometry.boundingSphere && obj.matrixWorld) {
-                                _occPos.copy(obj.geometry.boundingSphere.center).applyMatrix4(obj.matrixWorld);
-                                const sc = obj.scale ? Math.max(Math.abs(obj.scale.x || 1), Math.abs(obj.scale.z || 1)) : 1;
-                                sphereR = Math.max(2.2, (obj.geometry.boundingSphere.radius || 1.8) * sc * 0.85);
-                                testOk = true;
-                            }
-                        }
-                        if (!testOk && typeof obj.getWorldPosition === "function") {
-                            obj.getWorldPosition(_occPos);
-                            testOk = true;
-                        }
-                        if (testOk && segmentHitT(target.x, target.z, camera.position.x, camera.position.z, _occPos.x, _occPos.z, sphereR) === null) return;
-                    }
                     fadeMeshLocal(obj, opacityVal);
                 });
             };
             if (world && world.setCameraOcclusion) world.setCameraOcclusion(camera.position, target, true);
             const occs = world.getOccluders ? world.getOccluders() : [];
+            const camFx = target.x - camera.position.x;
+            const camFz = target.z - camera.position.z;
+            const camFLen = Math.hypot(camFx, camFz) || 1;
+            const camNx = camFx / camFLen, camNz = camFz / camFLen;
             for (let i = 0; i < occs.length; i++) {
                 const oc = occs[i];
                 if (!oc || !oc.root || isExcluded(oc.root)) continue;
                 const occR = oc.r || 1;
-                const dCam = Math.hypot(oc.x - camera.position.x, oc.z - camera.position.z);
-                const hitT = segmentHitT(target.x, target.z, camera.position.x, camera.position.z, oc.x, oc.z, occR + 0.85, 0.0);
-                if (dCam < Math.min(occR + 0.8, 2.2)) {
+                const dxCam = oc.x - camera.position.x;
+                const dzCam = oc.z - camera.position.z;
+                const dCam = Math.hypot(dxCam, dzCam);
+                const forwardDot = (dxCam * camNx + dzCam * camNz) / Math.max(0.001, dCam);
+                const hitT = segmentHitT(target.x, target.z, camera.position.x, camera.position.z, oc.x, oc.z, occR + 0.95, 0.0);
+                // 若遮擋物太貼近鏡頭（會切穿天空或操作區），整組平滑淡出而唔保留硬邊垂直切片
+                const nearLens = dCam < occR + 3.6 && forwardDot > 0.25 && dCam < camFLen + 1.2;
+                if (dCam < Math.min(occR + 0.65, 2.0) && forwardDot > 0.1) {
                     hideRoot(oc.root);
-                } else if (hitT !== null) {
-                    if (dCam < occR + 3.2) {
-                        fadeRoot(oc.root, 0.28, false);
-                    } else if (occR >= 2.2) {
-                        fadeRoot(oc.root, 0.34, true);
-                    } else {
-                        fadeRoot(oc.root, 0.32, false);
-                    }
+                } else if (hitT !== null || nearLens) {
+                    const proxOpacity = Math.max(0.16, Math.min(0.32, (dCam / Math.max(2.5, occR + 4.0)) * 0.32));
+                    fadeRoot(oc.root, proxOpacity);
                 }
             }
-            // 平滑漸變不透明度（避免每幀跳變閃爍與破圖直條）
-            const fadeLerp = 1 - Math.exp(-12 * dt);
+            // 平滑漸變不透明度與 depthWrite（低於 0.72 時關閉 depthWrite，杜絕硬邊半透明垂直牆／尖塔切過天空）
+            const fadeLerp = 1 - Math.exp(-10 * dt);
             fadedMats.forEach((orig, mat) => {
                 if (!mat) { fadedMats.delete(mat); return; }
                 const goal = fadeActiveSet.has(mat) ? orig.target : orig.opacity;
                 mat.opacity += (goal - mat.opacity) * fadeLerp;
+                const wantDepthWrite = mat.opacity >= 0.72 ? orig.depthWrite : false;
+                if (mat.depthWrite !== wantDepthWrite) mat.depthWrite = wantDepthWrite;
                 if (fadeActiveSet.has(mat)) {
                     orig.target = orig.opacity;
                 } else if (Math.abs(mat.opacity - orig.opacity) < 0.02) {

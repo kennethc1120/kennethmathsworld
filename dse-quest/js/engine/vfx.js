@@ -88,16 +88,16 @@
         function spawnSlash(origin, yaw, step, color, accentColor, weaponId) {
             const isSpin = step === 3;
             const isHeavy = weaponId === "axe" || weaponId === "claymore";
-            const arc = isSpin ? Math.PI * 1.96 : Math.PI * 1.14;
-            const outerR = isSpin ? 3.95 : 3.45;
-            const innerR = isSpin ? 1.55 : 1.38;
+            const arc = isSpin ? Math.PI * 1.98 : Math.PI * 1.22;
+            const outerR = isSpin ? 4.25 : 3.78;
+            const innerR = isSpin ? 1.25 : 1.12;
             const mainCol = color !== undefined ? color : (isSpin ? 0x38e8ff : 0xffe885);
-            const geo = new THREE.RingGeometry(innerR, outerR, isSpin ? 30 : 18, 1, -arc / 2, arc);
+            const geo = new THREE.RingGeometry(innerR, outerR, isSpin ? 30 : 20, 1, -arc / 2, arc);
             const mat = new THREE.MeshBasicMaterial({
                 color: mainCol,
                 side: THREE.DoubleSide,
                 transparent: true,
-                opacity: 0.92,
+                opacity: 0.96,
                 depthWrite: false,
                 blending: THREE.AdditiveBlending
             });
@@ -115,7 +115,7 @@
                 mat,
                 geo,
                 age: 0,
-                life: (isSpin ? 0.34 : 0.21) + (isHeavy ? 0.05 : 0),
+                life: (isSpin ? 0.38 : 0.25) + (isHeavy ? 0.05 : 0),
                 spinRate: step === 2 ? -10 : isSpin ? 14 : 9
             });
             if (accentColor !== undefined) {

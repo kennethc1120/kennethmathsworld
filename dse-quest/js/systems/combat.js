@@ -1108,6 +1108,7 @@
                 if (dh > 22) { const back = 22 / dh; e.x = e.homeX + (e.x - e.homeX) * back; e.z = e.homeZ + (e.z - e.homeZ) * back; }
                 // P0：怪物碰撞（唔上寶箱、唔入牆／建築／水體）＋ 同主角保持最小距離避免重疊遮住主角及劍盾
                 world.resolveColliders(e, e.tpl.radius);
+                if (world.clampOutOfWater) world.clampOutOfWater(e, e.tpl.radius);
                 const isSlimeSep = /blob|slime/i.test(e.tpl.id || "");
                 const minPlayerSep = CFG.PLAYER.RADIUS + e.tpl.radius + (isSlimeSep ? 0.56 : 0.44);
                 const sepDx = e.x - pPos.x, sepDz = e.z - pPos.z;
@@ -1118,6 +1119,7 @@
                     e.x = pPos.x + nx * minPlayerSep;
                     e.z = pPos.z + nz * minPlayerSep;
                     world.resolveColliders(e, e.tpl.radius);
+                    if (world.clampOutOfWater) world.clampOutOfWater(e, e.tpl.radius);
                 }
 
                 const gy = world.getWalkableHeight(e.x, e.z);
@@ -1144,9 +1146,12 @@
                 if (e.shieldMesh && e.shieldMesh.visible) { e.shieldMesh.rotation.y += rawDt * 0.7; e.shieldRing.rotation.z -= rawDt * 1.1; }
 
                 if (e.flash > 0) e.flash -= rawDt;
-                const emissiveHex = e.flash > 0 ? 0xffffff : e.warnFlash ? 0xff2244 : 0;
-                const emissiveInt = e.flash > 0 ? 1.15 : e.warnFlash ? 0.55 : null;
+                // P1：受擊閃光保留眼睛／面部細節與史萊姆翡翠果凍原色，唔會成隻洗成死白
+                const isSlimeFlash = /blob|slime/i.test(e.tpl.id || "");
+                const emissiveHex = e.flash > 0 ? (isSlimeFlash ? 0x9effc8 : 0xfff3d6) : e.warnFlash ? 0xff2244 : 0;
+                const emissiveInt = e.flash > 0 ? (isSlimeFlash ? 0.36 : 0.44) : e.warnFlash ? 0.48 : null;
                 e.mats.forEach(({ mat, origEmissive, baseEmissiveInt }) => {
+                    if (/eye|pupil|black|face/i.test(mat.name || "")) return;
                     if (mat.emissive) mat.emissive.setHex(emissiveHex || origEmissive);
                     if (mat.emissiveIntensity !== undefined) mat.emissiveIntensity = emissiveInt !== null ? emissiveInt : (baseEmissiveInt || 0);
                 });

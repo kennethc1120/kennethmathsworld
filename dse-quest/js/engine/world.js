@@ -427,9 +427,18 @@
             zoneGroup.add(g);
             if (colliderR && colliderR > 0) {
                 addCollider(x, z, colliderR);
-                if (colliderR >= 0.55) addContactAO(x, z, colliderR * 3.1, colliderR * 3.1, 0.50);
+                const isPineProp = /Pine_1|Pine_2|Snow_Pine/i.test(url || "");
+                if (isPineProp) {
+                    const aoR = Math.max(colliderR * 3.8, (targetH || 6) * 0.42);
+                    addContactAO(x, z, aoR, aoR, 0.58);
+                } else if (colliderR >= 0.55) {
+                    addContactAO(x, z, colliderR * 3.1, colliderR * 3.1, 0.50);
+                }
+            } else if (/Pine_1|Pine_2|Snow_Pine/i.test(url || "")) {
+                const aoR = Math.max(2.4, (targetH || 6) * 0.42);
+                addContactAO(x, z, aoR, aoR, 0.58);
             }
-            const wantOcc = (colliderR >= 0.35) || /(pillar|column|wall_|arch|gate|lamp|torch|tower|tree|pine|palm|windmill|temple|shrine|tent|banner|sword_shield)/i.test(url || "");
+            const wantOcc = (colliderR >= 0.35) || /(pillar|column|wall_|arch|gate|lamp|lantern|torch|tower|tree|pine|palm|windmill|temple|shrine|tent|stall|flag|banner|bunting|chest|barrel|crate|ramp|slope|sign|fence|sword_shield)/i.test(url || "");
             if (wantOcc) {
                 const baseOccR = Math.max(colliderR || 0.85, targetH >= 4.2 ? targetH * 0.34 : (colliderR || 0.85) * 1.15);
                 const effOccR = /Tree|Pine|Palm/i.test(url || "") ? Math.max(baseOccR, 2.6) : baseOccR;
@@ -549,7 +558,8 @@
                                                 float _oT = clamp(dot(_oWp - _oA, _oAB) / _oLenSq, 0.0, 0.98);
                                                 vec2 _oP = _oA + _oAB * _oT;
                                                 float _oD = length(_oWp - _oP);
-                                                if (_oD < uOccRadius) vDqOccFade = 0.24;
+                                                float _oSoft = smoothstep(uOccRadius * 0.32, uOccRadius * 1.18, _oD);
+                                                vDqOccFade = mix(0.18, 1.0, _oSoft);
                                             }
                                         }
                                     #endif`
@@ -2069,17 +2079,27 @@
                     const curveX = z > -24 ? Math.sin((z + 24) * 0.06) * 2.2 : 0;
                     placeProp(rand() > 0.4 ? P.NATURE + "RockPath_Round_Wide.gltf" : P.NATURE + "RockPath_Round_Small_1.gltf", curveX + (rand() - 0.5) * 0.6, z, 0.14, rand() * Math.PI * 2, 0.02, 0, { castShadow: false });
                 }
-                // 寬闊慶典石板廣場（-8..8, 3..21）＋ 直通木橋石板大道（-2..2, -19..2），隨機 90° 旋轉與微色差打散平鋪重複
+                // 寬闊慶典石板廣場（-8..8, 3..21）＋ 直通木橋石板大道（-2..2, -19..2），隨機重疊／旋轉／微偏移與大地色差打散格線
                 function placeCobbleTile(tx, tz) {
                     const tile = Assets.cloneStatic(P.TOWN + "Floor_UnevenBrick.gltf", { castShadow: false });
                     if (!tile) return;
-                    tile.position.set(tx, getTerrainHeight(tx, tz) + 0.02 + (rand() - 0.5) * 0.014, tz);
-                    tile.rotation.y = Math.floor(rand() * 4) * (Math.PI / 2);
-                    const shade = 0.92 + rand() * 0.13;
+                    const jx = tx + (rand() - 0.5) * 0.26;
+                    const jz = tz + (rand() - 0.5) * 0.26;
+                    tile.position.set(jx, getTerrainHeight(jx, jz) + 0.018 + (rand() - 0.5) * 0.018, jz);
+                    tile.rotation.y = Math.floor(rand() * 4) * (Math.PI / 2) + (rand() - 0.5) * 0.12;
+                    const sx = 1.09 + rand() * 0.08;
+                    const sz = 1.09 + rand() * 0.08;
+                    tile.scale.set(sx, 1.0, sz);
+                    const shade = 0.82 + rand() * 0.22;
+                    const warmShift = (rand() - 0.5) * 0.06;
                     tile.traverse((o) => {
                         if (o.isMesh && o.material && !Array.isArray(o.material) && o.material.color) {
                             o.material = o.material.clone();
-                            o.material.color.multiplyScalar(shade);
+                            o.material.color.setRGB(
+                                Math.min(1, Math.max(0, o.material.color.r * (shade + warmShift))),
+                                Math.min(1, Math.max(0, o.material.color.g * shade)),
+                                Math.min(1, Math.max(0, o.material.color.b * (shade - warmShift)))
+                            );
                             dynamicDisposables.push(o.material);
                         }
                     });
@@ -3419,6 +3439,56 @@
             getStreamZ,
             addCollider,
             resolveColliders,
+            clampOutOfWater: (pos, radius) => {
+                if (!pos) return;
+                const r = Number(radius) || 0.7;
+                const zCfg = DQ.ZONES && DQ.ZONES[activeZoneId];
+                if (!zCfg) return;
+                if (activeZoneId === "zone1") {
+                    const sz = getStreamZ(pos.x);
+                    const bridgeHalfW = 3.6;
+                    const minDist = 5.2 + r;
+                    if (Math.abs(pos.x) >= bridgeHalfW && Math.abs(pos.z - sz) < minDist) {
+                        pos.z = sz + (pos.z >= sz ? minDist : -minDist);
+                    }
+                } else if (activeZoneId === "zone2" && zCfg.oasis) {
+                    const dx = pos.x - zCfg.oasis.x;
+                    const dz = pos.z - zCfg.oasis.z;
+                    const d = Math.hypot(dx, dz);
+                    const minR = zCfg.oasis.r + 1.2 + r;
+                    if (d < minR) {
+                        const nx = d > 0.001 ? dx / d : 1;
+                        const nz = d > 0.001 ? dz / d : 0;
+                        pos.x = zCfg.oasis.x + nx * minR;
+                        pos.z = zCfg.oasis.z + nz * minR;
+                    }
+                } else if (activeZoneId === "zone3" && zCfg.lake) {
+                    const rx = zCfg.lake.rx + 0.9 + r;
+                    const rz = zCfg.lake.rz + 0.9 + r;
+                    const dx = pos.x - zCfg.lake.x;
+                    const dz = pos.z - zCfg.lake.z;
+                    const nd = Math.hypot(dx / rx, dz / rz);
+                    if (nd < 1.0) {
+                        const inv = nd > 0.001 ? 1 / nd : 1;
+                        pos.x = zCfg.lake.x + dx * inv;
+                        pos.z = zCfg.lake.z + dz * inv;
+                    }
+                } else if (activeZoneId === "zone4" && zCfg.caldera) {
+                    const dx = pos.x - zCfg.caldera.x;
+                    const dz = pos.z - zCfg.caldera.z;
+                    if (Math.abs(dx) >= 3.4 && Math.abs(dz) >= 3.4) {
+                        const d = Math.hypot(dx, dz);
+                        const lo = zCfg.caldera.innerR - r;
+                        const hi = zCfg.caldera.outerR + r;
+                        if (d > lo && d < hi) {
+                            const targetR = (d - lo) < (hi - d) ? lo : hi;
+                            const inv = d > 0.001 ? targetR / d : 1;
+                            pos.x = zCfg.caldera.x + dx * inv;
+                            pos.z = zCfg.caldera.z + dz * inv;
+                        }
+                    }
+                }
+            },
             findNearestPOI,
             buildGrass,
             loadZone,

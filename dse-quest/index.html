@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>⚔️ DSE 討伐戰 · Legend of DSE</title>
-    <link rel="stylesheet" href="./styles.css?v=20261230m67">
+    <link rel="stylesheet" href="./styles.css?v=20261230m68">
     <script>
         window.MathJax = {
             tex: { inlineMath: [["\\(", "\\)"]] },
@@ -121,7 +121,7 @@
             <div class="hero-pill hero-rename-pill">
                 <span class="hero-icon">🛡️</span>
                 <span>主角：<strong id="hero-title-name">柏霖（Simon）</strong></span>
-                <input id="hero-name-input" class="hero-name-input" type="text" maxlength="12" placeholder="輸入自訂名（預設：柏霖）" aria-label="自訂主角名稱">
+                <input id="hero-name-input" class="hero-name-input" type="text" maxlength="12" placeholder="自訂名（預設：柏霖）" aria-label="自訂主角名稱">
                 <button type="button" id="hero-name-reset" class="hero-name-reset" title="還原預設名稱">↺</button>
             </div>
             <div id="save-summary" class="save-summary-pill hidden"></div>
@@ -205,7 +205,7 @@
                     <div class="bar-fill sp-fill" id="sp-fill" style="width: 100%"></div>
                 </div>
                 <div class="inv-row">
-                    <span id="inv-gold">🪙 0</span>
+                    <span id="inv-gold"><span class="gold-coin-ic">G</span> 0</span>
                     <span id="inv-potion" class="inv-use-pill" title="點擊或按 R 飲用回血藥水">🧪 3</span>
                     <span id="inv-elixir" class="inv-use-pill" title="點擊或按 G 飲用元氣藥水補滿 SP">⚡ 1</span>
                     <span id="inv-hint">💡 3</span>
@@ -300,6 +300,7 @@
 
         <!-- 獲得徽章 / 解封慶祝橫幅 -->
         <div id="badge-toast" class="badge-toast hidden">
+            <button type="button" id="bt-close-btn" class="bt-close-btn" aria-label="關閉里程碑提示">✕</button>
             <div class="bt-sub">LEGEND OF DSE · 里程碑達成</div>
             <div class="bt-title" id="bt-title"></div>
             <div class="bt-desc" id="bt-sub"></div>
@@ -437,7 +438,7 @@
                     <div class="shop-title">🔨 鐵匠Nathan · 裝備強化舖</div>
                     <div class="shop-sub">強化 3D 武器發出銀輝／翡翠／希卡藍／聖金光！</div>
                 </div>
-                <div class="shop-gold" id="shop-gold">🪙 0 G</div>
+                <div class="shop-gold" id="shop-gold"><span class="gold-coin-ic">G</span> 0 G</div>
             </div>
             <div class="shop-tabs">
                 <button type="button" class="shop-tab active" data-shop-tab="weapons">⚔️ 武器</button>
@@ -567,27 +568,27 @@
     </div>
 
     <!-- 依序載入引擎與系統模組 -->
-    <script src="./js/config.js?v=20261230m67"></script>
-    <script src="./js/data/zones.js?v=20261230m67"></script>
-    <script src="./js/data/monsters.js?v=20261230m67"></script>
-    <script src="./js/data/items.js?v=20261230m67"></script>
-    <script src="./js/engine/assets.js?v=20261230m67"></script>
-    <script src="./js/engine/renderer.js?v=20261230m67"></script>
-    <script src="./js/engine/vfx.js?v=20261230m67"></script>
-    <script src="./js/engine/world.js?v=20261230m67"></script>
-    <script src="./js/engine/player.js?v=20261230m67"></script>
-    <script src="./js/engine/camera.js?v=20261230m67"></script>
-    <script src="./js/engine/input.js?v=20261230m67"></script>
-    <script src="./js/systems/save.js?v=20261230m67"></script>
-    <script src="./js/systems/social.js?v=20261230m67"></script>
-    <script src="./js/systems/quiz.js?v=20261230m67"></script>
-    <script src="./js/systems/combat.js?v=20261230m67"></script>
-    <script src="./js/systems/rpg.js?v=20261230m67"></script>
-    <script src="./js/main.js?v=20261230m67"></script>
+    <script src="./js/config.js?v=20261230m68"></script>
+    <script src="./js/data/zones.js?v=20261230m68"></script>
+    <script src="./js/data/monsters.js?v=20261230m68"></script>
+    <script src="./js/data/items.js?v=20261230m68"></script>
+    <script src="./js/engine/assets.js?v=20261230m68"></script>
+    <script src="./js/engine/renderer.js?v=20261230m68"></script>
+    <script src="./js/engine/vfx.js?v=20261230m68"></script>
+    <script src="./js/engine/world.js?v=20261230m68"></script>
+    <script src="./js/engine/player.js?v=20261230m68"></script>
+    <script src="./js/engine/camera.js?v=20261230m68"></script>
+    <script src="./js/engine/input.js?v=20261230m68"></script>
+    <script src="./js/systems/save.js?v=20261230m68"></script>
+    <script src="./js/systems/social.js?v=20261230m68"></script>
+    <script src="./js/systems/quiz.js?v=20261230m68"></script>
+    <script src="./js/systems/combat.js?v=20261230m68"></script>
+    <script src="./js/systems/rpg.js?v=20261230m68"></script>
+    <script src="./js/main.js?v=20261230m68"></script>
     <script>
         if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
             window.addEventListener("load", function () {
-                navigator.serviceWorker.register("./sw.js?v=20261230m67").catch(function () {});
+                navigator.serviceWorker.register("./sw.js?v=20261230m68").catch(function () {});
             });
         }
     </script>

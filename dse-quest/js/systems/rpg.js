@@ -662,7 +662,7 @@
 
         function renderShop() {
             const st = player.getStats();
-            if (shopGoldEl) shopGoldEl.textContent = `🪙 ${st.gold} G`;
+            if (shopGoldEl) shopGoldEl.innerHTML = `<span class="gold-coin-ic">G</span> ${st.gold} G`;
             shopTabs.forEach((b) => b.classList.toggle("active", b.getAttribute("data-shop-tab") === currentShopTab));
             if (!shopBodyEl) return;
             shopBodyEl.innerHTML = "";
@@ -1242,7 +1242,7 @@
                             c.tagEl.classList.add("hidden");
                             continue;
                         }
-                        tagProj.set(cx, baseY + 1.75, cz).project(cam);
+                        tagProj.set(cx, baseY + 1.05, cz).project(cam);
                         const sx = (tagProj.x * 0.5 + 0.5) * winW;
                         const sy = (-tagProj.y * 0.5 + 0.5) * winH;
                         if (tagProj.z < -1 || tagProj.z > 1 || tagProj.x < -0.98 || tagProj.x > 0.98 || tagProj.y < -0.95 || tagProj.y > 0.98 || isTagInHudZone(sx, sy, winW, winH)) {

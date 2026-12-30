@@ -393,8 +393,8 @@
                 const correctOptText = (currentDisplayOpts[correctDisplayIdx] && currentDisplayOpts[correctDisplayIdx].text) || "";
                 const strikeWarn = (!gauntlet && !isReviewMode)
                     ? (strikeOut
-                        ? `<div style="margin-top:6px;padding:6px 9px;border-radius:8px;background:rgba(220,38,38,0.28);border:1px solid #f87171;color:#fecaca;font-weight:900;">💔 本次破防已連錯 3/3 題！將強制扣 1 粒心並返回戰鬥！</div>`
-                        : `<div style="margin-top:6px;color:#fde047;font-weight:800;">⚠️ 本次破防已連錯 ${wrongInSession}/3 題（滿 3 題將扣 1 粒心！）</div>`)
+                        ? `<div style="margin-top:6px;padding:6px 9px;border-radius:8px;background:rgba(220,38,38,0.28);border:1px solid #f87171;color:#fecaca;font-weight:900;">💔 單次破防容錯：已錯 3/3 次！將強制扣 1 粒心並返回戰鬥！</div>`
+                        : `<div style="margin-top:6px;color:#fde047;font-weight:800;">⚠️ 單次破防容錯：已錯 ${wrongInSession}/3 次（同一次破防內連錯滿 3 次扣 1 粒心）</div>`)
                     : "";
                 if (expAnsEl) expAnsEl.innerHTML = `正確答案：<strong>${correctLetter}</strong> · ${correctOptText}${strikeWarn}`;
                 if (expTrickEl) expTrickEl.innerHTML = currentQ.trick ? `💡 <strong>秒殺技：</strong>${syncExplainLetters(currentQ.trick, correctLetter)}` : "";

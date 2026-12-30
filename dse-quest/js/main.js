@@ -191,13 +191,35 @@
     let actionToastTimer = 0;
     let quizBannerTimer = 0;
     let lastObjText = "";
+    let lastActionMsg = "";
 
     function showActionFeedback(msg, durationMs) {
         if (!actionToast || !msg) return;
+        const dur = durationMs || 2200;
+        if (bannerBusy || bannerQueue.length > 0) {
+            if (lastActionMsg === msg) return;
+            lastActionMsg = msg;
+            DQ.enqueueBannerToast(
+                () => {
+                    actionToast.textContent = msg;
+                    actionToast.classList.remove("hidden");
+                },
+                () => {
+                    actionToast.classList.add("hidden");
+                    if (lastActionMsg === msg) lastActionMsg = "";
+                },
+                dur
+            );
+            return;
+        }
+        lastActionMsg = msg;
         actionToast.textContent = msg;
         actionToast.classList.remove("hidden");
         if (actionToastTimer) clearTimeout(actionToastTimer);
-        actionToastTimer = setTimeout(() => actionToast.classList.add("hidden"), durationMs || 2000);
+        actionToastTimer = setTimeout(() => {
+            actionToast.classList.add("hidden");
+            if (lastActionMsg === msg) lastActionMsg = "";
+        }, dur);
     }
 
     function showQuizSummary(info) {
@@ -304,21 +326,42 @@
 
     const bannerQueue = [];
     let bannerBusy = false;
+    let activeBannerJob = null;
+    let activeBannerTimer = null;
     function pumpBannerQueue() {
         if (bannerBusy || !bannerQueue.length) return;
         const job = bannerQueue.shift();
         bannerBusy = true;
+        activeBannerJob = job;
         try { job.show(); } catch (_) {}
-        setTimeout(() => {
-            try { job.hide(); } catch (_) {}
-            bannerBusy = false;
-            pumpBannerQueue();
+        activeBannerTimer = setTimeout(() => {
+            if (activeBannerJob === job) {
+                activeBannerTimer = null;
+                activeBannerJob = null;
+                try { job.hide(); } catch (_) {}
+                bannerBusy = false;
+                pumpBannerQueue();
+            }
         }, job.duration || 3400);
     }
+    DQ.dismissActiveBanner = function () {
+        if (activeBannerTimer) { clearTimeout(activeBannerTimer); activeBannerTimer = null; }
+        if (activeBannerJob) {
+            try { activeBannerJob.hide(); } catch (_) {}
+            activeBannerJob = null;
+        }
+        bannerBusy = false;
+        pumpBannerQueue();
+    };
     DQ.enqueueBannerToast = function (showFn, hideFn, durationMs) {
         bannerQueue.push({ show: showFn, hide: hideFn, duration: durationMs || 3400 });
         pumpBannerQueue();
     };
+    const btCloseBtn = document.getElementById("bt-close-btn");
+    if (btCloseBtn) btCloseBtn.addEventListener("click", () => {
+        if (DQ.SFX && DQ.SFX.uiClose) DQ.SFX.uiClose();
+        DQ.dismissActiveBanner();
+    });
 
     function showZoneToast(zCfg) {
         if (!zoneToast || !zCfg) return;
@@ -1226,6 +1269,7 @@
                 DQ.SFX.unlock();
                 const willOpen = menuDrawer.classList.contains("hidden");
                 menuDrawer.classList.toggle("hidden");
+                if (document.body) document.body.classList.toggle("menu-open", willOpen);
                 if (willOpen && DQ.SFX.uiClick) DQ.SFX.uiClick();
                 else if (!willOpen && DQ.SFX.uiClose) DQ.SFX.uiClose();
             });
@@ -1720,7 +1764,7 @@
         const spFill = document.getElementById("sp-fill");
         if (spFill) spFill.style.width = `${Math.round(stats.sp)}%`;
         if (hudLv) hudLv.textContent = `LV ${stats.level}`;
-        if (invGold) invGold.textContent = `🪙 ${stats.gold}`;
+        if (invGold) invGold.innerHTML = `<span class="gold-coin-ic">G</span> ${stats.gold}`;
         if (invPotion) invPotion.textContent = `🧪 ${stats.potions}`;
         if (invElixir) invElixir.textContent = `⚡ ${stats.elixirs}`;
         if (elixirUseBtn) elixirUseBtn.textContent = `⚡ 飲元氣藥水 (${stats.elixirs})`;
@@ -1755,6 +1799,7 @@
             }
             if (questArrowEl && qaDirEl && qaDistEl) {
                 const drawerOpen = !!(menuDrawer && !menuDrawer.classList.contains("hidden"));
+                if (document.body) document.body.classList.toggle("menu-open", drawerOpen);
                 if (obj && obj.targetX !== null && obj.targetZ !== null && !isAnyModalOpen() && !drawerOpen) {
                     const ty = world.getWalkableHeight(obj.targetX, obj.targetZ) + 2.2;
                     arrowProj.set(obj.targetX, ty, obj.targetZ).project(rSys.camera);
