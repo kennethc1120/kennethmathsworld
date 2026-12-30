@@ -494,16 +494,23 @@
                 const y = world.getWalkableHeight(d.x, d.z);
                 root.position.set(d.x, y, d.z);
                 root.rotation.y = d.rotY;
+                // P0：標記為 NPC，確保鏡頭遮擋系統絕對唔會將任何 NPC 變成半透明鬼影
+                root.userData = Object.assign({}, root.userData, { _dqIsNpc: true, _dqNoOccFade: true });
+                root.traverse((ch) => { if (ch) ch.userData = Object.assign({}, ch.userData, { _dqIsNpc: true, _dqNoOccFade: true }); });
                 group.add(root);
 
+                // P1：發光上限 — 雪山 NPC 改用深冰藍/暖金高對比低不透明度光環，唔好同雪地融成一片洗掉輪廓
+                const ringCol = currentZoneId === "zone3"
+                    ? 0x1d4ed8
+                    : (d.id === "blacksmith" ? 0xd97706 : d.id === "scout" ? 0x16a34a : 0x0284c7);
                 const ring = new THREE.Mesh(
-                    new THREE.RingGeometry(0.65, 0.86, 24).rotateX(-Math.PI / 2),
-                    new THREE.MeshBasicMaterial({ color: d.id === "blacksmith" ? 0xff9f43 : d.id === "scout" ? 0x4dff9e : 0x38e8ff, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false })
+                    new THREE.RingGeometry(0.62, 0.78, 24).rotateX(-Math.PI / 2),
+                    new THREE.MeshBasicMaterial({ color: ringCol, transparent: true, opacity: 0.36, side: THREE.DoubleSide, depthWrite: false })
                 );
-                ring.position.y = 0.08;
+                ring.position.y = 0.06;
                 root.add(ring);
                 if (Assets.createContactShadow) {
-                    const npcShadow = Assets.createContactShadow(1.48, 0.50);
+                    const npcShadow = Assets.createContactShadow(1.52, 0.62);
                     npcShadow.position.y = 0.032;
                     root.add(npcShadow);
                 }
@@ -1177,7 +1184,7 @@
                 const n = npcs[i];
                 if (n.mixer) n.mixer.update(dt);
                 n.root.position.y = n.baseY;
-                if (n.ring) n.ring.material.opacity = 0.45 + Math.sin(time * 3 + i) * 0.18;
+                if (n.ring) n.ring.material.opacity = 0.28 + Math.sin(time * 3 + i) * 0.09;
                 if (n.tagEl && cam && pPos) {
                     const d = Math.hypot(pPos.x - n.x, pPos.z - n.z);
                     if (d > 14 || !n.root || !n.root.visible) n.tagEl.classList.add("hidden");

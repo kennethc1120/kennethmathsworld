@@ -871,28 +871,31 @@
                             col += uSkyColor * sheen * 0.2;
                             alpha = 0.9;
                         } else {
-                            // 草原溪流 (uMode==0) / 沙漠綠洲 (uMode==1)：波紋 + 倒影 + 岸邊浪花
+                            // 草原溪流 (uMode==0) / 沙漠綠洲 (uMode==1)：雙層流動波紋 + 太陽閃耀高光 + 清晰岸邊浪花
                             vec2 p = vWorldPos.xz;
-                            float w1 = sin(p.x * 0.48 + uTime * 1.6 + sin(p.y * 0.32) * 1.2);
-                            float w2 = cos(p.y * 0.56 - uTime * 1.25 + cos(p.x * 0.38) * 1.1);
-                            float ripple = (w1 + w2) * 0.5;
+                            float w1 = sin(p.x * 0.54 + uTime * 1.85 + sin(p.y * 0.38 - uTime * 0.7) * 1.35);
+                            float w2 = cos(p.y * 0.62 - uTime * 1.45 + cos(p.x * 0.44 + uTime * 0.6) * 1.25);
+                            float w3 = sin((p.x + p.y) * 1.15 + uTime * 2.4) * 0.35;
+                            float ripple = (w1 + w2) * 0.45 + w3;
 
                             float edge = uMode > 0.5
                                 ? clamp(length(vUv - 0.5) * 2.0, 0.0, 1.0)
                                 : clamp(abs(vUv.y - 0.5) * 2.0, 0.0, 1.0);
-                            float depth = 1.0 - smoothstep(0.45, 0.98, edge);
-                            col = mix(uWaterColor * 1.18, uDeepColor * 1.45, depth * 0.58);
+                            float depth = 1.0 - smoothstep(0.38, 0.98, edge);
+                            col = mix(uWaterColor * 1.22, uDeepColor * 1.55, depth * 0.66);
 
-                            vec3 nApprox = normalize(vec3(ripple * 0.14, 1.0, (w2 - w1) * 0.14));
-                            float fresnel = pow(1.0 - clamp(dot(nApprox, viewDir), 0.0, 1.0), 2.8);
-                            col = mix(col, uSkyColor, fresnel * 0.48);
+                            vec3 nApprox = normalize(vec3(ripple * 0.22, 1.0, (w2 - w1 + w3) * 0.22));
+                            float fresnel = pow(1.0 - clamp(dot(nApprox, viewDir), 0.0, 1.0), 2.5);
+                            col = mix(col, uSkyColor, fresnel * 0.52);
 
-                            float sunSpec = pow(max(dot(reflect(-normalize(vec3(0.58, 0.46, 0.67)), nApprox), viewDir), 0.0), 42.0);
-                            col += uSunColor * sunSpec * 0.68;
+                            float sunSpec = pow(max(dot(reflect(-normalize(vec3(0.58, 0.46, 0.67)), nApprox), viewDir), 0.0), 34.0);
+                            col += uSunColor * sunSpec * 0.85;
+                            float glint = smoothstep(0.84, 0.97, 0.5 + 0.5 * ripple) * 0.16;
+                            col += vec3(0.95, 0.99, 1.0) * glint;
 
-                            float foamBand = smoothstep(0.68, 0.92, edge + ripple * 0.08);
-                            col = mix(col, vec3(0.92, 0.98, 1.0), foamBand * 0.52);
-                            alpha = mix(0.62, uOpacity, 1.0 - smoothstep(0.84, 1.0, edge));
+                            float foamBand = smoothstep(0.66, 0.92, edge + ripple * 0.10);
+                            col = mix(col, vec3(0.92, 0.98, 1.0), foamBand * 0.58);
+                            alpha = mix(0.66, max(0.78, uOpacity), 1.0 - smoothstep(0.84, 1.0, edge));
                         }
 
                         // 指數霧氣融合（FogExp2）
@@ -1198,20 +1201,21 @@
                 }
                 addCollider(campfirePos.x, campfirePos.z, 0.9);
                 addContactAO(campfirePos.x, campfirePos.z, 2.4, 2.4, 0.42);
-                fireLight = new THREE.PointLight(lightHex || 0xff9b3e, intensity || 1.95, 16, 1.4);
-                fireLight.position.set(campfirePos.x, campfirePos.y + 1.35, campfirePos.z);
+                // P1：發光上限 — 營火光暈柔和唔洗掉旁邊角色輪廓
+                fireLight = new THREE.PointLight(lightHex || 0xff9b3e, Math.min(1.55, intensity || 1.55), 14, 1.6);
+                fireLight.position.set(campfirePos.x, campfirePos.y + 1.25, campfirePos.z);
                 zoneGroup.add(fireLight);
                 for (let k = 0; k < 2; k++) {
                     const sp = new THREE.Sprite(new THREE.SpriteMaterial({
                         map: procTex.glowSprite,
                         color: k === 0 ? 0xffbe55 : 0xff7b29,
                         transparent: true,
-                        opacity: k === 0 ? 0.76 : 0.46,
+                        opacity: k === 0 ? 0.54 : 0.30,
                         blending: THREE.AdditiveBlending,
                         depthWrite: false
                     }));
-                    sp.position.set(campfirePos.x, campfirePos.y + 0.62 + k * 0.25, campfirePos.z);
-                    sp.scale.set(1.25 + k * 0.45, 1.45 + k * 0.55, 1);
+                    sp.position.set(campfirePos.x, campfirePos.y + 0.58 + k * 0.22, campfirePos.z);
+                    sp.scale.set(0.92 + k * 0.28, 1.05 + k * 0.32, 1);
                     zoneGroup.add(sp);
                     fireSprites.push(sp);
                 }
@@ -1627,8 +1631,10 @@
                     const dStream = Math.abs(z - getStreamZ(x));
                     if (dStream < 5.8) tmp.lerp(cBank, (1 - smoothstep(2.3, 5.8, dStream)) * 0.85);
                 } else if (activeZoneId === "zone2") {
-                    const duneBand = 0.5 + 0.5 * Math.sin(x * 0.22 + z * 0.12 + Math.sin(z * 0.08) * 2.0);
-                    tmp.lerp(c2, duneBand * 0.44);
+                    // 遺跡沙地層次：非週期大尺度沙紋旋轉疊加（減少重複感）＋暖赭低谷／淺金沙脊
+                    const duneBand = 0.5 + 0.5 * Math.sin(x * 0.19 + z * 0.11 + Math.sin(z * 0.065 + x * 0.04) * 2.4);
+                    const duneCross = 0.5 + 0.5 * Math.cos(x * 0.075 - z * 0.13 + Math.sin(x * 0.05) * 1.6);
+                    tmp.lerp(c2, (duneBand * 0.65 + duneCross * 0.35) * 0.48);
                     // 遺跡沙地層次：暖赭低谷、日曬淺金沙脊與風蝕紅砂岩條紋
                     const warmOchre = new THREE.Color(0xb67e3e);
                     const paleCrest = new THREE.Color(0xefd49f);
@@ -2354,14 +2360,30 @@
                 snowCap.rotation.y = Math.PI / 4;
                 snowCap.position.set(0, 4.38, 0);
                 lodge.add(snowCap);
-                const lGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: procTex.glowSprite, color: 0xffcf75, transparent: true, opacity: 0.56, blending: THREE.AdditiveBlending, depthWrite: false }));
-                lGlow.position.set(1.0, 1.75, 2.25); lGlow.scale.set(1.35, 1.35, 1); lodge.add(lGlow);
+                const lGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: procTex.glowSprite, color: 0xffcf75, transparent: true, opacity: 0.34, blending: THREE.AdditiveBlending, depthWrite: false }));
+                lGlow.position.set(1.0, 1.75, 2.25); lGlow.scale.set(0.82, 0.82, 1); lodge.add(lGlow);
                 lodge.rotation.y = 0.58;
                 lodge.position.set(24.8, getTerrainHeight(24.8, 32.6) - 0.14, 32.6);
                 zoneGroup.add(lodge);
                 addCollider(24.8, 32.6, 3.1);
                 addContactAO(24.8, 32.6, 7.2, 7.2, 0.44);
                 occluderMeshes.push({ root: lodge, x: 24.8, z: 32.6, r: 3.5 });
+                // P1：雪山前景微閃雪粒與深灰岩層裝飾（搭配下方 18 個腳印與枯樹，告別大片平白前景）
+                [[29.5, 23.0, 1.5], [40.2, 18.5, 1.8], [26.8, 17.5, 1.4]].forEach(([rx, rz, rs], ri) => {
+                    placeProp(P.NATURE + "Rock_Medium_1.gltf", rx, rz, rs, ri * 1.4, -0.05, 0, { castShadow: false });
+                });
+                if (typeof THREE.Points === "function") {
+                    const spGeo = new THREE.BufferGeometry();
+                    const spArr = [];
+                    for (let si = 0; si < 96; si++) {
+                        const sx = 18 + rand() * 34;
+                        const sz = 4 + rand() * 36;
+                        spArr.push(sx, getTerrainHeight(sx, sz) + 0.09, sz);
+                    }
+                    spGeo.setAttribute("position", new THREE.Float32BufferAttribute(spArr, 3));
+                    const spPts = new THREE.Points(spGeo, new THREE.PointsMaterial({ color: 0xe0f2fe, size: 0.26, transparent: true, opacity: 0.72, depthWrite: false }));
+                    zoneGroup.add(trackDyn(spPts));
+                }
                 placeProp(P.DUNGEON + "crates_stacked.gltf", 41.5, 25.0, 1.6, 0.4, 0, 0.95);
                 placeProp(P.DUNGEON + "barrel_large_decorated.gltf", 41.0, 22.8, 1.15, 0.2, 0, 0.65);
                 for (let fi = 0; fi < 3; fi++) placeProp(P.TOWN + "Prop_WoodenFence_Single.gltf", 38 + fi * 3.0, 29.5, 1.25, 0.2, 0, 0.8);

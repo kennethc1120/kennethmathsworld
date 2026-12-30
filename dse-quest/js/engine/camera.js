@@ -91,8 +91,9 @@
             const targetZoom = (combatState && combatState.bossActive) ? 2.8 : (combatState && combatState.inCombat) ? 1.5 : 0;
             combatZoomOffset += (targetZoom - combatZoomOffset) * (1 - Math.exp(-3.0 * dt));
 
-            const portraitPull = camera.aspect < 1 ? 2.2 : 0;
-            let effDist = distance + portraitPull + combatZoomOffset;
+            const portraitPull = camera.aspect < 1 ? 3.8 : 0;
+            const combatExtraPull = (combatState && combatState.inCombat && camera.aspect < 1) ? 1.4 : 0;
+            let effDist = distance + portraitPull + combatZoomOffset + combatExtraPull;
 
             const lookX = playerPos.x;
             const lookY = playerPos.y + 1.85;
@@ -160,9 +161,9 @@
                 });
             };
             const fadeRoot = (root, opacityVal, localOnly) => {
-                if (!root) return;
+                if (!root || (root.userData && root.userData._dqIsNpc)) return;
                 root.traverse((obj) => {
-                    if (!obj.isMesh || !obj.material || (obj.userData && obj.userData._dqNoOccFade)) return;
+                    if (!obj.isMesh || !obj.material || (obj.userData && (obj.userData._dqNoOccFade || obj.userData._dqIsNpc))) return;
                     if (localOnly) {
                         let sphereR = 1.8;
                         let testOk = false;
@@ -207,7 +208,7 @@
             if (Array.isArray(dynamicOccluders)) {
                 for (let i = 0; i < dynamicOccluders.length; i++) {
                     const dy = dynamicOccluders[i];
-                    if (!dy || !dy.root) continue;
+                    if (!dy || !dy.root || (dy.root.userData && dy.root.userData._dqIsNpc)) continue;
                     const r = dy.r || 1.0;
                     const dCam = Math.hypot(dy.x - camera.position.x, dy.z - camera.position.z);
                     if (dCam < 1.15 + r * 0.35) {
@@ -226,7 +227,7 @@
             manualGrace = 0;
             if (playerPos) {
                 target.set(playerPos.x, playerPos.y + 1.85, playerPos.z);
-                const portraitPull = camera.aspect < 1 ? 2.2 : 0;
+                const portraitPull = camera.aspect < 1 ? 3.8 : 0;
                 const effDist = distance + portraitPull;
                 const horiz = Math.cos(pitch) * effDist;
                 desired.set(

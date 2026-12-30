@@ -85,9 +85,9 @@
 
         function spawnSlash(origin, yaw, step, color, accentColor) {
             const isSpin = step === 3;
-            const arc = isSpin ? Math.PI * 1.92 : Math.PI * 0.95;
-            const outerR = isSpin ? 3.2 : 2.75;
-            const innerR = isSpin ? 1.5 : 1.35;
+            const arc = isSpin ? Math.PI * 1.94 : Math.PI * 1.06;
+            const outerR = isSpin ? 3.72 : 3.22;
+            const innerR = isSpin ? 1.65 : 1.48;
             const mainCol = color !== undefined ? color : (isSpin ? 0x38e8ff : 0xffe885);
             const geo = new THREE.RingGeometry(innerR, outerR, isSpin ? 30 : 18, 1, -arc / 2, arc);
             const mat = new THREE.MeshBasicMaterial({

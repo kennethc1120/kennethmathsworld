@@ -1667,16 +1667,13 @@
             }
             player.update(dt, inp, camCtrl.getYaw());
             const dynOcc = [];
-            if (rpg && rpg.npcs) {
-                for (let i = 0; i < rpg.npcs.length; i++) {
-                    const n = rpg.npcs[i];
-                    if (n && n.root) dynOcc.push({ root: n.root, x: n.x, z: n.z, r: 0.9 });
-                }
-            }
+            // P0：NPC 絕對不可變半透明鬼影，不加入 dynamicOccluders（只讓大型敵人避免擋死視線）
             if (combat && combat.enemies) {
                 for (let i = 0; i < combat.enemies.length; i++) {
                     const en = combat.enemies[i];
-                    if (en && en.alive && en.root) dynOcc.push({ root: en.root, x: en.x, z: en.z, r: (en.tpl && en.tpl.radius) || 0.95 });
+                    if (en && en.alive && en.root && en.tpl && en.tpl.kind === "boss") {
+                        dynOcc.push({ root: en.root, x: en.x, z: en.z, r: (en.tpl && en.tpl.radius) || 1.4 });
+                    }
                 }
             }
             const combatState = combat ? {
@@ -1700,9 +1697,14 @@
             perfElapsed += rawDt;
             if (perfElapsed >= 0.5) {
                 perfLastFps = Math.round(perfFrames / perfElapsed);
-                const drsPct = rSys.getDrsScale ? Math.round(rSys.getDrsScale() * 100) : 100;
-                const dc = rSys.getDrawCalls ? rSys.getDrawCalls() : 0;
-                perfBadge.textContent = `📊 ${perfLastFps} FPS · ${formatQualityLabel()} · ${drsPct}% · ${dc} DC`;
+                const isDevPerf = /[?&]dev=1(?:&|$)/.test(window.location.search || "");
+                if (isDevPerf) {
+                    const drsPct = rSys.getDrsScale ? Math.round(rSys.getDrsScale() * 100) : 100;
+                    const dc = rSys.getDrawCalls ? rSys.getDrawCalls() : 0;
+                    perfBadge.textContent = `📊 ${perfLastFps} FPS · ${formatQualityLabel()} · ${drsPct}% · ${dc} DC`;
+                } else {
+                    perfBadge.textContent = `📊 ${perfLastFps} FPS · ${formatQualityLabel()}`;
+                }
                 perfFrames = 0;
                 perfElapsed = 0;
             }

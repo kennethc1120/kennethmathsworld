@@ -368,10 +368,11 @@
                 const arr = Array.isArray(cloned) ? cloned : [cloned];
                 arr.forEach((m) => {
                     if (m.emissive && typeof m.emissive.setHex === "function") {
-                        m.emissive.setHex(glow.color);
+                        // P2：劍刃與武器永遠保持細緻微光高光，背向鏡頭亦清晰可見
+                        m.emissive.setHex(lv > 0 ? glow.color : 0x7dd3fc);
                     }
                     if (m.emissiveIntensity !== undefined) {
-                        m.emissiveIntensity = glow.intensity;
+                        m.emissiveIntensity = Math.max(lv > 0 ? glow.intensity : 0, 0.22);
                     }
                 });
             });
@@ -744,9 +745,10 @@
                 poseBone("lowerlegr", Math.max(0.08, c * amp * 0.85 + 0.18), 0, 0, a);
                 poseBone("footl", -s * amp * 0.24, 0, 0, a);
                 poseBone("footr", s * amp * 0.24, 0, 0, a);
-                poseBone("upperarml", -1.14, 0, -s * amp * 0.75, a);
-                poseBone("lowerarml", 0, 0, -0.42 - Math.max(0, -s) * 0.22, a);
-                poseBone("upperarmr", -1.14, 0, -s * amp * 0.75, a);
+                // P2：強化主角奔跑雙臂前後擺動幅度
+                poseBone("upperarml", -1.14, 0, -s * amp * 1.05, a);
+                poseBone("lowerarml", 0, 0, -0.45 - Math.max(0, -s) * 0.28, a);
+                poseBone("upperarmr", -1.14, 0, s * amp * 0.95, a);
                 poseBone("lowerarmr", 0, 0, 0.42 + Math.max(0, -s) * 0.22, a);
                 return;
             }
@@ -890,7 +892,7 @@
             velY -= CFG.PLAYER.GRAVITY * dt;
             pos.y += velY * dt;
             if (pos.y <= groundY) {
-                if (!grounded && velY < -6) vfx.spawnDust(pos, 5);
+                if (!grounded && velY < -4.2) vfx.spawnDust(pos, 6);
                 pos.y = groundY;
                 velY = 0;
                 grounded = true;

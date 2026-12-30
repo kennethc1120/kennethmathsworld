@@ -58,11 +58,18 @@
                 varying vec3 vWorldDir;
                 void main() {
                     float h = clamp(vWorldDir.y, 0.0, 1.0);
-                    vec3 col = mix(uHorizon, uMid, smoothstep(0.0, 0.22, h));
-                    col = mix(col, uTop, smoothstep(0.20, 0.88, h));
+                    // P1：加強天頂至地平線色階對比＋柔和高空雲紋，防止上半部洗白
+                    vec3 col = mix(uHorizon, uMid, smoothstep(0.0, 0.26, h));
+                    col = mix(col, uTop * 0.86, smoothstep(0.22, 0.84, h));
+                    float cloudBand = smoothstep(0.06, 0.22, h) * (1.0 - smoothstep(0.55, 0.85, h));
+                    float cN = sin(vWorldDir.x * 7.5 + vWorldDir.z * 5.2) * cos(vWorldDir.z * 6.8 - vWorldDir.x * 4.4);
+                    float cM = sin(vWorldDir.x * 15.0 - vWorldDir.z * 11.0) * 0.5 + 0.5;
+                    float cloudMask = smoothstep(0.18, 0.72, cN * 0.5 + 0.5) * smoothstep(0.32, 0.78, cM) * cloudBand;
+                    vec3 cloudCol = mix(uMid * 1.08, vec3(0.98, 0.99, 1.0), 0.72);
+                    col = mix(col, cloudCol, cloudMask * 0.34);
                     float sunDot = max(dot(normalize(vWorldDir), normalize(uSunDir)), 0.0);
-                    col += uSunColor * pow(sunDot, 16.0) * 0.34;
-                    col += vec3(1.0, 0.96, 0.84) * smoothstep(0.996, 0.999, sunDot) * 1.15;
+                    col += uSunColor * pow(sunDot, 16.0) * 0.28;
+                    col += vec3(1.0, 0.96, 0.84) * smoothstep(0.996, 0.999, sunDot) * 0.95;
                     gl_FragColor = vec4(col, 1.0);
                 }
             `
@@ -455,9 +462,10 @@
                 }
             }
             if (bloomPass) {
-                const baseBloom = activeBiome === "citadel" ? 0.17 : activeBiome === "volcano" ? 0.15 : 0.12;
-                bloomPass.strength = baseBloom + 0.10 * bossMood;
-                bloomPass.threshold = (activeBiome === "citadel" ? 0.88 : 0.95) - 0.08 * bossMood;
+                // P1：發光上限保守控制，避免光暈洗掉雪地／近鏡角色輪廓
+                const baseBloom = activeBiome === "citadel" ? 0.14 : activeBiome === "volcano" ? 0.12 : 0.09;
+                bloomPass.strength = Math.min(0.22, baseBloom + 0.08 * bossMood);
+                bloomPass.threshold = (activeBiome === "citadel" ? 0.91 : 0.96) - 0.06 * bossMood;
             }
 
             for (let i = 0; i < clouds.length; i++) {

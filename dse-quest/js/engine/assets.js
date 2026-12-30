@@ -115,10 +115,10 @@
                                     `#include <lights_fragment_end>
                                     {
                                         float _dqDirLum = dot(reflectedLight.directDiffuse, vec3(0.299, 0.587, 0.114));
-                                        float _dqBand = mix(0.68, 1.12, smoothstep(0.06, 0.30, _dqDirLum)) * mix(1.0, 1.07, smoothstep(0.42, 0.72, _dqDirLum));
-                                        reflectedLight.directDiffuse = reflectedLight.directDiffuse * mix(1.0, _dqBand, 0.48) * vec3(1.03, 1.01, 0.96);
-                                        float _dqShad = 1.0 - smoothstep(0.04, 0.28, _dqDirLum);
-                                        reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.045, 0.068, 0.135) * _dqShad;
+                                        float _dqBand = mix(0.72, 1.12, smoothstep(0.06, 0.30, _dqDirLum)) * mix(1.0, 1.07, smoothstep(0.42, 0.72, _dqDirLum));
+                                        reflectedLight.directDiffuse = reflectedLight.directDiffuse * mix(1.0, _dqBand, 0.44) * vec3(1.03, 1.01, 0.96);
+                                        float _dqShad = 1.0 - smoothstep(0.04, 0.30, _dqDirLum);
+                                        reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(${wantRim && !wantHeroOutline ? "0.18, 0.22, 0.30" : "0.065, 0.088, 0.155"}) * _dqShad;
                                     }`
                                 );
                             }
@@ -126,8 +126,8 @@
                                 const inkBlock = wantHeroOutline
                                     ? `float _dqInk = smoothstep(0.60, 0.84, _dqFres);
                                        gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.028, 0.04, 0.08), _dqInk * 0.90);`
-                                    : `float _dqInk = smoothstep(0.80, 0.95, _dqFres) * (1.0 - _dqTopMask * 0.55);
-                                       gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb * 0.24 + vec3(0.04, 0.045, 0.085), _dqInk * 0.68);`;
+                                    : `float _dqInk = smoothstep(0.84, 0.97, _dqFres) * (1.0 - _dqTopMask * 0.45);
+                                       gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb * 0.45 + vec3(0.06, 0.08, 0.14), _dqInk * 0.38);`;
                                 shader.fragmentShader = shader.fragmentShader.replace(
                                     "#include <dithering_fragment>",
                                     `{
@@ -135,16 +135,16 @@
                                         vec3 _dqV = normalize(vViewPosition);
                                         float _dqNdotV = clamp(abs(dot(_dqN, _dqV)), 0.0, 1.0);
                                         float _dqFres = 1.0 - _dqNdotV;
-                                        float _dqTopMask = smoothstep(-0.25, 0.55, _dqN.y);
-                                        float _dqRimBand = smoothstep(0.56, 0.84, _dqFres) * _dqTopMask;
-                                        gl_FragColor.rgb += vec3(1.0, 0.93, 0.76) * _dqRimBand * 0.26;
+                                        float _dqTopMask = smoothstep(${wantHeroOutline ? "-0.25" : "-0.55"}, 0.55, _dqN.y);
+                                        float _dqRimBand = smoothstep(0.50, 0.84, _dqFres) * _dqTopMask;
+                                        gl_FragColor.rgb += vec3(${wantHeroOutline ? "1.0, 0.93, 0.76" : "0.86, 0.95, 1.0"}) * _dqRimBand * ${wantHeroOutline ? "0.28" : "0.42"};
                                         ${inkBlock}
                                     }
                                     #include <dithering_fragment>`
                                 );
                             }
                         };
-                        m.customProgramCacheKey = () => (wantHeroOutline ? "dq_cel_hero_v2" : wantRim ? "dq_cel_char_v1" : "dq_cel_env_v1");
+                        m.customProgramCacheKey = () => (wantHeroOutline ? "dq_cel_hero_v3" : wantRim ? "dq_cel_char_v2" : "dq_cel_env_v2");
                         if (isArr) mats[i] = m;
                         else obj.material = m;
                     }

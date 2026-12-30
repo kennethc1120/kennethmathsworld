@@ -185,11 +185,11 @@
             warnRing.visible = false;
             root.add(warnRing);
 
-            // 柔和接觸陰影：低畫質關閉即時陰影時依然企得穩
+            // 柔和接觸陰影：低畫質關閉即時陰影時依然明確貼地（P0 強化陰影對比與貼地精度）
             if (Assets.createContactShadow) {
-                const shadowScale = tpl.kind === "boss" ? tpl.radius * 2.75 : tpl.radius * 2.55;
-                const cShadow = Assets.createContactShadow(shadowScale, 0.76);
-                cShadow.position.y = 0.085;
+                const shadowScale = tpl.kind === "boss" ? tpl.radius * 2.85 : tpl.radius * 2.65;
+                const cShadow = Assets.createContactShadow(shadowScale, 0.86);
+                cShadow.position.y = 0.045;
                 root.add(cShadow);
             }
 
@@ -1041,11 +1041,24 @@
                 const gy = world.getWalkableHeight(e.x, e.z);
                 e.root.position.set(e.x, gy, e.z);
                 e.root.rotation.y = e.yaw;
+                // P2：史萊姆壓扁回彈動畫（體積守恆伸縮）＋ 受擊微彈
+                const isSlime = /blob|slime/i.test(e.tpl.id || "");
+                if (isSlime && e.alive) {
+                    const freq = e.state === "chase" ? 8.2 : 4.2;
+                    const amp = e.state === "chase" ? 0.14 : 0.065;
+                    const wave = Math.sin(time * freq + e.id * 1.37);
+                    const hitSquash = e.flash > 0 ? -0.18 : 0;
+                    const sy = Math.max(0.68, 1.0 + wave * amp + hitSquash);
+                    const sxz = 1.0 / Math.sqrt(sy);
+                    e.root.scale.set(sxz, sy, sxz);
+                } else if (e.alive && e.root.scale.x !== 1) {
+                    e.root.scale.set(1, 1, 1);
+                }
                 if (e.shieldMesh && e.shieldMesh.visible) { e.shieldMesh.rotation.y += rawDt * 0.7; e.shieldRing.rotation.z -= rawDt * 1.1; }
 
                 if (e.flash > 0) e.flash -= rawDt;
                 const emissiveHex = e.flash > 0 ? 0xffffff : e.warnFlash ? 0xff2244 : 0;
-                const emissiveInt = e.flash > 0 ? 0.85 : e.warnFlash ? 0.55 : 0;
+                const emissiveInt = e.flash > 0 ? 1.15 : e.warnFlash ? 0.55 : 0;
                 e.mats.forEach(({ mat, origEmissive }) => {
                     if (mat.emissive) mat.emissive.setHex(emissiveHex || origEmissive);
                     if (mat.emissiveIntensity !== undefined) mat.emissiveIntensity = emissiveInt;

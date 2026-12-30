@@ -121,6 +121,15 @@
             };
         }
 
+        // 統一由同一數據源生成詳解內嘅選項字母，避免洗牌後「正確答案 C、詳解寫答案：A」矛盾
+        function syncExplainLetters(text, correctLetter) {
+            if (!text) return "";
+            const L = String(correctLetter || "A");
+            return String(text)
+                .replace(/(正確答案|答案|故選|應選|因此選|所以選)(\s*[：:為是]?\s*)[A-D](?![a-zA-Z0-9])/g, `$1$2${L}`)
+                .replace(/\b(Answer|Ans|Option)(\s*[：:is]?\s*)[A-D]\b/gi, `$1$2${L}`);
+        }
+
         function typeset(el) {
             if (window.MathJax && typeof window.MathJax.typesetPromise === "function") {
                 window.MathJax.typesetPromise([el]).catch(() => {});
@@ -384,8 +393,8 @@
                         : `<div style="margin-top:6px;color:#fde047;font-weight:800;">⚠️ 本次破防已連錯 ${wrongInSession}/3 題（滿 3 題將扣 1 粒心！）</div>`)
                     : "";
                 if (expAnsEl) expAnsEl.innerHTML = `正確答案：<strong>${letters[correctDisplayIdx]}</strong> · ${currentDisplayOpts[correctDisplayIdx].text}${strikeWarn}`;
-                if (expTrickEl) expTrickEl.innerHTML = currentQ.trick ? `💡 <strong>秒殺技：</strong>${currentQ.trick}` : "";
-                if (expBodyEl) expBodyEl.innerHTML = currentQ.explain ? `📖 <strong>詳解：</strong>${currentQ.explain}` : "";
+                if (expTrickEl) expTrickEl.innerHTML = currentQ.trick ? `💡 <strong>秒殺技：</strong>${syncExplainLetters(currentQ.trick, letters[correctDisplayIdx])}` : "";
+                if (expBodyEl) expBodyEl.innerHTML = currentQ.explain ? `📖 <strong>詳解：</strong>${syncExplainLetters(currentQ.explain, letters[correctDisplayIdx])}` : "";
                 explainBox.classList.remove("hidden");
                 typeset(explainBox);
             }
