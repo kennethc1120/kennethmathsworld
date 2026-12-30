@@ -346,6 +346,8 @@
         let citadelSealMesh = null;
         let grassUniforms = null;
         let grassMesh = null;
+        let flowerMesh = null;
+        let shrubMesh = null;
         let shrineRune = null;
         let shrineBeam = null;
         let fireLight = null;
@@ -620,6 +622,8 @@
             while (zoneGroup.children.length > 0) {
                 const c = zoneGroup.children.pop();
                 if (c === grassMesh) grassMesh = null;
+                if (c === flowerMesh) flowerMesh = null;
+                if (c === shrubMesh) shrubMesh = null;
             }
             const seen = new Set();
             for (let i = 0; i < dynamicDisposables.length; i++) {
@@ -722,6 +726,140 @@
             if (grassMesh.instanceColor) grassMesh.instanceColor.needsUpdate = true;
             grassMesh.receiveShadow = true;
             zoneGroup.add(grassMesh);
+        }
+
+        // 雙層 LOD 植物：雙色野花叢 ＋ 村邊／岸邊過渡矮灌木（僅 +2 draw calls，按畫質自動調節密度）
+        function buildFloraLOD(grassCount) {
+            if (flowerMesh) {
+                zoneGroup.remove(flowerMesh);
+                if (flowerMesh.geometry) flowerMesh.geometry.dispose();
+                if (flowerMesh.material) flowerMesh.material.dispose();
+                flowerMesh = null;
+            }
+            if (shrubMesh) {
+                zoneGroup.remove(shrubMesh);
+                if (shrubMesh.geometry) shrubMesh.geometry.dispose();
+                if (shrubMesh.material) shrubMesh.material.dispose();
+                shrubMesh = null;
+            }
+            if (activeZoneId !== "zone1" && activeZoneId !== "zone2") return;
+
+            const isDesert = activeZoneId === "zone2";
+            const flowerCount = Math.min(320, Math.max(36, Math.round((grassCount || 750) * 0.18)));
+            const shrubCount = Math.min(90, Math.max(12, Math.round((grassCount || 750) * 0.05)));
+
+            // Layer 1：低面數雙色野花叢（InstancedMesh + 柔和微風擺動）
+            const fGeo = new THREE.OctahedronGeometry(0.18, 0);
+            fGeo.scale(1.15, 0.52, 1.15);
+            fGeo.translate(0, 0.24, 0);
+            const fMat = new THREE.MeshStandardMaterial({
+                color: 0xffffff,
+                roughness: 0.72,
+                metalness: 0.0
+            });
+            if (typeof fMat.onBeforeCompile === "function") {
+                fMat.onBeforeCompile = (shader) => {
+                    shader.uniforms.uWindTime = windTimeUniform;
+                    shader.vertexShader = shader.vertexShader
+                        .replace("#include <common>", "#include <common>\nuniform float uWindTime;")
+                        .replace(
+                            "#include <begin_vertex>",
+                            `#include <begin_vertex>
+                            #ifdef USE_INSTANCING
+                                float _fw = sin(uWindTime * 2.1 + instanceMatrix[3][0] * 0.45 + instanceMatrix[3][2] * 0.4) * 0.045;
+                                transformed.x += _fw;
+                                transformed.z += _fw * 0.5;
+                            #endif`
+                        );
+                };
+            }
+            flowerMesh = new THREE.InstancedMesh(fGeo, fMat, flowerCount);
+            const dummy = new THREE.Object3D();
+            const fCol = new THREE.Color();
+            const palette = isDesert
+                ? [0xf59e0b, 0xfb7185, 0xfef3c7, 0xd9f99d]
+                : [0xfde047, 0x7dd3fc, 0xf9a8d4, 0xfffbeb];
+            const fr = mulberry32(isDesert ? 4421 : 3319);
+            let fPlaced = 0;
+            for (let i = 0; i < flowerCount * 4 && fPlaced < flowerCount; i++) {
+                const x = (fr() - 0.5) * 108;
+                const z = (fr() - 0.5) * 108;
+                if (Math.hypot(x, z) > 58) continue;
+                if (!isDesert) {
+                    if (getPathDist(x, z) < 3.6 || Math.abs(z - getStreamZ(x)) < 4.2) continue;
+                    if (Math.hypot(x, z + 56) < 8.5 || Math.hypot(x, z - 14) < 7.2) continue;
+                } else {
+                    const dOasis = Math.hypot(x + 34, z - 22);
+                    if (dOasis < 10.6 || dOasis > 24.0) continue;
+                }
+                const y = getTerrainHeight(x, z) - 0.02;
+                dummy.position.set(x, y, z);
+                dummy.rotation.set(0, fr() * Math.PI * 2, (fr() - 0.5) * 0.2);
+                const sc = 0.72 + fr() * 0.68;
+                dummy.scale.set(sc, sc * (0.85 + fr() * 0.45), sc);
+                dummy.updateMatrix();
+                flowerMesh.setMatrixAt(fPlaced, dummy.matrix);
+                fCol.setHex(palette[Math.floor(fr() * palette.length)]);
+                flowerMesh.setColorAt(fPlaced, fCol);
+                fPlaced++;
+            }
+            flowerMesh.count = fPlaced;
+            flowerMesh.instanceMatrix.needsUpdate = true;
+            if (flowerMesh.instanceColor) flowerMesh.instanceColor.needsUpdate = true;
+            flowerMesh.castShadow = false;
+            flowerMesh.receiveShadow = true;
+            zoneGroup.add(flowerMesh);
+
+            // Layer 2：低面數過渡矮灌木（沿村邊／河岸／綠洲自然分布）
+            const sGeo = new THREE.DodecahedronGeometry(0.45, 0);
+            sGeo.scale(1.22, 0.72, 1.15);
+            sGeo.translate(0, 0.24, 0);
+            const sMat = new THREE.MeshStandardMaterial({
+                color: 0xffffff,
+                roughness: 0.90,
+                metalness: 0.0
+            });
+            shrubMesh = new THREE.InstancedMesh(sGeo, sMat, shrubCount);
+            const sCol = new THREE.Color();
+            const sr = mulberry32(isDesert ? 6611 : 5507);
+            let sPlaced = 0;
+            for (let i = 0; i < shrubCount * 6 && sPlaced < shrubCount; i++) {
+                let x = 0, z = 0;
+                if (!isDesert) {
+                    if (sPlaced < Math.floor(shrubCount * 0.4)) {
+                        // 沿石板大道兩側與村屋邊緣過渡
+                        const side = sr() > 0.5 ? 1 : -1;
+                        x = side * (4.35 + sr() * 1.4);
+                        z = -18 + sr() * 22;
+                    } else {
+                        const side = sr() > 0.5 ? 1 : -1;
+                        x = (sr() - 0.5) * 90;
+                        z = getStreamZ(x) + side * (4.4 + sr() * 2.2);
+                    }
+                    if (Math.abs(x) < 3.9 || Math.hypot(x, z - 14) < 8.4) continue;
+                } else {
+                    const ang = sr() * Math.PI * 2;
+                    const rad = 11.4 + sr() * 5.8;
+                    x = -34 + Math.cos(ang) * rad;
+                    z = 22 + Math.sin(ang) * rad;
+                }
+                const y = getTerrainHeight(x, z) - 0.06;
+                dummy.position.set(x, y, z);
+                dummy.rotation.set(0, sr() * Math.PI * 2, 0);
+                const sc = 0.72 + sr() * 0.65;
+                dummy.scale.set(sc, sc * (0.78 + sr() * 0.42), sc);
+                dummy.updateMatrix();
+                shrubMesh.setMatrixAt(sPlaced, dummy.matrix);
+                sCol.setHSL(isDesert ? (0.21 + sr() * 0.05) : (0.27 + sr() * 0.06), isDesert ? 0.34 : 0.42, isDesert ? (0.34 + sr() * 0.12) : (0.28 + sr() * 0.14));
+                shrubMesh.setColorAt(sPlaced, sCol);
+                sPlaced++;
+            }
+            shrubMesh.count = sPlaced;
+            shrubMesh.instanceMatrix.needsUpdate = true;
+            if (shrubMesh.instanceColor) shrubMesh.instanceColor.needsUpdate = true;
+            shrubMesh.castShadow = false;
+            shrubMesh.receiveShadow = true;
+            zoneGroup.add(shrubMesh);
         }
 
         function buildWeather(kind) {
@@ -2202,6 +2340,7 @@
                     [P.CHAR + "animal-deer.glb", -16, -8, 1.9, 3.4], [P.CHAR + "animal-fox.glb", 14, -12, 0.95, 4.5], [P.CHAR + "animal-bunny.glb", 9, -4, 0.65, 4.0]
                 ]);
                 buildGrass(currentGrassCount);
+                buildFloraLOD(currentGrassCount);
                 buildWeather(zCfg.weather);
             } else if (activeZoneId === "zone2") {
                 // ===== Zone 2：幾何古代遺跡（西南綠洲營地 + 中央圓形鬥獸場 + 東方太陽神廟大道） =====
@@ -2418,6 +2557,7 @@
                     zoneGroup.add(lp);
                     lanterns.push(lp);
                 });
+                buildFloraLOD(currentGrassCount);
                 buildWeather(zCfg.weather);
             } else if (activeZoneId === "zone3") {
                 // ===== Zone 3：三角與函數雪山（東南木營 + 中央冰晶湖泊 + 雙線雪道登西北極光峰） =====
@@ -3048,8 +3188,15 @@
             for (let i = 0; i < sunShafts.length; i++) {
                 if (sunShafts[i]) sunShafts[i].visible = preset.sunShaftsEnabled !== false;
             }
-            if (activeZoneId === "zone1") buildGrass(preset.grassCount);
-            else currentGrassCount = preset.grassCount;
+            if (activeZoneId === "zone1") {
+                buildGrass(preset.grassCount);
+                buildFloraLOD(preset.grassCount);
+            } else if (activeZoneId === "zone2") {
+                currentGrassCount = preset.grassCount;
+                buildFloraLOD(preset.grassCount);
+            } else {
+                currentGrassCount = preset.grassCount;
+            }
             return preset;
         }
 

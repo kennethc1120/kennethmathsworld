@@ -108,17 +108,35 @@
                         m.userData = Object.assign({}, m.userData, { _dqRim: wantRim, _dqHeroOutline: wantHeroOutline, _dqCel: mode });
                         m.onBeforeCompile = (shader) => {
                             if (!shader || !shader.fragmentShader) return;
+                            // 烘焙式縫隙＋接地 AO（無即時陰影嘅低畫質檔位仍保有立體體積感，零額外下載容量）
+                            if (shader.vertexShader && shader.vertexShader.includes("#include <common>") && shader.vertexShader.includes("#include <beginnormal_vertex>")) {
+                                shader.vertexShader = shader.vertexShader
+                                    .replace("#include <common>", "#include <common>\nvarying float vDqAoFactor;")
+                                    .replace(
+                                        "#include <beginnormal_vertex>",
+                                        `#include <beginnormal_vertex>
+                                        {
+                                            float _dqNormAo = mix(0.68, 1.04, smoothstep(-0.85, 0.55, objectNormal.y));
+                                            float _dqBaseAo = ${wantRim ? "1.0" : "mix(0.84, 1.0, smoothstep(-0.05, 0.65, position.y))"};
+                                            vDqAoFactor = _dqNormAo * _dqBaseAo;
+                                        }`
+                                    );
+                            }
+                            if (shader.fragmentShader.includes("#include <common>")) {
+                                shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vDqAoFactor;");
+                            }
                             // 暖陽冷影 + 柔邊賽璐璐分層光影（保留 PBR 法線細節、消除低模灰暗泥膠感）
                             if (shader.fragmentShader.includes("#include <lights_fragment_end>")) {
                                 shader.fragmentShader = shader.fragmentShader.replace(
                                     "#include <lights_fragment_end>",
                                     `#include <lights_fragment_end>
                                     {
+                                        float _dqAo = clamp(vDqAoFactor, 0.62, 1.05);
                                         float _dqDirLum = dot(reflectedLight.directDiffuse, vec3(0.299, 0.587, 0.114));
                                         float _dqBand = mix(0.72, 1.12, smoothstep(0.06, 0.30, _dqDirLum)) * mix(1.0, 1.07, smoothstep(0.42, 0.72, _dqDirLum));
-                                        reflectedLight.directDiffuse = reflectedLight.directDiffuse * mix(1.0, _dqBand, 0.44) * vec3(1.03, 1.01, 0.96);
+                                        reflectedLight.directDiffuse = reflectedLight.directDiffuse * mix(1.0, _dqBand, 0.44) * mix(0.84, 1.0, _dqAo) * vec3(1.03, 1.01, 0.96);
                                         float _dqShad = 1.0 - smoothstep(0.04, 0.30, _dqDirLum);
-                                        reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(${wantRim && !wantHeroOutline ? "0.24, 0.28, 0.36" : "0.065, 0.088, 0.155"}) * _dqShad;
+                                        reflectedLight.indirectDiffuse = reflectedLight.indirectDiffuse * _dqAo + diffuseColor.rgb * vec3(${wantRim && !wantHeroOutline ? "0.24, 0.28, 0.36" : "0.065, 0.088, 0.155"}) * _dqShad * _dqAo;
                                         float _dqSatLum = dot(reflectedLight.directDiffuse, vec3(0.299, 0.587, 0.114));
                                         float _dqChroma = length(reflectedLight.directDiffuse - vec3(_dqSatLum));
                                         float _dqHarm = mix(1.06, 0.90, smoothstep(0.22, 0.72, _dqChroma));
@@ -148,7 +166,7 @@
                                 );
                             }
                         };
-                        m.customProgramCacheKey = () => (wantHeroOutline ? "dq_cel_hero_v4" : wantRim ? "dq_cel_char_v4" : "dq_cel_env_v3");
+                        m.customProgramCacheKey = () => (wantHeroOutline ? "dq_cel_hero_v5" : wantRim ? "dq_cel_char_v5" : "dq_cel_env_v4");
                         if (isArr) mats[i] = m;
                         else obj.material = m;
                     }
