@@ -1234,7 +1234,11 @@ const RoyaleModelLoader = (function () {
         sceneObj.traverse(o => {
             o.userData = o.userData || {};
             o.userData.sharedAsset = true;
-            if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; }
+            if (o.isMesh || o.isSkinnedMesh) {
+                o.castShadow = true;
+                o.receiveShadow = true;
+                o.frustumCulled = false;
+            }
         });
         wrap.add(sceneObj);
         return wrap;
@@ -1294,6 +1298,15 @@ const RoyaleModelLoader = (function () {
     function cloneAnimated(key, preferredClips) {
         const group = clone(key);
         if (!group) return null;
+        let meshCount = 0;
+        group.traverse(o => {
+            if (o.isMesh || o.isSkinnedMesh) {
+                meshCount++;
+                o.visible = true;
+                o.frustumCulled = false;
+            }
+        });
+        if (meshCount === 0) return null;
         let mixer = null;
         const clips = animations[key];
         if (clips && clips.length > 0 && typeof THREE.AnimationMixer === "function") {
@@ -3575,21 +3588,50 @@ function buildHideSeek() {
         { x:  21, z:  19, col: 0xf97316, speed: 8.4, hasBeam: false, modelKey: "ghost_2", clips: ["Fast_Flying", "Flying_Idle"], hover: true  }
     ];
     ghostDefs.forEach((gd, i) => {
-        const ext = RoyaleModelLoader.cloneAnimated(gd.modelKey, gd.clips);
+        let ext = null;
+        try { ext = RoyaleModelLoader.cloneAnimated(gd.modelKey, gd.clips); } catch (_) { ext = null; }
         let mesh;
         if (ext && ext.group) {
             mesh = new THREE.Group();
+            // 防止蒙皮怪物被 Three.js frustumCulled 誤隱形，並補柔和發光確保喺深色迷宮一眼睇到
+            const tint = new THREE.Color(gd.col);
+            ext.group.traverse(o => {
+                if (o.isMesh || o.isSkinnedMesh) {
+                    o.visible = true;
+                    o.frustumCulled = false;
+                    if (o.material) {
+                        const cloneMat = mm => {
+                            if (!mm || typeof mm.clone !== "function") return mm;
+                            const cm = mm.clone();
+                            if (cm.emissive) cm.emissive.copy(tint);
+                            if (cm.emissiveIntensity !== undefined) cm.emissiveIntensity = Math.max(0.28, cm.emissiveIntensity || 0);
+                            if (cm.transparent && cm.opacity < 0.85) { cm.transparent = false; cm.opacity = 1; }
+                            return cm;
+                        };
+                        o.material = Array.isArray(o.material) ? o.material.map(cloneMat) : cloneMat(o.material);
+                    }
+                }
+            });
             mesh.add(ext.group);
             const aura = new THREE.Mesh(
-                new THREE.TorusGeometry(1.75, 0.14, 8, 28),
-                new THREE.MeshBasicMaterial({ color: gd.col, transparent: true, opacity: 0.72 })
+                new THREE.TorusGeometry(1.85, 0.18, 8, 28),
+                new THREE.MeshBasicMaterial({ color: gd.col, transparent: true, opacity: 0.88 })
             );
             aura.rotation.x = Math.PI / 2;
-            aura.position.y = 0.2;
+            aura.position.y = 0.22;
             mesh.add(aura);
         } else {
             mesh = createGhostMesh(gd.col);
         }
+        // 頭頂高可見度警示菱標（即使隔住迷宮牆都睇清怪物位置）
+        const marker = new THREE.Mesh(
+            new THREE.OctahedronGeometry(0.55),
+            new THREE.MeshBasicMaterial({ color: gd.col })
+        );
+        marker.position.y = gd.hasBeam ? 5.15 : 4.65;
+        marker.name = "hsGhostMarker";
+        mesh.add(marker);
+        mesh.visible = true;
         mesh.position.set(gd.x, 0, gd.z);
         let beamMesh = null;
         if (gd.hasBeam) {
@@ -3614,8 +3656,9 @@ function buildHideSeek() {
         }
         arenaGroup.add(mesh);
         matchState.hsGhosts.push({
-            idx: i, mesh, mixer: ext ? ext.mixer : null, hover: Boolean(gd.hover),
-            x: gd.x, z: gd.z, baseSpeed: gd.speed,
+            idx: i, mesh, marker, mixer: ext ? ext.mixer : null, hover: Boolean(gd.hover),
+            x: gd.x, z: gd.z, prevX: gd.x, prevZ: gd.z, stuckTimer: 0, slideDir: i % 2 === 0 ? 1 : -1, slideTimer: 0,
+            baseSpeed: gd.speed,
             hasBeam: gd.hasBeam, beamMesh, beamState: "cool", beamTimer: 3.2,
             beamDirX: 0, beamDirZ: -1, beamLen: 20,
             wanderAng: i * 2.1, rng: ROYALE_Q.makeRng((matchState.roundSeed + 800 + i * 53) >>> 0)
@@ -3661,7 +3704,9 @@ function buildHideSeek() {
     });
 
     matchState.hsTimer = HS_DURATION;
+    matchState.hsFreezeMode = false;
     matchState.hsRaged = false;
+    matchState.hsPulseTimer = 15.0;
     updateHideSeekHud(true);
 }
 
@@ -3771,6 +3816,21 @@ function resolveHideSeekQuiz(correct, timedOut) {
     }
     if (!me || !me.alive) return;
     me.hsTrapped = false;
+    me.hsFrozenTimer = 0;
+    // 釋放後推開過近巡邏鬼，避免答完題即刻卡喺鬼體重疊範圍
+    if (Array.isArray(matchState.hsGhosts)) {
+        matchState.hsGhosts.forEach(g => {
+            const dx = g.x - me.x, dz = g.z - me.z;
+            const d = Math.hypot(dx, dz);
+            if (d < 5.5) {
+                const nx = d > 0.01 ? dx / d : Math.cos(g.idx * 2.1);
+                const nz = d > 0.01 ? dz / d : Math.sin(g.idx * 2.1);
+                g.x = me.x + nx * 6.0;
+                g.z = me.z + nz * 6.0;
+                resolveHsWalls(g, 1.35);
+            }
+        });
+    }
     if (correct) {
         me.hsInvuln = 3.2;
         me.boostTimer = 2.4;
@@ -6544,22 +6604,21 @@ function stepPhysics(dt) {
     } else if (matchState.currentGame === "hide_seek") {
         matchState.hsTimer -= dt;
         $("hud-timer-bar").style.width = Math.max(0, (matchState.hsTimer / HS_DURATION) * 100) + "%";
-        if (!matchState.hsFreezeMode && matchState.hsTimer <= 30) {
-            matchState.hsFreezeMode = true;
-            RoyaleSFX.tick();
-            showBanner("❄️ 最後 30 秒！互相凍結開啟！按【💥 撞 / Shift / E】冰封對手 3 秒！", 2000);
-        }
         if (!matchState.hsRaged && matchState.hsTimer <= 30) {
+            matchState.hsFreezeMode = true;
             matchState.hsRaged = true;
             RoyaleSFX.tick();
-            showBanner("🔥 最後 30 秒！巡邏鬼暴走加速！", 1600);
+            showBanner("🔥❄️ 最後 30 秒！巡邏鬼暴走加速＋互相凍結開啟（按 Shift/E）！", 2400);
         }
-        // P2 #10 每 12 秒觸發一次全場「數學加速脈衝」，提高數學出現頻率
-        matchState.hsPulseTimer = (matchState.hsPulseTimer || 12.0) - dt;
-        if (matchState.hsPulseTimer <= 0 && me && me.alive && !matchState.hsQuizActive && !me.hsTrapped) {
-            matchState.hsPulseTimer = 12.0;
-            openHideSeekQuiz();
-            showBanner("⚡ 數學加速脈衝！答對即獲 3 秒無敵衝刺！", 1400);
+        // P2 #10 固定間隔觸發一次「數學加速脈衝」（答題／被困時暫停倒數，唔會連環卡死）
+        if (typeof matchState.hsPulseTimer !== "number") matchState.hsPulseTimer = 15.0;
+        if (me && me.alive && !matchState.hsQuizActive && !me.hsTrapped && (me.hsInvuln || 0) <= 0) {
+            matchState.hsPulseTimer -= dt;
+            if (matchState.hsPulseTimer <= 0) {
+                matchState.hsPulseTimer = 15.0;
+                openHideSeekQuiz();
+                showBanner("⚡ 數學加速脈衝！答對即獲 3 秒無敵衝刺！", 1400);
+            }
         }
         if (matchState.hsQuizActive) {
             matchState.hsQuizTimer -= dt;
@@ -6586,10 +6645,34 @@ function stepPhysics(dt) {
                 g.wanderAng += (g.rng() - 0.5) * 2.0 * dt;
                 gx = Math.cos(g.wanderAng); gz = Math.sin(g.wanderAng);
             }
+            // 繞牆滑行機制：避免巡邏鬼卡死喺迷宮牆後唔郁
+            if (g.slideTimer > 0) {
+                g.slideTimer -= dt;
+                const px = -gz * g.slideDir, pz = gx * g.slideDir;
+                gx = px * 0.88 + gx * 0.12;
+                gz = pz * 0.88 + gz * 0.12;
+            }
+            g.prevX = g.x; g.prevZ = g.z;
             g.x += gx * spd * (g.hasBeam && g.beamState === "fire" ? 0.35 : 1.0) * dt;
             g.z += gz * spd * (g.hasBeam && g.beamState === "fire" ? 0.35 : 1.0) * dt;
             resolveHsWalls(g, 1.35);
+            const moved = Math.hypot(g.x - g.prevX, g.z - g.prevZ);
+            if (moved < spd * dt * 0.28) {
+                g.stuckTimer = (g.stuckTimer || 0) + dt;
+                if (g.stuckTimer > 0.25) {
+                    g.stuckTimer = 0;
+                    g.slideDir = (g.slideDir || 1) * -1;
+                    g.slideTimer = 0.72;
+                }
+            } else {
+                g.stuckTimer = 0;
+            }
+            g.mesh.visible = true;
             g.mesh.position.set(g.x, g.hover ? Math.sin(matchState.roundClock * 4 + g.idx) * 0.28 : 0, g.z);
+            if (g.marker) {
+                g.marker.rotation.y += 3.2 * dt;
+                g.marker.position.y = (g.hasBeam ? 5.15 : 4.65) + Math.sin(matchState.roundClock * 5 + g.idx) * 0.22;
+            }
             if (g.mixer) g.mixer.update(dt * (matchState.hsRaged ? 1.45 : 1.0));
             if (Math.hypot(gx, gz) > 0.1) g.mesh.rotation.y = Math.atan2(-gx, -gz);
 
