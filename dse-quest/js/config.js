@@ -122,13 +122,13 @@
                 shadows: false,
                 shadowSize: 0,
                 grassCount: 220,
-                fogDensity: 0.0031,
+                fogDensity: 0.0019,
                 particleScale: 0.35,
                 weatherEnabled: false,
                 sunShaftsEnabled: false,
                 bloomEnabled: false,
                 lodCullDist: 80,
-                far: 235
+                far: 310
             }
         },
 

@@ -70,6 +70,25 @@
             return false;
         }
 
+        function isEnemyOccluded(camPos, tx, tz) {
+            if (!camPos || !world || !world.colliders) return false;
+            const dx = tx - camPos.x, dz = tz - camPos.z;
+            const lenSq = dx * dx + dz * dz;
+            if (lenSq < 1.2) return false;
+            const cols = world.colliders;
+            for (let i = 0; i < cols.length; i++) {
+                const c = cols[i];
+                if (!c || c.r < 1.55) continue;
+                const dTarget = Math.hypot(c.x - tx, c.z - tz);
+                if (dTarget < c.r + 0.55) continue;
+                const t = ((c.x - camPos.x) * dx + (c.z - camPos.z) * dz) / lenSq;
+                if (t <= 0.06 || t >= 0.94) continue;
+                const px = camPos.x + dx * t, pz = camPos.z + dz * t;
+                if ((px - c.x) * (px - c.x) + (pz - c.z) * (pz - c.z) < (c.r * 0.92) * (c.r * 0.92)) return true;
+            }
+            return false;
+        }
+
         function setSpawnGrace(sec) {
             spawnSafeTimer = Math.max(0, Number(sec) || 0);
         }
@@ -148,7 +167,9 @@
                 root.add(m);
             }
 
-            root.position.set(specCfg.x, world.getWalkableHeight(specCfg.x, specCfg.z), specCfg.z);
+            const spPos = { x: specCfg.x, z: specCfg.z };
+            world.resolveColliders(spPos, tpl.radius);
+            root.position.set(spPos.x, world.getWalkableHeight(spPos.x, spPos.z), spPos.z);
             root.userData = Object.assign({}, root.userData, { _dqIsEnemy: true, _dqNoOccFade: true });
             root.traverse((ch) => { if (ch) ch.userData = Object.assign({}, ch.userData, { _dqIsEnemy: true, _dqNoOccFade: true }); });
             group.add(root);
@@ -265,7 +286,7 @@
             const ent = {
                 id: enemies.length, tpl, root, mixer, playAnim, mats,
                 shieldMesh, shieldRing, warnRing, barEl, hpFillEl, shieldTagEl,
-                homeX: specCfg.x, homeZ: specCfg.z, x: specCfg.x, z: specCfg.z, vx: 0, vz: 0, yaw: Math.PI,
+                homeX: spPos.x, homeZ: spPos.z, x: spPos.x, z: spPos.z, vx: 0, vz: 0, yaw: Math.PI,
                 hp: tpl.hp, maxHp: tpl.hp,
                 shields: initialShields,
                 phase2ShieldDone: false,
@@ -1115,25 +1136,33 @@
                 });
 
                 if (e.barEl) {
+                    const cam = vfx.camera || window.__dqCam;
                     const show = (dist < 14 || e.hp < e.maxHp || lockedEnemy === e) && e.root && e.root.visible;
-                    if (!show) e.barEl.classList.add("hidden");
+                    if (!show || !cam) e.barEl.classList.add("hidden");
                     else {
-                        const glEl = typeof document !== "undefined" && document.getElementById ? document.getElementById("gl") : null;
-                        const vw = (vfx.canvas && vfx.canvas.clientWidth) || (glEl && glEl.clientWidth) || window.innerWidth;
-                        const vh = (vfx.canvas && vfx.canvas.clientHeight) || (glEl && glEl.clientHeight) || window.innerHeight;
-                        projVec.set(e.x, gy + e.tpl.height + 0.45, e.z).project(vfx.camera || window.__dqCam);
-                        const sx = (projVec.x * 0.5 + 0.5) * vw;
-                        const sy = (-projVec.y * 0.5 + 0.5) * vh;
-                        if (projVec.z < -1 || projVec.z > 1 || projVec.x < -0.98 || projVec.x > 0.98 || projVec.y < -0.95 || projVec.y > 0.98 || isInsideHudZone(sx, sy, vw, vh)) {
+                        const ex = e.root.position ? e.root.position.x : e.x;
+                        const ey = e.root.position ? e.root.position.y : gy;
+                        const ez = e.root.position ? e.root.position.z : e.z;
+                        if (isEnemyOccluded(cam.position, ex, ez)) {
                             e.barEl.classList.add("hidden");
                         } else {
-                            e.barEl.classList.remove("hidden");
-                            e.barEl.style.left = sx + "px";
-                            e.barEl.style.top = sy + "px";
-                            const fade = dist <= 9 ? 1 : Math.max(0.25, 1 - (dist - 9) / 6);
-                            e.barEl.style.opacity = fade.toFixed(2);
-                            if (e.hpFillEl) e.hpFillEl.style.width = Math.max(0, Math.round((e.hp / e.maxHp) * 100)) + "%";
-                            if (e.shieldTagEl) e.shieldTagEl.textContent = e.shields > 0 ? `🛡️×${e.shields}` : e.state === "stunned" ? "💫" : "";
+                            const glEl = typeof document !== "undefined" && document.getElementById ? document.getElementById("gl") : null;
+                            const vw = (vfx.canvas && vfx.canvas.clientWidth) || (glEl && glEl.clientWidth) || window.innerWidth;
+                            const vh = (vfx.canvas && vfx.canvas.clientHeight) || (glEl && glEl.clientHeight) || window.innerHeight;
+                            projVec.set(ex, ey + e.tpl.height + 0.28, ez).project(cam);
+                            const sx = (projVec.x * 0.5 + 0.5) * vw;
+                            const sy = (-projVec.y * 0.5 + 0.5) * vh;
+                            if (projVec.z < -1 || projVec.z > 1 || projVec.x < -0.98 || projVec.x > 0.98 || projVec.y < -0.95 || projVec.y > 0.98 || isInsideHudZone(sx, sy, vw, vh)) {
+                                e.barEl.classList.add("hidden");
+                            } else {
+                                e.barEl.classList.remove("hidden");
+                                e.barEl.style.left = sx + "px";
+                                e.barEl.style.top = sy + "px";
+                                const fade = dist <= 9 ? 1 : Math.max(0.25, 1 - (dist - 9) / 6);
+                                e.barEl.style.opacity = fade.toFixed(2);
+                                if (e.hpFillEl) e.hpFillEl.style.width = Math.max(0, Math.round((e.hp / e.maxHp) * 100)) + "%";
+                                if (e.shieldTagEl) e.shieldTagEl.textContent = e.shields > 0 ? `🛡️×${e.shields}` : e.state === "stunned" ? "💫" : "";
+                            }
                         }
                     }
                 }
@@ -1339,18 +1368,26 @@
             }
 
             if (lockMarker) {
-                if (lockedEnemy && lockedEnemy.alive) {
-                    const glEl = typeof document !== "undefined" && document.getElementById ? document.getElementById("gl") : null;
-                    const vw = (vfx.canvas && vfx.canvas.clientWidth) || (glEl && glEl.clientWidth) || window.innerWidth;
-                    const vh = (vfx.canvas && vfx.canvas.clientHeight) || (glEl && glEl.clientHeight) || window.innerHeight;
-                    const lDist = Math.round(Math.hypot(lockedEnemy.x - pPos.x, lockedEnemy.z - pPos.z));
-                    projVec.set(lockedEnemy.x, world.getWalkableHeight(lockedEnemy.x, lockedEnemy.z) + lockedEnemy.tpl.height * 0.6, lockedEnemy.z).project(vfx.camera || window.__dqCam);
-                    if (projVec.z >= -1 && projVec.z <= 1 && Math.abs(projVec.x) <= 0.98 && Math.abs(projVec.y) <= 0.96) {
-                        lockMarker.classList.remove("hidden");
-                        lockMarker.textContent = `◆ ${lockedEnemy.tpl.name} · ${lDist}m`;
-                        lockMarker.style.left = (projVec.x * 0.5 + 0.5) * vw + "px";
-                        lockMarker.style.top = (-projVec.y * 0.5 + 0.5) * vh + "px";
-                    } else lockMarker.classList.add("hidden");
+                const cam = vfx.camera || window.__dqCam;
+                if (lockedEnemy && lockedEnemy.alive && cam) {
+                    const lx = lockedEnemy.root && lockedEnemy.root.position ? lockedEnemy.root.position.x : lockedEnemy.x;
+                    const ly = lockedEnemy.root && lockedEnemy.root.position ? lockedEnemy.root.position.y : world.getWalkableHeight(lockedEnemy.x, lockedEnemy.z);
+                    const lz = lockedEnemy.root && lockedEnemy.root.position ? lockedEnemy.root.position.z : lockedEnemy.z;
+                    if (isEnemyOccluded(cam.position, lx, lz)) {
+                        lockMarker.classList.add("hidden");
+                    } else {
+                        const glEl = typeof document !== "undefined" && document.getElementById ? document.getElementById("gl") : null;
+                        const vw = (vfx.canvas && vfx.canvas.clientWidth) || (glEl && glEl.clientWidth) || window.innerWidth;
+                        const vh = (vfx.canvas && vfx.canvas.clientHeight) || (glEl && glEl.clientHeight) || window.innerHeight;
+                        const lDist = Math.round(Math.hypot(lx - pPos.x, lz - pPos.z));
+                        projVec.set(lx, ly + lockedEnemy.tpl.height * 0.52, lz).project(cam);
+                        if (projVec.z >= -1 && projVec.z <= 1 && Math.abs(projVec.x) <= 0.96 && Math.abs(projVec.y) <= 0.94) {
+                            lockMarker.classList.remove("hidden");
+                            lockMarker.textContent = `◆ ${lockedEnemy.tpl.name} · ${lDist}m`;
+                            lockMarker.style.left = (projVec.x * 0.5 + 0.5) * vw + "px";
+                            lockMarker.style.top = (-projVec.y * 0.5 + 0.5) * vh + "px";
+                        } else lockMarker.classList.add("hidden");
+                    }
                 } else lockMarker.classList.add("hidden");
             }
         }

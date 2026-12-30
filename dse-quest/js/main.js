@@ -295,13 +295,36 @@
         });
     }
 
+    const bannerQueue = [];
+    let bannerBusy = false;
+    function pumpBannerQueue() {
+        if (bannerBusy || !bannerQueue.length) return;
+        const job = bannerQueue.shift();
+        bannerBusy = true;
+        try { job.show(); } catch (_) {}
+        setTimeout(() => {
+            try { job.hide(); } catch (_) {}
+            bannerBusy = false;
+            pumpBannerQueue();
+        }, job.duration || 3400);
+    }
+    DQ.enqueueBannerToast = function (showFn, hideFn, durationMs) {
+        bannerQueue.push({ show: showFn, hide: hideFn, duration: durationMs || 3400 });
+        pumpBannerQueue();
+    };
+
     function showZoneToast(zCfg) {
         if (!zoneToast || !zCfg) return;
-        if (ztSub) ztSub.textContent = zCfg.code || zCfg.id.toUpperCase();
-        if (ztTitle) ztTitle.textContent = `${zCfg.icon} ${zCfg.name}`;
         if (zoneChip) zoneChip.textContent = `${zCfg.icon} ${zCfg.name}`;
-        zoneToast.classList.remove("hidden");
-        setTimeout(() => zoneToast.classList.add("hidden"), 3500);
+        DQ.enqueueBannerToast(
+            () => {
+                if (ztSub) ztSub.textContent = zCfg.code || zCfg.id.toUpperCase();
+                if (ztTitle) ztTitle.textContent = `${zCfg.icon} ${zCfg.name}`;
+                zoneToast.classList.remove("hidden");
+            },
+            () => { zoneToast.classList.add("hidden"); },
+            3200
+        );
     }
 
     let adjacentPreloadTimer = null;
@@ -1608,7 +1631,8 @@
                 questTracker.classList.add("hidden");
             }
             if (questArrowEl && qaDirEl && qaDistEl) {
-                if (obj && obj.targetX !== null && obj.targetZ !== null && !isAnyModalOpen()) {
+                const drawerOpen = !!(menuDrawer && !menuDrawer.classList.contains("hidden"));
+                if (obj && obj.targetX !== null && obj.targetZ !== null && !isAnyModalOpen() && !drawerOpen) {
                     const ty = world.getWalkableHeight(obj.targetX, obj.targetZ) + 2.2;
                     arrowProj.set(obj.targetX, ty, obj.targetZ).project(rSys.camera);
                     const winW = window.innerWidth, winH = window.innerHeight;

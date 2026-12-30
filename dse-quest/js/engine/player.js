@@ -439,6 +439,22 @@
                 rigWrap.add(visualModel);
                 let fallbackHandR = null, fallbackHandL = null;
                 rig.scene.traverse((o) => {
+                    // 壓低主角金髮高光曝白，避免喺 Bloom 下變成白色尖冠
+                    if (o.isMesh && o.material) {
+                        const mats = Array.isArray(o.material) ? o.material : [o.material];
+                        mats.forEach((m) => {
+                            if (!m || !m.isMeshStandardMaterial) return;
+                            const isHair = /hair/i.test(o.name || "") || /hair/i.test(m.name || "") ||
+                                (m.color && m.color.r > 0.72 && m.color.g > 0.56 && m.color.b < 0.45);
+                            if (isHair) {
+                                m.roughness = Math.max(0.76, m.roughness !== undefined ? m.roughness : 0.76);
+                                m.metalness = 0.0;
+                                m.envMapIntensity = 0.42;
+                                if (m.color) m.color.multiplyScalar(0.86);
+                                if (m.emissiveIntensity !== undefined) m.emissiveIntensity = 0;
+                            }
+                        });
+                    }
                     const key = normBoneName(o.name);
                     if (key === "handslotr") rightHandBone = o;
                     if (key === "handslotl") leftHandBone = o;

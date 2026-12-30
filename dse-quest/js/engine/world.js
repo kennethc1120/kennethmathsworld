@@ -2185,6 +2185,7 @@
                     }
                     zoneGroup.add(trackDyn(bg));
                     buntingGroups.push(bg);
+                    occluderMeshes.push({ root: bg, x: midX, z: midZ, r: 2.2 });
                 }
                 buildBunting(-9.2, 16.2, 9.2, 16.2, 8.2);
                 buildBunting(-9.0, 10.0, 9.4, 10.0, 8.0);
@@ -2360,14 +2361,14 @@
                     const rr = 82 + rand() * 18;
                     const px = Math.cos(ang) * rr, pz = Math.sin(ang) * rr;
                     if (pz > 20 && Math.abs(px) < 25) continue;
-                    placeProp(fPines[pi % fPines.length], px, pz, 11 + rand() * 6, rand() * Math.PI * 2, -0.5, 0, { castShadow: false });
+                    placeProp(fPines[pi % fPines.length], px, pz, 11 + rand() * 6, rand() * Math.PI * 2, -0.85, 0, { castShadow: false });
                 }
 
                 const treeUrls = [P.NATURE + "CommonTree_1.gltf", P.NATURE + "CommonTree_2.gltf", P.NATURE + "CommonTree_3.gltf", P.NATURE + "TwistedTree_1.gltf", P.NATURE + "TwistedTree_2.gltf", P.NATURE + "Pine_1.gltf", P.NATURE + "Pine_2.gltf"];
                 for (let i = 0; i < 58; i++) {
                     const x = (rand() - 0.5) * 140, z = (rand() - 0.5) * 140;
-                    if (Math.hypot(x, z) > 72 || Math.hypot(x, z - 14) < 19.5 || (Math.abs(x) < 16.5 && z > -10 && z < 24) || Math.hypot(x - 20, z - 4) < 9.5 || Math.hypot(x, z + 56) < 13.8 || getPathDist(x, z) < 5.4 || Math.abs(z - getStreamZ(x)) < 6.0) continue;
-                    placeProp(treeUrls[Math.floor(rand() * treeUrls.length)], x, z, 6.2 + rand() * 4.2, rand() * Math.PI * 2, -0.22, 0.78);
+                    if (Math.hypot(x, z) > 72 || Math.hypot(x, z - 14) < 19.5 || (Math.abs(x) < 16.5 && z > -10 && z < 24) || Math.hypot(x - 20, z - 4) < 9.5 || Math.hypot(x, z + 56) < 13.8 || getPathDist(x, z) < 5.4 || Math.abs(z - getStreamZ(x)) < 6.5) continue;
+                    placeProp(treeUrls[Math.floor(rand() * treeUrls.length)], x, z, 6.2 + rand() * 4.2, rand() * Math.PI * 2, -0.45, 0.78);
                 }
                 for (let i = 0; i < 24; i++) {
                     const x = (rand() - 0.5) * 142, z = (rand() - 0.5) * 142;
@@ -3285,12 +3286,15 @@
                 return;
             }
             if (activeZoneId === "zone1") {
-                // 溪流防走水面空氣牆：須經木橋 (|x| <= 2.75) 過河
-                if (Math.abs(pos.x) > 2.75) {
+                // 溪流防走水面空氣牆（水寬 14m，岸線 ±5.0m 內禁止主角及怪物踏上河面，須經木橋 |x| <= 2.75 過河）
+                const isMonster = (radius || 0) >= 0.7;
+                const bridgeHalf = isMonster ? 2.55 : 2.75;
+                const bankMargin = isMonster ? 5.35 : 4.85;
+                if (Math.abs(pos.x) > bridgeHalf) {
                     const sz = getStreamZ(pos.x);
                     const dS = pos.z - sz;
-                    if (Math.abs(dS) < 3.6) {
-                        pos.z = sz + (dS >= 0 ? 3.6 : -3.6);
+                    if (Math.abs(dS) < bankMargin) {
+                        pos.z = sz + (dS >= 0 ? bankMargin : -bankMargin);
                     }
                 }
             }

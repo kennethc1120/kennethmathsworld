@@ -236,31 +236,48 @@
             const c = color !== undefined ? color : 0x38e8ff;
             const shardCount = Math.max(4, Math.round(14 * Math.max(0.3, particleScale)));
             spawnBurst(pos, { geo: shardGeo, color: c, count: Math.ceil(shardCount / Math.max(0.3, particleScale)), speed: 8.6, size: 1.05, life: 0.62, gravity: 14 });
-            spawnShockwave(pos, { color: 0xe0f2fe, maxR: 3.4, life: 0.26 });
-            spawnShockwave(pos, { color: c, maxR: 5.2, life: 0.45 });
+            spawnShockwave(pos, { color: 0xbae6fd, maxR: 2.6, life: 0.24, opacity: 0.42 });
+            spawnShockwave(pos, { color: c, maxR: 4.0, life: 0.40, opacity: 0.46 });
         }
 
         function spawnGoldQuizBurst(pos) {
             spawnBurst(pos, { color: 0xfde047, count: 14, speed: 7.4, size: 0.18, life: 0.62, gravity: -3.5 });
             spawnBurst(pos, { color: 0xfbbf24, count: 10, speed: 4.8, size: 0.14, life: 0.54, gravity: -2.0 });
-            spawnShockwave(pos, { color: 0xfbbf24, maxR: 4.8, life: 0.46 });
+            spawnShockwave(pos, { color: 0xfbbf24, maxR: 3.8, life: 0.42, opacity: 0.44 });
             spawnMathBurst(pos, 6);
         }
 
+        const activeFloats = [];
         function spawnFloatText(worldPos, text, kind) {
             if (!floatLayer) return;
             projVec.copy(worldPos);
             projVec.project(camera);
             if (projVec.z > 1) return;
             const x = (projVec.x * 0.5 + 0.5) * window.innerWidth;
-            const y = (-projVec.y * 0.5 + 0.5) * window.innerHeight;
+            let y = (-projVec.y * 0.5 + 0.5) * window.innerHeight;
+            // 浮字排隊限流：最多同時顯示 4 條並自動錯開垂直位置防重疊
+            while (activeFloats.length >= 4) {
+                const oldest = activeFloats.shift();
+                if (oldest && oldest.el && oldest.el.parentNode) oldest.el.parentNode.removeChild(oldest.el);
+            }
+            for (let i = 0; i < activeFloats.length; i++) {
+                const f = activeFloats[i];
+                if (Math.abs(f.x - x) < 110 && Math.abs(f.y - y) < 28) {
+                    y = f.y - 28;
+                }
+            }
+            y = Math.max(64, y);
             const el = document.createElement("div");
             el.className = "float-pop" + (kind ? " " + kind : "");
             el.textContent = text;
             el.style.left = x + "px";
             el.style.top = y + "px";
             floatLayer.appendChild(el);
+            const rec = { el, x, y };
+            activeFloats.push(rec);
             setTimeout(() => {
+                const idx = activeFloats.indexOf(rec);
+                if (idx >= 0) activeFloats.splice(idx, 1);
                 if (el.parentNode) el.parentNode.removeChild(el);
             }, 950);
         }
@@ -268,22 +285,23 @@
         function spawnShockwave(pos, opts) {
             const o = opts || {};
             const color = o.color !== undefined ? o.color : 0x38e8ff;
-            const maxR = o.maxR || 4.8;
-            const life = o.life || 0.42;
-            const geo = new THREE.RingGeometry(0.65, 1.0, 28);
+            const maxR = o.maxR || 4.2;
+            const life = o.life || 0.38;
+            const baseOpacity = o.opacity !== undefined ? o.opacity : 0.48;
+            const geo = new THREE.RingGeometry(0.76, 1.0, 28);
             if (geo.rotateX) geo.rotateX(-Math.PI / 2);
             const mat = new THREE.MeshBasicMaterial({
                 color,
                 transparent: true,
-                opacity: 0.9,
+                opacity: baseOpacity,
                 side: THREE.DoubleSide,
                 blending: THREE.AdditiveBlending,
                 depthWrite: false
             });
             const mesh = new THREE.Mesh(geo, mat);
-            mesh.position.set(pos.x, pos.y + 0.35, pos.z);
+            mesh.position.set(pos.x, pos.y + 0.32, pos.z);
             scene.add(mesh);
-            waves.push({ mesh, geo, mat, age: 0, life, maxR });
+            waves.push({ mesh, geo, mat, age: 0, life, maxR, baseOpacity });
         }
 
         function spawnMathBurst(worldPos, count) {
@@ -389,7 +407,7 @@
                 }
                 const ratio = w.age / w.life;
                 w.mesh.scale.setScalar(0.5 + ratio * w.maxR);
-                w.mat.opacity = (1 - ratio) * 0.9;
+                w.mat.opacity = (1 - ratio) * (w.baseOpacity !== undefined ? w.baseOpacity : 0.48);
             }
         }
 

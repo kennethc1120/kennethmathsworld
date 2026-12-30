@@ -363,11 +363,19 @@
 
         function showBadgeCelebration(icon, title, sub) {
             if (!badgeToast) return;
-            if (badgeToastTitle) badgeToastTitle.textContent = `${icon} ${title}`;
-            if (badgeToastSub) badgeToastSub.textContent = sub;
-            badgeToast.classList.remove("hidden");
-            SFX.chime();
-            setTimeout(() => badgeToast.classList.add("hidden"), 4400);
+            const showFn = () => {
+                if (badgeToastTitle) badgeToastTitle.textContent = `${icon} ${title}`;
+                if (badgeToastSub) badgeToastSub.textContent = sub;
+                badgeToast.classList.remove("hidden");
+                SFX.chime();
+            };
+            const hideFn = () => { badgeToast.classList.add("hidden"); };
+            if (DQ && typeof DQ.enqueueBannerToast === "function") {
+                DQ.enqueueBannerToast(showFn, hideFn, 3800);
+            } else {
+                showFn();
+                setTimeout(hideFn, 3800);
+            }
         }
 
         const ZONE_NPCS = {
