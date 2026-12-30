@@ -97,10 +97,10 @@
                     // 保留 Quaternius/KayKit 原裝 PBR 法線與粗糙度貼圖質感，不再硬拉高 roughness
                     m.envMapIntensity = 0.92;
                     if (!m.roughnessMap) {
-                        m.roughness = Math.max(0.32, Math.min(0.88, m.roughness !== undefined ? m.roughness : 0.7));
+                        m.roughness = Math.max(0.42, Math.min(0.90, m.roughness !== undefined ? m.roughness : 0.72));
                     }
                     if (!m.metalnessMap && m.metalness !== undefined) {
-                        m.metalness = Math.min(0.7, m.metalness);
+                        m.metalness = Math.min(0.62, m.metalness);
                     }
                     if ((!m.userData || !m.userData._dqCel) && typeof m.onBeforeCompile === "function" && typeof m.clone === "function") {
                         m = m.clone();
@@ -119,6 +119,10 @@
                                         reflectedLight.directDiffuse = reflectedLight.directDiffuse * mix(1.0, _dqBand, 0.44) * vec3(1.03, 1.01, 0.96);
                                         float _dqShad = 1.0 - smoothstep(0.04, 0.30, _dqDirLum);
                                         reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(${wantRim && !wantHeroOutline ? "0.24, 0.28, 0.36" : "0.065, 0.088, 0.155"}) * _dqShad;
+                                        float _dqSatLum = dot(reflectedLight.directDiffuse, vec3(0.299, 0.587, 0.114));
+                                        float _dqChroma = length(reflectedLight.directDiffuse - vec3(_dqSatLum));
+                                        float _dqHarm = mix(1.06, 0.90, smoothstep(0.22, 0.72, _dqChroma));
+                                        reflectedLight.directDiffuse = mix(vec3(_dqSatLum), reflectedLight.directDiffuse, _dqHarm);
                                     }`
                                 );
                             }
@@ -144,7 +148,7 @@
                                 );
                             }
                         };
-                        m.customProgramCacheKey = () => (wantHeroOutline ? "dq_cel_hero_v3" : wantRim ? "dq_cel_char_v3" : "dq_cel_env_v2");
+                        m.customProgramCacheKey = () => (wantHeroOutline ? "dq_cel_hero_v4" : wantRim ? "dq_cel_char_v4" : "dq_cel_env_v3");
                         if (isArr) mats[i] = m;
                         else obj.material = m;
                     }

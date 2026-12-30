@@ -411,7 +411,7 @@
                 bucket.items.push({ x, y, z, targetH, rotY: rotY || 0 });
                 if (colliderR && colliderR > 0) {
                     addCollider(x, z, colliderR);
-                    if (colliderR >= 0.55) addContactAO(x, z, colliderR * 2.9, colliderR * 2.9, 0.36);
+                    if (colliderR >= 0.55) addContactAO(x, z, colliderR * 3.0, colliderR * 3.0, 0.48);
                 }
                 return null;
             }
@@ -423,7 +423,7 @@
             zoneGroup.add(g);
             if (colliderR && colliderR > 0) {
                 addCollider(x, z, colliderR);
-                if (colliderR >= 0.55) addContactAO(x, z, colliderR * 3.0, colliderR * 3.0, 0.38);
+                if (colliderR >= 0.55) addContactAO(x, z, colliderR * 3.1, colliderR * 3.1, 0.50);
             }
             const wantOcc = (colliderR >= 0.35) || /(pillar|column|wall_|arch|gate|lamp|torch|tower|tree|pine|palm|windmill|temple|shrine|tent|banner|sword_shield)/i.test(url || "");
             if (wantOcc) {
@@ -458,11 +458,35 @@
                 const rawH = Math.max(0.001, _size.y);
                 const cx = _center.x, cz = _center.z, minY = _box.min.y;
 
+                const isSnowPine = /Snow_Pine/i.test(bucket.url);
+                const pineDeepGreen = isSnowPine ? new THREE.Color(0x2f5a56) : null;
+                const pineSnowSoft = isSnowPine ? new THREE.Color(0xe6f0fa) : null;
                 const subMeshes = [];
                 proto.traverse((o) => {
                     if (o.isMesh && o.geometry) {
                         o.updateMatrixWorld(true);
-                        subMeshes.push({ geo: o.geometry, mat: o.material, localMat: o.matrixWorld.clone() });
+                        let m = o.material;
+                        // 柔化 Snow_Pine 硬青藍葉底與純白雪頂，令雪松融入冷藍雪山氣氛
+                        if (isSnowPine && m && typeof m.clone === "function") {
+                            const fixPineMat = (src) => {
+                                if (!src || !src.isMeshStandardMaterial) return src;
+                                const cm = src.clone();
+                                if (cm.color) {
+                                    const cr = cm.color.r, cg = cm.color.g, cb = cm.color.b;
+                                    if (cb > cr * 1.15 && cg > cr * 1.08) {
+                                        cm.color.lerp(pineDeepGreen, 0.58);
+                                        cm.roughness = 0.88;
+                                        cm.metalness = 0.02;
+                                    } else if (cr > 0.88 && cg > 0.88 && cb > 0.88) {
+                                        cm.color.copy(pineSnowSoft);
+                                        cm.roughness = 0.90;
+                                    }
+                                }
+                                return cm;
+                            };
+                            m = Array.isArray(m) ? m.map(fixPineMat) : fixPineMat(m);
+                        }
+                        subMeshes.push({ geo: o.geometry, mat: m, localMat: o.matrixWorld.clone() });
                     }
                 });
                 if (!subMeshes.length) return;
@@ -1193,7 +1217,7 @@
                 st.position.set(sx, gPos, sz);
                 zoneGroup.add(trackDyn(st));
                 addCollider(sx, sz, 1.45);
-                addContactAO(sx, sz, 4.4, 2.8, 0.44);
+                addContactAO(sx, sz, 4.6, 3.0, 0.56);
                 occluderMeshes.push({ root: st, x: sx, z: sz, r: 1.8 });
             }
 
@@ -1768,10 +1792,11 @@
             mRingGeo.rotateX(-Math.PI / 2);
             const mrPos = mRingGeo.attributes.position;
             const mrCols = new Float32Array(mrPos.count * 3);
-            const cMB = new THREE.Color(activeZoneId === "zone1" ? 0x4d6b57 : zCfg.terrain.cliff);
-            const cMM = new THREE.Color(activeZoneId === "zone1" ? 0x7b8ea3 : zCfg.terrain.cliff);
-            const cMT = new THREE.Color(zCfg.biome === "snow" ? 0xffffff : zCfg.biome === "desert" ? 0xdca86a : zCfg.biome === "volcano" ? 0x7c2814 : 0xe8f1fa);
-            if (activeZoneId !== "zone1") cMM.lerp(cMT, 0.35);
+            const isSnowBiome = zCfg.biome === "snow";
+            const cMB = new THREE.Color(activeZoneId === "zone1" ? 0x4d6b57 : isSnowBiome ? 0x2c425e : zCfg.terrain.cliff);
+            const cMM = new THREE.Color(activeZoneId === "zone1" ? 0x7b8ea3 : isSnowBiome ? 0x4c6f96 : zCfg.terrain.cliff);
+            const cMT = new THREE.Color(isSnowBiome ? 0xdbeafe : zCfg.biome === "desert" ? 0xdca86a : zCfg.biome === "volcano" ? 0x7c2814 : 0xe8f1fa);
+            if (activeZoneId !== "zone1" && !isSnowBiome) cMM.lerp(cMT, 0.35);
             for (let i = 0; i < mrPos.count; i++) {
                 const x = mrPos.getX(i), z = mrPos.getZ(i);
                 const r = Math.hypot(x, z), ang = Math.atan2(z, x);
@@ -1790,7 +1815,10 @@
                 if (!Number.isFinite(y)) y = 0;
                 mrPos.setY(i, y);
                 tmp.copy(cMB).lerp(cMM, smoothstep(6, 36, y));
-                tmp.lerp(cMT, smoothstep(48, 74, y));
+                tmp.lerp(cMT, smoothstep(isSnowBiome ? 42 : 48, 74, y));
+                if (isSnowBiome) {
+                    tmp.multiplyScalar(0.88 + 0.14 * Math.sin(ang * 11.0 + r * 0.04));
+                }
                 mrCols[i * 3] = tmp.r; mrCols[i * 3 + 1] = tmp.g; mrCols[i * 3 + 2] = tmp.b;
             }
             mRingGeo.setAttribute("color", new THREE.BufferAttribute(mrCols, 3));
@@ -1801,8 +1829,8 @@
                     vertexColors: true,
                     roughness: 0.9,
                     metalness: 0.02,
-                    emissive: activeZoneId === "zone1" ? 0x1e2f42 : 0x000000,
-                    emissiveIntensity: activeZoneId === "zone1" ? 0.22 : 0.0
+                    emissive: activeZoneId === "zone1" ? 0x1e2f42 : isSnowBiome ? 0x162842 : 0x000000,
+                    emissiveIntensity: activeZoneId === "zone1" ? 0.22 : isSnowBiome ? 0.16 : 0.0
                 })
             )));
 
@@ -1850,14 +1878,33 @@
                         if (tile) { tile.position.set(tx, getTerrainHeight(tx, z) + 0.03, z); zoneGroup.add(tile); }
                     }
                 }
-                // 兩側微抬高暖石灰石路緣石壆
-                const curbMat = new THREE.MeshStandardMaterial({ color: 0xded3bd, roughness: 0.86 });
+                // 兩側自然風化石路緣石壆＋碎石／酢漿草過渡，消除硬直白膠條感
+                const curbMat = new THREE.MeshStandardMaterial({
+                    color: 0x8d877a,
+                    map: procTex.rockMap || null,
+                    normalMap: procTex.rockNormal || null,
+                    normalScale: new THREE.Vector2(0.7, 0.7),
+                    roughness: 0.94,
+                    metalness: 0.02
+                });
+                let curbIdx = 0;
                 for (let z = 2; z >= -18; z -= 2.6) {
                     for (const side of [-3.55, 3.55]) {
-                        const curb = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.18, 2.4), curbMat);
-                        curb.position.set(side, getTerrainHeight(side, z) + 0.09, z);
+                        curbIdx++;
+                        const ch = 0.14 + (curbIdx % 3) * 0.02;
+                        const cx = side + (rand() - 0.5) * 0.08;
+                        const curb = new THREE.Mesh(new THREE.BoxGeometry(0.44, ch, 2.16), curbMat);
+                        curb.position.set(cx, getTerrainHeight(cx, z) + ch * 0.42, z);
+                        curb.rotation.y = (rand() - 0.5) * 0.07;
                         curb.receiveShadow = true;
                         zoneGroup.add(trackDyn(curb));
+                        if (curbIdx % 2 === 0) {
+                            const outDir = side < 0 ? -0.45 : 0.45;
+                            placeProp(P.NATURE + (curbIdx % 4 === 0 ? "Pebble_Round_1.gltf" : "Pebble_Round_2.gltf"), cx + outDir, z + (rand() - 0.5) * 1.1, 0.26 + rand() * 0.16, rand() * Math.PI * 2, -0.02, 0, { castShadow: false });
+                        } else if (curbIdx % 3 === 1) {
+                            const outDir = side < 0 ? -0.58 : 0.58;
+                            placeProp(P.NATURE + "Clover_1.gltf", cx + outDir, z + (rand() - 0.5) * 1.0, 0.36 + rand() * 0.18, rand() * Math.PI * 2, 0, 0, { castShadow: false });
+                        }
                     }
                 }
 
@@ -1907,7 +1954,7 @@
                     house.rotation.y = rotY; house.scale.setScalar(1.08);
                     house.position.set(cx, getTerrainHeight(cx, cz) - 0.14, cz);
                     zoneGroup.add(house); addCollider(cx, cz, 3.15);
-                    addContactAO(cx, cz, 7.6, 7.6, 0.5);
+                    addContactAO(cx, cz, 7.8, 7.8, 0.62);
                     occluderMeshes.push({ root: house, x: cx, z: cz, r: 3.5 });
                 }
                 buildCottage(-11.4, 18.8, 0.35, true);
@@ -2007,7 +2054,7 @@
                     f.position.set(fx, getTerrainHeight(fx, fz), fz);
                     zoneGroup.add(trackDyn(f));
                     addCollider(fx, fz, 2.15);
-                    addContactAO(fx, fz, 6.2, 6.2, 0.46);
+                    addContactAO(fx, fz, 6.4, 6.4, 0.56);
                     occluderMeshes.push({ root: f, x: fx, z: fz, r: 2.3 });
                     pointsOfInterest.push({ x: fx, z: fz, r: 5.5, title: "⛲ 星象水晶噴泉", sub: "5D 班聖誕天才匯演廣場地標・金色數學渾天儀！" });
                 }

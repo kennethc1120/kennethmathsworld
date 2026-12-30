@@ -153,13 +153,37 @@
             root.traverse((ch) => { if (ch) ch.userData = Object.assign({}, ch.userData, { _dqIsEnemy: true, _dqNoOccFade: true }); });
             group.add(root);
 
+            const isSlimeTpl = /blob|slime/i.test(tpl.id || "");
+            const slimeTintHex = tpl.id === "spiky_blob" ? 0xfb923c : tpl.id === "pink_blob" ? 0xf472b6 : 0x4ade80;
+            const slimeEmissiveHex = tpl.id === "spiky_blob" ? 0x7c2d12 : tpl.id === "pink_blob" ? 0x831843 : 0x166534;
+            const slimeTintCol = isSlimeTpl ? new THREE.Color(slimeTintHex) : null;
             const mats = [];
             root.traverse((o) => {
                 if (!o.isMesh) return;
                 o.material = Array.isArray(o.material) ? o.material.map((mm) => mm.clone()) : o.material.clone();
                 o.userData._dqOccCloned = true;
                 const arr = Array.isArray(o.material) ? o.material : [o.material];
-                arr.forEach((mm) => mats.push({ mat: mm, origEmissive: mm.emissive ? mm.emissive.getHex() : 0 }));
+                arr.forEach((mm) => {
+                    let baseEm = mm.emissive ? mm.emissive.getHex() : 0;
+                    let baseEmInt = 0;
+                    if (isSlimeTpl && mm.isMeshStandardMaterial && !/eye|pupil|white|black/i.test(mm.name || "")) {
+                        const c = mm.color;
+                        const lum = c ? (0.299 * c.r + 0.587 * c.g + 0.114 * c.b) : 0.5;
+                        if (lum >= 0.08 && lum <= 0.90) {
+                            if (c && slimeTintCol) c.lerp(slimeTintCol, 0.38);
+                            mm.roughness = 0.24;
+                            mm.metalness = 0.04;
+                            mm.envMapIntensity = 1.32;
+                            if (mm.emissive) {
+                                mm.emissive.setHex(slimeEmissiveHex);
+                                baseEm = slimeEmissiveHex;
+                                baseEmInt = 0.28;
+                                mm.emissiveIntensity = baseEmInt;
+                            }
+                        }
+                    }
+                    mats.push({ mat: mm, origEmissive: baseEm, baseEmissiveInt: baseEmInt });
+                });
             });
 
             let shieldMesh = null, shieldRing = null;
@@ -1068,10 +1092,10 @@
 
                 if (e.flash > 0) e.flash -= rawDt;
                 const emissiveHex = e.flash > 0 ? 0xffffff : e.warnFlash ? 0xff2244 : 0;
-                const emissiveInt = e.flash > 0 ? 1.15 : e.warnFlash ? 0.55 : 0;
-                e.mats.forEach(({ mat, origEmissive }) => {
+                const emissiveInt = e.flash > 0 ? 1.15 : e.warnFlash ? 0.55 : null;
+                e.mats.forEach(({ mat, origEmissive, baseEmissiveInt }) => {
                     if (mat.emissive) mat.emissive.setHex(emissiveHex || origEmissive);
-                    if (mat.emissiveIntensity !== undefined) mat.emissiveIntensity = emissiveInt;
+                    if (mat.emissiveIntensity !== undefined) mat.emissiveIntensity = emissiveInt !== null ? emissiveInt : (baseEmissiveInt || 0);
                 });
 
                 if (e.barEl) {
