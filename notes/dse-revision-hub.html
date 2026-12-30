@@ -93,16 +93,16 @@
         <div class="flex items-center gap-2.5 shrink-0 cursor-pointer" onclick="switchTab('overview')">
           <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 flex items-center justify-center text-white font-black text-lg shadow-sm">∑</div>
           <div>
-            <h1 class="text-sm sm:text-base font-extrabold text-slate-900 leading-tight">HKDSE 數學全科溫習 Hub</h1>
-            <p class="text-[11px] font-semibold text-indigo-600">S4–S6 完整 24 課 • 速查表 × 互動 Lab × 雙語自測</p>
+            <h1 id="hdr-title" class="text-sm sm:text-base font-extrabold text-slate-900 leading-tight">HKDSE 數學全科溫習 Hub</h1>
+            <p id="hdr-sub" class="text-[11px] font-semibold text-indigo-600">S4–S6 完整 24 課 • 速查表 × 互動 Lab × 雙語自測</p>
           </div>
         </div>
         <div class="flex flex-wrap items-center gap-1.5">
-          <button data-tab="overview" onclick="switchTab('overview')" class="nav-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all bg-indigo-600 text-white shadow-sm">完整速查表</button>
+          <button id="nav-overview" data-tab="overview" onclick="switchTab('overview')" class="nav-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all bg-indigo-600 text-white shadow-sm">完整速查表</button>
           <button onclick="selectNavGrade('s4')" id="gnav-s4" class="gnav-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all text-sky-700 bg-sky-50 hover:bg-sky-100">中四 Ch.1–10</button>
           <button onclick="selectNavGrade('s5')" id="gnav-s5" class="gnav-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all text-emerald-700 bg-emerald-50 hover:bg-emerald-100">中五 Ch.11–21</button>
           <button onclick="selectNavGrade('s6')" id="gnav-s6" class="gnav-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all text-amber-700 bg-amber-50 hover:bg-amber-100">中六 Ch.22–24</button>
-          <button data-tab="quiz" onclick="switchTab('quiz')" class="nav-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all text-white bg-emerald-600 hover:bg-emerald-700">✏️ 自測＋進度</button>
+          <button id="nav-quiz" data-tab="quiz" onclick="switchTab('quiz')" class="nav-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all text-white bg-emerald-600 hover:bg-emerald-700">✏️ 自測＋進度</button>
         </div>
       </div>
       <!-- Sub-nav Chapter Bar -->
@@ -122,16 +122,16 @@
     <section id="view-overview" class="tab-section space-y-5">
       <div class="no-print bg-gradient-to-br from-slate-900 via-indigo-950 to-indigo-900 rounded-2xl p-6 sm:p-8 text-white shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div class="space-y-2 max-w-2xl">
-          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 backdrop-blur text-indigo-100 text-xs font-semibold">
+          <div id="hero-badge" class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 backdrop-blur text-indigo-100 text-xs font-semibold">
             <span>HKDSE S4–S6 Complete</span><span>•</span><span>24 課全齊 • 互動 Lab • 120 題雙語自測</span>
           </div>
-          <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight">全科公式與解題步驟速查表</h2>
-          <p class="text-indigo-100/90 text-sm sm:text-base leading-relaxed">
+          <h2 id="hero-title" class="text-2xl sm:text-3xl font-extrabold tracking-tight">全科公式與解題步驟速查表</h2>
+          <p id="hero-desc" class="text-indigo-100/90 text-sm sm:text-base leading-relaxed">
             完整收錄中四 Ch.1–10、中五 Ch.11–21 及中六 Ch.22–24。每課均設中英對照公式卡、專屬互動模擬器及 5 題雙語自測＋錯題簿。
           </p>
         </div>
         <div class="flex flex-wrap gap-3 shrink-0">
-          <button onclick="window.print()" class="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white text-indigo-950 font-bold text-sm hover:bg-indigo-50 transition shadow-md cursor-pointer">
+          <button id="btn-print" onclick="window.print()" class="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white text-indigo-950 font-bold text-sm hover:bg-indigo-50 transition shadow-md cursor-pointer">
             🖨️ 列印 / 匯出 PDF
           </button>
         </div>
@@ -139,7 +139,7 @@
 
       <!-- Grade Filter Pills -->
       <div class="no-print flex flex-wrap items-center gap-2">
-        <span class="text-xs font-bold text-slate-500 mr-1">篩選年級：</span>
+        <span id="gfilter-label" class="text-xs font-bold text-slate-500 mr-1">篩選年級：</span>
         <button onclick="filterGrade('all')" id="gfilter-all" class="gfilter-pill px-3.5 py-1.5 rounded-full text-xs font-bold bg-slate-900 text-white transition">全部 24 課</button>
         <button onclick="filterGrade('s4')" id="gfilter-s4" class="gfilter-pill px-3.5 py-1.5 rounded-full text-xs font-bold bg-white border border-sky-200 text-sky-800 hover:bg-sky-50 transition">中四 S4 (Ch.1–10)</button>
         <button onclick="filterGrade('s5')" id="gfilter-s5" class="gfilter-pill px-3.5 py-1.5 rounded-full text-xs font-bold bg-white border border-emerald-200 text-emerald-800 hover:bg-emerald-50 transition">中五 S5 (Ch.11–21)</button>
@@ -265,7 +265,7 @@
             </div>
             <div>
               <h4 class="font-extrabold text-sky-900 mb-1">一般式 Ax + By + C = 0（速查公式）</h4>
-              <p class="p-2 rounded-lg bg-sky-50 border border-sky-100 font-mono font-bold text-sky-950">斜率 m = −A/B &nbsp;|&nbsp; x 截距 = −C/A &nbsp;|&nbsp; y 截距 = −C/B</p>
+              <p class="p-2 rounded-lg bg-sky-50 border border-sky-100 font-mono font-bold text-sky-950">斜率 m = −A/B (B ≠ 0) &nbsp;|&nbsp; x 截距 = −C/A (A ≠ 0) &nbsp;|&nbsp; y 截距 = −C/B (B ≠ 0)</p>
             </div>
             <div>
               <h4 class="font-extrabold text-sky-900 mb-1">兩直線位置關係 (m₁, m₂)</h4>
@@ -354,7 +354,7 @@
               <h4 class="font-extrabold text-sky-900 mb-1">2. 對數圖像 y = logₐ x &amp; 線性變換（DSE 必考）</h4>
               <ul class="space-y-1 pl-3 list-disc">
                 <li>必過點 <strong>(1, 0)</strong>，定義域 <strong>x &gt; 0</strong>；與 <code class="font-mono">y = aˣ</code> 沿直線 <code class="font-mono">y = x</code> 對稱。</li>
-                <li><strong>直線化技巧</strong>：<code class="font-mono">y = k·aˣ ⇒ log y = (log a)x + log k</code>（斜率 = log a，y 截距 = log k）。</li>
+                <li><strong>直線化技巧</strong>：<code class="font-mono">y = k·aˣ (k &gt; 0, a &gt; 0, a ≠ 1) ⇒ log y = (log a)x + log k</code>（斜率 = log a，y 截距 = log k）。</li>
               </ul>
             </div>
           </div>
@@ -399,7 +399,7 @@
               <li><strong>正變 (Direct)</strong>：<code class="font-mono font-bold">y = kx</code>（過原點直線；y/x = 常數 k）</li>
               <li><strong>反變 (Inverse)</strong>：<code class="font-mono font-bold">y = k/x</code>（雙曲線；xy = 常數 k）</li>
               <li><strong>聯變 (Joint)</strong>：<code class="font-mono font-bold">z = kxy</code>（或 <code class="font-mono">z = kx/y</code>）</li>
-              <li><strong>部分變 (Partial)</strong>：<code class="font-mono font-bold">y = k₁ + k₂x</code> 或 <code class="font-mono">y = k₁x + k₂x²</code>（<strong>必須設兩個不同非零常數 k₁, k₂</strong>，解聯立方程！）</li>
+              <li><strong>部分變 (Partial)</strong>：<code class="font-mono font-bold">y = k₁ + k₂x</code> 或 <code class="font-mono">y = k₁x + k₂x²</code>（設兩個非零常數 k₁, k₂，<strong>k₁ 與 k₂ 未必不相等</strong>，解聯立方程求值！）</li>
             </ul>
             <div class="bg-amber-50 border border-amber-200 rounded-xl p-2.5 text-amber-950">
               <strong>💡 百分數變化速殺：</strong>若 <code class="font-mono">y = kx²/z</code>，x 增 10% (×1.1)、z 減 20% (×0.8)，新 y = 原 y × (1.1² / 0.8) = 原 y × 1.5125 → <strong>+51.25%</strong>。
@@ -865,7 +865,7 @@
                 <p class="text-[11px] mt-0.5">公比 <code class="font-mono">r = Tₙ / Tₙ₋₁</code><br>等比中項：<code class="font-mono">b² = ac</code></p>
               </div>
             </div>
-            <p class="text-[12px]"><strong>常用技巧：</strong>若 <code class="font-mono">Tₙ = A + Bn</code> 為等差數列；若 <code class="font-mono">G.P.</code> 出現「求第幾項首次大於某數」，兩邊取 <strong>log</strong> 解不等式（留意 <code class="font-mono">log(0.x) &lt; 0</code> 需反轉不等號！）。</p>
+            <p class="text-[12px]"><strong>常用技巧：</strong>若 <code class="font-mono">Tₙ = A + Bn</code> 為等差數列；若 <code class="font-mono">G.P.</code>（<strong>首項 a &gt; 0、公比 r &gt; 0</strong>）出現「求第幾項首次大於某數」，兩邊取 <strong>log</strong> 解不等式（若 a &lt; 0 需另行處理正負；<code class="font-mono">log(0.x) &lt; 0</code> 時須反轉不等號！）。</p>
           </div>
         </article>
 
@@ -901,7 +901,7 @@
             <p>• <strong>圖解法解方程</strong>：解 <code class="font-mono">f(x) = k</code> → 畫水平線 <code class="font-mono">y = k</code>，讀取交點 x 座標。</p>
             <h4 class="font-extrabold text-amber-900">四大圖像變換速查表（由 y = f(x) 出發）</h4>
             <ul class="space-y-1 pl-3 list-disc">
-              <li><strong>平移 (Translation)</strong>：<code class="font-mono">f(x)+k</code> 上移 k｜<code class="font-mono">f(x−h)</code> <strong>右移 h</strong>（左加右減！）</li>
+              <li><strong>平移 (Translation)</strong>：<code class="font-mono">f(x)+k</code>（k&gt;0 上移，k&lt;0 下移）｜<code class="font-mono">f(x−h)</code>（h&gt;0 右移，h&lt;0 左移，「左加右減」）</li>
               <li><strong>反射 (Reflection)</strong>：<code class="font-mono">−f(x)</code> 沿 <strong>x 軸</strong>翻轉｜<code class="font-mono">f(−x)</code> 沿 <strong>y 軸</strong>翻轉。</li>
               <li><strong>鉛垂伸縮</strong>：<code class="font-mono">k·f(x)</code> (k&gt;1 沿 y 軸拉長 k 倍，0&lt;k&lt;1 壓扁)。</li>
               <li><strong>水平伸縮</strong>：<code class="font-mono">f(kx)</code> (k&gt;1 沿 x 軸<strong>縮窄至 1/k 倍</strong>！)。</li>
@@ -1714,8 +1714,8 @@
     <!-- QUIZ + PROGRESS DASHBOARD -->
     <section id="view-quiz" class="tab-section hidden">
       <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 mb-5">
-        <h2 class="text-lg font-extrabold text-slate-900">✏️ 全科自測＋進度追蹤（24 課 × 5 題 = 120 題）</h2>
-        <p class="text-sm text-slate-600 mt-1">支援中英雙語切換與年級篩選，進度與錯題簿存於本機瀏覽器（localStorage，向下相容舊版進度）。</p>
+        <h2 id="quiz-title" class="text-lg font-extrabold text-slate-900">✏️ 全科自測＋進度追蹤（24 課 × 5 題 = 120 題）</h2>
+        <p id="quiz-sub" class="text-sm text-slate-600 mt-1">支援中英雙語切換與年級篩選，進度與錯題簿存於本機瀏覽器（localStorage，向下相容舊版進度）。</p>
         <div class="flex flex-wrap items-center gap-2 mt-3">
           <button onclick="setQuizLang('zh')" id="lang-zh" class="px-3 py-1.5 rounded-xl text-sm font-bold bg-indigo-600 text-white">中文</button>
           <button onclick="setQuizLang('en')" id="lang-en" class="px-3 py-1.5 rounded-xl text-sm font-bold bg-slate-100 text-slate-700">English</button>
@@ -1728,8 +1728,8 @@
         <div id="quiz-progress" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 mt-4"></div>
         <div class="flex flex-wrap gap-2 mt-4" id="quiz-chapters"></div>
         <div class="flex flex-wrap gap-2 mt-3">
-          <button onclick="startQuiz('wrong')" class="px-3 py-1.5 rounded-xl text-sm font-bold bg-rose-600 text-white">🔁 重做錯題 (<span id="wrong-count">0</span>)</button>
-          <button onclick="if(confirm('清除所有自測進度？')){localStorage.removeItem('s5hub');renderProgress();document.getElementById('quiz-area').innerHTML=''}" class="px-3 py-1.5 rounded-xl text-sm font-semibold bg-slate-100 text-slate-700">清除進度</button>
+          <button onclick="startQuiz('wrong')" id="btn-retry-wrong" class="px-3 py-1.5 rounded-xl text-sm font-bold bg-rose-600 text-white">🔁 <span id="lbl-retry-wrong">重做錯題</span> (<span id="wrong-count">0</span>)</button>
+          <button onclick="clearAllProgress()" id="btn-clear-prog" class="px-3 py-1.5 rounded-xl text-sm font-semibold bg-slate-100 text-slate-700">清除進度</button>
         </div>
       </div>
       <div id="quiz-area"></div>
@@ -1737,34 +1737,57 @@
   </main>
 
   <footer class="no-print border-t border-slate-200 bg-white py-4 mt-8">
-    <div class="max-w-7xl mx-auto px-4 text-center text-xs text-slate-500">
+    <div id="footer-text" class="max-w-7xl mx-auto px-4 text-center text-xs text-slate-500">
       HKDSE 數學全科溫習 Hub (S4–S6 · 24 課完整版) • 支援手機操作、互動模擬與 A4 列印
     </div>
   </footer>
 
   <script>
-    const CHAPTER_META = [{"id":"ch1","g":"s4","short":"Ch.1 二次(I)"},{"id":"ch2","g":"s4","short":"Ch.2 二次(II)"},{"id":"ch3","g":"s4","short":"Ch.3 函數圖像"},{"id":"ch4","g":"s4","short":"Ch.4 直線方程"},{"id":"ch5","g":"s4","short":"Ch.5 續多項式"},{"id":"ch6","g":"s4","short":"Ch.6 指數"},{"id":"ch7","g":"s4","short":"Ch.7 對數"},{"id":"ch8","g":"s4","short":"Ch.8 續方程"},{"id":"ch9","g":"s4","short":"Ch.9 變分"},{"id":"ch10","g":"s4","short":"Ch.10 續三角"},{"id":"ch11","g":"s5","short":"Ch.11 圓性質"},{"id":"ch12","g":"s5","short":"Ch.12 切線四心"},{"id":"ch13","g":"s5","short":"Ch.13 不等式"},{"id":"ch14","g":"s5","short":"Ch.14 線性規劃"},{"id":"ch15","g":"s5","short":"Ch.15 2D三角"},{"id":"ch16","g":"s5","short":"Ch.16 3D三角"},{"id":"ch17","g":"s5","short":"Ch.17 圓方程"},{"id":"ch18","g":"s5","short":"Ch.18 軌跡"},{"id":"ch19","g":"s5","short":"Ch.19 離差"},{"id":"ch20","g":"s5","short":"Ch.20 排與組"},{"id":"ch21","g":"s5","short":"Ch.21 概率"},{"id":"ch22","g":"s6","short":"Ch.22 AP/GP"},{"id":"ch23","g":"s6","short":"Ch.23 求和法"},{"id":"ch24","g":"s6","short":"Ch.24 圖像變換"}];
+    const CHAPTER_META = [{"id":"ch1","g":"s4","short":"Ch.1 二次(I)","shortEn":"Ch.1 Quad (I)"},{"id":"ch2","g":"s4","short":"Ch.2 二次(II)","shortEn":"Ch.2 Quad (II)"},{"id":"ch3","g":"s4","short":"Ch.3 函數圖像","shortEn":"Ch.3 Functions"},{"id":"ch4","g":"s4","short":"Ch.4 直線方程","shortEn":"Ch.4 Straight Lines"},{"id":"ch5","g":"s4","short":"Ch.5 續多項式","shortEn":"Ch.5 Polynomials"},{"id":"ch6","g":"s4","short":"Ch.6 指數","shortEn":"Ch.6 Indices"},{"id":"ch7","g":"s4","short":"Ch.7 對數","shortEn":"Ch.7 Logs"},{"id":"ch8","g":"s4","short":"Ch.8 續方程","shortEn":"Ch.8 Equations"},{"id":"ch9","g":"s4","short":"Ch.9 變分","shortEn":"Ch.9 Variations"},{"id":"ch10","g":"s4","short":"Ch.10 續三角","shortEn":"Ch.10 Trig"},{"id":"ch11","g":"s5","short":"Ch.11 圓性質","shortEn":"Ch.11 Circles"},{"id":"ch12","g":"s5","short":"Ch.12 切線四心","shortEn":"Ch.12 Tangents"},{"id":"ch13","g":"s5","short":"Ch.13 不等式","shortEn":"Ch.13 Inequalities"},{"id":"ch14","g":"s5","short":"Ch.14 線性規劃","shortEn":"Ch.14 Linear Prog."},{"id":"ch15","g":"s5","short":"Ch.15 2D三角","shortEn":"Ch.15 2D Trig"},{"id":"ch16","g":"s5","short":"Ch.16 3D三角","shortEn":"Ch.16 3D Trig"},{"id":"ch17","g":"s5","short":"Ch.17 圓方程","shortEn":"Ch.17 Circle Eq."},{"id":"ch18","g":"s5","short":"Ch.18 軌跡","shortEn":"Ch.18 Loci"},{"id":"ch19","g":"s5","short":"Ch.19 離差","shortEn":"Ch.19 Dispersion"},{"id":"ch20","g":"s5","short":"Ch.20 排與組","shortEn":"Ch.20 P & C"},{"id":"ch21","g":"s5","short":"Ch.21 概率","shortEn":"Ch.21 Probability"},{"id":"ch22","g":"s6","short":"Ch.22 AP/GP","shortEn":"Ch.22 AP/GP"},{"id":"ch23","g":"s6","short":"Ch.23 求和法","shortEn":"Ch.23 Summation"},{"id":"ch24","g":"s6","short":"Ch.24 圖像變換","shortEn":"Ch.24 Transform"}];
     let currentTab = 'overview';
     let activeNavGrade = 's5';
 
+    function setGnavStyles(activeGrade) {
+      const styles = {
+        s4: 'text-sky-700 bg-sky-50 hover:bg-sky-100',
+        s5: 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100',
+        s6: 'text-amber-700 bg-amber-50 hover:bg-amber-100'
+      };
+      ['s4', 's5', 's6'].forEach(g => {
+        const b = document.getElementById('gnav-' + g);
+        if (!b) return;
+        const base = 'gnav-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all ';
+        b.className = base + (activeGrade === g ? 'bg-indigo-600 text-white shadow-sm' : styles[g]);
+      });
+    }
+
     function renderSubNav(grade) {
       activeNavGrade = grade;
-      document.querySelectorAll('.gnav-btn').forEach(b => {
-        b.classList.remove('ring-2', 'ring-indigo-500');
-      });
-      const act = document.getElementById('gnav-' + grade);
-      if (act) act.classList.add('ring-2', 'ring-indigo-500');
       const bar = document.getElementById('sub-nav-bar');
       if (!bar) return;
+      const isEn = (typeof quizLang !== 'undefined' && quizLang === 'en');
       bar.innerHTML = CHAPTER_META.filter(m => m.g === grade).map(m => {
         const isAct = currentTab === m.id;
-        return '<button data-tab="' + m.id + '" onclick="switchTab(\'' + m.id + '\')" class="sub-btn px-2.5 py-1 rounded-lg text-xs font-bold whitespace-nowrap transition ' + (isAct ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 bg-slate-50 hover:bg-slate-100') + '">' + m.short + '</button>';
+        const lbl = isEn ? m.shortEn : m.short;
+        return '<button data-tab="' + m.id + '" onclick="switchTab(\'' + m.id + '\')" class="sub-btn px-2.5 py-1 rounded-lg text-xs font-bold whitespace-nowrap transition ' + (isAct ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 bg-slate-50 hover:bg-slate-100') + '">' + lbl + '</button>';
       }).join('');
     }
 
     function selectNavGrade(grade) {
+      // P1: 單一選中視覺狀態（清晰高對比），並即時切換主內容至該年級第一章或篩選速查表
       renderSubNav(grade);
-      if (currentTab === 'overview') filterGrade(grade);
+      if (currentTab === 'overview') {
+        filterGrade(grade);
+      } else {
+        const first = CHAPTER_META.find(m => m.g === grade);
+        if (first) switchTab(first.id);
+      }
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.className = btn.dataset.tab === 'quiz'
+          ? 'nav-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all text-white bg-emerald-600 hover:bg-emerald-700'
+          : 'nav-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all text-slate-600 hover:bg-slate-100';
+      });
+      setGnavStyles(grade);
     }
 
     function switchTab(tabId) {
@@ -1775,6 +1798,8 @@
       const meta = CHAPTER_META.find(m => m.id === tabId);
       if (meta) renderSubNav(meta.g);
       else renderSubNav(activeNavGrade);
+
+      setGnavStyles(meta ? meta.g : null);
 
       document.querySelectorAll('.nav-btn').forEach(btn => {
         if (btn.dataset.tab === tabId) {
@@ -1885,17 +1910,33 @@
         ctx.beginPath(); ctx.moveTo(pts.A.x, pts.A.y); ctx.lineTo(O.x, O.y); ctx.lineTo(pts.B.x, pts.B.y); ctx.stroke();
 
         const angP = angleAt(pts.P, pts.A, pts.B);
-        const angO = angleAt(O, pts.A, pts.B);
+        const minorO = angleAt(O, pts.A, pts.B);
+        const crossAB = (p) => (pts.B.x - pts.A.x) * (p.y - pts.A.y) - (pts.B.y - pts.A.y) * (p.x - pts.A.x);
+        const isReflex = (crossAB(pts.P) * crossAB(O)) < 0;
+        const angO = isReflex ? (360 - minorO) : minorO;
+        // 繪製對應弧（優角／劣角）清楚標示哪一邊的圓心角等於 2∠APB
+        const aA = Math.atan2(pts.A.y - O.y, pts.A.x - O.x);
+        const aB = Math.atan2(pts.B.y - O.y, pts.B.x - O.x);
+        let dAB = aB - aA;
+        while (dAB <= -Math.PI) dAB += Math.PI * 2;
+        while (dAB > Math.PI) dAB -= Math.PI * 2;
+        const anticlock = isReflex ? (dAB > 0) : (dAB < 0);
+        ctx.beginPath();
+        ctx.arc(O.x, O.y, 26, aA, aB, anticlock);
+        ctx.strokeStyle = '#e11d48';
+        ctx.lineWidth = 2.6;
+        ctx.stroke();
 
         drawPoint(ctx, O.x, O.y, '#e11d48', 'O');
         drawPoint(ctx, pts.A.x, pts.A.y, '#0f172a', 'A', true);
         drawPoint(ctx, pts.B.x, pts.B.y, '#0f172a', 'B', true);
         drawPoint(ctx, pts.P.x, pts.P.y, '#2563eb', 'P (拖動)', true);
 
+        const oLbl = isReflex ? '優角 圓心角 ∠AOB (Reflex)' : '圓心角 ∠AOB';
         document.getElementById('ch11-readout').innerHTML = `
           <div class="p-2.5 rounded-xl bg-blue-50 border border-blue-200"><div class="text-[11px] text-blue-700 font-bold">圓周角 ∠APB</div><div class="text-xl font-extrabold text-blue-800">${angP.toFixed(1)}°</div></div>
-          <div class="p-2.5 rounded-xl bg-rose-50 border border-rose-200"><div class="text-[11px] text-rose-700 font-bold">圓心角 ∠AOB</div><div class="text-xl font-extrabold text-rose-700">${angO.toFixed(1)}°</div></div>
-          <div class="col-span-2 sm:col-span-1 p-2.5 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center"><div class="text-xs font-mono font-bold">∠AOB = 2∠APB</div></div>
+          <div class="p-2.5 rounded-xl bg-rose-50 border border-rose-200"><div class="text-[11px] text-rose-700 font-bold">${oLbl}</div><div class="text-xl font-extrabold text-rose-700">${angO.toFixed(1)}°</div></div>
+          <div class="col-span-2 sm:col-span-1 p-2.5 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center"><div class="text-xs font-mono font-bold">${angO.toFixed(1)}° = 2 × ${angP.toFixed(1)}°</div></div>
         `;
         document.getElementById('ch11-reason-box').innerHTML = `
           <p class="font-extrabold">圓心角兩倍於圓周角</p>
@@ -2050,8 +2091,22 @@
         const iy = (a * A.y + b * B.y + c * C.y) / (a + b + c);
         const s = (a + b + c) / 2;
         const inR = Math.sqrt(Math.max(0, s * (s - a) * (s - b) * (s - c))) / s;
-        ctx.beginPath(); ctx.arc(ix, iy, inR, 0, Math.PI * 2);
-        ctx.strokeStyle = '#059669'; ctx.lineWidth = 1.8; ctx.setLineDash([5, 4]); ctx.stroke(); ctx.setLineDash([]);
+        // 以內切圓與三角形邊界的真實距離繪製，避免粗線重疊造成「穿出邊外」的錯覺
+        const drawR = Math.max(1, inR - 1.2);
+        ctx.beginPath(); ctx.arc(ix, iy, drawR, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(16, 185, 129, 0.09)'; ctx.fill();
+        ctx.strokeStyle = '#059669'; ctx.lineWidth = 1.5; ctx.stroke();
+        // 重畫銳利三角形邊框置於內切圓之上，視覺上絕不超出
+        ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y); ctx.lineTo(C.x, C.y); ctx.closePath();
+        ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2.0; ctx.stroke();
+        // 標出內切圓與三邊的切點（垂足）
+        [[B, C], [A, C], [A, B]].forEach(([p1, p2]) => {
+          const dx = p2.x - p1.x, dy = p2.y - p1.y, len2 = dx * dx + dy * dy || 1;
+          const t = ((ix - p1.x) * dx + (iy - p1.y) * dy) / len2;
+          const fx = p1.x + t * dx, fy = p1.y + t * dy;
+          ctx.beginPath(); ctx.arc(fx, fy, 2.5, 0, Math.PI * 2);
+          ctx.fillStyle = '#059669'; ctx.fill();
+        });
         drawPoint(ctx, ix, iy, '#059669', 'I (內心)', false, 8, -5);
       }
 
@@ -2602,7 +2657,7 @@
           <ol class="list-decimal list-inside space-y-1.5 text-slate-700">
             <li><strong>找投影點</strong>：由頂點 V 向底面作垂線，垂足為底面中心 <strong>O</strong>。</li>
             <li><strong>連投影線</strong>：連接 O 與 A，<strong>OA</strong> 即為 VA 在底面的投影線。</li>
-            <li><strong>抽直角三角形</strong>：抽出 <strong>△VOA</strong>（∠VOA = 90°），用 <code class="font-mono font-bold">tan ∠VAO = VO / OA</code> 計角！</li>
+            <li><strong>抽直角三角形</strong>：抽出 <strong>△VOA</strong>（∠VOA = 90°），用 <code class="font-mono font-bold">tan ∠VA<span class="font-serif italic font-extrabold">O</span> = V<span class="font-serif italic font-extrabold">O</span> / <span class="font-serif italic font-extrabold">O</span>A</code> 計角！</li>
           </ol>
         `;
       } else if (ch16Mode === 'plane') {
@@ -2621,7 +2676,7 @@
           <ol class="list-decimal list-inside space-y-1.5 text-slate-700">
             <li><strong>找交線</strong>：側面 VBC 與底面的交線為 <strong>BC</strong>，取中點 <strong>M</strong>。</li>
             <li><strong>作兩條垂線</strong>：<strong>VM ⊥ BC</strong>（VM 即為<strong>最大斜率直線</strong>），且底面 <strong>OM ⊥ BC</strong>。</li>
-            <li><strong>抽直角三角形</strong>：抽出 <strong>△VOM</strong>（∠VOM = 90°），用 <code class="font-mono font-bold">tan ∠VMO = VO / OM</code> 計角！</li>
+            <li><strong>抽直角三角形</strong>：抽出 <strong>△VOM</strong>（∠VOM = 90°），用 <code class="font-mono font-bold">tan ∠VM<span class="font-serif italic font-extrabold">O</span> = V<span class="font-serif italic font-extrabold">O</span> / <span class="font-serif italic font-extrabold">O</span>M</code> 計角！</li>
           </ol>
         `;
       } else {
@@ -3360,12 +3415,94 @@ ch16:{name:'Ch.16 3D Trigonometry',qs:[
 
     let quizLang = localStorage.getItem('s5hub-lang') || 'zh';
     let quizGrade = 'all';
+    const UI_TXT = {
+      zh: {
+        hdrTitle: 'HKDSE 數學全科溫習 Hub',
+        hdrSub: 'S4–S6 完整 24 課 • 速查表 × 互動 Lab × 雙語自測',
+        navOverview: '完整速查表', navQuiz: '✏️ 自測＋進度',
+        gs4: '中四 Ch.1–10', gs5: '中五 Ch.11–21', gs6: '中六 Ch.22–24',
+        heroBadge: 'HKDSE S4–S6 Complete • 24 課全齊 • 互動 Lab • 120 題雙語自測',
+        heroTitle: '全科公式與解題步驟速查表',
+        heroDesc: '完整收錄中四 Ch.1–10、中五 Ch.11–21 及中六 Ch.22–24。每課均設中英對照公式卡、專屬互動模擬器及 5 題雙語自測＋錯題簿。',
+        btnPrint: '🖨️ 列印 / 匯出 PDF',
+        gfLabel: '篩選年級：', gfAll: '全部 24 課', gfS4: '中四 S4 (Ch.1–10)', gfS5: '中五 S5 (Ch.11–21)', gfS6: '中六 S6 (Ch.22–24)',
+        footerTxt: 'HKDSE 數學全科溫習 Hub (S4–S6 · 24 課完整版) • 支援手機操作、互動模擬與 A4 列印',
+        qTitle: '✏️ 全科自測＋進度追蹤（24 課 × 5 題 = 120 題）',
+        qSub: '支援中英雙語切換與年級篩選，進度與錯題簿存於本機瀏覽器（localStorage，向下相容舊版進度）。',
+        all: '全部 (24)', s4: '中四 (10)', s5: '中五 (11)', s6: '中六 (3)',
+        retryWrong: '重做錯題', clearProg: '清除進度', clearConfirm: '清除所有自測進度？',
+        emptyWrong: '🎉 錯題簿係空嘅，冇錯題要重做。',
+        notDone: '未做', inProg: '進行中',
+        best: (b, t, pct, tries) => '最佳 ' + b + '/' + t + '（' + pct + '%）・' + tries + ' 次',
+        qHead: (name, idx, total, score) => name + '・第 ' + idx + '/' + total + ' 題・得分 ' + score,
+        okMsg: '✅ 答啱！', badMsg: '❌ 答錯，正確答案係 ',
+        next: '下一題 →', seeRes: '睇結果',
+        resPerfect: '🏆 全對！呢章可以放心，轉攻弱章。',
+        resGood: '👍 唔錯，錯題已入錯題簿，隔日重做一次。',
+        resRetry: '💪 未穩，返去速查表睇返呢章，再重做錯題。'
+      },
+      en: {
+        hdrTitle: 'HKDSE Math Revision Hub',
+        hdrSub: 'Complete S4–S6 (24 Ch.) • Cheat Sheet × Labs × Bilingual Quiz',
+        navOverview: 'Cheat Sheet', navQuiz: '✏️ Quiz & Progress',
+        gs4: 'S4 Ch.1–10', gs5: 'S5 Ch.11–21', gs6: 'S6 Ch.22–24',
+        heroBadge: 'HKDSE S4–S6 Complete • 24 Chapters • Interactive Labs • 120 Bilingual Qs',
+        heroTitle: 'Complete Formula & SOP Cheat Sheet',
+        heroDesc: 'Covers S4 Ch.1–10, S5 Ch.11–21, and S6 Ch.22–24. Each chapter includes bilingual formula notes, interactive canvas labs, and 5-question quizzes with an error log.',
+        btnPrint: '🖨️ Print / Export PDF',
+        gfLabel: 'Filter grade:', gfAll: 'All 24 Ch.', gfS4: 'S4 (Ch.1–10)', gfS5: 'S5 (Ch.11–21)', gfS6: 'S6 (Ch.22–24)',
+        footerTxt: 'HKDSE Math Revision Hub (S4–S6 · 24 Chapters) • Mobile-friendly, Interactive Labs & A4 Print',
+        qTitle: '✏️ Complete Quiz & Progress (24 Chapters × 5 Qs = 120 Qs)',
+        qSub: 'Switch between Chinese and English anytime; progress and error log are saved locally (compatible with existing saves).',
+        all: 'All (24)', s4: 'S4 (10)', s5: 'S5 (11)', s6: 'S6 (3)',
+        retryWrong: 'Retry Wrong', clearProg: 'Clear Progress', clearConfirm: 'Clear all quiz progress?',
+        emptyWrong: '🎉 Your error log is empty! No wrong questions to retry.',
+        notDone: 'Not started', inProg: 'In progress',
+        best: (b, t, pct, tries) => 'Best ' + b + '/' + t + ' (' + pct + '%) · ' + tries + ' tries',
+        qHead: (name, idx, total, score) => name + ' · Q ' + idx + '/' + total + ' · Score ' + score,
+        okMsg: '✅ Correct!', badMsg: '❌ Wrong. Correct answer: ',
+        next: 'Next →', seeRes: 'See result',
+        resPerfect: '🏆 Perfect score! Ready to tackle weaker chapters.',
+        resGood: '👍 Nice work! Wrong questions are saved for review.',
+        resRetry: '💪 Keep practicing! Check the cheat sheet and retry.'
+      }
+    };
+    function T() { return UI_TXT[quizLang] || UI_TXT.zh; }
+    function applyUiLanguage() {
+      const t = T();
+      const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+      set('hdr-title', t.hdrTitle); set('hdr-sub', t.hdrSub);
+      set('nav-overview', t.navOverview); set('nav-quiz', t.navQuiz);
+      set('gnav-s4', t.gs4); set('gnav-s5', t.gs5); set('gnav-s6', t.gs6);
+      set('hero-badge', t.heroBadge); set('hero-title', t.heroTitle); set('hero-desc', t.heroDesc);
+      set('btn-print', t.btnPrint);
+      set('gfilter-label', t.gfLabel); set('gfilter-all', t.gfAll); set('gfilter-s4', t.gfS4); set('gfilter-s5', t.gfS5); set('gfilter-s6', t.gfS6);
+      set('footer-text', t.footerTxt);
+      set('quiz-title', t.qTitle); set('quiz-sub', t.qSub);
+      set('qg-all', t.all); set('qg-s4', t.s4); set('qg-s5', t.s5); set('qg-s6', t.s6);
+      set('lbl-retry-wrong', t.retryWrong); set('btn-clear-prog', t.clearProg);
+      if (typeof renderSubNav === 'function') renderSubNav(activeNavGrade);
+      const lz = document.getElementById('lang-zh'), le = document.getElementById('lang-en');
+      if (lz) lz.className = 'px-3 py-1.5 rounded-xl text-sm font-bold ' + (quizLang === 'zh' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700');
+      if (le) le.className = 'px-3 py-1.5 rounded-xl text-sm font-bold ' + (quizLang === 'en' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700');
+    }
+    function clearAllProgress() {
+      if (confirm(T().clearConfirm)) {
+        localStorage.removeItem('s5hub');
+        qState = null;
+        renderProgress();
+        document.getElementById('quiz-area').innerHTML = '';
+      }
+    }
     function QDATA() { return quizLang === 'en' ? QUIZ_EN : QUIZ; }
     function setQuizLang(l) {
       quizLang = l; localStorage.setItem('s5hub-lang', l);
-      document.getElementById('lang-zh').className = 'px-3 py-1.5 rounded-xl text-sm font-bold ' + (l === 'zh' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700');
-      document.getElementById('lang-en').className = 'px-3 py-1.5 rounded-xl text-sm font-bold ' + (l === 'en' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700');
-      renderProgress(); document.getElementById('quiz-area').innerHTML = '';
+      applyUiLanguage();
+      renderProgress();
+      // P1: 測驗進行中切換語言，保留當前題目與得分重新渲染，唔遺失進度
+      if (qState && qState.items && qState.idx < qState.items.length) {
+        showQ(qState.answered);
+      }
     }
     function setQuizGrade(g) {
       quizGrade = g;
@@ -3381,55 +3518,86 @@ ch16:{name:'Ch.16 3D Trigonometry',qs:[
     function saveP(p) { localStorage.setItem('s5hub', JSON.stringify(p)); }
     function renderProgress() {
       const p = loadP(); let wrong = 0;
-      const data = QDATA();
+      const data = QDATA(); const t = T();
       ORDERED_KEYS.forEach(k => { if (p[k] && Array.isArray(p[k].wrong)) wrong += p[k].wrong.length; });
       const shownKeys = ORDERED_KEYS.filter(k => data[k] && (quizGrade === 'all' || data[k].grade === quizGrade));
       document.getElementById('quiz-progress').innerHTML = shownKeys.map(k => {
-        const r = p[k]; const pct = r ? Math.round(r.best / data[k].qs.length * 100) : 0;
-        return '<div class="bg-slate-50 rounded-xl p-3 border border-slate-200 cursor-pointer hover:border-indigo-300" onclick="startQuiz(\'' + k + '\')"><div class="text-xs sm:text-sm font-bold">' + data[k].name + '</div><div class="text-[11px] text-slate-600 mt-1">' + (r ? ('最佳 ' + r.best + '/' + data[k].qs.length + '（' + pct + '%）・' + r.tries + ' 次') : '未做') + '</div><div class="h-1.5 bg-slate-200 rounded mt-2"><div class="h-1.5 bg-emerald-500 rounded" style="width:' + pct + '%"></div></div></div>';
+        const r = p[k]; const len = data[k].qs.length;
+        const pct = r && r.tries > 0 ? Math.round(r.best / len * 100) : 0;
+        const isInProg = (qState && qState.key === k && qState.idx < qState.items.length) || (r && r.tries === 0 && Array.isArray(r.wrong) && r.wrong.length > 0);
+        const subText = r && r.tries > 0
+          ? t.best(r.best, len, pct, r.tries)
+          : (isInProg ? (t.inProg + (r && r.wrong.length ? ' · ' + r.wrong.length + (quizLang === 'en' ? ' wrong' : ' 錯') : '')) : t.notDone);
+        return '<div class="bg-slate-50 rounded-xl p-3 border ' + (isInProg ? 'border-amber-300 bg-amber-50/40' : 'border-slate-200') + ' cursor-pointer hover:border-indigo-300" onclick="startQuiz(\'' + k + '\')"><div class="text-xs sm:text-sm font-bold">' + data[k].name + '</div><div class="text-[11px] text-slate-600 mt-1">' + subText + '</div><div class="h-1.5 bg-slate-200 rounded mt-2"><div class="h-1.5 bg-emerald-500 rounded" style="width:' + pct + '%"></div></div></div>';
       }).join('');
       document.getElementById('wrong-count').textContent = wrong;
       document.getElementById('quiz-chapters').innerHTML = shownKeys.map(k => '<button onclick="startQuiz(\'' + k + '\')" class="px-2.5 py-1 rounded-xl text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700">' + data[k].name + '</button>').join('');
     }
     function startQuiz(key) {
-      let items = []; const data = QDATA();
+      let items = []; const data = QDATA(); const t = T();
       if (key === 'wrong') {
         const p = loadP();
         ORDERED_KEYS.forEach(k => { (p[k]?.wrong || []).forEach(i => { if (data[k]?.qs[i]) items.push({ ch: k, i }); }); });
-        if (!items.length) { document.getElementById('quiz-area').innerHTML = '<div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-5 font-bold">🎉 錯題簿係空嘅，冇錯題要重做。</div>'; return; }
+        if (!items.length) { document.getElementById('quiz-area').innerHTML = '<div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-5 font-bold">' + t.emptyWrong + '</div>'; return; }
       } else {
         items = data[key].qs.map((_, i) => ({ ch: key, i }));
       }
-      qState = { key, items, idx: 0, score: 0, answered: false };
-      showQ();
+      qState = { key, items, idx: 0, score: 0, answered: false, chosenIdx: -1 };
+      renderProgress();
+      showQ(false);
     }
-    function showQ() {
-      const { items, idx } = qState; const it = items[idx]; const q = QDATA()[it.ch].qs[it.i];
-      document.getElementById('quiz-area').innerHTML = '<div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5"><div class="text-xs font-bold text-indigo-600">' + QDATA()[it.ch].name + '・第 ' + (idx + 1) + '/' + items.length + ' 題・得分 ' + qState.score + '</div><div class="text-base font-bold mt-2">' + q.q + '</div><div class="grid gap-2 mt-4">' + q.o.map((o, i) => '<button onclick="answerQ(' + i + ')" class="text-left px-4 py-3 rounded-xl border border-slate-300 hover:bg-indigo-50 font-semibold">' + 'ABCD'[i] + '. ' + o + '</button>').join('') + '</div><div id="quiz-feedback" class="mt-4"></div></div>';
-      qState.answered = false;
+    function showQ(keepAnswered) {
+      const { items, idx } = qState; const it = items[idx]; const q = QDATA()[it.ch].qs[it.i]; const t = T();
+      const head = t.qHead(QDATA()[it.ch].name, idx + 1, items.length, qState.score);
+      document.getElementById('quiz-area').innerHTML = '<div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5"><div id="q-head-line" class="text-xs font-bold text-indigo-600">' + head + '</div><div class="text-base font-bold mt-2">' + q.q + '</div><div id="q-opts-grid" class="grid gap-2 mt-4">' + q.o.map((o, i) => '<button data-opt="' + i + '" onclick="answerQ(' + i + ')" class="q-opt-btn text-left px-4 py-3 rounded-xl border border-slate-300 hover:bg-indigo-50 font-semibold transition">' + 'ABCD'[i] + '. ' + o + '</button>').join('') + '</div><div id="quiz-feedback" class="mt-4"></div></div>';
+      if (keepAnswered && qState.chosenIdx >= 0) {
+        paintAnsweredUI(q, qState.chosenIdx);
+      } else {
+        qState.answered = false;
+        qState.chosenIdx = -1;
+      }
+    }
+    function paintAnsweredUI(q, chosenIdx) {
+      const ok = chosenIdx === q.a; const t = T();
+      // P1: 各章作答後統一綠色標示正確選項，答錯選項紅色標示
+      document.querySelectorAll('.q-opt-btn').forEach(btn => {
+        const oi = Number(btn.dataset.opt);
+        btn.disabled = true;
+        if (oi === q.a) btn.className = 'q-opt-btn text-left px-4 py-3 rounded-xl border-2 border-emerald-500 bg-emerald-50 text-emerald-900 font-bold';
+        else if (oi === chosenIdx && !ok) btn.className = 'q-opt-btn text-left px-4 py-3 rounded-xl border-2 border-rose-500 bg-rose-50 text-rose-900 font-bold';
+        else btn.className = 'q-opt-btn text-left px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-400 font-semibold';
+      });
+      document.getElementById('quiz-feedback').innerHTML = '<div class="' + (ok ? 'bg-emerald-50 border-emerald-200' : 'bg-rose-50 border-rose-200') + ' border rounded-xl p-4"><div class="font-extrabold">' + (ok ? t.okMsg : t.badMsg + 'ABCD'[q.a]) + '</div><div class="text-sm mt-1">' + q.e + '</div><button onclick="nextQ()" class="mt-3 px-4 py-2 rounded-xl bg-indigo-600 text-white font-bold">' + (qState.idx + 1 < qState.items.length ? t.next : t.seeRes) + '</button></div>';
     }
     function answerQ(i) {
-      if (qState.answered) return; qState.answered = true;
+      if (!qState || qState.answered) return;
+      qState.answered = true; qState.chosenIdx = i;
       const it = qState.items[qState.idx]; const q = QDATA()[it.ch].qs[it.i]; const ok = i === q.a;
       if (ok) qState.score++;
       const p = loadP(); p[it.ch] = p[it.ch] || { best: 0, tries: 0, wrong: [] };
       if (ok) p[it.ch].wrong = p[it.ch].wrong.filter(x => x !== it.i);
       else if (!p[it.ch].wrong.includes(it.i)) p[it.ch].wrong.push(it.i);
       saveP(p);
-      document.getElementById('quiz-feedback').innerHTML = '<div class="' + (ok ? 'bg-emerald-50 border-emerald-200' : 'bg-rose-50 border-rose-200') + ' border rounded-xl p-4"><div class="font-extrabold">' + (ok ? (quizLang === 'en' ? '✅ Correct!' : '✅ 答啱！') : (quizLang === 'en' ? '❌ Wrong. Correct answer: ' : '❌ 答錯，正確答案係 ') + 'ABCD'[q.a]) + '</div><div class="text-sm mt-1">' + q.e + '</div><button onclick="nextQ()" class="mt-3 px-4 py-2 rounded-xl bg-indigo-600 text-white font-bold">' + (qState.idx + 1 < qState.items.length ? (quizLang === 'en' ? 'Next →' : '下一題 →') : (quizLang === 'en' ? 'See result' : '睇結果')) + '</button></div>';
+      // P1: 即時更新題頭得分、錯題數與進度卡
+      const hl = document.getElementById('q-head-line');
+      if (hl) hl.textContent = T().qHead(QDATA()[it.ch].name, qState.idx + 1, qState.items.length, qState.score);
+      paintAnsweredUI(q, i);
+      renderProgress();
     }
     function nextQ() {
       qState.idx++;
-      if (qState.idx < qState.items.length) { showQ(); return; }
-      const total = qState.items.length;
+      if (qState.idx < qState.items.length) { showQ(false); return; }
+      const total = qState.items.length; const finalScore = qState.score; const t = T();
       if (qState.key !== 'wrong') {
         const p = loadP(); p[qState.key] = p[qState.key] || { best: 0, tries: 0, wrong: [] };
-        p[qState.key].tries++; p[qState.key].best = Math.max(p[qState.key].best, qState.score); saveP(p);
+        p[qState.key].tries++; p[qState.key].best = Math.max(p[qState.key].best, finalScore); saveP(p);
       }
+      qState = null;
       renderProgress();
-      document.getElementById('quiz-area').innerHTML = '<div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 text-center"><div class="text-3xl font-black">' + qState.score + '/' + total + '</div><div class="text-sm text-slate-600 mt-2">' + (qState.score === total ? '🏆 全對！呢章可以放心，轉攻弱章。' : qState.score >= total * 0.6 ? '👍 唔錯，錯題已入錯題簿，隔日重做一次。' : '💪 未穩，返去速查表睇返呢章，再重做錯題。') + '</div></div>';
+      const msg = finalScore === total ? t.resPerfect : (finalScore >= Math.ceil(total * 0.6) ? t.resGood : t.resRetry);
+      document.getElementById('quiz-area').innerHTML = '<div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 text-center"><div class="text-3xl font-black">' + finalScore + '/' + total + '</div><div class="text-sm text-slate-600 mt-2">' + msg + '</div></div>';
     }
-    document.addEventListener('DOMContentLoaded', renderProgress);
+    document.addEventListener('DOMContentLoaded', () => { applyUiLanguage(); renderProgress(); });
   </script>
 </body>
 </html>
