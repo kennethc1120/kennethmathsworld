@@ -347,11 +347,12 @@
             }
         }
 
-        function closeAllModals() { revertUnconfirmedStyle(); setModalOpen(""); }
+        function closeAllModals() { if (SFX.uiClose) SFX.uiClose(); revertUnconfirmedStyle(); setModalOpen(""); }
         if (dlgClose) dlgClose.addEventListener("click", closeAllModals);
         if (shopClose) shopClose.addEventListener("click", closeAllModals);
         shopTabs.forEach((btn) => {
             btn.addEventListener("click", () => {
+                if (SFX.uiClick) SFX.uiClick();
                 const nextTab = btn.getAttribute("data-shop-tab") || "weapons";
                 if (currentShopTab === "styles" && nextTab !== "styles") revertUnconfirmedStyle();
                 currentShopTab = nextTab;
@@ -367,7 +368,7 @@
                 if (badgeToastTitle) badgeToastTitle.textContent = `${icon} ${title}`;
                 if (badgeToastSub) badgeToastSub.textContent = sub;
                 badgeToast.classList.remove("hidden");
-                SFX.chime();
+                if (SFX.badgeEarn) SFX.badgeEarn(); else SFX.chime();
             };
             const hideFn = () => { badgeToast.classList.add("hidden"); };
             if (DQ && typeof DQ.enqueueBannerToast === "function") {

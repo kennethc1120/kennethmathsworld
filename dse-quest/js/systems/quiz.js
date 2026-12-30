@@ -363,7 +363,7 @@
             if (isCorrect) {
                 if (linkTime) SFX.linkTime();
                 else if (SFX.correctAnswer) SFX.correctAnswer();
-                if (SFX.shieldBreak) setTimeout(() => SFX.shieldBreak(), 110);
+                if (SFX.shieldBreak) setTimeout(() => SFX.shieldBreak(), 45);
                 setTimeout(() => {
                     const resObj = { correct: true, linkTime, usedRetry, wrongInSession, timeUsed, q: currentQ };
                     if (gauntlet) advanceOrFinishGauntlet(resObj);

@@ -703,7 +703,7 @@
         return disc;
     }
 
-    // 混合音效與 BGM 引擎：WebAudio 零延遲 SFX + MP3 背景音樂（支援 Crossfade／Boss 切曲／答題自動壓低音量／合成音樂備援）
+    // 混合音效與 BGM 引擎：WebAudio 零延遲 SFX + MP3 背景音樂（3態 explore/combat/boss 平滑過渡／5王國分層環境音／音樂音效獨立音量／preload=none 延遲串流／合成音樂備援）
     const BGM_TRACKS = {
         zone1: "./audio/zone1.mp3",
         zone2: "./audio/zone2.mp3",
@@ -712,18 +712,36 @@
         zone5: "./audio/zone5.mp3",
         boss:  "./audio/boss.mp3"
     };
-    const BGM_BASE_VOL = 0.34;
+    const BGM_BASE_VOL = 0.33;
+    const BGM_COMBAT_VOL = 0.39;
     const BGM_DUCK_VOL = 0.11;
+    const AMBIENT_PROFILES = {
+        zone1: { name: "emerald_meadow",   type: "bandpass", freq: 520, q: 0.7, vol: 0.068, streamFreq: 1650, streamVol: 0.024, lfoFreq: 0.35, accentMs: 3600 },
+        zone2: { name: "desert_ruins",     type: "bandpass", freq: 340, q: 1.2, vol: 0.082, lfoFreq: 0.18, accentMs: 5200 },
+        zone3: { name: "alpine_blizzard",  type: "highpass", freq: 920, q: 0.8, vol: 0.055, lfoFreq: 0.25, whistleFreq: 640, whistleVol: 0.008, accentMs: 3900 },
+        zone4: { name: "volcanic_caldera", type: "lowpass",  freq: 140, q: 1.5, vol: 0.115, droneFreq: 42, droneType: "sawtooth", droneVol: 0.018, accentMs: 1450 },
+        zone5: { name: "demon_citadel",    type: "lowpass",  freq: 200, q: 2.0, vol: 0.092, droneFreq: 65, droneFifth: 97.5, droneType: "sine", droneVol: 0.020, accentMs: 4600 }
+    };
     const clampVol = (v) => Math.max(0, Math.min(1, Number(v) || 0));
 
     let initSfxMute = false;
     let initBgmMute = false;
     let initMasterVol = 0.85;
+    let initBgmVol = 0.80;
+    let initSfxVol = 0.85;
     try {
         initSfxMute = localStorage.getItem("dse_quest_sfx_mute") === "1";
         initBgmMute = localStorage.getItem("dse_quest_bgm_mute") === "1";
-        const savedVol = parseFloat(localStorage.getItem("dse_quest_master_vol"));
-        if (!Number.isNaN(savedVol)) initMasterVol = Math.max(0, Math.min(1, savedVol));
+        const savedMaster = parseFloat(localStorage.getItem("dse_quest_master_vol"));
+        if (!Number.isNaN(savedMaster)) {
+            initMasterVol = clampVol(savedMaster);
+            initBgmVol = initMasterVol;
+            initSfxVol = initMasterVol;
+        }
+        const savedBgm = parseFloat(localStorage.getItem("dse_quest_bgm_vol"));
+        if (!Number.isNaN(savedBgm)) initBgmVol = clampVol(savedBgm);
+        const savedSfx = parseFloat(localStorage.getItem("dse_quest_sfx_vol"));
+        if (!Number.isNaN(savedSfx)) initSfxVol = clampVol(savedSfx);
     } catch (_) {}
 
     const SFX = {
@@ -731,6 +749,8 @@
         muted: initSfxMute,
         bgmMuted: initBgmMute,
         masterVol: initMasterVol,
+        bgmVol: initBgmVol,
+        sfxVol: initSfxVol,
         bgmTimer: null,
         bgmZone: "",
         bgmStep: 0,
@@ -738,36 +758,134 @@
         bgmFailed: {},
         bgmCurrentKey: "",
         bgmBossActive: false,
+        bgmCombatActive: false,
         bgmDucked: false,
         bgmStarted: false,
         bgmFadeTimer: null,
+        bgmRateTimer: null,
         bgmVisBound: false,
+        combatPulseTimer: null,
+        combatPulseStep: 0,
         ambientZone: "",
         ambientNodes: null,
         ambientChirpTimer: null,
         isMuted() { return this.muted; },
         isBgmMuted() { return this.bgmMuted; },
+        getBgmState() { return this.bgmBossActive ? "boss" : (this.bgmCombatActive ? "combat" : "explore"); },
+        getBgmVolume() { return this.bgmVol; },
+        getSfxVolume() { return this.sfxVol; },
         getMasterVolume() { return this.masterVol; },
-        setMasterVolume(v) {
-            this.masterVol = Math.max(0, Math.min(1, Number(v) || 0));
-            try { localStorage.setItem("dse_quest_master_vol", String(this.masterVol.toFixed(2))); } catch (_) {}
+        getAudioStatus() {
+            const z = this.ambientZone || this.bgmZone || "zone1";
+            const prof = AMBIENT_PROFILES[z] || AMBIENT_PROFILES.zone1;
+            return {
+                bgmState: this.getBgmState(),
+                bgmZone: this.bgmZone || "",
+                bgmCurrentKey: this.bgmCurrentKey || "",
+                ambientZone: this.ambientZone || "",
+                ambientProfile: prof.name,
+                bgmVol: Number(this.bgmVol.toFixed(2)),
+                sfxVol: Number(this.sfxVol.toFixed(2)),
+                bgmMuted: !!this.bgmMuted,
+                muted: !!this.muted,
+                bgmDucked: !!this.bgmDucked,
+                preloadMode: "none"
+            };
+        },
+        _syncAmbientGain(tau) {
+            if (!this.ambientNodes || !this.ambientNodes.gain || !this.ctx) return;
+            const z = this.ambientZone || "zone1";
+            const prof = AMBIENT_PROFILES[z] || AMBIENT_PROFILES.zone1;
+            const duckMul = this.bgmDucked ? 0.34 : 1.0;
+            const target = (this.muted || this.bgmMuted || !this.ambientZone) ? 0.0001 : prof.vol * duckMul * Math.max(0.0, this.bgmVol);
+            try { this.ambientNodes.gain.gain.setTargetAtTime(target, this.ctx.currentTime, tau || 0.22); } catch (_) {}
+        },
+        setBgmVolume(v) {
+            this.bgmVol = clampVol(v);
+            this.masterVol = this.bgmVol;
+            try { localStorage.setItem("dse_quest_bgm_vol", String(this.bgmVol.toFixed(2))); } catch (_) {}
             if (this.bgmCurrentKey && this.bgmAudios[this.bgmCurrentKey]) {
                 try { this.bgmAudios[this.bgmCurrentKey].volume = clampVol(this._getTargetBgmVol()); } catch (_) {}
             }
-            if (this.ambientNodes && this.ambientNodes.gain && this.ctx) {
-                const target = (this.muted || !this.ambientZone) ? 0.0001 : (this.bgmDucked ? 0.025 : 0.075) * this.masterVol;
-                try { this.ambientNodes.gain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.15); } catch (_) {}
+            this._syncAmbientGain(0.15);
+            return this.bgmVol;
+        },
+        setSfxVolume(v) {
+            this.sfxVol = clampVol(v);
+            try { localStorage.setItem("dse_quest_sfx_vol", String(this.sfxVol.toFixed(2))); } catch (_) {}
+            return this.sfxVol;
+        },
+        setMasterVolume(v) {
+            const val = clampVol(v);
+            this.masterVol = val;
+            this.bgmVol = val;
+            this.sfxVol = val;
+            try {
+                localStorage.setItem("dse_quest_master_vol", String(val.toFixed(2)));
+                localStorage.setItem("dse_quest_bgm_vol", String(val.toFixed(2)));
+                localStorage.setItem("dse_quest_sfx_vol", String(val.toFixed(2)));
+            } catch (_) {}
+            if (this.bgmCurrentKey && this.bgmAudios[this.bgmCurrentKey]) {
+                try { this.bgmAudios[this.bgmCurrentKey].volume = clampVol(this._getTargetBgmVol()); } catch (_) {}
             }
+            this._syncAmbientGain(0.15);
             return this.masterVol;
         },
         _getTargetBgmVol() {
-            return (this.bgmDucked ? BGM_DUCK_VOL : BGM_BASE_VOL) * this.masterVol;
+            const base = this.bgmDucked ? BGM_DUCK_VOL : ((!this.bgmBossActive && this.bgmCombatActive) ? BGM_COMBAT_VOL : BGM_BASE_VOL);
+            return base * this.bgmVol;
         },
         _clearFade() {
             if (this.bgmFadeTimer) {
                 try { clearInterval(this.bgmFadeTimer); } catch (_) {}
                 this.bgmFadeTimer = null;
             }
+        },
+        _clearRateFade() {
+            if (this.bgmRateTimer) {
+                try { clearInterval(this.bgmRateTimer); } catch (_) {}
+                this.bgmRateTimer = null;
+            }
+        },
+        _rampPlaybackRate(audio, targetRate, durationMs) {
+            this._clearRateFade();
+            if (!audio) return;
+            const target = Math.max(0.85, Math.min(1.2, Number(targetRate) || 1.0));
+            const start = Math.max(0.85, Math.min(1.2, Number(audio.playbackRate) || 1.0));
+            if (Math.abs(target - start) < 0.002 || typeof setInterval !== "function") {
+                try { audio.playbackRate = target; } catch (_) {}
+                return;
+            }
+            const steps = Math.max(1, Math.round((durationMs || 420) / 40));
+            let i = 0;
+            this.bgmRateTimer = setInterval(() => {
+                i++;
+                const t = Math.min(1, i / steps);
+                try { audio.playbackRate = start + (target - start) * t; } catch (_) {}
+                if (t >= 1) this._clearRateFade();
+            }, 40);
+        },
+        _stopCombatPulse() {
+            if (this.combatPulseTimer) {
+                try { clearInterval(this.combatPulseTimer); } catch (_) {}
+                this.combatPulseTimer = null;
+            }
+        },
+        _startCombatPulse() {
+            this._stopCombatPulse();
+            if (!this.bgmCombatActive || this.bgmBossActive || this.muted || this.bgmMuted || !this.bgmStarted || typeof setInterval !== "function") return;
+            this.combatPulseStep = 0;
+            const beatMs = this.bgmZone === "zone4" ? 310 : this.bgmZone === "zone3" ? 345 : 325;
+            this.combatPulseTimer = setInterval(() => {
+                if (!this.bgmCombatActive || this.bgmBossActive || this.muted || this.bgmMuted || this.bgmDucked || !this.ctx || (typeof document !== "undefined" && document.hidden)) return;
+                if (this.bgmVol <= 0.01) return;
+                const s = this.combatPulseStep % 8;
+                // 柔和戰鼓低頻脈動（不搶主旋律、強化戰鬥臨場感）
+                if (s === 0 || s === 4) this._tone(108, 46, 0.14, "sine", 0.048, "bgm");
+                else if (s === 6) this._tone(96, 48, 0.11, "sine", 0.032, "bgm");
+                if (s === 2 || s === 6) this._noise(0.038, 3400, 0.012, "bgm");
+                this.combatPulseStep++;
+            }, beatMs);
         },
         _ensureVisListener() {
             if (this.bgmVisBound || typeof document === "undefined" || typeof document.addEventListener !== "function") return;
@@ -778,12 +896,14 @@
                     if (cur && !cur.paused) {
                         try { cur.pause(); } catch (_) {}
                     }
+                    this._stopCombatPulse();
                 } else if (this.bgmStarted && !this.muted && !this.bgmMuted) {
                     if (cur && cur.paused) {
                         try { cur.volume = clampVol(this._getTargetBgmVol()); } catch (_) {}
                         const p = cur.play();
                         if (p && typeof p.catch === "function") p.catch(() => {});
                     }
+                    if (this.bgmCombatActive && !this.bgmBossActive) this._startCombatPulse();
                 }
             });
         },
@@ -792,7 +912,7 @@
             if (this.bgmAudios[key]) return this.bgmAudios[key];
             const a = new Audio(BGM_TRACKS[key]);
             a.loop = true;
-            a.preload = "metadata";
+            a.preload = "none";
             a.volume = 0;
             try { a.playsInline = true; } catch (_) {}
             if (typeof a.addEventListener === "function") {
@@ -840,16 +960,22 @@
             this._stopSynthBGM();
             if (this.muted || this.bgmMuted || !this.bgmStarted) {
                 this._clearFade();
+                this._clearRateFade();
+                this._stopCombatPulse();
                 this._pauseAllAudios(false);
                 this.bgmCurrentKey = "";
                 return;
             }
             this._ensureVisListener();
             const targetVol = this._getTargetBgmVol();
+            const targetRate = (!this.bgmBossActive && this.bgmCombatActive) ? 1.055 : 1.0;
             if (key === this.bgmCurrentKey) {
                 const cur = this.bgmAudios[key];
                 if (cur && !cur.paused) {
-                    this._fadeSingleVolume(cur, targetVol, 280);
+                    this._fadeSingleVolume(cur, targetVol, 380);
+                    this._rampPlaybackRate(cur, targetRate, 420);
+                    if (this.bgmCombatActive && !this.bgmBossActive) this._startCombatPulse();
+                    else this._stopCombatPulse();
                     return;
                 }
             }
@@ -857,6 +983,8 @@
             if (!nextAudio) {
                 this.bgmCurrentKey = "";
                 this._startSynthBGM(this.bgmZone || "zone1");
+                if (this.bgmCombatActive && !this.bgmBossActive) this._startCombatPulse();
+                else this._stopCombatPulse();
                 return;
             }
 
@@ -864,6 +992,7 @@
             const prevAudio = (prevKey && prevKey !== key) ? this.bgmAudios[prevKey] : null;
             this.bgmCurrentKey = key;
             this._clearFade();
+            this._clearRateFade();
 
             // 先確認沒有其它殘留音軌在播
             Object.keys(this.bgmAudios).forEach((k) => {
@@ -875,12 +1004,11 @@
                 }
             });
 
-            try { nextAudio.volume = 0; } catch (_) {}
+            try { nextAudio.volume = 0; nextAudio.playbackRate = targetRate; } catch (_) {}
             const playPromise = (typeof nextAudio.play === "function") ? nextAudio.play() : null;
             if (playPromise && typeof playPromise.catch === "function") {
                 playPromise.catch((err) => {
                     if (err && err.name === "NotAllowedError") {
-                        // 等待下次使用者點擊／按鍵觸發 unlock() 再續播
                         return;
                     }
                     this.bgmFailed[key] = true;
@@ -892,6 +1020,9 @@
                     }
                 });
             }
+
+            if (this.bgmCombatActive && !this.bgmBossActive) this._startCombatPulse();
+            else this._stopCombatPulse();
 
             const prevStartVol = prevAudio ? clampVol(prevAudio.volume) : 0;
             if (typeof setInterval !== "function") {
@@ -932,6 +1063,10 @@
                 const key = this.bgmBossActive ? "boss" : (this.bgmZone || "zone1");
                 const cur = this.bgmAudios[key];
                 if (!cur || cur.paused) this._playActiveTrack();
+                if (this.bgmCombatActive && !this.bgmBossActive && !this.combatPulseTimer) this._startCombatPulse();
+            }
+            if (this.ambientZone && !this.muted && !this.bgmMuted && !this.ambientNodes) {
+                this.startAmbient(this.ambientZone);
             }
         },
         toggleMute() {
@@ -939,6 +1074,8 @@
             try { localStorage.setItem("dse_quest_sfx_mute", this.muted ? "1" : "0"); } catch (_) {}
             if (this.muted) {
                 this._clearFade();
+                this._clearRateFade();
+                this._stopCombatPulse();
                 this._stopSynthBGM();
                 this._pauseAllAudios(false);
                 this.stopAmbient();
@@ -968,19 +1105,23 @@
             };
             const notes = SCALES[z] || SCALES.zone1;
             const wave = z === "zone4" ? "triangle" : z === "zone3" ? "sine" : "triangle";
+            const tempoMs = this.bgmBossActive ? 390 : (this.bgmCombatActive ? 460 : 680);
             this.bgmStep = 0;
             this.bgmTimer = setInterval(() => {
                 if (this.muted || this.bgmMuted || !this.ctx || (typeof document !== "undefined" && document.hidden)) return;
                 const f = notes[this.bgmStep % notes.length];
-                const vol = this.bgmDucked ? 0.008 : (z === "zone3" ? 0.018 : 0.024);
-                this._tone(f, f * 0.998, 0.56, wave, vol);
+                const vol = this.bgmDucked ? 0.008 : (this.bgmCombatActive ? 0.030 : (z === "zone3" ? 0.018 : 0.024));
+                this._tone(f, f * 0.998, this.bgmCombatActive ? 0.36 : 0.56, wave, vol, "bgm");
                 this.bgmStep++;
-            }, 680);
+            }, tempoMs);
         },
         stopBGM() {
             this.bgmStarted = false;
+            this.bgmCombatActive = false;
+            this._stopCombatPulse();
             this._stopSynthBGM();
             this._clearFade();
+            this._clearRateFade();
             this._pauseAllAudios(true);
             this.bgmCurrentKey = "";
         },
@@ -989,20 +1130,33 @@
             this.bgmStarted = true;
             this._playActiveTrack();
         },
+        setCombatState(active) {
+            const next = !!active;
+            if (next === this.bgmCombatActive) return;
+            this.bgmCombatActive = next;
+            if (!this.bgmStarted || this.muted || this.bgmMuted || this.bgmBossActive) return;
+            const cur = this.bgmCurrentKey ? this.bgmAudios[this.bgmCurrentKey] : null;
+            if (cur && !cur.paused) {
+                this._fadeSingleVolume(cur, this._getTargetBgmVol(), 440);
+                this._rampPlaybackRate(cur, next ? 1.055 : 1.0, 440);
+            } else if (this.bgmTimer) {
+                this._startSynthBGM(this.bgmZone || "zone1");
+            }
+            if (next) this._startCombatPulse();
+            else this._stopCombatPulse();
+        },
         setBossBattle(active) {
             const next = !!active;
             if (next === this.bgmBossActive) return;
             this.bgmBossActive = next;
+            if (next) this._stopCombatPulse();
             if (this.bgmStarted) this._playActiveTrack();
         },
         duckBGM(duck) {
             const next = !!duck;
             if (next === this.bgmDucked) return;
             this.bgmDucked = next;
-            if (this.ambientNodes && this.ambientNodes.gain && this.ctx && !this.muted) {
-                const targetAmb = (this.bgmDucked ? 0.024 : 0.075) * this.masterVol;
-                try { this.ambientNodes.gain.gain.setTargetAtTime(targetAmb, this.ctx.currentTime, 0.25); } catch (_) {}
-            }
+            this._syncAmbientGain(0.25);
             if (!this.bgmStarted || this.muted || this.bgmMuted) return;
             const cur = this.bgmCurrentKey ? this.bgmAudios[this.bgmCurrentKey] : null;
             if (cur && !cur.paused) {
@@ -1013,10 +1167,19 @@
             this.bgmMuted = !this.bgmMuted;
             try { localStorage.setItem("dse_quest_bgm_mute", this.bgmMuted ? "1" : "0"); } catch (_) {}
             this._playActiveTrack();
+            if (this.bgmMuted) this.stopAmbient();
+            else if (this.ambientZone && !this.muted) this.startAmbient(this.ambientZone);
             return this.bgmMuted;
         },
-        _tone(freqStart, freqEnd, dur, type, gainPeak) {
+        _getChannelGain(channel) {
+            if (channel === "bgm" || channel === "ambient") return this.bgmVol;
+            return this.sfxVol;
+        },
+        _tone(freqStart, freqEnd, dur, type, gainPeak, channel) {
             if (this.muted || !this.ctx) return;
+            if ((channel === "bgm" || channel === "ambient") && this.bgmMuted) return;
+            const chVol = this._getChannelGain(channel);
+            if (chVol <= 0.001) return;
             const now = this.ctx.currentTime;
             const osc = this.ctx.createOscillator();
             const g = this.ctx.createGain();
@@ -1026,15 +1189,18 @@
                 osc.frequency.exponentialRampToValueAtTime(Math.max(30, freqEnd), now + dur);
             }
             g.gain.setValueAtTime(0.001, now);
-            g.gain.linearRampToValueAtTime((gainPeak || 0.12) * this.masterVol, now + 0.015);
+            g.gain.linearRampToValueAtTime((gainPeak || 0.12) * chVol, now + 0.015);
             g.gain.exponentialRampToValueAtTime(0.001, now + dur);
             osc.connect(g);
             g.connect(this.ctx.destination);
             osc.start(now);
             osc.stop(now + dur + 0.02);
         },
-        _noise(dur, filterFreq, gainPeak) {
+        _noise(dur, filterFreq, gainPeak, channel) {
             if (this.muted || !this.ctx) return;
+            if ((channel === "bgm" || channel === "ambient") && this.bgmMuted) return;
+            const chVol = this._getChannelGain(channel);
+            if (chVol <= 0.001) return;
             const sr = this.ctx.sampleRate;
             const len = Math.max(1, Math.floor(sr * dur));
             const buf = this.ctx.createBuffer(1, len, sr);
@@ -1047,12 +1213,18 @@
             flt.frequency.value = filterFreq || 900;
             const g = this.ctx.createGain();
             const now = this.ctx.currentTime;
-            g.gain.setValueAtTime((gainPeak || 0.08) * this.masterVol, now);
+            g.gain.setValueAtTime((gainPeak || 0.08) * chVol, now);
             g.gain.exponentialRampToValueAtTime(0.001, now + dur);
             src.connect(flt);
             flt.connect(g);
             g.connect(this.ctx.destination);
             src.start(now);
+        },
+        uiClick() {
+            this._tone(720, 860, 0.042, "sine", 0.05);
+        },
+        uiClose() {
+            this._tone(520, 350, 0.055, "sine", 0.045);
         },
         swing(step) {
             const p = step === 3 ? 280 : step === 2 ? 360 : 410;
@@ -1081,14 +1253,22 @@
             const notes = [523.25, 659.25, 783.99, 1046.5];
             notes.forEach((f, idx) => setTimeout(() => this._tone(f, f, 0.28, "sine", 0.065), idx * 70));
         },
+        badgeEarn() {
+            // 聖賢徽章專屬慶賀號角（暖厚低五度＋五音上揚旋律）
+            this._tone(392.0, 392.0, 0.42, "triangle", 0.07);
+            const fanfare = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+            fanfare.forEach((f, i) => setTimeout(() => this._tone(f, f * 1.015, i === 4 ? 0.52 : 0.24, i % 2 === 0 ? "triangle" : "sine", i === 4 ? 0.10 : 0.082), i * 80));
+            setTimeout(() => this._noise(0.14, 2600, 0.03), 320);
+        },
         warn() {
             this._tone(660, 440, 0.14, "sawtooth", 0.06);
         },
         shieldBreak() {
-            // 上揚感破防和弦＋清脆晶碎
-            const freqs = [523.25, 659.25, 783.99, 1046.5, 1318.5];
-            freqs.forEach((f, i) => setTimeout(() => this._tone(f, f * 1.12, 0.24, i % 2 === 0 ? "triangle" : "sine", 0.085), i * 38));
-            this._noise(0.28, 2200, 0.09);
+            // 上揚感破防琶音＋清脆晶碎＋低頻撞擊
+            this._tone(140, 55, 0.22, "sine", 0.11);
+            const freqs = [440, 554.37, 659.25, 880, 1108.73, 1318.5];
+            freqs.forEach((f, i) => setTimeout(() => this._tone(f, f * 1.14, 0.26, i % 2 === 0 ? "triangle" : "sine", 0.088), i * 32));
+            this._noise(0.30, 2400, 0.095);
         },
         correctAnswer() {
             [587.33, 739.99, 880.0, 1174.66].forEach((f, i) => setTimeout(() => this._tone(f, f, 0.22, "sine", 0.085), i * 55));
@@ -1109,20 +1289,31 @@
                 try { clearInterval(this.ambientChirpTimer); } catch (_) {}
                 this.ambientChirpTimer = null;
             }
-            if (this.ambientNodes) {
-                try { if (this.ambientNodes.src) this.ambientNodes.src.stop(); } catch (_) {}
-                try { if (this.ambientNodes.osc) this.ambientNodes.osc.stop(); } catch (_) {}
-                this.ambientNodes = null;
+            const nodes = this.ambientNodes;
+            this.ambientNodes = null;
+            if (!nodes) return;
+            const ctx = this.ctx;
+            const stopAll = () => {
+                (nodes.stoppables || []).forEach((n) => {
+                    try { n.stop(); } catch (_) {}
+                });
+            };
+            if (nodes.gain && ctx && typeof setTimeout === "function") {
+                try { nodes.gain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.05); } catch (_) {}
+                setTimeout(stopAll, 190);
+            } else {
+                stopAll();
             }
         },
         startAmbient(zoneId) {
             this.ambientZone = zoneId || "zone1";
             this.stopAmbient();
-            if (this.muted || !this.ctx || typeof document === "undefined") return;
+            if (this.muted || this.bgmMuted || !this.ctx || typeof document === "undefined") return;
             try {
-                const sr = this.ctx.sampleRate;
+                const ctx = this.ctx;
+                const sr = ctx.sampleRate;
                 const len = sr * 2;
-                const buf = this.ctx.createBuffer(1, len, sr);
+                const buf = ctx.createBuffer(1, len, sr);
                 const d = buf.getChannelData(0);
                 let last = 0;
                 for (let i = 0; i < len; i++) {
@@ -1130,58 +1321,123 @@
                     last = (last + 0.04 * white) / 1.04;
                     d[i] = last * 2.8;
                 }
-                const src = this.ctx.createBufferSource();
+                const stoppables = [];
+                const prof = AMBIENT_PROFILES[this.ambientZone] || AMBIENT_PROFILES.zone1;
+                const duckMul = this.bgmDucked ? 0.34 : 1.0;
+
+                const masterAmb = ctx.createGain();
+                masterAmb.gain.setValueAtTime(0.0001, ctx.currentTime);
+                masterAmb.gain.setTargetAtTime(prof.vol * duckMul * this.bgmVol, ctx.currentTime, 0.14);
+                masterAmb.connect(ctx.destination);
+
+                // Base wind / terrain bed
+                const src = ctx.createBufferSource();
                 src.buffer = buf;
                 src.loop = true;
-
-                const flt = this.ctx.createBiquadFilter();
-                const profiles = {
-                    zone1: { type: "bandpass", freq: 520, q: 0.7, vol: 0.075 },
-                    zone2: { type: "bandpass", freq: 360, q: 1.1, vol: 0.085 },
-                    zone3: { type: "highpass", freq: 880, q: 0.8, vol: 0.055 },
-                    zone4: { type: "lowpass",  freq: 150, q: 1.4, vol: 0.125 },
-                    zone5: { type: "lowpass",  freq: 220, q: 2.0, vol: 0.095 }
-                };
-                const prof = profiles[this.ambientZone] || profiles.zone1;
+                const flt = ctx.createBiquadFilter();
                 flt.type = prof.type;
                 flt.frequency.value = prof.freq;
                 flt.Q.value = prof.q;
-
-                const g = this.ctx.createGain();
-                const duckMul = this.bgmDucked ? 0.35 : 1.0;
-                g.gain.value = prof.vol * duckMul * this.masterVol;
-
                 src.connect(flt);
-                flt.connect(g);
-                g.connect(this.ctx.destination);
+                flt.connect(masterAmb);
                 src.start();
+                stoppables.push(src);
 
-                let osc = null;
-                if (this.ambientZone === "zone4" || this.ambientZone === "zone5") {
-                    osc = this.ctx.createOscillator();
-                    osc.type = this.ambientZone === "zone4" ? "sawtooth" : "sine";
-                    osc.frequency.value = this.ambientZone === "zone4" ? 42 : 68;
-                    const og = this.ctx.createGain();
-                    og.gain.value = (this.ambientZone === "zone4" ? 0.018 : 0.022) * duckMul * this.masterVol;
-                    osc.connect(og);
-                    og.connect(this.ctx.destination);
-                    osc.start();
+                // Slow LFO wind sweep for living atmosphere
+                if (prof.lfoFreq) {
+                    const lfo = ctx.createOscillator();
+                    lfo.type = "sine";
+                    lfo.frequency.value = prof.lfoFreq;
+                    const lfoGain = ctx.createGain();
+                    lfoGain.gain.value = prof.type === "highpass" ? 260 : 120;
+                    lfo.connect(lfoGain);
+                    lfoGain.connect(flt.frequency);
+                    lfo.start();
+                    stoppables.push(lfo);
                 }
 
-                this.ambientNodes = { src, flt, gain: g, osc };
-
-                // Subtle periodic kingdom accents (bird chirp in Zone 1, crystal shimmer in Zone 3)
-                if (this.ambientZone === "zone1" || this.ambientZone === "zone3") {
-                    this.ambientChirpTimer = setInterval(() => {
-                        if (this.muted || !this.ctx || document.hidden || this.bgmDucked) return;
-                        if (Math.random() > 0.45) return;
-                        if (this.ambientZone === "zone1") {
-                            this._tone(1680 + Math.random() * 420, 2240 + Math.random() * 320, 0.09, "sine", 0.014);
-                        } else {
-                            this._tone(1320 + Math.random() * 660, 1480, 0.45, "sine", 0.012);
-                        }
-                    }, 3600);
+                // Zone 1: gentle babbling stream layer
+                if (prof.streamFreq) {
+                    const stSrc = ctx.createBufferSource();
+                    stSrc.buffer = buf;
+                    stSrc.loop = true;
+                    const stFlt = ctx.createBiquadFilter();
+                    stFlt.type = "bandpass";
+                    stFlt.frequency.value = prof.streamFreq;
+                    stFlt.Q.value = 1.8;
+                    const stGain = ctx.createGain();
+                    stGain.gain.value = (prof.streamVol / Math.max(0.01, prof.vol));
+                    stSrc.connect(stFlt);
+                    stFlt.connect(stGain);
+                    stGain.connect(masterAmb);
+                    stSrc.start();
+                    stoppables.push(stSrc);
                 }
+
+                // Zone 3: faint icy wind whistle harmonic
+                if (prof.whistleFreq) {
+                    const wOsc = ctx.createOscillator();
+                    wOsc.type = "sine";
+                    wOsc.frequency.value = prof.whistleFreq;
+                    const wGain = ctx.createGain();
+                    wGain.gain.value = (prof.whistleVol / Math.max(0.01, prof.vol));
+                    wOsc.connect(wGain);
+                    wGain.connect(masterAmb);
+                    wOsc.start();
+                    stoppables.push(wOsc);
+                }
+
+                // Zone 4 / Zone 5: volcanic rumble / dark arcane fifth drone
+                if (prof.droneFreq) {
+                    const dOsc = ctx.createOscillator();
+                    dOsc.type = prof.droneType || "sine";
+                    dOsc.frequency.value = prof.droneFreq;
+                    const dGain = ctx.createGain();
+                    dGain.gain.value = (prof.droneVol / Math.max(0.01, prof.vol));
+                    dOsc.connect(dGain);
+                    dGain.connect(masterAmb);
+                    dOsc.start();
+                    stoppables.push(dOsc);
+                    if (prof.droneFifth) {
+                        const d2 = ctx.createOscillator();
+                        d2.type = "sine";
+                        d2.frequency.value = prof.droneFifth;
+                        const d2g = ctx.createGain();
+                        d2g.gain.value = dGain.gain.value * 0.55;
+                        d2.connect(d2g);
+                        d2g.connect(masterAmb);
+                        d2.start();
+                        stoppables.push(d2);
+                    }
+                }
+
+                this.ambientNodes = { src, flt, gain: masterAmb, stoppables };
+
+                // Kingdom-specific periodic accents
+                const z = this.ambientZone;
+                this.ambientChirpTimer = setInterval(() => {
+                    if (this.muted || this.bgmMuted || !this.ctx || document.hidden || this.bgmDucked) return;
+                    if (this.bgmVol <= 0.01) return;
+                    if (z === "zone1") {
+                        if (Math.random() > 0.5) return;
+                        const base = 1720 + Math.random() * 380;
+                        this._tone(base, base + 480, 0.085, "sine", 0.014, "ambient");
+                        setTimeout(() => this._tone(base + 140, base + 620, 0.09, "sine", 0.011, "ambient"), 110);
+                    } else if (z === "zone2") {
+                        if (Math.random() > 0.42) return;
+                        const cf = [440, 493.88, 554.37, 659.25][Math.floor(Math.random() * 4)];
+                        this._tone(cf, cf * 0.996, 0.65, "sine", 0.010, "ambient");
+                    } else if (z === "zone3") {
+                        if (Math.random() > 0.48) return;
+                        this._tone(1320 + Math.random() * 680, 1520, 0.45, "sine", 0.011, "ambient");
+                    } else if (z === "zone4") {
+                        if (Math.random() > 0.58) return;
+                        this._noise(0.05, 1750 + Math.random() * 550, 0.018, "ambient");
+                    } else if (z === "zone5") {
+                        if (Math.random() > 0.44) return;
+                        this._tone(196 + Math.random() * 24, 185, 0.95, "triangle", 0.012, "ambient");
+                    }
+                }, prof.accentMs || 3800);
             } catch (_) {}
         },
         linkTime() {

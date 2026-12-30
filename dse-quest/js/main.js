@@ -398,6 +398,8 @@
         if (zOverlay) setTimeout(() => zOverlay.classList.add("hidden"), 160);
         showZoneToast(zCfg);
         DQ.SFX.chime();
+        combatBgmHoldTimer = 0;
+        if (DQ.SFX.setCombatState) DQ.SFX.setCombatState(false);
         if (DQ.SFX.setBossBattle) DQ.SFX.setBossBattle(false);
         if (rSys && rSys.setBossMood) rSys.setBossMood(false);
         DQ.SFX.startBGM(zoneId);
@@ -1124,10 +1126,16 @@
             });
         });
         if (menuToggleBtn && menuDrawer) {
-            menuToggleBtn.addEventListener("click", () => { DQ.SFX.unlock(); menuDrawer.classList.toggle("hidden"); });
+            menuToggleBtn.addEventListener("click", () => {
+                DQ.SFX.unlock();
+                const willOpen = menuDrawer.classList.contains("hidden");
+                menuDrawer.classList.toggle("hidden");
+                if (willOpen && DQ.SFX.uiClick) DQ.SFX.uiClick();
+                else if (!willOpen && DQ.SFX.uiClose) DQ.SFX.uiClose();
+            });
         }
         const mapBtn = document.getElementById("map-open-btn");
-        if (mapBtn) mapBtn.addEventListener("click", () => { DQ.SFX.unlock(); if (menuDrawer) menuDrawer.classList.add("hidden"); openWorldMap(); });
+        if (mapBtn) mapBtn.addEventListener("click", () => { DQ.SFX.unlock(); if (DQ.SFX.uiClick) DQ.SFX.uiClick(); if (menuDrawer) menuDrawer.classList.add("hidden"); openWorldMap(); });
 
         const signBtn = document.getElementById("sign-open-btn");
         if (signBtn) {
@@ -1142,10 +1150,10 @@
         if (sClose) sClose.addEventListener("click", () => { signOpen = false; updateInputLock(); });
 
         const shopBtn = document.getElementById("shop-open-btn");
-        if (shopBtn) shopBtn.addEventListener("click", () => { DQ.SFX.unlock(); if (menuDrawer) menuDrawer.classList.add("hidden"); if (rpg) rpg.openShop("weapons"); });
+        if (shopBtn) shopBtn.addEventListener("click", () => { DQ.SFX.unlock(); if (DQ.SFX.uiClick) DQ.SFX.uiClick(); if (menuDrawer) menuDrawer.classList.add("hidden"); if (rpg) rpg.openShop("weapons"); });
 
         const statsBtn = document.getElementById("stats-open-btn");
-        if (statsBtn) statsBtn.addEventListener("click", () => { DQ.SFX.unlock(); if (menuDrawer) menuDrawer.classList.add("hidden"); openStatsModal("topics"); });
+        if (statsBtn) statsBtn.addEventListener("click", () => { DQ.SFX.unlock(); if (DQ.SFX.uiClick) DQ.SFX.uiClick(); if (menuDrawer) menuDrawer.classList.add("hidden"); openStatsModal("topics"); });
 
         // 全域快捷鍵：M 地圖 / B 鐵匠 / N 戰績 / Esc 關閉彈窗（不誤關戰鬥答題）
         window.addEventListener("keydown", (e) => {
@@ -1247,6 +1255,7 @@
             bgmBtn.textContent = (DQ.SFX.isBgmMuted && DQ.SFX.isBgmMuted()) ? "🎵 音樂:關" : "🎵 音樂";
             bgmBtn.addEventListener("click", () => {
                 DQ.SFX.unlock();
+                if (DQ.SFX.uiClick) DQ.SFX.uiClick();
                 const muted = DQ.SFX.toggleBGM();
                 bgmBtn.textContent = muted ? "🎵 音樂:關" : "🎵 音樂";
             });
@@ -1297,6 +1306,7 @@
             qBtn.textContent = `畫質：${formatQualityLabel()}`;
             qBtn.addEventListener("click", () => {
                 DQ.SFX.unlock();
+                if (DQ.SFX.uiClick) DQ.SFX.uiClick();
                 const order = CFG.QUALITY_ORDER;
                 const curMode = rSys.getQualityMode ? rSys.getQualityMode() : rSys.getQuality();
                 const nextMode = order[(order.indexOf(curMode) + 1) % order.length];
@@ -1309,12 +1319,24 @@
             });
         }
 
-        const volSlider = document.getElementById("volume-slider");
-        if (volSlider && DQ.SFX && DQ.SFX.getMasterVolume) {
-            volSlider.value = String(Math.round(DQ.SFX.getMasterVolume() * 100));
-            volSlider.addEventListener("input", () => {
+        const bgmVolSlider = document.getElementById("bgm-volume-slider");
+        if (bgmVolSlider && DQ.SFX && DQ.SFX.getBgmVolume) {
+            bgmVolSlider.value = String(Math.round(DQ.SFX.getBgmVolume() * 100));
+            bgmVolSlider.addEventListener("input", () => {
                 DQ.SFX.unlock();
-                if (DQ.SFX.setMasterVolume) DQ.SFX.setMasterVolume(Number(volSlider.value) / 100);
+                if (DQ.SFX.setBgmVolume) DQ.SFX.setBgmVolume(Number(bgmVolSlider.value) / 100);
+            });
+        }
+        const sfxVolSlider = document.getElementById("sfx-volume-slider");
+        if (sfxVolSlider && DQ.SFX && DQ.SFX.getSfxVolume) {
+            sfxVolSlider.value = String(Math.round(DQ.SFX.getSfxVolume() * 100));
+            sfxVolSlider.addEventListener("input", () => {
+                DQ.SFX.unlock();
+                if (DQ.SFX.setSfxVolume) DQ.SFX.setSfxVolume(Number(sfxVolSlider.value) / 100);
+            });
+            sfxVolSlider.addEventListener("change", () => {
+                DQ.SFX.unlock();
+                if (DQ.SFX.uiClick) DQ.SFX.uiClick();
             });
         }
 
@@ -1322,6 +1344,7 @@
         if (camResetBtn) {
             camResetBtn.addEventListener("click", () => {
                 DQ.SFX.unlock();
+                if (DQ.SFX.uiClick) DQ.SFX.uiClick();
                 if (menuDrawer) menuDrawer.classList.add("hidden");
                 if (camCtrl && camCtrl.snapBehind && player) {
                     camCtrl.snapBehind(player.getYaw(), player.pos);
@@ -1339,6 +1362,7 @@
         if (perfToggleBtn) {
             perfToggleBtn.addEventListener("click", () => {
                 DQ.SFX.unlock();
+                if (DQ.SFX.uiClick) DQ.SFX.uiClick();
                 showPerf = !showPerf;
                 perfFrames = 0; perfElapsed = 0;
                 syncPerfUI();
@@ -1350,6 +1374,7 @@
             touchToggleBtn.textContent = `📱 觸控掣：${touchHudVisible ? "開" : "關"}`;
             touchToggleBtn.addEventListener("click", () => {
                 DQ.SFX.unlock();
+                if (DQ.SFX.uiClick) DQ.SFX.uiClick();
                 applyTouchHud(!touchHudVisible);
             });
         }
@@ -1357,7 +1382,7 @@
         const mBtn = document.getElementById("mute-btn");
         if (mBtn) {
             mBtn.textContent = (DQ.SFX.isMuted && DQ.SFX.isMuted()) ? "🔇 靜音" : "🔊 音效";
-            mBtn.addEventListener("click", () => { DQ.SFX.unlock(); mBtn.textContent = DQ.SFX.toggleMute() ? "🔇 靜音" : "🔊 音效"; });
+            mBtn.addEventListener("click", () => { DQ.SFX.unlock(); mBtn.textContent = DQ.SFX.toggleMute() ? "🔇 靜音" : "🔊 音效"; if (!DQ.SFX.isMuted() && DQ.SFX.uiClick) DQ.SFX.uiClick(); });
         }
 
         const shakeBtn = document.getElementById("shake-toggle-btn");
@@ -1366,6 +1391,7 @@
             syncShake();
             shakeBtn.addEventListener("click", () => {
                 DQ.SFX.unlock();
+                if (DQ.SFX.uiClick) DQ.SFX.uiClick();
                 vfx.setShakeEnabled(!vfx.isShakeEnabled());
                 syncShake();
             });
@@ -1694,6 +1720,7 @@
     }
 
     let titleOrbit = 0;
+    let combatBgmHoldTimer = 0;
 
     function loop(now) {
         requestAnimationFrame(loop);
@@ -1761,6 +1788,15 @@
 
         const nearActiveEnemy = !!(combat && combat.enemies && combat.enemies.some((e) => e.alive && (e.hp < e.maxHp || e.shields > 0) && Math.hypot(e.x - player.pos.x, e.z - player.pos.z) < 7.5));
         const inCombatNow = !!(combat && combat.isInCombat && combat.isInCombat()) || nearActiveEnemy;
+        if (DQ.SFX && DQ.SFX.setCombatState) {
+            if (inCombatNow) {
+                combatBgmHoldTimer = 2.4;
+                DQ.SFX.setCombatState(true);
+            } else if (combatBgmHoldTimer > 0) {
+                combatBgmHoldTimer = Math.max(0, combatBgmHoldTimer - rawDt);
+                if (combatBgmHoldTimer === 0) DQ.SFX.setCombatState(false);
+            }
+        }
         if (rpg) rpg.update(rawDt, (!isAnyModalOpen() && currentInteract && currentInteract.interactKey) ? currentInteract.interactKey : null, inCombatNow);
         if (social) social.update(rawDt);
         if (combat) combat.update(dt, rawDt, player.pos);
