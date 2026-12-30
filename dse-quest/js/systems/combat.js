@@ -750,7 +750,7 @@
 
             if (hitAny) {
                 SFX.hit(step === 3);
-                vfx.triggerHitStop(step === 3 ? 0.068 : 0.042, step === 3 ? 0.28 : 0.14);
+                vfx.triggerHitStop(breakTarget ? 0.095 : (step === 3 ? 0.092 : 0.055), step === 3 ? 0.28 : 0.16);
             }
             if (breakTarget) launchMathBreak(breakTarget, "shield");
         }

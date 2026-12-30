@@ -73,6 +73,8 @@
         let bones = {};
         let restQuats = {};
         let restHipsY = 0;
+        let heroMats = [];
+        let capeNodes = [];
 
         let heroStyleId = "simon";
         let styleReqSeq = 0;
@@ -432,6 +434,8 @@
             leftHandBone = null;
             bones = {};
             restQuats = {};
+            heroMats = [];
+            capeNodes = [];
 
             const rig = Assets.cloneSkinned(P.HERO + spec.file, { rimLight: true, heroOutline: true });
             if (rig) {
@@ -439,21 +443,33 @@
                 rigWrap.add(visualModel);
                 let fallbackHandR = null, fallbackHandL = null;
                 rig.scene.traverse((o) => {
-                    // 壓低主角金髮高光曝白，避免喺 Bloom 下變成白色尖冠
+                    if (/cape|cloak|scarf/i.test(o.name || "")) {
+                        capeNodes.push({ obj: o, baseRotX: o.rotation ? o.rotation.x : 0, baseRotZ: o.rotation ? o.rotation.z : 0 });
+                    }
+                    // 壓低主角金髮高光曝白，並收集身體材質作受擊輪廓閃白
                     if (o.isMesh && o.material) {
-                        const mats = Array.isArray(o.material) ? o.material : [o.material];
-                        mats.forEach((m) => {
-                            if (!m || !m.isMeshStandardMaterial) return;
-                            const isHair = /hair/i.test(o.name || "") || /hair/i.test(m.name || "") ||
-                                (m.color && m.color.r > 0.72 && m.color.g > 0.56 && m.color.b < 0.45);
+                        const isArr = Array.isArray(o.material);
+                        const rawArr = isArr ? o.material : [o.material];
+                        const clonedArr = rawArr.map((m) => {
+                            if (!m || !m.isMeshStandardMaterial) return m;
+                            const cm = m.clone ? m.clone() : m;
+                            const isHair = /hair/i.test(o.name || "") || /hair/i.test(cm.name || "") ||
+                                (cm.color && cm.color.r > 0.72 && cm.color.g > 0.56 && cm.color.b < 0.45);
                             if (isHair) {
-                                m.roughness = Math.max(0.76, m.roughness !== undefined ? m.roughness : 0.76);
-                                m.metalness = 0.0;
-                                m.envMapIntensity = 0.42;
-                                if (m.color) m.color.multiplyScalar(0.86);
-                                if (m.emissiveIntensity !== undefined) m.emissiveIntensity = 0;
+                                cm.roughness = Math.max(0.76, cm.roughness !== undefined ? cm.roughness : 0.76);
+                                cm.metalness = 0.0;
+                                cm.envMapIntensity = 0.42;
+                                if (cm.color) cm.color.multiplyScalar(0.86);
+                                if (cm.emissiveIntensity !== undefined) cm.emissiveIntensity = 0;
                             }
+                            heroMats.push({
+                                mat: cm,
+                                origEmissive: cm.emissive ? cm.emissive.getHex() : 0,
+                                origEmissiveInt: cm.emissiveIntensity !== undefined ? cm.emissiveIntensity : 0
+                            });
+                            return cm;
                         });
+                        o.material = isArr ? clonedArr : clonedArr[0];
                     }
                     const key = normBoneName(o.name);
                     if (key === "handslotr") rightHandBone = o;
@@ -529,6 +545,14 @@
         let elixirs = 1;
         let invulnTimer = 0;
         let hurtFlash = 0;
+        let knockVx = 0;
+        let knockVz = 0;
+        let knockBossPos = null;
+        let knockWasNearBoss = false;
+        let coyoteTimer = 0;
+        let jumpBufferTimer = 0;
+        let rollBufferTimer = 0;
+        let landSquashTimer = 0;
         let animTime = 0;
         let lockPosRef = null;
 
@@ -590,33 +614,43 @@
             if (lockPosRef) {
                 yaw = Math.atan2(lockPosRef.x - pos.x, lockPosRef.z - pos.z);
             }
-            const spec = CFG.WEAPONS[weaponId] || CFG.WEAPONS.sword;
             SFX.swing(step);
+            // 先進入前搖蓄勢，斬擊弧與判定於命中幀同步觸發（attackHitDone）
             if (weaponId === "bow") {
                 attackTimer = step === 3 ? 0.38 : 0.28;
+            } else if (weaponId === "spear") {
+                attackTimer = step === 3 ? 0.44 : 0.31;
+            } else {
+                attackTimer = step === 3 ? 0.46 : 0.32;
+            }
+        }
+
+        function spawnActiveAttackVfx(step) {
+            const spec = CFG.WEAPONS[weaponId] || CFG.WEAPONS.sword;
+            if (weaponId === "bow") {
                 if (vfx.spawnBowTrail) vfx.spawnBowTrail(pos, yaw, step, spec.arcColor, spec.trailAccent);
                 else vfx.spawnBurst(
                     new THREE.Vector3(pos.x + Math.sin(yaw) * 0.7, pos.y + 1.2, pos.z + Math.cos(yaw) * 0.7),
                     { color: spec.arcColor, count: step === 3 ? 10 : 5, speed: 3.5, size: 0.1 }
                 );
             } else if (weaponId === "spear") {
-                attackTimer = step === 3 ? 0.42 : 0.29;
                 if (vfx.spawnThrust) vfx.spawnThrust(pos, yaw, step, spec.arcColor, spec.trailAccent);
-                else vfx.spawnSlash(pos, yaw, step, spec.arcColor, spec.trailAccent);
+                else vfx.spawnSlash(pos, yaw, step, spec.arcColor, spec.trailAccent, weaponId);
                 pos.x += Math.sin(yaw) * (step === 3 ? 0.56 : 0.38);
                 pos.z += Math.cos(yaw) * (step === 3 ? 0.56 : 0.38);
             } else {
-                attackTimer = step === 3 ? 0.44 : 0.30;
                 vfx.spawnSlash(pos, yaw, step, spec.arcColor, spec.trailAccent, weaponId);
-                pos.x += Math.sin(yaw) * (step === 3 ? 0.52 : 0.3);
-                pos.z += Math.cos(yaw) * (step === 3 ? 0.52 : 0.3);
+                pos.x += Math.sin(yaw) * (step === 3 ? 0.52 : 0.30);
+                pos.z += Math.cos(yaw) * (step === 3 ? 0.52 : 0.30);
             }
         }
 
         function triggerJump() {
-            if (!grounded || rollTimer > 0) return;
+            if ((!grounded && coyoteTimer <= 0) || rollTimer > 0) return;
             velY = CFG.PLAYER.JUMP_VEL;
             grounded = false;
+            coyoteTimer = 0;
+            jumpBufferTimer = 0;
             SFX.jump();
             vfx.spawnDust(pos, 6);
         }
@@ -646,22 +680,44 @@
             const s = Math.sin(animTime);
             const c = Math.cos(animTime);
 
-            // 臀部輕微起伏
+            // 臀部輕微起伏＋落地膝蓋緩衝下沉
             if (bones.hips) {
                 let targetY = restHipsY;
                 if (strideState === "walk" || strideState === "sprint") targetY += Math.abs(s) * (strideState === "sprint" ? 0.075 : 0.042);
                 else if (stateName === "idle") targetY += Math.sin(animTime * 0.9) * 0.015;
+                if (landSquashTimer > 0) {
+                    const lp = 1 - landSquashTimer / 0.18;
+                    targetY -= Math.sin(lp * Math.PI) * 0.085;
+                }
                 bones.hips.position.y += (targetY - bones.hips.position.y) * a;
+            }
+            // 披風／圍巾動態飄擺（若有對應網格或骨骼）
+            if (capeNodes.length > 0) {
+                const capeLift = strideState === "sprint" ? 0.38 : strideState === "walk" ? 0.18 : (stateName === "jump" || stateName === "fall") ? 0.45 : 0.05;
+                const capeWave = Math.sin(animTime * 1.4) * (strideState === "sprint" ? 0.12 : 0.045);
+                for (let ci = 0; ci < capeNodes.length; ci++) {
+                    const cn = capeNodes[ci];
+                    if (cn.obj && cn.obj.rotation) {
+                        cn.obj.rotation.x = cn.baseRotX + capeLift + capeWave;
+                        cn.obj.rotation.z = cn.baseRotZ + Math.cos(animTime * 1.1) * 0.04;
+                    }
+                }
             }
 
             if (stateName === "attack1" || stateName === "attack2" || stateName === "attack3") {
                 const dur = weaponId === "bow"
                     ? (stateName === "attack3" ? 0.38 : 0.28)
                     : weaponId === "spear"
-                        ? (stateName === "attack3" ? 0.42 : 0.29)
-                        : (stateName === "attack3" ? 0.44 : 0.30);
-                const p = 1 - Math.max(0, attackTimer) / dur;
-                const swing = Math.sin(p * Math.PI);
+                        ? (stateName === "attack3" ? 0.44 : 0.31)
+                        : (stateName === "attack3" ? 0.46 : 0.32);
+                const rawP = 1 - Math.max(0, attackTimer) / dur;
+                // 三段式手感曲線：前搖蓄勢 (0..0.28) → 爆發揮斬 (0.28..0.60) → 收招定勢 (0.60..1.0)
+                const p = rawP < 0.28
+                    ? -(rawP / 0.28) * 0.18
+                    : rawP < 0.60
+                        ? -0.18 + ((rawP - 0.28) / 0.32) * 1.18
+                        : 1.0 - ((rawP - 0.60) / 0.40) * 0.08;
+                const swing = Math.sin(rawP * Math.PI);
                 if (weaponId === "bow") {
                     poseBone("chest", 0.04, -0.32, 0, a);
                     poseBone("upperarml", -1.45, 0.15, -0.05, a);
@@ -796,9 +852,21 @@
             const moving = moveVec.lengthSq() > 0.015;
             if (moving) moveVec.normalize();
 
+            if (grounded) coyoteTimer = 0.10;
+            else if (coyoteTimer > 0) coyoteTimer = Math.max(0, coyoteTimer - dt);
+            if (inputState.jumpJustPressed) jumpBufferTimer = 0.12;
+            else if (jumpBufferTimer > 0) jumpBufferTimer = Math.max(0, jumpBufferTimer - dt);
+            if (inputState.rollJustPressed) rollBufferTimer = 0.14;
+            else if (rollBufferTimer > 0) rollBufferTimer = Math.max(0, rollBufferTimer - dt);
+            if (landSquashTimer > 0) landSquashTimer = Math.max(0, landSquashTimer - dt);
+
             if (inputState.attackJustPressed) triggerAttack();
-            if (inputState.jumpJustPressed) triggerJump();
-            if (inputState.rollJustPressed) triggerRoll(moveVec);
+            if (jumpBufferTimer > 0 && (grounded || coyoteTimer > 0) && rollTimer <= 0) triggerJump();
+            // 容許攻擊後搖階段（命中已完成）即刻閃避取消（Roll Cancel），大幅提升操作靈敏度
+            if (rollBufferTimer > 0 && rollTimer <= 0 && (attackTimer <= 0 || (attackHitDone && attackTimer < 0.12))) {
+                rollBufferTimer = 0;
+                triggerRoll(moveVec);
+            }
 
             if (shieldParryTimer > 0) shieldParryTimer = Math.max(0, shieldParryTimer - dt);
             if (parryCooldown > 0) parryCooldown = Math.max(0, parryCooldown - dt);
@@ -850,8 +918,9 @@
                 if (attackTimer > 0) {
                     stateName = "attack" + attackStep;
                     attackTimer -= dt;
-                    if (!attackHitDone && attackTimer < (attackStep === 3 ? 0.30 : 0.19)) {
+                    if (!attackHitDone && attackTimer < (attackStep === 3 ? 0.32 : 0.22)) {
                         attackHitDone = true;
+                        spawnActiveAttackVfx(attackStep);
                         if (onAttackHitCallback) {
                             onAttackHitCallback(pos, yaw, attackStep, CFG.WEAPONS[weaponId]);
                         }
@@ -907,6 +976,27 @@
                 }
             }
 
+            // 平滑阻尼受擊擊退速度衰減（總距離維持 <= 0.65m 且不越出首領圈）
+            if (Math.abs(knockVx) > 0.05 || Math.abs(knockVz) > 0.05) {
+                pos.x += knockVx * dt;
+                pos.z += knockVz * dt;
+                const kDecay = Math.pow(0.0008, dt);
+                knockVx *= kDecay;
+                knockVz *= kDecay;
+                if (knockWasNearBoss && knockBossPos) {
+                    const bx = pos.x - knockBossPos.x;
+                    const bz = pos.z - knockBossPos.z;
+                    const bd = Math.hypot(bx, bz);
+                    if (bd > 19.5) {
+                        const k = 19.5 / bd;
+                        pos.x = knockBossPos.x + bx * k;
+                        pos.z = knockBossPos.z + bz * k;
+                    }
+                }
+            } else {
+                knockVx = 0; knockVz = 0;
+            }
+
             world.resolveColliders(pos, CFG.PLAYER.RADIUS);
 
             const groundY = world.getWalkableHeight(pos.x, pos.z);
@@ -914,6 +1004,7 @@
             pos.y += velY * dt;
             if (pos.y <= groundY) {
                 if (!grounded && velY < -3.8) {
+                    landSquashTimer = 0.18;
                     vfx.spawnDust(pos, 8);
                     if (onLandCallback) onLandCallback(Math.min(1.0, Math.abs(velY) / 14));
                 }
@@ -933,9 +1024,25 @@
             if (invulnTimer > 0) invulnTimer = Math.max(0, invulnTimer - dt);
             if (hurtFlash > 0) hurtFlash = Math.max(0, hurtFlash - dt);
 
+            // 主角受擊貼合輪廓純白閃光（完結即刻還原原本材質發光）
+            if (heroMats.length > 0) {
+                const flRatio = hurtFlash > 0 ? (hurtFlash / 0.22) : 0;
+                for (let hi = 0; hi < heroMats.length; hi++) {
+                    const hm = heroMats[hi];
+                    if (!hm || !hm.mat) continue;
+                    if (flRatio > 0.01) {
+                        if (hm.mat.emissive) hm.mat.emissive.setHex(0xffffff);
+                        if (hm.mat.emissiveIntensity !== undefined) hm.mat.emissiveIntensity = flRatio * 1.15;
+                    } else {
+                        if (hm.mat.emissive) hm.mat.emissive.setHex(hm.origEmissive);
+                        if (hm.mat.emissiveIntensity !== undefined) hm.mat.emissiveIntensity = hm.origEmissiveInt;
+                    }
+                }
+            }
+
             root.position.copy(pos);
             root.rotation.y = yaw;
-            root.visible = invulnTimer <= 0 || Math.floor(invulnTimer * 18) % 2 === 0;
+            root.visible = (hurtFlash > 0 || invulnTimer <= 0) ? true : (Math.floor(invulnTimer * 16) % 2 === 0);
             if (footMarker && footMarker.position) {
                 footMarker.position.set(pos.x, groundY + 0.04, pos.z);
                 const airH = Math.max(0, pos.y - groundY);
@@ -1014,8 +1121,8 @@
                 return "block";
             }
             hp = Math.max(0, hp - finalDmg);
-            invulnTimer = 1.15; // P0-1：受擊後延長無敵幀，避免連段＋震波瞬間蒸發
-            hurtFlash = 0.28;
+            invulnTimer = 0.95; // 階段二：0.8–1.0s 無敵幀＋貼合輪廓純白閃光
+            hurtFlash = 0.22;
             SFX.hurt();
             vfx.addShake(0.22);
             vfx.spawnBurst(new THREE.Vector3(pos.x, pos.y + 1.0, pos.z), { color: 0xff4d6d, count: 12, speed: 5.5 });
@@ -1024,29 +1131,19 @@
                 const l = Math.hypot(fromDir.x, fromDir.z) || 1;
                 const nx = fromDir.x / l;
                 const nz = fromDir.z / l;
-                // P0-2：綁身受擊方向弧圈朝向攻擊者並於 0.85s 內自動淡出
+                // 綁身受擊方向弧圈朝向攻擊者並於 0.85s 內自動淡出
                 if (hitArcMesh) {
                     hitArcMesh.rotation.y = Math.atan2(-nx, -nz);
                     hitArcTimer = HIT_ARC_DURATION;
                     hitArcMesh.visible = true;
                     if (hitArcMesh.material) hitArcMesh.material.opacity = 0.92;
                 }
-                // P0-1：擊退距離設安全上限 0.65m，絕不可飛離戰鬥圈／河邊卡死
-                const wasNearBoss = opts && opts.bossPos && Math.hypot(pos.x - opts.bossPos.x, pos.z - opts.bossPos.z) <= 20.0;
+                // 平滑速度阻尼擊退（總位移上限 <= 0.65m，絕不瞬移穿出戰鬥圈）
+                knockWasNearBoss = !!(opts && opts.bossPos && Math.hypot(pos.x - opts.bossPos.x, pos.z - opts.bossPos.z) <= 20.0);
+                knockBossPos = (opts && opts.bossPos) ? opts.bossPos : null;
                 const knockDist = Math.min(0.65, Math.max(0.25, (opts && opts.knockMax) || 0.65));
-                pos.x += nx * knockDist;
-                pos.z += nz * knockDist;
-                if (world && world.resolveColliders) world.resolveColliders(pos, CFG.PLAYER.RADIUS);
-                if (wasNearBoss && opts.bossPos) {
-                    const bx = pos.x - opts.bossPos.x;
-                    const bz = pos.z - opts.bossPos.z;
-                    const bd = Math.hypot(bx, bz);
-                    if (bd > 19.5) {
-                        const k = 19.5 / bd;
-                        pos.x = opts.bossPos.x + bx * k;
-                        pos.z = opts.bossPos.z + bz * k;
-                    }
-                }
+                knockVx = nx * (knockDist * 7.2);
+                knockVz = nz * (knockDist * 7.2);
             }
             if (hp <= 0) {
                 hp = maxHp;
