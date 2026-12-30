@@ -1800,6 +1800,27 @@
                 outerRing.rotation.y = 0.52;
                 outerRing.position.set(0, -6.0, 0);
                 zoneGroup.add(trackDyn(outerRing));
+
+                // 第三層極遠地平線剪影環（82% 融向天際色溫，建立三層空氣透視）
+                const farRing = skyRingRaw.clone(true);
+                const farTint = new THREE.Color(ringTint).lerp(new THREE.Color(zCfg.sky.horizon || zCfg.sky.fog), 0.82);
+                farRing.traverse((o) => {
+                    if (o.isMesh && o.material) {
+                        const m = Array.isArray(o.material) ? o.material.map((mm) => mm.clone()) : o.material.clone();
+                        const arr = Array.isArray(m) ? m : [m];
+                        arr.forEach((mm) => {
+                            if (mm.color && typeof mm.color.copy === "function") mm.color.copy(farTint);
+                            mm.fog = true;
+                            mm.roughness = 0.99;
+                            mm.metalness = 0.0;
+                        });
+                        o.material = m;
+                    }
+                });
+                farRing.scale.set(1.85, 2.05, 1.85);
+                farRing.rotation.y = 1.18;
+                farRing.position.set(0, -10.5, 0);
+                zoneGroup.add(trackDyn(farRing));
             }
 
             // 合併全部批次實例化物體（大幅減少 draw calls）
@@ -3080,6 +3101,27 @@
                 outerRing.rotation.y = 0.52;
                 outerRing.position.set(0, -6.0, 0);
                 zoneGroup.add(trackDyn(outerRing));
+
+                // 第三層極遠地平線剪影環（82% 融向天際色溫，建立三層空氣透視）
+                const farRing = skyRingRaw.clone(true);
+                const farTint = new THREE.Color(ringTint).lerp(new THREE.Color(zCfg.sky.horizon || zCfg.sky.fog), 0.82);
+                farRing.traverse((o) => {
+                    if (o.isMesh && o.material) {
+                        const m = Array.isArray(o.material) ? o.material.map((mm) => mm.clone()) : o.material.clone();
+                        const arr = Array.isArray(m) ? m : [m];
+                        arr.forEach((mm) => {
+                            if (mm.color && typeof mm.color.copy === "function") mm.color.copy(farTint);
+                            mm.fog = true;
+                            mm.roughness = 0.99;
+                            mm.metalness = 0.0;
+                        });
+                        o.material = m;
+                    }
+                });
+                farRing.scale.set(1.85, 2.05, 1.85);
+                farRing.rotation.y = 1.18;
+                farRing.position.set(0, -10.5, 0);
+                zoneGroup.add(trackDyn(farRing));
             }
 
             // 合併全部批次實例化物體（大幅減少 draw calls）

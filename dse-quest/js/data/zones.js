@@ -4,6 +4,20 @@
 
     window.DSEQuest.ZONE_ORDER = ["zone1", "zone2", "zone3", "zone4", "zone5"];
 
+    // 階段四：美術聖經權威常數（與 ART_BIBLE.md 同步）
+    window.DSEQuest.ART_BIBLE = {
+        version: "20261230m66",
+        sunDir: [0.58, 0.46, 0.67],
+        rimDir: [-52, 24, -56],
+        bloomCap: { explore: 0.14, citadel: 0.15, boss: 0.20, minThreshold: 0.89 },
+        vfxLimits: { maxParticlesHigh: 110, maxParticlesLow: 36, maxWaves: 6, maxFloats: 3 },
+        mountainTiers: [
+            { scale: [1.0, 1.0, 1.0], y: -2.5, rotY: 0.0, horizonMix: 0.0, roughness: 0.95 },
+            { scale: [1.42, 1.62, 1.42], y: -6.0, rotY: 0.52, horizonMix: 0.62, roughness: 0.98 },
+            { scale: [1.85, 2.05, 1.85], y: -10.5, rotY: 1.18, horizonMix: 0.82, roughness: 0.99 }
+        ]
+    };
+
     window.DSEQuest.ZONES = {
         zone1: {
             id: "zone1",
@@ -24,6 +38,7 @@
             shrinePos: { x: 0, z: -56, rotY: 0 },
             waterKind: "stream",
             sky: { top: 0x144ca8, mid: 0x439be6, horizon: 0xf7dca8, fog: 0x6eaee0, cloudTint: 0xfff8eb, sun: 0xffe4b5, sunInt: 1.88, hemiTop: 0x8ec4fb, hemiBot: 0x384b68, hemiInt: 0.50, exposure: 0.96 },
+            palette: { primary: 0x4a9436, secondary: 0x76bf46, accent: 0x4ecca3, rimColor: 0x52b6ff, rimInt: 0.26, fogTiers: [0x6eaee0, 0x9ac6e4, 0xf7dca8] },
             terrain: { c1: 0x4a9436, c2: 0x76bf46, path: 0xc2a272, bank: 0xa49067, cliff: 0x4a5d73 },
             water: { color: 0x1e8cb8, emissive: 0x0b3a4f, emissiveInt: 0.12, opacity: 0.84 },
             hasGrass: true,
@@ -51,6 +66,7 @@
             oasis: { x: -34, z: 22, r: 9.5 },
             colosseum: { x: 0, z: 4, r: 14.5 },
             sky: { top: 0x264875, mid: 0xd98245, horizon: 0xffbe6b, fog: 0xc9864d, cloudTint: 0xffd4a3, sun: 0xffbe6b, sunInt: 1.92, hemiTop: 0xffc78a, hemiBot: 0x6b4423, hemiInt: 0.44, exposure: 0.92 },
+            palette: { primary: 0xc99f5c, secondary: 0xdeb978, accent: 0xf59e0b, rimColor: 0xffd4a3, rimInt: 0.26, fogTiers: [0xc9864d, 0xe5a460, 0xffbe6b] },
             terrain: { c1: 0xc99f5c, c2: 0xdeb978, path: 0xa67f4a, bank: 0x8d6c40, cliff: 0x7c5b43 },
             water: { color: 0x29c7c2, emissive: 0x0f766e, emissiveInt: 0.22, opacity: 0.78 },
             hasGrass: false,
@@ -77,6 +93,7 @@
             waterKind: "ice_lake",
             lake: { x: 4, z: 2, rx: 19, rz: 15 },
             sky: { top: 0x071e46, mid: 0x286cb8, horizon: 0xbfe6ff, fog: 0x78b3e0, cloudTint: 0xe0f2fe, sun: 0xe8f6ff, sunInt: 1.96, hemiTop: 0xb8e2ff, hemiBot: 0x25406b, hemiInt: 0.52, exposure: 0.95 },
+            palette: { primary: 0xaac6e6, secondary: 0xf4f9ff, accent: 0x38bdf8, rimColor: 0xbae6fd, rimInt: 0.28, fogTiers: [0x78b3e0, 0x9bd0f4, 0xbfe6ff] },
             terrain: { c1: 0xaac6e6, c2: 0xf4f9ff, path: 0x4c6685, bank: 0x4a698a, cliff: 0x2c3d54 },
             water: { color: 0x4cc9ff, emissive: 0x1e6091, emissiveInt: 0.34, opacity: 0.88 },
             hasGrass: false,
@@ -103,6 +120,7 @@
             waterKind: "lava_moat",
             caldera: { x: 0, z: 4, innerR: 19.5, outerR: 30.5 },
             sky: { top: 0x1c0508, mid: 0x7d1914, horizon: 0xff5e1a, fog: 0x5e1812, cloudTint: 0xff9466, sun: 0xff7b29, sunInt: 2.08, hemiTop: 0xff7438, hemiBot: 0x18070a, hemiInt: 0.36, exposure: 0.98 },
+            palette: { primary: 0x261d22, secondary: 0x54332a, accent: 0xff621a, rimColor: 0xfb923c, rimInt: 0.30, fogTiers: [0x5e1812, 0xa83816, 0xff5e1a] },
             terrain: { c1: 0x261d22, c2: 0x3d2428, path: 0x54332a, bank: 0xd9381e, cliff: 0x1c1418 },
             water: { color: 0xff621a, emissive: 0xff4500, emissiveInt: 1.85, opacity: 0.98 },
             hasGrass: false,
@@ -128,6 +146,7 @@
             shrinePos: { x: 0, z: -42, rotY: 0 },
             waterKind: "void",
             sky: { top: 0x060312, mid: 0x1f0a42, horizon: 0x7e22ce, fog: 0x140826, cloudTint: 0x8b5cf6, sun: 0xd8b4fe, sunInt: 1.94, hemiTop: 0x7c3aed, hemiBot: 0x090414, hemiInt: 0.35, exposure: 0.96 },
+            palette: { primary: 0x281e3f, secondary: 0x513b75, accent: 0xc084fc, rimColor: 0xa78bfa, rimInt: 0.30, fogTiers: [0x140826, 0x45157a, 0x7e22ce] },
             terrain: { c1: 0x281e3f, c2: 0x3b2a5a, path: 0x513b75, bank: 0x6d28d9, cliff: 0x1a132c },
             water: { color: 0x7e22ce, emissive: 0x6b21a8, emissiveInt: 0.65, opacity: 0.88 },
             hasGrass: false,

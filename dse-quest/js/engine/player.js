@@ -456,10 +456,10 @@
                             const isHair = /hair/i.test(o.name || "") || /hair/i.test(cm.name || "") ||
                                 (cm.color && cm.color.r > 0.72 && cm.color.g > 0.56 && cm.color.b < 0.45);
                             if (isHair) {
-                                cm.roughness = Math.max(0.76, cm.roughness !== undefined ? cm.roughness : 0.76);
+                                cm.roughness = Math.max(0.86, cm.roughness !== undefined ? cm.roughness : 0.86);
                                 cm.metalness = 0.0;
-                                cm.envMapIntensity = 0.42;
-                                if (cm.color) cm.color.multiplyScalar(0.86);
+                                if ("envMapIntensity" in cm) cm.envMapIntensity = 0.25;
+                                if (cm.color) cm.color.multiplyScalar(0.84);
                                 if (cm.emissiveIntensity !== undefined) cm.emissiveIntensity = 0;
                             }
                             heroMats.push({

@@ -8,7 +8,31 @@
     --border: rgba(245, 208, 97, 0.55);
     --text: #f7f4e9;
     --muted: #b8c7dc;
+    /* 美術聖經 Design Tokens（階段四） */
+    --font-xs: 11px;
+    --font-sm: 12px;
+    --font-md: 14px;
+    --font-lg: 17px;
+    --font-xl: 22px;
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+    --radius-pill: 999px;
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 20px;
+    --zone-accent: #4ecca3;
+    --zone-border: rgba(78, 204, 163, 0.50);
 }
+
+/* 五大王國 UI 強調色協調 */
+body[data-zone="zone1"] { --zone-accent: #4ecca3; --zone-border: rgba(78, 204, 163, 0.50); }
+body[data-zone="zone2"] { --zone-accent: #f59e0b; --zone-border: rgba(245, 158, 11, 0.55); }
+body[data-zone="zone3"] { --zone-accent: #38bdf8; --zone-border: rgba(56, 189, 248, 0.55); }
+body[data-zone="zone4"] { --zone-accent: #ff621a; --zone-border: rgba(255, 98, 26, 0.58); }
+body[data-zone="zone5"] { --zone-accent: #c084fc; --zone-border: rgba(192, 132, 252, 0.58); }
 
 * {
     box-sizing: border-box;

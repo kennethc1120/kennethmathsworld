@@ -27,8 +27,10 @@
 
         const procTex = DQ.Assets.createProceduralTextures();
 
-        // 午後黃金斜陽方向（拉出修長電影感陰影）
-        const sunDir = new THREE.Vector3(0.58, 0.46, 0.67).normalize();
+        // 午後黃金斜陽方向（依美術聖經 DQ.ART_BIBLE.sunDir 鎖定全王國統一主光方向）
+        const abSun = (DQ.ART_BIBLE && DQ.ART_BIBLE.sunDir) || [0.58, 0.46, 0.67];
+        const abRim = (DQ.ART_BIBLE && DQ.ART_BIBLE.rimDir) || [-52, 24, -56];
+        const sunDir = new THREE.Vector3(abSun[0], abSun[1], abSun[2]).normalize();
 
         // 深邃《曠野之息》漸層天空穹頂
         const skyMat = new THREE.ShaderMaterial({
@@ -168,8 +170,8 @@
         scene.add(sunLight);
         scene.add(sunLight.target);
 
-        const rimLight = new THREE.DirectionalLight(0x52b6ff, 0.28);
-        rimLight.position.set(-52, 24, -56);
+        const rimLight = new THREE.DirectionalLight(0x52b6ff, 0.26);
+        rimLight.position.set(abRim[0], abRim[1], abRim[2]);
         scene.add(rimLight);
 
         // 整合型 FXAA 抗鋸齒 + 電影暖陽冷影調色 + 柔和暗角
@@ -462,10 +464,11 @@
                 }
             }
             if (bloomPass) {
-                // P1：發光上限保守控制，避免光暈洗掉雪地／近鏡角色輪廓
-                const baseBloom = activeBiome === "citadel" ? 0.14 : activeBiome === "volcano" ? 0.12 : 0.09;
-                bloomPass.strength = Math.min(0.22, baseBloom + 0.08 * bossMood);
-                bloomPass.threshold = (activeBiome === "citadel" ? 0.91 : 0.96) - 0.06 * bossMood;
+                // 階段四美術聖經：嚴格控制發光上限，避免光暈洗白雪地／近鏡角色輪廓
+                const cap = (DQ.ART_BIBLE && DQ.ART_BIBLE.bloomCap) || { explore: 0.14, citadel: 0.15, boss: 0.20, minThreshold: 0.89 };
+                const baseBloom = activeBiome === "citadel" ? Math.min(cap.citadel, 0.15) : activeBiome === "volcano" ? Math.min(cap.explore, 0.13) : Math.min(cap.explore, 0.10);
+                bloomPass.strength = Math.min(cap.boss, baseBloom + 0.06 * bossMood);
+                bloomPass.threshold = Math.max(0.86, (activeBiome === "citadel" ? 0.90 : 0.95) - 0.04 * bossMood);
             }
 
             for (let i = 0; i < clouds.length; i++) {
@@ -497,9 +500,14 @@
             hemiLight.groundColor.setHex(sk.hemiBot);
             hemiLight.intensity = sk.hemiInt;
             renderer.toneMappingExposure = baseExposure;
+            if (zoneCfg.palette) {
+                if (zoneCfg.palette.rimColor !== undefined) rimLight.color.setHex(zoneCfg.palette.rimColor);
+                if (zoneCfg.palette.rimInt !== undefined) rimLight.intensity = zoneCfg.palette.rimInt;
+            }
             if (bloomPass) {
-                bloomPass.strength = activeBiome === "citadel" ? 0.17 : activeBiome === "volcano" ? 0.15 : 0.12;
-                bloomPass.threshold = activeBiome === "citadel" ? 0.88 : 0.95;
+                const cap = (DQ.ART_BIBLE && DQ.ART_BIBLE.bloomCap) || { explore: 0.14, citadel: 0.15, boss: 0.20, minThreshold: 0.89 };
+                bloomPass.strength = activeBiome === "citadel" ? Math.min(cap.citadel, 0.15) : activeBiome === "volcano" ? Math.min(cap.explore, 0.13) : Math.min(cap.explore, 0.10);
+                bloomPass.threshold = activeBiome === "citadel" ? cap.minThreshold : 0.94;
             }
             const cTint = sk.cloudTint !== undefined ? sk.cloudTint : sk.horizon;
             for (let i = 0; i < clouds.length; i++) {
@@ -530,6 +538,16 @@
             resize,
             render,
             updateAtmosphere,
+            getArtBibleAudit: () => ({
+                biome: activeBiome,
+                sunDir: [Number(sunDir.x.toFixed(3)), Number(sunDir.y.toFixed(3)), Number(sunDir.z.toFixed(3))],
+                exposure: Number(renderer.toneMappingExposure.toFixed(2)),
+                bloomStrength: bloomPass ? Number(bloomPass.strength.toFixed(2)) : 0,
+                bloomThreshold: bloomPass ? Number(bloomPass.threshold.toFixed(2)) : 0,
+                fogColor: "#" + scene.fog.color.getHexString(),
+                fogDensity: Number(scene.fog.density.toFixed(5)),
+                rimColor: "#" + rimLight.color.getHexString()
+            }),
             getEnvCacheSize: () => zoneEnvCache.size,
             getQuality: () => currentQuality,
             getQualityMode: () => qualityMode,

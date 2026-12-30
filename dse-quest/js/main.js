@@ -385,6 +385,7 @@
             if (zFill) zFill.style.width = pct + "%";
             if (zText) zText.textContent = `載入中 ${pct}% (${done}/${total}) · ${String(url || "").split("/").pop()}`;
         });
+        if (document.body) document.body.dataset.zone = zoneId;
         rSys.applyZoneAtmosphere(zCfg);
         combat.loadZone(zoneId);
         rpg.loadZone(zoneId);
@@ -1036,6 +1037,7 @@
         DQ.SFX.unlock();
         DQ.SFX.chime();
         const startZone = world ? world.getCurrentZone() : "zone1";
+        if (document.body) document.body.dataset.zone = startZone;
         DQ.SFX.startBGM(startZone);
         if (DQ.SFX.startAmbient) DQ.SFX.startAmbient(startZone);
         scheduleAdjacentPreload(startZone);

@@ -25,11 +25,13 @@
             return particleScale;
         }
 
+        const vfxLimits = (DQ.ART_BIBLE && DQ.ART_BIBLE.vfxLimits) || { maxParticlesHigh: 110, maxParticlesLow: 36, maxWaves: 6, maxFloats: 3 };
+
         function spawnBurst(pos, opts) {
             const o = opts || {};
             const rawCount = o.count || 10;
             const count = particleScale <= 0.01 ? 0 : Math.max(1, Math.round(rawCount * particleScale));
-            const maxParticles = particleScale <= 0.4 ? 48 : 180;
+            const maxParticles = particleScale <= 0.4 ? vfxLimits.maxParticlesLow : vfxLimits.maxParticlesHigh;
             const color = o.color !== undefined ? o.color : 0xffe074;
             const speed = o.speed || 5.2;
             const size = o.size || 0.14;
@@ -233,18 +235,19 @@
         }
 
         function spawnShieldShatter(pos, color) {
+            // 階段四美術聖經：單一精修破防特效（結晶碎片＋單層符文衝擊波＋核心金火）
             const c = color !== undefined ? color : 0x38e8ff;
-            const shardCount = Math.max(4, Math.round(14 * Math.max(0.3, particleScale)));
-            spawnBurst(pos, { geo: shardGeo, color: c, count: Math.ceil(shardCount / Math.max(0.3, particleScale)), speed: 8.6, size: 1.05, life: 0.62, gravity: 14 });
-            spawnShockwave(pos, { color: 0xbae6fd, maxR: 2.6, life: 0.24, opacity: 0.42 });
-            spawnShockwave(pos, { color: c, maxR: 4.0, life: 0.40, opacity: 0.46 });
+            const shardCount = particleScale <= 0.4 ? 4 : 10;
+            spawnBurst(pos, { geo: shardGeo, color: c, count: Math.ceil(shardCount / Math.max(0.3, particleScale)), speed: 8.2, size: 1.0, life: 0.58, gravity: 14 });
+            spawnBurst(pos, { color: 0xfef08a, count: 5, speed: 4.8, size: 0.12, life: 0.34, gravity: -1.8 });
+            spawnShockwave(pos, { color: c, maxR: 3.6, life: 0.36, opacity: 0.44 });
         }
 
         function spawnGoldQuizBurst(pos) {
-            spawnBurst(pos, { color: 0xfde047, count: 14, speed: 7.4, size: 0.18, life: 0.62, gravity: -3.5 });
-            spawnBurst(pos, { color: 0xfbbf24, count: 10, speed: 4.8, size: 0.14, life: 0.54, gravity: -2.0 });
-            spawnShockwave(pos, { color: 0xfbbf24, maxR: 3.8, life: 0.42, opacity: 0.44 });
-            spawnMathBurst(pos, 6);
+            spawnBurst(pos, { color: 0xfde047, count: 9, speed: 6.8, size: 0.16, life: 0.56, gravity: -3.2 });
+            spawnBurst(pos, { color: 0xfbbf24, count: 5, speed: 4.4, size: 0.13, life: 0.48, gravity: -2.0 });
+            spawnShockwave(pos, { color: 0xfbbf24, maxR: 3.4, life: 0.38, opacity: 0.38 });
+            spawnMathBurst(pos, 4);
         }
 
         const activeFloats = [];
@@ -255,8 +258,8 @@
             if (projVec.z > 1) return;
             const x = (projVec.x * 0.5 + 0.5) * window.innerWidth;
             let y = (-projVec.y * 0.5 + 0.5) * window.innerHeight;
-            // 浮字排隊限流：最多同時顯示 4 條並自動錯開垂直位置防重疊
-            while (activeFloats.length >= 4) {
+            // 浮字排隊限流：依美術聖經最多同時顯示 3 條並自動錯開垂直位置防重疊
+            while (activeFloats.length >= vfxLimits.maxFloats) {
                 const oldest = activeFloats.shift();
                 if (oldest && oldest.el && oldest.el.parentNode) oldest.el.parentNode.removeChild(oldest.el);
             }
@@ -287,7 +290,15 @@
             const color = o.color !== undefined ? o.color : 0x38e8ff;
             const maxR = o.maxR || 4.2;
             const life = o.life || 0.38;
-            const baseOpacity = o.opacity !== undefined ? o.opacity : 0.48;
+            const baseOpacity = o.opacity !== undefined ? o.opacity : 0.44;
+            while (waves.length >= vfxLimits.maxWaves) {
+                const oldest = waves.shift();
+                if (oldest) {
+                    scene.remove(oldest.mesh);
+                    if (oldest.geo) oldest.geo.dispose();
+                    if (oldest.mat) oldest.mat.dispose();
+                }
+            }
             const geo = new THREE.RingGeometry(0.76, 1.0, 28);
             if (geo.rotateX) geo.rotateX(-Math.PI / 2);
             const mat = new THREE.MeshBasicMaterial({
@@ -312,7 +323,7 @@
             const cx = (projVec.x * 0.5 + 0.5) * (window.innerWidth || 1280);
             const cy = (-projVec.y * 0.5 + 0.5) * (window.innerHeight || 720);
             const syms = ["π", "∑", "√", "∞", "Δ", "θ"];
-            const n = count || 6;
+            const n = count || 4;
             for (let i = 0; i < n; i++) {
                 const el = document.createElement("div");
                 el.className = "float-pop crit";
