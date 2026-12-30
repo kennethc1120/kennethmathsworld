@@ -2679,29 +2679,44 @@
     
     
     // ---------- SHARED GRAPH HELPER ----------
-    function drawGrid(ctx, w, h, xMin, xMax, yMin, yMax) {
-      const tx = x => ((x - xMin) / (xMax - xMin)) * w;
-      const ty = y => h - ((y - yMin) / (yMax - yMin)) * h;
+    function drawGrid(ctx, w, h, xMin, xMax, yMin, yMax, equalAspect = false) {
+      let vxMin = xMin, vxMax = xMax, vyMin = yMin, vyMax = yMax;
+      let tx, ty, scaleX, scaleY;
+      if (equalAspect) {
+        const s = Math.min(w / (xMax - xMin), h / (yMax - yMin));
+        const cx = (xMin + xMax) / 2, cy = (yMin + yMax) / 2;
+        const halfW = w / (2 * s), halfH = h / (2 * s);
+        vxMin = cx - halfW; vxMax = cx + halfW;
+        vyMin = cy - halfH; vyMax = cy + halfH;
+        scaleX = s; scaleY = s;
+        tx = x => w / 2 + (x - cx) * s;
+        ty = y => h / 2 - (y - cy) * s;
+      } else {
+        scaleX = w / (xMax - xMin);
+        scaleY = h / (yMax - yMin);
+        tx = x => ((x - xMin) / (xMax - xMin)) * w;
+        ty = y => h - ((y - yMin) / (yMax - yMin)) * h;
+      }
       ctx.clearRect(0, 0, w, h);
       ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = '#f1f5f9'; ctx.lineWidth = 1;
-      for (let x = Math.ceil(xMin); x <= Math.floor(xMax); x++) {
+      ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 1;
+      for (let x = Math.ceil(vxMin); x <= Math.floor(vxMax); x++) {
         ctx.beginPath(); ctx.moveTo(tx(x), 0); ctx.lineTo(tx(x), h); ctx.stroke();
       }
-      for (let y = Math.ceil(yMin); y <= Math.floor(yMax); y++) {
+      for (let y = Math.ceil(vyMin); y <= Math.floor(vyMax); y++) {
         ctx.beginPath(); ctx.moveTo(0, ty(y)); ctx.lineTo(w, ty(y)); ctx.stroke();
       }
       ctx.strokeStyle = '#64748b'; ctx.lineWidth = 1.6;
-      if (yMin <= 0 && yMax >= 0) { ctx.beginPath(); ctx.moveTo(0, ty(0)); ctx.lineTo(w, ty(0)); ctx.stroke(); }
-      if (xMin <= 0 && xMax >= 0) { ctx.beginPath(); ctx.moveTo(tx(0), 0); ctx.lineTo(tx(0), h); ctx.stroke(); }
+      if (vyMin <= 0 && vyMax >= 0) { ctx.beginPath(); ctx.moveTo(0, ty(0)); ctx.lineTo(w, ty(0)); ctx.stroke(); }
+      if (vxMin <= 0 && vxMax >= 0) { ctx.beginPath(); ctx.moveTo(tx(0), 0); ctx.lineTo(tx(0), h); ctx.stroke(); }
       ctx.fillStyle = '#64748b'; ctx.font = '10px Inter, sans-serif';
-      for (let x = Math.ceil(xMin); x <= Math.floor(xMax); x++) {
-        if (x !== 0 && x % 2 === 0 && yMin <= 0 && yMax >= 0) ctx.fillText(x, tx(x) - 4, ty(0) + 12);
+      for (let x = Math.ceil(vxMin); x <= Math.floor(vxMax); x++) {
+        if (x !== 0 && x % 2 === 0 && vyMin <= 0 && vyMax >= 0) ctx.fillText(x, tx(x) - 4, ty(0) + 12);
       }
-      for (let y = Math.ceil(yMin); y <= Math.floor(yMax); y++) {
-        if (y !== 0 && y % 2 === 0 && xMin <= 0 && xMax >= 0) ctx.fillText(y, tx(0) + 4, ty(y) + 3);
+      for (let y = Math.ceil(vyMin); y <= Math.floor(vyMax); y++) {
+        if (y !== 0 && y % 2 === 0 && vxMin <= 0 && vxMax >= 0) ctx.fillText(y, tx(0) + 4, ty(y) + 3);
       }
-      return { tx, ty };
+      return { tx, ty, xMin: vxMin, xMax: vxMax, yMin: vyMin, yMax: vyMax, scale: scaleX };
     }
     function plotCurve(ctx, fn, xMin, xMax, tx, ty, color, width = 2.5, dash = []) {
       ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash);
@@ -2840,21 +2855,34 @@
       const rel = document.getElementById('ch4-rel').value;
       document.getElementById('ch4-m-v').textContent = m;
       document.getElementById('ch4-c-v').textContent = c;
-      const { tx, ty } = drawGrid(ctx, w, h, -6, 6, -6, 6);
-      plotCurve(ctx, x => m * x + c, -6, 6, tx, ty, '#0284c7', 2.8);
+      const g = drawGrid(ctx, w, h, -6, 6, -6, 6, true);
+      const { tx, ty } = g;
+      plotCurve(ctx, x => m * x + c, g.xMin, g.xMax, tx, ty, '#0284c7', 2.8);
       const out = document.getElementById('ch4-out');
       if (rel === 'para') {
-        plotCurve(ctx, x => m * x + (c - 2), -6, 6, tx, ty, '#10b981', 2.4, [6, 4]);
+        plotCurve(ctx, x => m * x + (c - 2), g.xMin, g.xMax, tx, ty, '#10b981', 2.4, [6, 4]);
         out.innerHTML = 'L₁: y = ' + m + 'x + (' + c + ') ｜ 平行 L₂: y = ' + m + 'x + (' + (c - 2) + ') （斜率相等 m₁=m₂=' + m + '）';
       } else {
         if (m === 0) {
           ctx.save(); ctx.strokeStyle = '#e11d48'; ctx.lineWidth = 2.4; ctx.setLineDash([6, 4]);
           ctx.beginPath(); ctx.moveTo(tx(0), 0); ctx.lineTo(tx(0), h); ctx.stroke(); ctx.restore();
+          ctx.save(); ctx.strokeStyle = '#7c3aed'; ctx.lineWidth = 1.8;
+          ctx.strokeRect(tx(0), ty(c) - 12, 12, 12); ctx.restore();
           out.innerHTML = 'L₁ 水平線 y = ' + c + ' ｜ 垂直 L₂ 為鉛垂線 x = 0';
         } else {
           const m2 = -1 / m;
-          plotCurve(ctx, x => m2 * x + c, -6, 6, tx, ty, '#e11d48', 2.4, [6, 4]);
-          drawPoint(ctx, tx(0), ty(c), '#7c3aed', '(0, ' + c + ')', true, 8, -8);
+          plotCurve(ctx, x => m2 * x + c, g.xMin, g.xMax, tx, ty, '#e11d48', 2.4, [6, 4]);
+          // 畫出 90° 直角記號
+          const sz = 12;
+          const u1x = 1 / Math.hypot(1, m), u1y = -m / Math.hypot(1, m);
+          const u2x = (m > 0 ? -1 : 1) / Math.hypot(1, m2), u2y = -(m > 0 ? -1 : 1) * m2 / Math.hypot(1, m2);
+          const ix = tx(0), iy = ty(c);
+          ctx.save(); ctx.strokeStyle = '#7c3aed'; ctx.lineWidth = 1.8; ctx.beginPath();
+          ctx.moveTo(ix + u1x * sz, iy + u1y * sz);
+          ctx.lineTo(ix + (u1x + u2x) * sz, iy + (u1y + u2y) * sz);
+          ctx.lineTo(ix + u2x * sz, iy + u2y * sz);
+          ctx.stroke(); ctx.restore();
+          drawPoint(ctx, ix, iy, '#7c3aed', '(0, ' + c + ')', true, 12, -10);
           out.innerHTML = 'L₁ 斜率 m₁ = ' + m + ' ｜ 垂直 L₂ 斜率 m₂ = −1/m₁ = <strong>' + m2.toFixed(2) + '</strong> （m₁·m₂ = −1）';
         }
       }
@@ -2899,10 +2927,11 @@
       const { ctx, w, h } = info;
       const a = Number(document.getElementById('ch7-a').value);
       document.getElementById('ch7-a-v').textContent = a.toFixed(1);
-      const { tx, ty } = drawGrid(ctx, w, h, -4, 6, -4, 6);
-      plotCurve(ctx, x => x, -4, 6, tx, ty, '#94a3b8', 1.8, [5, 5]);
-      plotCurve(ctx, x => Math.pow(a, x), -4, 6, tx, ty, '#0284c7', 2.6);
-      plotCurve(ctx, x => x > 0.02 ? Math.log(x) / Math.log(a) : NaN, 0.02, 6, tx, ty, '#10b981', 2.6);
+      const g = drawGrid(ctx, w, h, -4, 6, -4, 6, true);
+      const { tx, ty } = g;
+      plotCurve(ctx, x => x, g.xMin, g.xMax, tx, ty, '#94a3b8', 1.8, [5, 5]);
+      plotCurve(ctx, x => Math.pow(a, x), g.xMin, g.xMax, tx, ty, '#0284c7', 2.6);
+      plotCurve(ctx, x => x > 0.02 ? Math.log(x) / Math.log(a) : NaN, 0.02, g.xMax, tx, ty, '#10b981', 2.6);
       drawPoint(ctx, tx(0), ty(1), '#0284c7', '(0,1)', false, -30, -8);
       drawPoint(ctx, tx(1), ty(0), '#10b981', '(1,0)', false, 6, 14);
       document.getElementById('ch7-out').innerHTML = '藍：y = ' + a.toFixed(1) + 'ˣ ｜ 綠：y = log₍' + a.toFixed(1) + '₎ x ｜ 沿虛線 y = x 鏡像對稱';
@@ -2992,8 +3021,9 @@
       document.getElementById('ch17-h-v').textContent = ch;
       document.getElementById('ch17-k-v').textContent = ck;
       document.getElementById('ch17-r-v').textContent = r;
-      const { tx, ty } = drawGrid(ctx, w, h, -8, 8, -8, 8);
-      const pxPerUnit = w / 16;
+      const g = drawGrid(ctx, w, h, -8, 8, -8, 8, true);
+      const { tx, ty } = g;
+      const pxPerUnit = g.scale;
       ctx.strokeStyle = '#059669'; ctx.lineWidth = 2.6; ctx.fillStyle = 'rgba(16,185,129,0.10)';
       ctx.beginPath(); ctx.arc(tx(ch), ty(ck), r * pxPerUnit, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       drawPoint(ctx, tx(ch), ty(ck), '#059669', 'C(' + ch + ',' + ck + ')', true, 8, -8);
