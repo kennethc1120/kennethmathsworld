@@ -32,6 +32,54 @@
     const saveSummaryEl = document.getElementById("save-summary");
     const loadFill = document.getElementById("load-fill");
     const loadText = document.getElementById("load-text");
+    const dseTipTopicEl = document.getElementById("dse-tip-topic");
+    const dseTipTextEl = document.getElementById("dse-tip-text");
+    const dseTipNextBtn = document.getElementById("dse-tip-next-btn");
+    const DSE_STUDY_TIPS = [
+        { topic: "指數律", text: "(aᵐ)ⁿ = aᵐⁿ，a⁰ = 1（a ≠ 0），a⁻ⁿ = 1 / aⁿ；遇負指數先寫成分數再約簡最唔易錯。" },
+        { topic: "因式分解", text: "記得跟次序：「抽公因式 → 平方差 a² − b² = (a+b)(a−b) → 十字相乘」，最後檢查括號已拆盡。" },
+        { topic: "主項變換", text: "如果目標變數出現兩次，先移項集中同一邊、抽公因式，再將其係數除到另一邊。" },
+        { topic: "恆等式", text: "比較兩邊同次項係數（常數項、x 項、x² 項）；或者巧妙代入 x = 0、1、−1 秒殺未知數！" },
+        { topic: "變分", text: "正變寫 y = kx，反變寫 y = k / x，聯變寫 y = kxz；部分變分兩項必須用不同常數 k₁、k₂。" },
+        { topic: "餘式定理", text: "多項式 f(x) 除以 ax − b 的餘數等於 f(b/a)，記得先將除式設為 0 解出 x 再代入。" },
+        { topic: "因式定理", text: "若 x − k 是 f(x) 的因式，則 f(k) = 0；雙未知數題通常要列兩條聯立方程求 p、q。" },
+        { topic: "二次判別式", text: "方程 ax² + bx + c = 0 的 Δ = b² − 4ac；Δ > 0 兩相異實根、Δ = 0 重根、Δ < 0 無實根。" },
+        { topic: "韋達定理", text: "若 α, β 是 ax² + bx + c = 0 的兩根，則 α + β = −b/a，αβ = c/a，小心 a 唔一定係 1！" },
+        { topic: "二次圖像", text: "配方法 y = a(x − h)² + k 的頂點係 (h, k)；a > 0 開口向上，常數項 c 係 y 截距。" },
+        { topic: "對數律", text: "log(xy) = log x + log y，log(x/y) = log x − log y，log(xⁿ) = n log x；換底 logₐb = log b / log a。" },
+        { topic: "不等式", text: "兩邊同乘或同除負數時，不等號必須反轉！複合不等式「及 and」取重疊，「或 or」取合併。" },
+        { topic: "直線斜率", text: "兩點 (x₁,y₁)、(x₂,y₂) 斜率 m = (y₂−y₁)/(x₂−x₁)；平行 m₁ = m₂，垂直 m₁·m₂ = −1。" },
+        { topic: "圓方程", text: "x² + y² + Dx + Ey + F = 0 的圓心係 (−D/2, −E/2)，半徑 r = √((D/2)² + (E/2)² − F)。" },
+        { topic: "圓內幾何", text: "同弧所對的圓心角 = 2 × 圓周角；半圓上的圓周角 = 90°；切線永遠垂直於切點半徑。" },
+        { topic: "圓內接四邊形", text: "對角互補（相加 180°）；外角等於內對角；切線與弦的夾角等於對面弧的圓周角。" },
+        { topic: "相似圖形", text: "邊長比為 k 時，面積比 = k²，體積比 = k³！MC 最常見陷阱就係唔記得平方或立方。" },
+        { topic: "求積法", text: "球體體積 4/3 πr³、表面積 4πr²；圓錐體積 1/3 πr²h、曲面面積 πrl（留意 l 係斜高！）。" },
+        { topic: "等差數列 AP", text: "通項 Tₙ = a + (n−1)d；前 n 項和 Sₙ = n/2 (2a + (n−1)d) = n/2 (首項 + 尾項)。" },
+        { topic: "等比數列 GP", text: "通項 Tₙ = arⁿ⁻¹；當 |r| < 1 時，無限項和 S∞ = a / (1 − r)（|r| ≥ 1 則不收斂）。" },
+        { topic: "三角恆等式", text: "sin²θ + cos²θ = 1、tan θ = sin θ / cos θ、sin(90°−θ) = cos θ；用 CAST 記熟四象限正負！" },
+        { topic: "正弦與餘弦公式", text: "三角形面積 = ½ab sin C；已知兩邊與夾角時，用餘弦公式 c² = a² + b² − 2ab cos C。" },
+        { topic: "統計學", text: "全組數據每位加 k：平均值加 k，但標準差及 IQR 不變；每位乘 k：標準差乘 |k|、方差乘 k²。" },
+        { topic: "概率與組合", text: "P 計次序（排隊），C 唔計次序（選代表）；遇「至少一個」用 1 − P(一個都無) 最快！" }
+    ];
+    let lastDseTipIdx = -1;
+    function pickRandomDseTip(avoidIdx) {
+        if (!DSE_STUDY_TIPS.length) return { idx: 0, tip: { topic: "溫書提示", text: "" } };
+        let idx = Math.floor(Math.random() * DSE_STUDY_TIPS.length);
+        if (DSE_STUDY_TIPS.length > 1 && idx === avoidIdx) {
+            idx = (idx + 1 + Math.floor(Math.random() * (DSE_STUDY_TIPS.length - 1))) % DSE_STUDY_TIPS.length;
+        }
+        lastDseTipIdx = idx;
+        return { idx, tip: DSE_STUDY_TIPS[idx] };
+    }
+    function renderLoadingTip() {
+        const { tip } = pickRandomDseTip(lastDseTipIdx);
+        if (dseTipTopicEl) dseTipTopicEl.textContent = `💡 DSE 溫書小知識 · ${tip.topic}`;
+        if (dseTipTextEl) dseTipTextEl.textContent = tip.text;
+    }
+    renderLoadingTip();
+    if (dseTipNextBtn) {
+        dseTipNextBtn.addEventListener("click", renderLoadingTip);
+    }
     const loadErrorBox = document.getElementById("load-error-box");
     const loadErrorMsg = document.getElementById("load-error-msg");
     const loadRetryBtn = document.getElementById("load-retry-btn");
@@ -296,11 +344,16 @@
         const zTitle = document.getElementById("zone-load-title");
         const zFill = document.getElementById("zone-load-fill");
         const zText = document.getElementById("zone-load-text");
+        const zTip = document.getElementById("zone-load-tip");
         if (zOverlay) {
             if (zIcon) zIcon.textContent = zCfg.icon || "🗺️";
             if (zTitle) zTitle.textContent = `傳送至 ${zCfg.name}…`;
             if (zFill) zFill.style.width = "4%";
             if (zText) zText.textContent = "準備載入分區資產 (4%)";
+            if (zTip) {
+                const { tip } = pickRandomDseTip(lastDseTipIdx);
+                zTip.innerHTML = `<strong>💡 ${tip.topic}：</strong>${tip.text}`;
+            }
             zOverlay.classList.remove("hidden");
         }
 
