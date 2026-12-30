@@ -2300,29 +2300,55 @@
 
                 buildCampfireRing(-4.2, 6.4, 0xff9b3e, 1.95);
 
-                // 弧形鍛鐵暖光街燈 ＋ 花槽（取代單調石柱，收細光暈防近鏡遮擋 NPC）
-                const ironMat = new THREE.MeshStandardMaterial({ color: 0x2a313c, metalness: 0.68, roughness: 0.42 });
-                const bulbMat = new THREE.MeshStandardMaterial({ color: 0xffdf8e, emissive: 0xe68a00, emissiveIntensity: 0.72, roughness: 0.25 });
+                // 中世紀木柱吊燈籠 ＋ 花槽（石座＋深橡木方柱＋斜木撐＋鍛鐵吊籠暖燈，取代現代灰鐵街燈）
+                const stoneBaseMat = new THREE.MeshStandardMaterial({ color: 0x7c7468, roughness: 0.94, metalness: 0.02 });
+                const timberMat = new THREE.MeshStandardMaterial({ color: 0x5a381e, roughness: 0.88, metalness: 0.04 });
+                const ironCageMat = new THREE.MeshStandardMaterial({ color: 0x262930, metalness: 0.55, roughness: 0.52 });
+                const bulbMat = new THREE.MeshStandardMaterial({ color: 0xffd479, emissive: 0xe67e00, emissiveIntensity: 0.85, roughness: 0.22 });
                 [[-4.1, 2.6], [4.1, 2.6], [-4.1, -6.8], [4.1, -6.8], [-4.1, -15.8], [4.1, -15.8]].forEach(([lx, lz]) => {
                     const lamp = new THREE.Group();
-                    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.14, 3.4, 8), ironMat);
-                    post.position.y = 1.7; post.castShadow = true; lamp.add(post);
-                    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.08, 0.08), ironMat);
                     const dirIn = lx < 0 ? 1 : -1;
-                    arm.position.set(dirIn * 0.38, 3.35, 0); lamp.add(arm);
-                    const lantern = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.08, 0.22, 6), bulbMat);
-                    lantern.position.set(dirIn * 0.72, 3.14, 0); lamp.add(lantern);
+                    // 粗糙六角石墩基座
+                    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.30, 0.42, 6), stoneBaseMat);
+                    plinth.position.y = 0.21; plinth.castShadow = true; plinth.receiveShadow = true; lamp.add(plinth);
+                    // 深橡木主方柱＋頂部尖帽
+                    const post = new THREE.Mesh(new THREE.BoxGeometry(0.20, 3.25, 0.20), timberMat);
+                    post.position.y = 1.88; post.castShadow = true; post.receiveShadow = true; lamp.add(post);
+                    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.20, 0.16, 4), ironCageMat);
+                    cap.rotation.y = Math.PI / 4; cap.position.y = 3.58; lamp.add(cap);
+                    // 伸出橫木臂＋45° 斜木支撐
+                    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.13, 0.13), timberMat);
+                    arm.position.set(dirIn * 0.42, 3.26, 0); arm.castShadow = true; lamp.add(arm);
+                    const brace = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.10, 0.10), timberMat);
+                    brace.position.set(dirIn * 0.26, 2.98, 0);
+                    brace.rotation.z = dirIn * (Math.PI / 4);
+                    brace.castShadow = true; lamp.add(brace);
+                    // 鍛鐵吊鏈＋中世紀四角吊燈籠
+                    const hangX = dirIn * 0.78;
+                    const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.24, 6), ironCageMat);
+                    chain.position.set(hangX, 3.08, 0); lamp.add(chain);
+                    const hood = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.18, 4), ironCageMat);
+                    hood.rotation.y = Math.PI / 4; hood.position.set(hangX, 2.92, 0); lamp.add(hood);
+                    const glass = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.26, 0.18), bulbMat);
+                    glass.position.set(hangX, 2.71, 0); lamp.add(glass);
+                    const tray = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.06, 0.26), ironCageMat);
+                    tray.position.set(hangX, 2.56, 0); lamp.add(tray);
+                    [[-0.095, -0.095], [0.095, -0.095], [-0.095, 0.095], [0.095, 0.095]].forEach(([bx, bz]) => {
+                        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.28, 0.026), ironCageMat);
+                        bar.position.set(hangX + bx, 2.71, bz); lamp.add(bar);
+                    });
+
                     lamp.position.set(lx, getTerrainHeight(lx, lz), lz);
                     zoneGroup.add(trackDyn(lamp));
                     addCollider(lx, lz, 0.4);
-                    addContactAO(lx, lz, 1.4, 1.4, 0.38);
+                    addContactAO(lx, lz, 1.4, 1.4, 0.44);
                     occluderMeshes.push({ root: lamp, x: lx, z: lz, r: 0.85 });
                     const fl = new THREE.Sprite(new THREE.SpriteMaterial({ map: procTex.glowSprite, color: 0xffcf75, transparent: true, opacity: 0.14, blending: THREE.AdditiveBlending, depthWrite: false }));
-                    fl.position.set(lx + dirIn * 0.72, getTerrainHeight(lx, lz) + 3.14, lz); fl.scale.set(0.28, 0.28, 1);
+                    fl.position.set(lx + hangX, getTerrainHeight(lx, lz) + 2.71, lz); fl.scale.set(0.28, 0.28, 1);
                     fl.userData = { isLampHalo: true };
                     zoneGroup.add(fl); fireSprites.push(fl);
                     const pt = new THREE.PointLight(0xffc978, 0.85, 10, 1.6);
-                    pt.position.set(lx + dirIn * 0.72, getTerrainHeight(lx, lz) + 3.1, lz); zoneGroup.add(pt); lanterns.push(pt);
+                    pt.position.set(lx + hangX, getTerrainHeight(lx, lz) + 2.68, lz); zoneGroup.add(pt); lanterns.push(pt);
                     placeProp(P.NATURE + "Flower_3_Group.gltf", lx - dirIn * 0.55, lz, 0.55, rand() * Math.PI * 2, 0, 0, { castShadow: false });
                 });
 
