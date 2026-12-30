@@ -366,6 +366,8 @@
             uOccTarget: { value: new THREE.Vector3() },
             uOccEnabled: { value: 0.0 }
         };
+        const terrainCloudUniform = { value: 0 };
+        const windTimeUniform = { value: 0 };
 
         function trackDyn(obj) {
             if (!obj) return obj;
@@ -493,6 +495,7 @@
 
                 const count = bucket.items.length;
                 const enableInstOcc = INST_OCC_RE.test(bucket.url);
+                const isTreeBucket = /Tree|Pine|Palm/i.test(bucket.url);
                 const occRadius = /(ExposedCliff|MushroomRock)/i.test(bucket.url) ? 3.2 : 2.8;
                 function patchInstOccMat(mat) {
                     if (!mat || typeof mat.clone !== "function" || typeof mat.onBeforeCompile !== "function") return mat;
@@ -509,6 +512,7 @@
                         shader.uniforms.uOccTarget = instOccUniforms.uOccTarget;
                         shader.uniforms.uOccEnabled = instOccUniforms.uOccEnabled;
                         shader.uniforms.uOccRadius = { value: occRadius };
+                        if (isTreeBucket) shader.uniforms.uWindTime = windTimeUniform;
                         if (shader.vertexShader.includes("#include <common>") && shader.vertexShader.includes("#include <begin_vertex>")) {
                             shader.vertexShader = shader.vertexShader
                                 .replace(
@@ -518,6 +522,7 @@
                                     uniform vec3 uOccTarget;
                                     uniform float uOccEnabled;
                                     uniform float uOccRadius;
+                                    ${isTreeBucket ? "uniform float uWindTime;" : ""}
                                     varying float vDqOccFade;`
                                 )
                                 .replace(
@@ -525,8 +530,15 @@
                                     `#include <begin_vertex>
                                     vDqOccFade = 1.0;
                                     #ifdef USE_INSTANCING
+                                        vec2 _oWp = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xz;
+                                        ${isTreeBucket ? `
+                                        {
+                                            float _wMask = smoothstep(0.85, 3.8, transformed.y);
+                                            float _wSw = sin(uWindTime * 1.55 + _oWp.x * 0.22 + _oWp.y * 0.19) * 0.055 * _wMask;
+                                            transformed.x += _wSw;
+                                            transformed.z += _wSw * 0.6;
+                                        }` : ""}
                                         if (uOccEnabled > 0.5) {
-                                            vec2 _oWp = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xz;
                                             vec2 _oA = uOccTarget.xz;
                                             vec2 _oB = uOccCam.xz;
                                             vec2 _oAB = _oB - _oA;
@@ -565,7 +577,7 @@
                     };
                     cm.customProgramCacheKey = function () {
                         const base = prevKey ? prevKey.call(this) : "dq_std";
-                        return (base || "dq_std") + "_instocc_" + occRadius;
+                        return (base || "dq_std") + "_instocc_" + occRadius + (isTreeBucket ? "_wind" : "");
                     };
                     dynamicDisposables.push(cm);
                     return cm;
@@ -750,10 +762,13 @@
         function enhanceTerrainMaterial(mat, zCfg) {
             if (CFG.IS_MOBILE || !mat || typeof mat.onBeforeCompile !== "function") return mat;
             const cliffHex = (zCfg && zCfg.terrain && zCfg.terrain.cliff) !== undefined ? zCfg.terrain.cliff : 0x4a5d73;
+            const cloudStr = (zCfg && (zCfg.biome === "plains" || zCfg.biome === "desert" || zCfg.biome === "snow")) ? 0.11 : 0.0;
             mat.onBeforeCompile = (shader) => {
                 if (!shader || !shader.vertexShader || !shader.fragmentShader) return;
                 if (!shader.fragmentShader.includes("#include <color_fragment>")) return;
                 shader.uniforms.uCliffColor = { value: new THREE.Color(cliffHex) };
+                shader.uniforms.uCloudTime = terrainCloudUniform;
+                shader.uniforms.uCloudStrength = { value: cloudStr };
                 shader.vertexShader = shader.vertexShader
                     .replace(
                         "#include <common>",
@@ -773,6 +788,8 @@
                         "#include <common>",
                         `#include <common>
                         uniform vec3 uCliffColor;
+                        uniform float uCloudTime;
+                        uniform float uCloudStrength;
                         varying vec3 vDqWorldPos;
                         varying vec3 vDqWorldNormal;`
                     )
@@ -788,6 +805,12 @@
                             float toneVar = 1.0 + macroN * 0.07 + rotN * 0.048 + microN * 0.036;
                             vec3 warmShift = vec3(1.0 + rotN * 0.025, 1.0, 1.0 - rotN * 0.025);
                             diffuseColor.rgb *= toneVar * warmShift;
+                            // 緩慢移動嘅柔邊雲影（純 Shader 運算，幾乎零 FPS 負擔）
+                            if (uCloudStrength > 0.001) {
+                                vec2 cp = vDqWorldPos.xz * 0.022 + vec2(uCloudTime * 0.045, uCloudTime * 0.022);
+                                float cloudShad = smoothstep(0.32, 0.85, sin(cp.x + sin(cp.y * 0.8)) * cos(cp.y - cos(cp.x * 0.7)) * 0.5 + 0.5);
+                                diffuseColor.rgb *= (1.0 - cloudShad * uCloudStrength);
+                            }
                             float slope = 1.0 - clamp(abs(vDqWorldNormal.y), 0.0, 1.0);
                             float rockMask = smoothstep(0.16, 0.44, slope);
                             float strata = 0.88 + 0.12 * sin(vDqWorldPos.y * 2.8 + vDqWorldPos.x * 0.25);
@@ -910,8 +933,14 @@
                             float edge = uMode > 0.5
                                 ? clamp(length(vUv - 0.5) * 2.0, 0.0, 1.0)
                                 : clamp(abs(vUv.y - 0.5) * 2.0, 0.0, 1.0);
-                            float depth = 1.0 - smoothstep(0.38, 0.98, edge);
-                            col = mix(uWaterColor * 1.22, uDeepColor * 1.55, depth * 0.66);
+                            float depth = 1.0 - smoothstep(0.32, 0.96, edge);
+                            vec3 shallowCol = vec3(0.28, 0.84, 0.86);
+                            col = mix(shallowCol, uWaterColor * 1.18, smoothstep(0.10, 0.48, depth));
+                            col = mix(col, uDeepColor * 1.48, smoothstep(0.45, 0.92, depth) * 0.72);
+
+                            // 淺水柔光焦散紋（Caustics）
+                            float caust = sin(p.x * 1.8 + uTime * 1.6 + w2 * 1.2) * cos(p.y * 1.9 - uTime * 1.3 + w1 * 1.1);
+                            col += vec3(0.80, 0.98, 1.0) * smoothstep(0.58, 0.94, caust * 0.5 + 0.5) * (1.0 - depth) * 0.16;
 
                             vec3 nApprox = normalize(vec3(ripple * 0.22, 1.0, (w2 - w1 + w3) * 0.22));
                             float fresnel = pow(1.0 - clamp(dot(nApprox, viewDir), 0.0, 1.0), 2.5);
@@ -922,9 +951,11 @@
                             float glint = smoothstep(0.84, 0.97, 0.5 + 0.5 * ripple) * 0.16;
                             col += vec3(0.95, 0.99, 1.0) * glint;
 
-                            float foamBand = smoothstep(0.66, 0.92, edge + ripple * 0.10);
-                            col = mix(col, vec3(0.92, 0.98, 1.0), foamBand * 0.58);
-                            alpha = mix(0.66, max(0.78, uOpacity), 1.0 - smoothstep(0.84, 1.0, edge));
+                            // 雙層岸邊浪花過渡（主白浪線＋跟隨波紋副泡沫帶）
+                            float foamPrimary = smoothstep(0.72, 0.92, edge + ripple * 0.08);
+                            float foamTrail = smoothstep(0.54, 0.62, edge + ripple * 0.09) * (1.0 - smoothstep(0.62, 0.70, edge + ripple * 0.09));
+                            col = mix(col, vec3(0.94, 0.99, 1.0), clamp(foamPrimary * 0.62 + foamTrail * 0.30, 0.0, 0.72));
+                            alpha = mix(0.32, max(0.80, uOpacity), 1.0 - smoothstep(0.82, 1.0, edge));
                         }
 
                         // 指數霧氣融合（FogExp2）
@@ -2878,6 +2909,8 @@
 
         function update(dt, playerPos) {
             worldTime += dt;
+            terrainCloudUniform.value = worldTime;
+            windTimeUniform.value = worldTime;
             if (grassUniforms) grassUniforms.uTime.value = worldTime;
             if (waterShaderUniforms) waterShaderUniforms.uTime.value = worldTime;
             procTex.waterNormal.offset.x += dt * 0.045;
@@ -2913,7 +2946,8 @@
             if (shrineBeam) shrineBeam.material.opacity = 0.10 + Math.sin(worldTime * 1.9) * 0.035;
             for (let i = 0; i < castleRings.length; i++) castleRings[i].rotation.z += dt * (i === 0 ? 0.35 : -0.22);
             for (let i = 0; i < buntingGroups.length; i++) {
-                buntingGroups[i].rotation.x = Math.sin(worldTime * 1.9 + i * 1.1) * 0.032;
+                buntingGroups[i].rotation.x = Math.sin(worldTime * 1.9 + i * 1.1) * 0.042 + Math.sin(worldTime * 3.7 + i * 2.3) * 0.016;
+                buntingGroups[i].rotation.z = Math.cos(worldTime * 1.3 + i * 0.9) * 0.018;
             }
             for (let i = 0; i < spinningProps.length; i++) {
                 const sp = spinningProps[i];

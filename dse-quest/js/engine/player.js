@@ -600,7 +600,7 @@
                 pos.z += Math.cos(yaw) * (step === 3 ? 0.56 : 0.38);
             } else {
                 attackTimer = step === 3 ? 0.44 : 0.30;
-                vfx.spawnSlash(pos, yaw, step, spec.arcColor, spec.trailAccent);
+                vfx.spawnSlash(pos, yaw, step, spec.arcColor, spec.trailAccent, weaponId);
                 pos.x += Math.sin(yaw) * (step === 3 ? 0.52 : 0.3);
                 pos.z += Math.cos(yaw) * (step === 3 ? 0.52 : 0.3);
             }
