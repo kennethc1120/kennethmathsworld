@@ -891,6 +891,7 @@
 
             let activeBoss = null;
             let nearBossForMusic = false;
+            const visibleBars = [];
             for (let i = 0; i < enemies.length; i++) {
                 const e = enemies[i];
                 if (!e.alive) {
@@ -1156,8 +1157,18 @@
                                 e.barEl.classList.add("hidden");
                             } else {
                                 e.barEl.classList.remove("hidden");
+                                // 2D 螢幕空間防重疊：若兩隻相鄰怪物血條太近，自動垂直微調分開
+                                let adjY = sy;
+                                for (let vb = 0; vb < visibleBars.length; vb++) {
+                                    const ob = visibleBars[vb];
+                                    if (Math.abs(ob.x - sx) < 96 && Math.abs(ob.y - adjY) < 34) {
+                                        adjY = ob.y - 34;
+                                    }
+                                }
+                                adjY = Math.max(58, adjY);
+                                visibleBars.push({ x: sx, y: adjY });
                                 e.barEl.style.left = sx + "px";
-                                e.barEl.style.top = sy + "px";
+                                e.barEl.style.top = adjY + "px";
                                 const fade = dist <= 9 ? 1 : Math.max(0.25, 1 - (dist - 9) / 6);
                                 e.barEl.style.opacity = fade.toFixed(2);
                                 if (e.hpFillEl) e.hpFillEl.style.width = Math.max(0, Math.round((e.hp / e.maxHp) * 100)) + "%";
@@ -1383,7 +1394,7 @@
                         projVec.set(lx, ly + lockedEnemy.tpl.height * 0.52, lz).project(cam);
                         if (projVec.z >= -1 && projVec.z <= 1 && Math.abs(projVec.x) <= 0.96 && Math.abs(projVec.y) <= 0.94) {
                             lockMarker.classList.remove("hidden");
-                            lockMarker.textContent = `◆ ${lockedEnemy.tpl.name} · ${lDist}m`;
+                            lockMarker.textContent = `◆ ${lDist}m`;
                             lockMarker.style.left = (projVec.x * 0.5 + 0.5) * vw + "px";
                             lockMarker.style.top = (-projVec.y * 0.5 + 0.5) * vh + "px";
                         } else lockMarker.classList.add("hidden");

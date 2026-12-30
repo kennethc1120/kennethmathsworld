@@ -1151,7 +1151,7 @@ body.is-touch .poi-banner {
     background: rgba(6, 12, 24, 0.72);
     border: 1px solid rgba(255, 255, 255, 0.1);
     font-size: 15.5px;
-    line-height: 1.65;
+    line-height: 1.78;
     color: #f4f7ff;
     margin-bottom: 12px;
     min-width: 0;
@@ -1217,6 +1217,7 @@ body.is-touch .poi-banner {
 .qz-opt-txt {
     min-width: 0;
     flex: 1;
+    line-height: 1.7;
     overflow-wrap: anywhere;
     word-break: break-word;
     overflow-x: auto;

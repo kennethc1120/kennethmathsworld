@@ -2048,21 +2048,32 @@
                     const curveX = z > -24 ? Math.sin((z + 24) * 0.06) * 2.2 : 0;
                     placeProp(rand() > 0.4 ? P.NATURE + "RockPath_Round_Wide.gltf" : P.NATURE + "RockPath_Round_Small_1.gltf", curveX + (rand() - 0.5) * 0.6, z, 0.14, rand() * Math.PI * 2, 0.02, 0, { castShadow: false });
                 }
-                // 寬闊慶典石板廣場（-8..8, 3..21）＋ 直通木橋石板大道（-2..2, -19..2）
+                // 寬闊慶典石板廣場（-8..8, 3..21）＋ 直通木橋石板大道（-2..2, -19..2），隨機 90° 旋轉與微色差打散平鋪重複
+                function placeCobbleTile(tx, tz) {
+                    const tile = Assets.cloneStatic(P.TOWN + "Floor_UnevenBrick.gltf", { castShadow: false });
+                    if (!tile) return;
+                    tile.position.set(tx, getTerrainHeight(tx, tz) + 0.02 + (rand() - 0.5) * 0.014, tz);
+                    tile.rotation.y = Math.floor(rand() * 4) * (Math.PI / 2);
+                    const shade = 0.92 + rand() * 0.13;
+                    tile.traverse((o) => {
+                        if (o.isMesh && o.material && !Array.isArray(o.material) && o.material.color) {
+                            o.material = o.material.clone();
+                            o.material.color.multiplyScalar(shade);
+                            dynamicDisposables.push(o.material);
+                        }
+                    });
+                    zoneGroup.add(tile);
+                }
                 for (let ix = -4; ix <= 4; ix++) {
                     for (let iz = -5; iz <= 3; iz++) {
                         if (Math.hypot(ix * 0.85, iz) > 4.6) continue;
-                        const tx = ix * 2.02, tz = 13.5 + iz * 2.02;
-                        const tile = Assets.cloneStatic(P.TOWN + "Floor_UnevenBrick.gltf", { castShadow: false });
-                        if (tile) { tile.position.set(tx, getTerrainHeight(tx, tz) + 0.03, tz); zoneGroup.add(tile); }
+                        placeCobbleTile(ix * 2.02, 13.5 + iz * 2.02);
                     }
                 }
                 for (let ix = -1; ix <= 1; ix++) {
                     for (let z = 2; z >= -18; z -= 2.02) {
                         if (Math.abs(z - bz) < 4.5) continue;
-                        const tx = ix * 2.02;
-                        const tile = Assets.cloneStatic(P.TOWN + "Floor_UnevenBrick.gltf", { castShadow: false });
-                        if (tile) { tile.position.set(tx, getTerrainHeight(tx, z) + 0.03, z); zoneGroup.add(tile); }
+                        placeCobbleTile(ix * 2.02, z);
                     }
                 }
                 // 兩側自然風化石路緣石壆＋碎石／酢漿草過渡，壓深石色融入石板路
@@ -2473,7 +2484,7 @@
                     [19.5, -1.8, 8.2, 1.1],  [24.2, -13.4, 7.8, 2.8], [32.8, -8.8, 8.9, 0.4],
                     [39.8, -24.5, 9.4, 3.6], [46.5, -10.5, 8.6, 1.7]
                 ].forEach(([px, pz, ph, pr]) => {
-                    placeProp(P.LANDMARKS + "Ruins_PalmTree.glb", px, pz, ph, pr, -0.1, 0.65);
+                    placeProp(P.LANDMARKS + "Ruins_PalmTree.glb", px, pz, ph, pr, -0.38, 0.65);
                 });
 
                 // 中央圓形鬥獸場 (0, 4)
@@ -2514,7 +2525,7 @@
                     placeProp(dTrees[Math.floor(rand() * dTrees.length)], x, z, 5.4 + rand() * 3.2, rand() * Math.PI * 2, -0.2, 0.72);
                 }
                 // 綠洲畔改為高大翠綠棕櫚樹（取代原紅樹）
-                [[-44, 18], [-25, 16], [-38, 13]].forEach(([ox, oz]) => placeProp(P.LANDMARKS + "Ruins_PalmTree.glb", ox, oz, 8.6 + rand() * 1.4, rand() * Math.PI * 2, -0.1, 0.65));
+                [[-44, 18], [-25, 16], [-38, 13]].forEach(([ox, oz]) => placeProp(P.LANDMARKS + "Ruins_PalmTree.glb", ox, oz, 8.6 + rand() * 1.4, rand() * Math.PI * 2, -0.38, 0.65));
                 for (let i = 0; i < 24; i++) {
                     const x = (rand() - 0.5) * 138, z = (rand() - 0.5) * 138;
                     if (Math.hypot(x, z) > 70 || Math.hypot(x, z - 4) < 18 || Math.hypot(x + 34, z - 22) < 11) continue;
@@ -2750,7 +2761,7 @@
                     placeProp(P.NATURE + tf, tx, tz, th, tr, -0.15, 0.55);
                 });
                 [[39.2, 20.5, 8.2, 0.5], [25.0, 17.5, 7.6, 1.9], [19.8, 25.2, 8.0, 2.8]].forEach(([px, pz, ph, pr]) => {
-                    placeProp(P.LANDMARKS + "Snow_Pine.glb", px, pz, ph, pr, -0.2, 0.72);
+                    placeProp(P.LANDMARKS + "Snow_Pine.glb", px, pz, ph, pr, -0.42, 0.72);
                 });
                 [[29.0, 27.8, 1.15], [26.8, 26.2, 1.4], [22.4, 22.8, 1.65], [18.8, 19.6, 1.2], [31.6, 23.4, 0.95]].forEach(([rx, rz, rh], idx) => {
                     placeProp(P.NATURE + `Rock_Medium_${1 + (idx % 3)}.gltf`, rx, rz, rh, idx * 1.1, -0.12, rh * 0.5);
@@ -2768,7 +2779,7 @@
                     if (Math.hypot(x, z) > 72) continue;
                     if (Math.hypot((x - 4) / 21, (z - 2) / 17) < 1.05) continue;
                     if (Math.hypot(x - 34, z - 30) < 13 || Math.hypot(x - 42, z - 38) < 11 || Math.hypot(x + 44, z + 40) < 14) continue;
-                    placeProp(P.LANDMARKS + "Snow_Pine.glb", x, z, 6.4 + rand() * 4.4, rand() * Math.PI * 2, -0.2, 0.78);
+                    placeProp(P.LANDMARKS + "Snow_Pine.glb", x, z, 6.4 + rand() * 4.4, rand() * Math.PI * 2, -0.42, 0.78);
                 }
                 // 10 座露岩雪崖塊（打破大面積純白平地感）
                 for (let i = 0; i < 10; i++) {
