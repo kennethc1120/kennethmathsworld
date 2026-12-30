@@ -101,8 +101,9 @@
             const targetZoom = (combatState && combatState.bossActive) ? 2.8 : (combatState && combatState.inCombat) ? 1.5 : 0;
             combatZoomOffset += (targetZoom - combatZoomOffset) * (1 - Math.exp(-3.0 * dt));
 
-            const portraitPull = camera.aspect < 1 ? 3.8 : 0;
-            const combatExtraPull = (combatState && combatState.inCombat && camera.aspect < 1) ? 1.4 : 0;
+            const isPortrait = camera.aspect < 1;
+            const portraitPull = isPortrait ? 4.6 : 0;
+            const combatExtraPull = (combatState && combatState.inCombat && isPortrait) ? 1.8 : 0;
             let effDist = distance + portraitPull + combatZoomOffset + combatExtraPull;
 
             // 落地鏡頭輕微彈性下沉回饋
@@ -115,7 +116,7 @@
                 }
             }
             const lookX = playerPos.x;
-            const lookY = playerPos.y + 1.85 + landingDip;
+            const lookY = playerPos.y + (isPortrait ? 2.35 : 1.85) + landingDip;
             const lookZ = playerPos.z;
             const dampFollow = 1 - Math.exp(-10.5 * dt);
             const dampFollowY = 1 - Math.exp(-8.5 * dt);
@@ -123,7 +124,8 @@
             target.y += (lookY - target.y) * dampFollowY;
             target.z += (lookZ - target.z) * dampFollow;
 
-            const cosP = Math.cos(pitch);
+            const effPitch = Math.max(0.06, pitch - (isPortrait ? 0.06 : 0));
+            const cosP = Math.cos(effPitch);
             const rawX = target.x + Math.sin(yaw) * cosP * effDist;
             const rawZ = target.z + Math.cos(yaw) * cosP * effDist;
 
@@ -143,7 +145,7 @@
             const horiz = cosP * effDist;
             desired.set(
                 target.x + Math.sin(yaw) * horiz,
-                target.y + Math.sin(pitch) * effDist + 0.5,
+                target.y + Math.sin(effPitch) * effDist + 0.45,
                 target.z + Math.cos(yaw) * horiz
             );
 

@@ -6,7 +6,7 @@
         // ===== 新手教學專屬史萊姆 =====
         tutorial_slime: {
             id: "tutorial_slime", name: "教學史萊姆", file: "Green Blob.glb",
-            height: 1.55, radius: 0.9, hp: 75, atk: 4, speed: 3.6, aggroRange: 14.0, attackRange: 2.3,
+            height: 1.18, radius: 0.78, hp: 75, atk: 4, speed: 3.6, aggroRange: 14.0, attackRange: 2.3,
             exp: 35, gold: 35, shields: 0, respawnSec: 9999, topics: ["alg"], kind: "normal", tutorial: true, mapColor: "#38e8ff"
         },
 

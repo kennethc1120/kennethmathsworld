@@ -101,28 +101,19 @@
                 footMarker.add(shDisc);
             }
             if (typeof THREE.RingGeometry === "function" && typeof THREE.MeshBasicMaterial === "function") {
-                // 外層深黑曜石襯底圈（確保淺色沙地／水面／雪地一眼可見）
-                const outerBand = new THREE.Mesh(
-                    new THREE.RingGeometry(0.46, 0.90, 32).rotateX(-Math.PI / 2),
-                    new THREE.MeshBasicMaterial({ color: 0x070b14, transparent: true, opacity: 0.88, side: THREE.DoubleSide, depthWrite: false, fog: false })
-                );
-                outerBand.position.y = 0.022;
-                footMarker.add(outerBand);
-
-                // 內層高對比亮金定位圈
-                const ringMesh = new THREE.Mesh(
-                    new THREE.RingGeometry(0.56, 0.80, 32).rotateX(-Math.PI / 2),
-                    new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.96, side: THREE.DoubleSide, depthWrite: false, fog: false })
-                );
-                ringMesh.position.y = 0.036;
-                footMarker.add(ringMesh);
-
-                // 柔和接觸陰影：低畫質關閉即時陰影時依然企得穩，跳躍時隨 footMarker 自動縮小
+                // 柔和貼地接觸陰影（取代刺眼雙重靶心環），搭配極幼淡金色定位細環
                 if (Assets.createContactShadow) {
-                    const hShadow = Assets.createContactShadow(1.48, 0.56);
-                    hShadow.position.y = 0.01;
+                    const hShadow = Assets.createContactShadow(1.62, 0.68);
+                    hShadow.position.y = 0.015;
                     footMarker.add(hShadow);
                 }
+
+                const ringMesh = new THREE.Mesh(
+                    new THREE.RingGeometry(0.60, 0.70, 32).rotateX(-Math.PI / 2),
+                    new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.44, side: THREE.DoubleSide, depthWrite: false, fog: false })
+                );
+                ringMesh.position.y = 0.032;
+                footMarker.add(ringMesh);
 
                 // 綁住主角嘅受擊方向弧圈（自動淡出，絕唔脫離懸浮）
                 const hitArcGeo = new THREE.RingGeometry(0.90, 1.24, 18, 1, -Math.PI * 0.36, Math.PI * 0.72);

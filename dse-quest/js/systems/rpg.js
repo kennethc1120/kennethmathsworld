@@ -504,8 +504,8 @@
                     ? 0x1d4ed8
                     : (d.id === "blacksmith" ? 0xd97706 : d.id === "scout" ? 0x16a34a : 0x0284c7);
                 const ring = new THREE.Mesh(
-                    new THREE.RingGeometry(0.62, 0.78, 24).rotateX(-Math.PI / 2),
-                    new THREE.MeshBasicMaterial({ color: ringCol, transparent: true, opacity: 0.36, side: THREE.DoubleSide, depthWrite: false })
+                    new THREE.RingGeometry(0.56, 0.64, 24).rotateX(-Math.PI / 2),
+                    new THREE.MeshBasicMaterial({ color: ringCol, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false })
                 );
                 ring.position.y = 0.06;
                 root.add(ring);
@@ -1172,22 +1172,23 @@
             return false;
         }
 
-        function update(dt, activeInteractKey) {
+        function update(dt, activeInteractKey, inCombat) {
             time += dt;
             const cam = vfx.camera || window.__dqCam;
             const pPos = player && player.pos;
             const glEl = typeof document !== "undefined" && document.getElementById ? document.getElementById("gl") : null;
             const winW = (vfx.canvas && vfx.canvas.clientWidth) || (glEl && glEl.clientWidth) || (typeof window !== "undefined" && window.innerWidth) || 1280;
             const winH = (vfx.canvas && vfx.canvas.clientHeight) || (glEl && glEl.clientHeight) || (typeof window !== "undefined" && window.innerHeight) || 720;
+            const tagPadX = Math.min(winW * 0.5, 86);
 
             for (let i = 0; i < npcs.length; i++) {
                 const n = npcs[i];
                 if (n.mixer) n.mixer.update(dt);
                 n.root.position.y = n.baseY;
-                if (n.ring) n.ring.material.opacity = 0.28 + Math.sin(time * 3 + i) * 0.09;
+                if (n.ring) n.ring.material.opacity = 0.12 + Math.sin(time * 2.5 + i) * 0.04;
                 if (n.tagEl && cam && pPos) {
                     const d = Math.hypot(pPos.x - n.x, pPos.z - n.z);
-                    if (d > 14 || !n.root || !n.root.visible) n.tagEl.classList.add("hidden");
+                    if (inCombat || d > 13 || !n.root || !n.root.visible) n.tagEl.classList.add("hidden");
                     else {
                         const nx = n.root.position ? n.root.position.x : n.x;
                         const ny = n.root.position ? n.root.position.y : n.baseY;
@@ -1205,9 +1206,9 @@
                             n.tagEl.classList.remove("hidden");
                             const showE = activeInteractKey === ("npc:" + n.id);
                             n.tagEl.textContent = showE ? `${n.avatar} ${n.name} [E]` : `${n.avatar} ${n.name}`;
-                            n.tagEl.style.left = sx + "px";
+                            n.tagEl.style.left = Math.max(tagPadX, Math.min(winW - tagPadX, sx)) + "px";
                             n.tagEl.style.top = sy + "px";
-                            const nFade = d <= 9 ? 1 : Math.max(0.25, 1 - (d - 9) / 5);
+                            const nFade = d <= 9 ? 1 : Math.max(0.25, 1 - (d - 9) / 4);
                             n.tagEl.style.opacity = nFade.toFixed(2);
                         }
                     }
@@ -1217,9 +1218,9 @@
                 const c = chests[i];
                 if (c.ring && c.ring.visible) c.ring.rotation.z += dt * 1.2;
                 if (c.tagEl && cam && pPos) {
-                    if (chestsOpened.includes(c.id)) { c.tagEl.classList.add("hidden"); continue; }
+                    if (inCombat || chestsOpened.includes(c.id)) { c.tagEl.classList.add("hidden"); continue; }
                     const d = Math.hypot(pPos.x - c.x, pPos.z - c.z);
-                    if (d > 14 || !c.root || !c.root.visible) c.tagEl.classList.add("hidden");
+                    if (d > 13 || !c.root || !c.root.visible) c.tagEl.classList.add("hidden");
                     else {
                         const cx = c.root.position ? c.root.position.x : c.x;
                         const baseY = c.root.position ? c.root.position.y : (c.baseY !== undefined ? c.baseY : world.getWalkableHeight(c.x, c.z));
@@ -1238,9 +1239,9 @@
                             const showE = !locked && activeInteractKey === ("chest:" + c.id);
                             c.tagEl.classList.remove("hidden");
                             c.tagEl.textContent = locked ? `🔒 ${c.name}（先擊敗首領）` : (showE ? `🎁 ${c.name} [E]` : `🎁 ${c.name}`);
-                            c.tagEl.style.left = sx + "px";
+                            c.tagEl.style.left = Math.max(tagPadX, Math.min(winW - tagPadX, sx)) + "px";
                             c.tagEl.style.top = sy + "px";
-                            const cFade = d <= 9 ? 1 : Math.max(0.25, 1 - (d - 9) / 5);
+                            const cFade = d <= 9 ? 1 : Math.max(0.25, 1 - (d - 9) / 4);
                             c.tagEl.style.opacity = cFade.toFixed(2);
                         }
                     }

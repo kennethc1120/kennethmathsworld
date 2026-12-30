@@ -154,9 +154,9 @@
             group.add(root);
 
             const isSlimeTpl = /blob|slime/i.test(tpl.id || "");
-            const slimeTintHex = tpl.id === "spiky_blob" ? 0xfb923c : tpl.id === "pink_blob" ? 0xf472b6 : 0x4ade80;
-            const slimeEmissiveHex = tpl.id === "spiky_blob" ? 0x7c2d12 : tpl.id === "pink_blob" ? 0x831843 : 0x166534;
-            const slimeTintCol = isSlimeTpl ? new THREE.Color(slimeTintHex) : null;
+            const slimeBodyHex = tpl.id === "spiky_blob" ? 0xfb923c : tpl.id === "pink_blob" ? 0xf472b6 : 0x34d399;
+            const slimeEmissiveHex = tpl.id === "spiky_blob" ? 0xea580c : tpl.id === "pink_blob" ? 0xdb2777 : 0x10b981;
+            const slimeBaseInt = tpl.id === "pink_blob" ? 0.34 : 0.36;
             const mats = [];
             root.traverse((o) => {
                 if (!o.isMesh) return;
@@ -166,18 +166,28 @@
                 arr.forEach((mm) => {
                     let baseEm = mm.emissive ? mm.emissive.getHex() : 0;
                     let baseEmInt = 0;
-                    if (isSlimeTpl && mm.isMeshStandardMaterial && !/eye|pupil|white|black/i.test(mm.name || "")) {
-                        const c = mm.color;
-                        const lum = c ? (0.299 * c.r + 0.587 * c.g + 0.114 * c.b) : 0.5;
-                        if (lum >= 0.08 && lum <= 0.90) {
-                            if (c && slimeTintCol) c.lerp(slimeTintCol, 0.38);
-                            mm.roughness = 0.24;
-                            mm.metalness = 0.04;
-                            mm.envMapIntensity = 1.32;
+                    if (isSlimeTpl && mm.isMeshStandardMaterial) {
+                        const mn = String(mm.name || "");
+                        if (/eye_white|white/i.test(mn)) {
+                            if (mm.color) mm.color.setHex(0xf8fafc);
+                            mm.roughness = 0.22;
+                            mm.metalness = 0.0;
+                        } else if (/eye_black|pupil|black/i.test(mn)) {
+                            if (mm.color) mm.color.setHex(0x0f172a);
+                            mm.roughness = 0.18;
+                            mm.metalness = 0.0;
+                        } else {
+                            // 明確覆蓋偏暗之 Green_Main 等果凍本體，改為通透可讀之綠色／粉紅／橙色半透明果凍
+                            if (mm.color) mm.color.setHex(slimeBodyHex);
+                            mm.roughness = tpl.id === "spiky_blob" ? 0.22 : 0.20;
+                            mm.metalness = tpl.id === "spiky_blob" ? 0.04 : 0.02;
+                            mm.envMapIntensity = 1.35;
+                            mm.transparent = tpl.id !== "spiky_blob";
+                            mm.opacity = tpl.id !== "spiky_blob" ? 0.90 : 1.0;
                             if (mm.emissive) {
                                 mm.emissive.setHex(slimeEmissiveHex);
                                 baseEm = slimeEmissiveHex;
-                                baseEmInt = 0.28;
+                                baseEmInt = slimeBaseInt;
                                 mm.emissiveIntensity = baseEmInt;
                             }
                         }
@@ -189,10 +199,10 @@
             let shieldMesh = null, shieldRing = null;
             if (tpl.shields > 0) {
                 shieldMesh = new THREE.Mesh(
-                    new THREE.IcosahedronGeometry(tpl.radius * 1.06, 1),
-                    new THREE.MeshBasicMaterial({ color: tpl.id === "dragon_final" ? 0xd946ef : 0x38e8ff, transparent: true, opacity: 0.20, wireframe: true, blending: THREE.AdditiveBlending, depthWrite: false })
+                    new THREE.IcosahedronGeometry(tpl.radius * 1.04, 1),
+                    new THREE.MeshBasicMaterial({ color: tpl.id === "dragon_final" ? 0xd946ef : 0x38e8ff, transparent: true, opacity: 0.18, wireframe: true, blending: THREE.AdditiveBlending, depthWrite: false })
                 );
-                shieldMesh.position.y = tpl.height * 0.50;
+                shieldMesh.position.y = tpl.height * 0.46;
                 root.add(shieldMesh);
 
                 shieldRing = new THREE.Mesh(
@@ -596,16 +606,16 @@
                             e.shields = 1;
                             if (!e.shieldMesh) {
                                 e.shieldMesh = new THREE.Mesh(
-                                    new THREE.IcosahedronGeometry(e.tpl.radius * 1.06, 1),
-                                    new THREE.MeshBasicMaterial({ color: 0x38e8ff, transparent: true, opacity: 0.20, wireframe: true, blending: THREE.AdditiveBlending, depthWrite: false })
+                                    new THREE.IcosahedronGeometry(e.tpl.radius * 1.04, 1),
+                                    new THREE.MeshBasicMaterial({ color: 0x38e8ff, transparent: true, opacity: 0.18, wireframe: true, blending: THREE.AdditiveBlending, depthWrite: false })
                                 );
-                                e.shieldMesh.position.y = e.tpl.height * 0.50;
+                                e.shieldMesh.position.y = e.tpl.height * 0.46;
                                 e.root.add(e.shieldMesh);
                                 e.shieldRing = new THREE.Mesh(
-                                    new THREE.RingGeometry(e.tpl.radius * 0.94, e.tpl.radius * 1.12, 24).rotateX(-Math.PI / 2),
-                                    new THREE.MeshBasicMaterial({ color: 0x5ef2ff, transparent: true, opacity: 0.66, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+                                    new THREE.RingGeometry(e.tpl.radius * 0.90, e.tpl.radius * 1.06, 24).rotateX(-Math.PI / 2),
+                                    new THREE.MeshBasicMaterial({ color: 0x5ef2ff, transparent: true, opacity: 0.52, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
                                 );
-                                e.shieldRing.position.y = 0.20;
+                                e.shieldRing.position.y = 0.16;
                                 e.root.add(e.shieldRing);
                             }
                             setShieldVisual(e);
@@ -694,12 +704,13 @@
             const fwdX = Math.sin(pYaw), fwdZ = Math.cos(pYaw);
             const isSpear = weaponSpec.id === "spear";
             const isClaymore = weaponSpec.id === "claymore";
-            let hitAny = false, breakTarget = null;
+            let hitAny = false, breakTarget = null, alignTarget = lockedEnemy && lockedEnemy.alive ? lockedEnemy : null;
 
             for (let i = 0; i < enemies.length; i++) {
                 const e = enemies[i];
                 if (!e.alive) continue;
                 const dx = e.x - pPos.x, dz = e.z - pPos.z, dist = Math.hypot(dx, dz);
+                if (!alignTarget && dist < 5.0) alignTarget = e;
                 if (dist > reach + e.tpl.radius) continue;
                 if (lockedEnemy !== e && dist > (isSpear ? 1.4 : isClaymore ? 2.2 : 1.85)) {
                     const dot = (dx / dist) * fwdX + (dz / dist) * fwdZ;
@@ -708,8 +719,12 @@
                 }
 
                 hitAny = true;
+                alignTarget = e;
                 const res = applyWeaponHitToEnemy(e, step, weaponSpec, dx, dz);
                 if (res.breakTarget && !breakTarget) breakTarget = res.breakTarget;
+            }
+            if (alignTarget && player.setYaw) {
+                player.setYaw(Math.atan2(alignTarget.x - pPos.x, alignTarget.z - pPos.z));
             }
 
             if (hitAny) {
@@ -1056,7 +1071,8 @@
                 if (dh > 22) { const back = 22 / dh; e.x = e.homeX + (e.x - e.homeX) * back; e.z = e.homeZ + (e.z - e.homeZ) * back; }
                 // P0：怪物碰撞（唔上寶箱、唔入牆／建築／水體）＋ 同主角保持最小距離避免重疊遮住主角及劍盾
                 world.resolveColliders(e, e.tpl.radius);
-                const minPlayerSep = CFG.PLAYER.RADIUS + e.tpl.radius + 0.44;
+                const isSlimeSep = /blob|slime/i.test(e.tpl.id || "");
+                const minPlayerSep = CFG.PLAYER.RADIUS + e.tpl.radius + (isSlimeSep ? 0.56 : 0.44);
                 const sepDx = e.x - pPos.x, sepDz = e.z - pPos.z;
                 const sepDist = Math.hypot(sepDx, sepDz);
                 if (sepDist < minPlayerSep) {

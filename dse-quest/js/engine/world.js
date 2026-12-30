@@ -829,7 +829,7 @@
                     if (sPlaced < Math.floor(shrubCount * 0.4)) {
                         // 沿石板大道兩側與村屋邊緣過渡
                         const side = sr() > 0.5 ? 1 : -1;
-                        x = side * (4.35 + sr() * 1.4);
+                        x = side * (5.05 + sr() * 1.45);
                         z = -18 + sr() * 22;
                     } else {
                         const side = sr() > 0.5 ? 1 : -1;
@@ -850,7 +850,7 @@
                 dummy.scale.set(sc, sc * (0.78 + sr() * 0.42), sc);
                 dummy.updateMatrix();
                 shrubMesh.setMatrixAt(sPlaced, dummy.matrix);
-                sCol.setHSL(isDesert ? (0.21 + sr() * 0.05) : (0.27 + sr() * 0.06), isDesert ? 0.34 : 0.42, isDesert ? (0.34 + sr() * 0.12) : (0.28 + sr() * 0.14));
+                sCol.setHSL(isDesert ? (0.21 + sr() * 0.05) : (0.28 + sr() * 0.06), isDesert ? 0.34 : 0.48, isDesert ? (0.26 + sr() * 0.08) : (0.20 + sr() * 0.08));
                 shrubMesh.setColorAt(sPlaced, sCol);
                 sPlaced++;
             }
@@ -1400,23 +1400,41 @@
                 addCollider(campfirePos.x, campfirePos.z, 0.9);
                 addContactAO(campfirePos.x, campfirePos.z, 2.4, 2.4, 0.42);
                 // P1：發光上限 — 營火光暈柔和唔洗掉旁邊角色輪廓
-                fireLight = new THREE.PointLight(lightHex || 0xff9b3e, Math.min(1.55, intensity || 1.55), 14, 1.6);
-                fireLight.position.set(campfirePos.x, campfirePos.y + 1.25, campfirePos.z);
+                fireLight = new THREE.PointLight(lightHex || 0xff9b3e, Math.min(1.25, intensity || 1.25), 11, 1.8);
+                fireLight.position.set(campfirePos.x, campfirePos.y + 1.15, campfirePos.z);
                 zoneGroup.add(fireLight);
-                for (let k = 0; k < 2; k++) {
-                    const sp = new THREE.Sprite(new THREE.SpriteMaterial({
-                        map: procTex.glowSprite,
-                        color: k === 0 ? 0xffbe55 : 0xff7b29,
-                        transparent: true,
-                        opacity: k === 0 ? 0.54 : 0.30,
-                        blending: THREE.AdditiveBlending,
-                        depthWrite: false
-                    }));
-                    sp.position.set(campfirePos.x, campfirePos.y + 0.58 + k * 0.22, campfirePos.z);
-                    sp.scale.set(0.92 + k * 0.28, 1.05 + k * 0.32, 1);
-                    zoneGroup.add(sp);
-                    fireSprites.push(sp);
-                }
+                // 3D 立體分層火焰錐（取代圓盤貼圖），搭配極淡微光環境暈
+                const outerFlame = new THREE.Mesh(
+                    new THREE.ConeGeometry(0.36, 0.96, 8),
+                    new THREE.MeshBasicMaterial({ color: 0xff6b1a, transparent: true, opacity: 0.80, blending: THREE.AdditiveBlending, depthWrite: false })
+                );
+                outerFlame.position.set(campfirePos.x, campfirePos.y + 0.56, campfirePos.z);
+                outerFlame.userData = { isFlameCone: true, baseScale: 1.0, phase: 0 };
+                zoneGroup.add(trackDyn(outerFlame));
+                fireSprites.push(outerFlame);
+
+                const innerFlame = new THREE.Mesh(
+                    new THREE.ConeGeometry(0.20, 0.68, 7),
+                    new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.90, blending: THREE.AdditiveBlending, depthWrite: false })
+                );
+                innerFlame.position.set(campfirePos.x, campfirePos.y + 0.44, campfirePos.z);
+                innerFlame.userData = { isFlameCone: true, baseScale: 0.85, phase: 1.7 };
+                zoneGroup.add(trackDyn(innerFlame));
+                fireSprites.push(innerFlame);
+
+                const softAmb = new THREE.Sprite(new THREE.SpriteMaterial({
+                    map: procTex.glowSprite,
+                    color: 0xff9f40,
+                    transparent: true,
+                    opacity: 0.14,
+                    blending: THREE.AdditiveBlending,
+                    depthWrite: false
+                }));
+                softAmb.position.set(campfirePos.x, campfirePos.y + 0.65, campfirePos.z);
+                softAmb.scale.set(1.15, 1.15, 1);
+                softAmb.userData = { isCampAmb: true };
+                zoneGroup.add(softAmb);
+                fireSprites.push(softAmb);
             }
 
             // ===== Zone 5：終極 5** 魔王城星穹大殿 =====
@@ -1762,9 +1780,9 @@
                 skyRingRaw.position.set(0, -2.5, 0);
                 zoneGroup.add(trackDyn(skyRingRaw));
 
-                // 第二層外圍霧化遠山剪影環（多層視差層次感！）
+                // 第二層外圍霧化遠山剪影環（向天際色溫空氣透視漸層融合，層次分明）
                 const outerRing = skyRingRaw.clone(true);
-                const outerTint = new THREE.Color(ringTint).lerp(new THREE.Color(zCfg.sky.fog), 0.55);
+                const outerTint = new THREE.Color(ringTint).lerp(new THREE.Color(zCfg.sky.horizon || zCfg.sky.fog), 0.62);
                 outerRing.traverse((o) => {
                     if (o.isMesh && o.material) {
                         const m = Array.isArray(o.material) ? o.material.map((mm) => mm.clone()) : o.material.clone();
@@ -2047,9 +2065,9 @@
                         if (tile) { tile.position.set(tx, getTerrainHeight(tx, z) + 0.03, z); zoneGroup.add(tile); }
                     }
                 }
-                // 兩側自然風化石路緣石壆＋碎石／酢漿草過渡，消除硬直白膠條感
+                // 兩側自然風化石路緣石壆＋碎石／酢漿草過渡，壓深石色融入石板路
                 const curbMat = new THREE.MeshStandardMaterial({
-                    color: 0x8d877a,
+                    color: 0x5c574e,
                     map: procTex.rockMap || null,
                     normalMap: procTex.rockNormal || null,
                     normalScale: new THREE.Vector2(0.7, 0.7),
@@ -2113,8 +2131,8 @@
                         if (flw) { flw.position.set(0.8, 3.12, 2.65); flw.scale.setScalar(1.25); house.add(flw); }
                         const roof = Assets.cloneStatic(P.TOWN + "Roof_RoundTiles_4x4.gltf"); if (roof) { roof.position.set(0, 5.88, 0); roof.scale.setScalar(1.06); house.add(roof); }
                         const ch = Assets.cloneStatic(P.TOWN + "Prop_Chimney.gltf"); if (ch) { ch.position.set(1.15, 6.6, -0.8); house.add(ch); }
-                        const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: procTex.glowSprite, transparent: true, opacity: 0.26, blending: THREE.AdditiveBlending, depthWrite: false }));
-                        glow.position.set(1.0, 4.35, 2.45); glow.scale.set(0.85, 0.85, 1); house.add(glow);
+                        const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: procTex.glowSprite, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false }));
+                        glow.position.set(1.0, 4.35, 2.45); glow.scale.set(0.68, 0.68, 1); house.add(glow);
                     } else {
                         const roof = Assets.cloneStatic(P.TOWN + "Roof_RoundTiles_4x4.gltf"); if (roof) { roof.position.set(0, 3.05, 0); house.add(roof); }
                         const ch = Assets.cloneStatic(P.TOWN + "Prop_Chimney.gltf"); if (ch) { ch.position.set(1.15, 3.8, -0.8); house.add(ch); }
@@ -2218,7 +2236,7 @@
                     armPivot.add(crystal);
                     spinningProps.push({ obj: crystal, rx: 0, ry: 1.1, rz: 0, bob: true, baseY: 0 });
                     f.add(armPivot);
-                    const fLight = new THREE.PointLight(0x7dd3fc, 0.5, 12, 1.6);
+                    const fLight = new THREE.PointLight(0x7dd3fc, 0.32, 9, 1.8);
                     fLight.position.y = 4.0; f.add(fLight);
                     f.position.set(fx, getTerrainHeight(fx, fz), fz);
                     zoneGroup.add(trackDyn(f));
@@ -2299,8 +2317,8 @@
                     addCollider(lx, lz, 0.4);
                     addContactAO(lx, lz, 1.4, 1.4, 0.38);
                     occluderMeshes.push({ root: lamp, x: lx, z: lz, r: 0.85 });
-                    const fl = new THREE.Sprite(new THREE.SpriteMaterial({ map: procTex.glowSprite, color: 0xffcf75, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false }));
-                    fl.position.set(lx + dirIn * 0.72, getTerrainHeight(lx, lz) + 3.14, lz); fl.scale.set(0.36, 0.36, 1);
+                    const fl = new THREE.Sprite(new THREE.SpriteMaterial({ map: procTex.glowSprite, color: 0xffcf75, transparent: true, opacity: 0.14, blending: THREE.AdditiveBlending, depthWrite: false }));
+                    fl.position.set(lx + dirIn * 0.72, getTerrainHeight(lx, lz) + 3.14, lz); fl.scale.set(0.28, 0.28, 1);
                     fl.userData = { isLampHalo: true };
                     zoneGroup.add(fl); fireSprites.push(fl);
                     const pt = new THREE.PointLight(0xffc978, 0.85, 10, 1.6);
@@ -3004,9 +3022,9 @@
                 skyRingRaw.position.set(0, -2.5, 0);
                 zoneGroup.add(trackDyn(skyRingRaw));
 
-                // 第二層外圍霧化遠山剪影環（多層視差層次感！）
+                // 第二層外圍霧化遠山剪影環（向天際色溫空氣透視漸層融合，層次分明）
                 const outerRing = skyRingRaw.clone(true);
-                const outerTint = new THREE.Color(ringTint).lerp(new THREE.Color(zCfg.sky.fog), 0.55);
+                const outerTint = new THREE.Color(ringTint).lerp(new THREE.Color(zCfg.sky.horizon || zCfg.sky.fog), 0.62);
                 outerRing.traverse((o) => {
                     if (o.isMesh && o.material) {
                         const m = Array.isArray(o.material) ? o.material.map((mm) => mm.clone()) : o.material.clone();
@@ -3062,19 +3080,34 @@
             for (let i = 0; i < fireSprites.length; i++) {
                 const sp = fireSprites[i];
                 if (sp.userData && sp.userData.isLampHalo) {
-                    const ls = 0.36 + Math.sin(worldTime * 9 + i * 1.7) * 0.02;
-                    sp.material.opacity = 0.22 + Math.sin(worldTime * 11 + i * 1.9) * 0.03;
+                    const ls = 0.28 + Math.sin(worldTime * 9 + i * 1.7) * 0.015;
+                    sp.material.opacity = 0.14 + Math.sin(worldTime * 11 + i * 1.9) * 0.02;
                     sp.scale.set(ls, ls, 1);
                     continue;
                 }
-                const base = i < 2 ? 1.3 + i * 0.45 : 0.72;
-                sp.material.opacity = (i === 0 ? 0.74 : i === 1 ? 0.44 : 0.54) + Math.sin(worldTime * 13 + i * 1.9) * 0.08;
-                sp.scale.set(base, base * (1.1 + Math.sin(worldTime * 15 + i * 2.3) * 0.12), 1);
+                if (sp.userData && sp.userData.isFlameCone) {
+                    const ph = sp.userData.phase || 0;
+                    const fy = 0.90 + Math.sin(worldTime * 14.5 + ph) * 0.18 + Math.cos(worldTime * 27.0 + ph) * 0.08;
+                    const fxz = 0.92 + Math.sin(worldTime * 11.3 + ph) * 0.10;
+                    sp.scale.set(fxz, fy, fxz);
+                    sp.rotation.z = Math.sin(worldTime * 9.5 + ph) * 0.09;
+                    sp.rotation.x = Math.cos(worldTime * 8.1 + ph) * 0.07;
+                    continue;
+                }
+                if (sp.userData && sp.userData.isCampAmb) {
+                    const as = 1.08 + Math.sin(worldTime * 8.4) * 0.10;
+                    sp.scale.set(as, as, 1);
+                    sp.material.opacity = 0.12 + Math.sin(worldTime * 12.2) * 0.03;
+                    continue;
+                }
+                const base = i < 2 ? 1.1 + i * 0.35 : 0.65;
+                sp.material.opacity = (i === 0 ? 0.45 : 0.30) + Math.sin(worldTime * 13 + i * 1.9) * 0.06;
+                sp.scale.set(base, base * (1.05 + Math.sin(worldTime * 15 + i * 2.3) * 0.10), 1);
             }
             if (fireLight && campfirePos) {
-                const flick = Math.sin(worldTime * 11.7) * 0.18 + Math.sin(worldTime * 23.4 + 1.3) * 0.10 + Math.cos(worldTime * 6.3) * 0.08;
-                fireLight.intensity = Math.max(0.9, 1.55 + flick);
-                fireLight.distance = 13.5 + flick * 3.8;
+                const flick = Math.sin(worldTime * 11.7) * 0.16 + Math.sin(worldTime * 23.4 + 1.3) * 0.09 + Math.cos(worldTime * 6.3) * 0.06;
+                fireLight.intensity = Math.max(0.75, 1.15 + flick);
+                fireLight.distance = 10.5 + flick * 2.6;
                 emberAcc += dt;
                 if (emberAcc > 0.16 && playerPos.distanceTo(campfirePos) < 42) {
                     emberAcc = 0;

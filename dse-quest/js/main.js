@@ -1506,26 +1506,26 @@
         if (social) {
             minimapCtx.fillStyle = "#67e8f9";
             social.getSigns().forEach((s) => {
-                minimapCtx.fillRect(toMapX(s.x) - 2, toMapY(s.z) - 2, 4, 4);
+                minimapCtx.fillRect(toMapX(s.x) - 1.5, toMapY(s.z) - 1.5, 3, 3);
             });
         }
         if (rpg) {
             rpg.npcs.forEach((n) => {
                 minimapCtx.fillStyle = n.id === "blacksmith" ? "#ff9f43" : "#fde047";
-                minimapCtx.beginPath(); minimapCtx.arc(toMapX(n.x), toMapY(n.z), 3.0, 0, Math.PI * 2); minimapCtx.fill();
+                minimapCtx.beginPath(); minimapCtx.arc(toMapX(n.x), toMapY(n.z), 2.4, 0, Math.PI * 2); minimapCtx.fill();
             });
             const opened = rpg.exportState().chestsOpened || [];
             rpg.chests.forEach((c) => {
                 if (opened.includes(c.id)) return;
                 minimapCtx.fillStyle = "#ffd166";
-                minimapCtx.fillRect(toMapX(c.x) - 3, toMapY(c.z) - 3, 6, 6);
+                minimapCtx.fillRect(toMapX(c.x) - 2.25, toMapY(c.z) - 2.25, 4.5, 4.5);
             });
         }
         if (combat) {
             combat.enemies.forEach((e) => {
                 if (!e.alive) return;
                 minimapCtx.fillStyle = e.tpl.mapColor || "#ff6b6b";
-                minimapCtx.beginPath(); minimapCtx.arc(toMapX(e.x), toMapY(e.z), e.tpl.kind === "boss" ? 5 : e.tpl.kind === "elite" ? 3.8 : 2.6, 0, Math.PI * 2); minimapCtx.fill();
+                minimapCtx.beginPath(); minimapCtx.arc(toMapX(e.x), toMapY(e.z), e.tpl.kind === "boss" ? 4.2 : e.tpl.kind === "elite" ? 3.0 : 2.0, 0, Math.PI * 2); minimapCtx.fill();
             });
         }
         const objBeacon = getActiveObjective();
@@ -1735,7 +1735,9 @@
         }
         input.clearEdges();
 
-        if (rpg) rpg.update(rawDt, (!isAnyModalOpen() && currentInteract && currentInteract.interactKey) ? currentInteract.interactKey : null);
+        const nearActiveEnemy = !!(combat && combat.enemies && combat.enemies.some((e) => e.alive && (e.hp < e.maxHp || e.shields > 0) && Math.hypot(e.x - player.pos.x, e.z - player.pos.z) < 7.5));
+        const inCombatNow = !!(combat && combat.isInCombat && combat.isInCombat()) || nearActiveEnemy;
+        if (rpg) rpg.update(rawDt, (!isAnyModalOpen() && currentInteract && currentInteract.interactKey) ? currentInteract.interactKey : null, inCombatNow);
         if (social) social.update(rawDt);
         if (combat) combat.update(dt, rawDt, player.pos);
         world.update(dt, player.pos);
