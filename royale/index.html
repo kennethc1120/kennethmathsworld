@@ -115,8 +115,60 @@
             background: rgba(86,204,242,0.16); border: 1px solid rgba(86,204,242,0.45);
         }
         .p-tag.me { background: rgba(255,209,102,0.22); border-color: var(--gold); color: var(--gold); }
+        .quick-steps {
+            display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
+            margin: 10px 0 8px; text-align: left;
+        }
+        @media (max-width: 560px) { .quick-steps { grid-template-columns: 1fr; } }
+        .qstep-card {
+            background: rgba(9,13,30,0.68); padding: 9px 11px; border-radius: 12px;
+            border: 1px solid rgba(255,255,255,0.13); font-size: 12px; color: #dbe7ff; line-height: 1.42;
+        }
+        .qstep-num {
+            display: inline-flex; align-items: center; justify-content: center;
+            width: 20px; height: 20px; border-radius: 999px; margin-right: 5px;
+            background: rgba(255,209,102,0.2); color: var(--gold); font-weight: 900; font-size: 11px;
+            border: 1px solid rgba(255,209,102,0.45);
+        }
+        .guide-trigger-row {
+            display: flex; justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap;
+            margin: 4px 0 12px;
+        }
+        #guide-modal {
+            position: fixed; inset: 0; z-index: 90;
+            display: none; align-items: center; justify-content: center; padding: 14px;
+            background: rgba(5, 8, 22, 0.82); backdrop-filter: blur(8px);
+        }
+        #guide-modal.show { display: flex; }
+        .guide-sheet {
+            width: 100%; max-width: 780px; max-height: 86vh; overflow-y: auto;
+            background: linear-gradient(180deg, #161d42, #0d122d);
+            border: 1px solid rgba(86,204,242,0.42); border-radius: 20px;
+            padding: 18px 18px 20px; color: #f8fbff; text-align: left;
+            box-shadow: 0 24px 60px rgba(0,0,0,0.65);
+        }
+        .guide-head {
+            display: flex; justify-content: space-between; align-items: center; gap: 10px;
+            padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.12); margin-bottom: 12px;
+        }
+        .guide-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+        .guide-tab {
+            padding: 7px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 800;
+            border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.07);
+            color: #dbe7ff; cursor: pointer;
+        }
+        .guide-tab.active {
+            background: linear-gradient(135deg, #ffd166, #ff9f43); color: #161d42; border-color: var(--gold);
+        }
+        .guide-cat-title {
+            font-size: 12.5px; font-weight: 900; color: var(--sky);
+            margin: 12px 0 6px; letter-spacing: 0.3px;
+        }
+        .guide-ctrl-grid {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px;
+        }
         .rules-strip {
-            display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 8px; margin: 12px 0;
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 8px; margin: 6px 0;
             font-size: 12px; color: #dbe7ff;
         }
         @media (max-width: 560px) { .rules-strip { grid-template-columns: 1fr; } }
@@ -455,23 +507,14 @@
         <p class="sub">30 人 3D 數學大逃走（鹹魚翻身 × Stumble Guys）· 涵蓋全校 S.1–S.6 快節奏數學！<br>三回合淘汰賽：<strong>30 → 15 → 7 → 1 總冠軍皇冠</strong>（奪冠送 🎫 大亂鬥召喚券 ×3）</p>
         <div id="conn-pill" class="status-pill">🟡 偵測連線設定中...</div>
 
-        <div class="rules-strip">
-            <div class="rule-box"><strong>🟦 真相玻璃橋</strong><br>10 秒內跑上正確 A/B/C/D 浮板，錯板瞬間碎裂掉落！</div>
-            <div class="rule-box"><strong>🚦 數學 123 木頭人</strong><br>綠燈衝刺！轉頭出是非題：<strong>對＝急停、錯＝原地起跳！</strong></div>
-            <div class="rule-box"><strong>🏃‍♂️ 公式障礙衝刺賽</strong><br>閃避旋轉巨錘，撞破 6 道數學門加速衝線！</div>
-            <div class="rule-box"><strong>👻 數學捉迷藏</strong><br>躲避巡邏鬼與冰霜光線！被抓要<strong>輸入數字</strong>逃脫，答錯中搞怪詛咒！</div>
-            <div class="rule-box"><strong>🪢 拍 7 跳大繩</strong><br>逢 7 或 7 的倍數必須起跳（含開方、sin/cos/tan）！決賽開啟聚光燈輪流點名！</div>
-            <div class="rule-box"><strong>🔦 函數雷射陣</strong><br>看懂坐標方程與象限（<code>x &gt; 1</code>、<code>y &gt; x</code>、<code>x²+y² &lt; 5</code>），在雷射降落前逃出危險區域！</div>
-            <div class="rule-box"><strong>⚖️ 高空天平拔河賽</strong><br>紅藍兩隊高空拉鋸！極速答題疊加拉力 Combo，同時搶場上 <strong>⚡ ×2 力量齒輪</strong> 把對手拉下深淵！</div>
-            <div class="rule-box"><strong>🤠 123 數學入子彈</strong><br>牛仔圓環大亂射！拍拍出招：答對是非題「<strong>🔋 入彈 +1</strong>」、🛡️ 擋槍、🔫 開槍（1彈）、💥 破防大炮（2彈破盾）！</div>
-            <div class="rule-box"><strong>🎪 數學大風吹・旋轉轉盤</strong><br>魷魚遊戲 2 圓圓轉轉！算式一停，快跑進房間讓<strong>人數剛好等於答案 N</strong>（多一個少一個都出局）！</div>
-            <div class="rule-box"><strong>🐝 蜂巢大崩塌</strong><br>3 層六角浮島大亂戰！踩到普通格 1.2 秒後碎裂，<strong>滿足每波數學規則</strong>（★ SAFE）永久穩固！</div>
-            <div class="rule-box"><strong>💣 數學傳炸彈</strong><br>頭頂炸彈 10 秒倒數！衝去「💥 撞」對手或秒答是非題把炸彈甩鍋出去！</div>
-            <div class="rule-box"><strong>🧱 數學洞洞牆</strong><br>3D 巨牆迎面壓來！找出正確答案缺口鑽過（後期加跳欄），站錯直接推落深淵！</div>
-            <div class="rule-box"><strong>🏆 黃金數字搶山丘</strong><br>4 個答案光圈＋黃金山頂！站進正確光圈狂賺積分，互相「💥 撞」搶位，積分最高者晉級！</div>
-            <div class="rule-box"><strong>⚽ 數學足球大亂鬥</strong><br>紅藍分隊物理踢球！只有符合數學規則的「好球」踢進對手龍門才得分，踢錯球反而扣分！</div>
-            <div class="rule-box"><strong>🃏 湊 24 搶牌大作戰</strong><br>撿數字牌（最多 2 張）湊出目標算式，衝進中央圈晉級！還可「💥 撞」掉對手手上的牌！</div>
-            <div class="rule-box"><strong>🪨 算式巨石斜坡</strong><br>衝上 3D 斜坡奪皇冠！看懂跑道數學規則閃避巨型滾石，小心被對手撞進滾石道！</div>
+        <div class="quick-steps">
+            <div class="qstep-card"><span class="qstep-num">1</span><strong>揀年級 · 快速開戰</strong><br>30 人同場（不足自動用 AI 補滿），支援私人房 4 位房號。</div>
+            <div class="qstep-card"><span class="qstep-num">2</span><strong>三回合數學生存</strong><br>30 → 15 → 7 → 1，每回合隨機玩一款 3D 數學小遊戲，開賽前有 3 秒規則卡。</div>
+            <div class="qstep-card"><span class="qstep-num">3</span><strong>奪冠＋錯題重溫</strong><br>總冠軍送 🎫 召喚券 ×3，賽後即睇個人錯題與解說！</div>
+        </div>
+        <div class="guide-trigger-row">
+            <button type="button" class="btn btn-sky" style="padding:7px 15px;font-size:13px;" onclick="openGuideModal('games')">📖 16 款玩法圖鑑 &amp; 操作說明</button>
+            <button type="button" class="btn" style="padding:7px 14px;font-size:12.5px;" onclick="openGuideModal('controls')">🎮 電腦／手機點操作？</button>
         </div>
 
         <div class="nick-row">
@@ -622,6 +665,105 @@
 <div id="banner-flash"></div>
 <div id="hud-rule-card"></div>
 <div id="hud-learn-toast"></div>
+
+<!-- 📖 16 款玩法圖鑑 & 操作說明彈窗 -->
+<div id="guide-modal" onclick="if(event.target===this)closeGuideModal()">
+    <div class="guide-sheet">
+        <div class="guide-head">
+            <div style="font-size:17px;font-weight:900;color:var(--gold);">📖 咸魚遊戲 · 玩法圖鑑與操作指南</div>
+            <button type="button" class="btn" style="padding:5px 12px;font-size:12px;" onclick="closeGuideModal()">✕ 關閉</button>
+        </div>
+        <div class="guide-tabs">
+            <button type="button" id="gtab-games" class="guide-tab active" onclick="switchGuideTab('games')">📖 16 款小遊戲圖鑑</button>
+            <button type="button" id="gtab-controls" class="guide-tab" onclick="switchGuideTab('controls')">🎮 基本操作 &amp; 賽制</button>
+        </div>
+
+        <div id="gpanel-controls" style="display:none;">
+            <div class="guide-ctrl-grid">
+                <div class="rule-box">
+                    <strong style="color:var(--gold);">💻 電腦操作</strong><br>
+                    • <strong>WASD / 方向鍵</strong>：移動角色<br>
+                    • <strong>Space</strong>：跳躍（拍 7 / 木頭人錯題 / 跳欄）<br>
+                    • <strong>Shift / E / 滑鼠點擊</strong>：💥 衝撞對手（搶位、傳炸彈、撞牌）<br>
+                    • <strong>拖動畫面 / Q E</strong>：微調鏡頭方向
+                </div>
+                <div class="rule-box">
+                    <strong style="color:var(--mint);">📱 手機／平板操作</strong><br>
+                    • <strong>左下虛擬搖桿</strong>：自由移動<br>
+                    • <strong>右下「跳」掣</strong>：起跳閃避／答錯起跳<br>
+                    • <strong>右下「💥 撞」掣</strong>：推開對手／搶山丘／傳炸彈<br>
+                    • <strong>滑動空白處</strong>：轉動鏡頭視角
+                </div>
+                <div class="rule-box">
+                    <strong style="color:var(--sky);">🏆 三回合淘汰制 &amp; 學習機制</strong><br>
+                    • 每場 30 人（AI 自動補滿），淘汰節奏 <strong>30 → 15 → 7 → 1</strong>。<br>
+                    • 每關開波前 3 秒會顯示<strong>本關目標＋題目</strong>，唔使背規則！<br>
+                    • 答錯會即場顯示<strong>正確答案＋一句解釋</strong>，賽後可回顧個人錯題清單。
+                </div>
+            </div>
+        </div>
+
+        <div id="gpanel-games">
+            <div class="guide-cat-title">🏃 跑酷與答題競速（5 款）</div>
+            <div class="rules-strip">
+                <div class="rule-box"><strong>🟦 真相玻璃橋</strong><br>10 秒內跑上正確 A/B/C/D 浮板，錯板瞬間碎裂掉落！</div>
+                <div class="rule-box"><strong>🏃‍♂️ 公式障礙衝刺賽</strong><br>閃避旋轉巨錘，撞破 6 道正確數學門加速衝線！</div>
+                <div class="rule-box"><strong>🧱 數學洞洞牆</strong><br>3D 巨牆迎面壓來！鑽過正確缺口（後期加跳欄），站錯被推落深淵！</div>
+                <div class="rule-box"><strong>🪨 算式巨石斜坡</strong><br>衝上 3D 斜坡奪皇冠！依跑道數學規則閃避巨型滾石！</div>
+                <div class="rule-box"><strong>🃏 湊 24 搶牌大作戰</strong><br>撿最多 2 張數字牌湊出目標算式衝進中央圈，可「💥 撞」掉對手手牌！</div>
+            </div>
+
+            <div class="guide-cat-title">⚡ 反應與生存大逃殺（6 款）</div>
+            <div class="rules-strip">
+                <div class="rule-box"><strong>🚦 數學 123 木頭人</strong><br>綠燈衝刺！轉頭出是非題：<strong>對＝急停、錯＝原地起跳！</strong></div>
+                <div class="rule-box"><strong>🪢 拍 7 跳大繩</strong><br>逢 7 或 7 的倍數必須起跳（含開方、sin/cos/tan）！決賽聚光燈點名！</div>
+                <div class="rule-box"><strong>👻 數學捉迷藏</strong><br>躲避巡邏鬼與冰霜光線！被抓要<strong>輸入數字</strong>逃脫，答錯中搞怪詛咒！</div>
+                <div class="rule-box"><strong>🎪 數學大風吹・旋轉轉盤</strong><br>算式一停，快跑進房間令<strong>人數剛好等於答案 N</strong>（多或少都出局）！</div>
+                <div class="rule-box"><strong>🐝 蜂巢大崩塌</strong><br>3 層六角浮島！普通格 1.2 秒碎裂，滿足規則（★ SAFE）永久穩固！</div>
+                <div class="rule-box"><strong>💣 數學傳炸彈</strong><br>頭頂炸彈 10 秒倒數！衝去「💥 撞」對手或秒答是非題甩鍋！</div>
+            </div>
+
+            <div class="guide-cat-title">🔥 團隊對戰與決鬥（4 款）</div>
+            <div class="rules-strip">
+                <div class="rule-box"><strong>⚖️ 高空天平拔河賽</strong><br>紅藍分隊答題疊拉力 Combo，搶場上 <strong>⚡ ×2 力量齒輪</strong>拉跌對手！</div>
+                <div class="rule-box"><strong>🤠 123 數學入子彈</strong><br>答對是非題「🔋 入彈 +1」，配合 🛡️ 擋槍、🔫 開槍（1 彈）、💥 破防大炮（2 彈）！</div>
+                <div class="rule-box"><strong>🏆 黃金數字搶山丘</strong><br>站進正確答案光圈狂賺積分，用「💥 撞」搶位，高分晉級！</div>
+                <div class="rule-box"><strong>⚽ 數學足球大亂鬥</strong><br>紅藍分隊物理踢球！只有符合規則的「好球」入對手龍門才得分！</div>
+            </div>
+
+            <div class="guide-cat-title">📐 坐標與函數特訓（1 款）</div>
+            <div class="rules-strip">
+                <div class="rule-box"><strong>🔦 函數雷射陣</strong><br>看懂坐標方程與象限（<code>x &gt; 1</code>、<code>y &gt; x</code>、<code>x²+y² &lt; 5</code>），在雷射降落前逃出危險區域！</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function openGuideModal(tab) {
+        const m = document.getElementById("guide-modal");
+        if (m) m.classList.add("show");
+        switchGuideTab(tab || "games");
+    }
+    function closeGuideModal() {
+        const m = document.getElementById("guide-modal");
+        if (m) m.classList.remove("show");
+    }
+    function switchGuideTab(tab) {
+        const isGames = tab !== "controls";
+        const pg = document.getElementById("gpanel-games");
+        const pc = document.getElementById("gpanel-controls");
+        const tg = document.getElementById("gtab-games");
+        const tc = document.getElementById("gtab-controls");
+        if (pg) pg.style.display = isGames ? "block" : "none";
+        if (pc) pc.style.display = isGames ? "none" : "block";
+        if (tg) tg.classList.toggle("active", isGames);
+        if (tc) tc.classList.toggle("active", !isGames);
+    }
+    document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") closeGuideModal();
+    });
+</script>
 
 <!-- 捉迷藏：被抓數字救命題彈窗 -->
 <div id="num-quiz-modal">
