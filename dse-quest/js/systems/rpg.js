@@ -384,7 +384,7 @@
             zone1: [
                 { id: "blacksmith", name: "鐵匠Nathan", role: "鍛造師 · 裝備強化", avatar: "🔨", file: P.HERO + "Barbarian.glb", x: 5.4, z: 10.2, rotY: -1.35, r: 4.4 },
                 { id: "elder", name: "村長Hugo", role: "草原長老 · 主線指引", avatar: "🧙", file: P.HERO + "Mage.glb", x: -5.0, z: 11.8, rotY: 1.35, r: 4.1 },
-                { id: "scout", name: "斥候Joyce", role: "先鋒斥候 · 破盾教學", avatar: "🏹", file: P.HERO + "Ranger.glb", x: 3.6, z: -13.5, rotY: Math.PI * 0.9, r: 4.6 }
+                { id: "scout", name: "斥候Joyce", role: "先鋒斥候 · 破盾教學", avatar: "🏹", file: P.HERO + "Ranger.glb", x: 3.6, z: -13.5, rotY: -0.38, r: 4.6 }
             ],
             zone2: [{ id: "sage", name: "探險家 智敏", role: "回血補給 · 鍛造傳送", avatar: "🧭", file: P.HERO + "NPC_Explorer_Anne.glb", x: -30.5, z: 34.5, rotY: -0.55, r: 5.2 }],
             zone3: [{ id: "sage", name: "博士・馬田", role: "回血補給 · 鍛造傳送", avatar: "🪓", file: P.HERO + "Barbarian.glb", x: 29.0, z: 25.5, rotY: -0.65, r: 5.2 }],
@@ -1228,6 +1228,16 @@
                 const n = npcs[i];
                 if (n.mixer) n.mixer.update(dt);
                 n.root.position.y = n.baseY;
+                // 主角行近時 NPC 自然轉身面向主角，離開後緩緩轉回預設朝向
+                if (pPos && n.root) {
+                    const ndx = pPos.x - n.x, ndz = pPos.z - n.z;
+                    const nd = Math.hypot(ndx, ndz);
+                    const goalYaw = nd < 6.5 ? Math.atan2(ndx, ndz) : (n.rotY || 0);
+                    let diff = goalYaw - n.root.rotation.y;
+                    while (diff > Math.PI) diff -= Math.PI * 2;
+                    while (diff < -Math.PI) diff += Math.PI * 2;
+                    n.root.rotation.y += diff * Math.min(1, dt * 6.0);
+                }
                 if (n.ring) n.ring.material.opacity = 0.12 + Math.sin(time * 2.5 + i) * 0.04;
                 if (n.tagEl && cam && pPos) {
                     const d = Math.hypot(pPos.x - n.x, pPos.z - n.z);

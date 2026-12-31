@@ -32,7 +32,7 @@
             exp: 65, gold: 45, shields: 1, respawnSec: 32, topics: ["alg", "vary", "poly"], kind: "elite", mapColor: "#38e8ff"
         },
         orc_boss: {
-            id: "orc_boss", name: "代數巨獸酋長", file: "Orc Enemy.glb",
+            id: "orc_boss", name: "代數巨獸酋長", file: "Orc Enemy.glb", rotY: 0,
             height: 3.85, radius: 1.65, hp: 340, atk: 14, speed: 3.4, aggroRange: 16.5, attackRange: 3.9,
             exp: 180, gold: 120, shields: 2, respawnSec: 45, topics: ["alg", "vary", "poly"], kind: "boss", mapColor: "#d946ef"
         },
@@ -69,7 +69,7 @@
             exp: 85, gold: 60, shields: 1, respawnSec: 34, topics: ["geo", "mens", "coord"], kind: "elite", mapColor: "#38e8ff"
         },
         crystal_golem_boss: {
-            id: "crystal_golem_boss", name: "水晶幾何巨像", file: "animal-crystal-golem.glb", fromChar: true,
+            id: "crystal_golem_boss", name: "水晶幾何巨像", file: "animal-crystal-golem.glb", fromChar: true, rotY: 0,
             height: 4.0, radius: 1.75, hp: 420, atk: 28, speed: 3.3, aggroRange: 17.5, attackRange: 4.1,
             exp: 240, gold: 160, shields: 2, respawnSec: 50, topics: ["geo", "mens", "coord"], kind: "boss", mapColor: "#d946ef"
         },
@@ -101,7 +101,7 @@
             exp: 105, gold: 75, shields: 1, respawnSec: 34, topics: ["quad", "log", "trig"], kind: "elite", mapColor: "#38e8ff"
         },
         yeti_boss: {
-            id: "yeti_boss", name: "極地函數雪怪", file: "Yeti.glb",
+            id: "yeti_boss", name: "極地函數雪怪", file: "Yeti.glb", rotY: 0,
             height: 4.15, radius: 1.8, hp: 500, atk: 32, speed: 3.6, aggroRange: 18.0, attackRange: 4.2,
             exp: 300, gold: 200, shields: 2, respawnSec: 50, topics: ["quad", "log", "trig"], kind: "boss", mapColor: "#d946ef"
         },
@@ -133,7 +133,7 @@
             exp: 130, gold: 90, shields: 1, respawnSec: 34, topics: ["ineq", "seq", "stats", "prob"], kind: "elite", mapColor: "#38e8ff"
         },
         wizard_boss: {
-            id: "wizard_boss", name: "概率熔岩大法師", file: "Wizard.glb",
+            id: "wizard_boss", name: "概率熔岩大法師", file: "Wizard.glb", rotY: 0,
             height: 4.05, radius: 1.7, hp: 560, atk: 35, speed: 3.5, aggroRange: 18.0, attackRange: 4.3,
             exp: 360, gold: 240, shields: 2, respawnSec: 50, topics: ["ineq", "seq", "stats", "prob"], kind: "boss", mapColor: "#d946ef"
         },
@@ -147,7 +147,7 @@
             minDiff: 2, kind: "elite", mapColor: "#38e8ff"
         },
         citadel_mage_mini: {
-            id: "citadel_mage_mini", name: "暗影微積魔導士", file: "Wizard.glb",
+            id: "citadel_mage_mini", name: "暗影微積魔導士", file: "Wizard.glb", rotY: 0,
             height: 3.2, radius: 1.4, hp: 310, atk: 30, speed: 3.6, aggroRange: 14.5, attackRange: 3.6,
             exp: 190, gold: 140, shields: 1, respawnSec: 999, citadelGuardian: true,
             topics: ["quad","log","trig","ineq","seq","stats","prob"],
