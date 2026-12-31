@@ -145,7 +145,7 @@
             let root = null, mixer = null, activeAction = null;
             const clips = {};
             if (rig) {
-                const modelRotY = tpl.rotY !== undefined ? tpl.rotY : (tpl.fromQuestMon ? 0 : Math.PI);
+                const modelRotY = tpl.rotY !== undefined ? tpl.rotY : 0;
                 if (rig.animations.length) {
                     mixer = new THREE.AnimationMixer(rig.scene);
                     rig.animations.forEach((c) => { clips[c.name] = c; });
