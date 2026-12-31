@@ -18,13 +18,17 @@
       <div class="flex items-center gap-3">
         <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-purple-600 text-white font-black text-xl flex items-center justify-center shadow-sm">🧠</div>
         <div>
-          <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight">HKDSE 數學互動思維導圖館</h1>
-          <p class="text-[11px] font-semibold text-indigo-600">Interactive Mindmaps • Ch.11–16 已開放 · 其餘課題 Coming Soon</p>
+          <h1 id="hdr-title" class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight">HKDSE 數學互動思維導圖館</h1>
+          <p id="hdr-sub" class="text-[11px] font-semibold text-indigo-600">Interactive Mindmaps • Ch.11–16 已開放 · 其餘課題 Coming Soon</p>
         </div>
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <a href="../dse-revision-hub.html" class="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition">📖 24 課溫習 Hub</a>
-        <a href="../../index.html" class="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">← 返回樂園</a>
+        <div class="inline-flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200">
+          <button type="button" onclick="setLang('zh')" id="btn-lang-zh" class="px-2.5 py-1 rounded-lg text-xs font-extrabold bg-indigo-600 text-white transition">中文</button>
+          <button type="button" onclick="setLang('en')" id="btn-lang-en" class="px-2.5 py-1 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">English</button>
+        </div>
+        <a id="nav-hub" href="../dse-revision-hub.html" class="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition">📖 24 課溫習 Hub</a>
+        <a id="nav-home" href="../../index.html" class="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">← 返回樂園</a>
       </div>
     </div>
   </header>
@@ -33,21 +37,21 @@
     <!-- Hero -->
     <section class="bg-gradient-to-br from-slate-900 via-indigo-950 to-purple-950 rounded-2xl p-6 sm:p-8 text-white shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-5">
       <div class="space-y-2 max-w-2xl">
-        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 text-indigo-100 text-xs font-semibold">
-          <span>HKDSE S4–S6 Mindmaps</span><span>•</span><span>4 份互動思維導圖（Ch.11–16）已上線</span>
+        <div id="hero-badge" class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 text-indigo-100 text-xs font-semibold">
+          HKDSE S4–S6 Mindmaps • 4 份互動思維導圖（Ch.11–16）已上線
         </div>
-        <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight">一圖串連核心概念與解題思路</h2>
-        <p class="text-indigo-100/90 text-sm sm:text-base leading-relaxed">
-          精選中五核心課題 <strong class="text-white">Ch.11–16</strong> 互動式思維導圖，幫你快速睇清定理關係、解題流程與常見伏位；其餘中四至中六課題即將推出（Coming Soon）。
+        <h2 id="hero-title" class="text-2xl sm:text-3xl font-extrabold tracking-tight">一圖串連核心概念與解題思路</h2>
+        <p id="hero-desc" class="text-indigo-100/90 text-sm sm:text-base leading-relaxed">
+          精選中五核心課題 Ch.11–16 互動式思維導圖，支援全中文／全英文即時切換，幫你快速睇清定理關係、解題流程與常見伏位；其餘中四至中六課題即將推出（Coming Soon）。
         </p>
       </div>
       <div class="grid grid-cols-2 gap-3 shrink-0 text-center">
         <div class="bg-white/10 backdrop-blur rounded-xl px-4 py-3 border border-white/15">
           <div class="text-2xl font-black text-emerald-300">Ch.11–16</div>
-          <div class="text-[11px] text-indigo-100 mt-0.5">6 課已開放</div>
+          <div id="stat-open" class="text-[11px] text-indigo-100 mt-0.5">6 課已開放</div>
         </div>
         <div class="bg-white/10 backdrop-blur rounded-xl px-4 py-3 border border-white/15">
-          <div class="text-2xl font-black text-amber-200">18 課</div>
+          <div id="stat-soon-num" class="text-2xl font-black text-amber-200">18 課</div>
           <div class="text-[11px] text-indigo-100 mt-0.5">Coming Soon</div>
         </div>
       </div>
@@ -55,7 +59,7 @@
 
     <!-- Filters -->
     <div class="flex flex-wrap items-center gap-2">
-      <span class="text-xs font-bold text-slate-500 mr-1">篩選：</span>
+      <span id="flt-label" class="text-xs font-bold text-slate-500 mr-1">篩選：</span>
       <button onclick="setFilter('all')" id="flt-all" class="flt-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-slate-900 text-white transition">全部 24 課</button>
       <button onclick="setFilter('open')" id="flt-open" class="flt-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-white border border-emerald-200 text-emerald-800 hover:bg-emerald-50 transition">✅ 已開放 (Ch.11–16)</button>
       <button onclick="setFilter('s4')" id="flt-s4" class="flt-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-white border border-sky-200 text-sky-800 hover:bg-sky-50 transition">中四 S4 (Ch.1–10)</button>
@@ -67,7 +71,7 @@
     <section id="sec-open" class="space-y-3">
       <div class="flex items-center gap-2">
         <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
-        <h3 class="text-base sm:text-lg font-extrabold text-slate-900">✨ 已開放互動思維導圖（Ch.11–16）</h3>
+        <h3 id="sec-open-title" class="text-base sm:text-lg font-extrabold text-slate-900">✨ 已開放互動思維導圖（Ch.11–16）</h3>
       </div>
       <div id="grid-open" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
     </section>
@@ -76,26 +80,76 @@
     <section id="sec-soon" class="space-y-3 pt-2">
       <div class="flex items-center gap-2">
         <span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
-        <h3 class="text-base sm:text-lg font-extrabold text-slate-700">🚧 其餘課題（Coming Soon）</h3>
+        <h3 id="sec-soon-title" class="text-base sm:text-lg font-extrabold text-slate-700">🚧 其餘課題（Coming Soon）</h3>
       </div>
       <div id="grid-soon" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
     </section>
   </main>
 
   <footer class="border-t border-slate-200 bg-white py-4 mt-8">
-    <div class="max-w-7xl mx-auto px-4 text-center text-xs text-slate-500">
+    <div id="footer-txt" class="max-w-7xl mx-auto px-4 text-center text-xs text-slate-500">
       Kenneth Mathsland • HKDSE 數學互動思維導圖館（Ch.11–16 已開放 · 其餘課題製作中）
     </div>
   </footer>
 
   <script>
+    const UI = {
+      zh: {
+        pageTitle: "HKDSE 數學互動思維導圖館 | Mindmap Hub",
+        hdrTitle: "HKDSE 數學互動思維導圖館",
+        hdrSub: "Interactive Mindmaps • Ch.11–16 已開放 · 其餘課題 Coming Soon",
+        navHub: "📖 24 課溫習 Hub",
+        navHome: "← 返回樂園",
+        heroBadge: "HKDSE S4–S6 Mindmaps • 4 份互動思維導圖（Ch.11–16）已上線",
+        heroTitle: "一圖串連核心概念與解題思路",
+        heroDesc: "精選中五核心課題 Ch.11–16 互動式思維導圖，支援全中文／全英文即時切換，幫你快速睇清定理關係、解題流程與常見伏位；其餘中四至中六課題即將推出（Coming Soon）。",
+        statOpen: "6 課已開放",
+        statSoonNum: "18 課",
+        fltLabel: "篩選：",
+        fltAll: "全部 24 課",
+        fltOpen: "✅ 已開放 (Ch.11–16)",
+        fltS4: "中四 S4 (Ch.1–10)",
+        fltS5: "中五 S5 (Ch.11–21)",
+        fltS6: "中六 S6 (Ch.22–24)",
+        secOpenTitle: "✨ 已開放互動思維導圖（Ch.11–16）",
+        secSoonTitle: "🚧 其餘課題（Coming Soon）",
+        tagMap: "互動導圖",
+        ctaOpen: "開啟互動思維導圖",
+        footerTxt: "Kenneth Mathsland • HKDSE 數學互動思維導圖館（Ch.11–16 已開放 · 其餘課題製作中）"
+      },
+      en: {
+        pageTitle: "HKDSE Math Interactive Mindmap Hub",
+        hdrTitle: "HKDSE Math Interactive Mindmap Hub",
+        hdrSub: "Interactive Mindmaps • Ch.11–16 Available · Remaining Chapters Coming Soon",
+        navHub: "📖 24-Ch. Revision Hub",
+        navHome: "← Back to Mathsland",
+        heroBadge: "HKDSE S4–S6 Mindmaps • 4 Interactive Mindmaps (Ch.11–16) Live",
+        heroTitle: "Connect Core Concepts & Exam Strategies at a Glance",
+        heroDesc: "Interactive HKDSE S5 mindmaps covering Ch.11–16 with instant Chinese / Full English switching, live simulators, and exam trap alerts. All other S4–S6 chapters are Coming Soon.",
+        statOpen: "6 Chapters Live",
+        statSoonNum: "18 Ch.",
+        fltLabel: "Filter:",
+        fltAll: "All 24 Ch.",
+        fltOpen: "✅ Available (Ch.11–16)",
+        fltS4: "S4 (Ch.1–10)",
+        fltS5: "S5 (Ch.11–21)",
+        fltS6: "S6 (Ch.22–24)",
+        secOpenTitle: "✨ Available Interactive Mindmaps (Ch.11–16)",
+        secSoonTitle: "🚧 Remaining Chapters (Coming Soon)",
+        tagMap: "Interactive Map",
+        ctaOpen: "Open Interactive Mindmap",
+        footerTxt: "Kenneth Mathsland • HKDSE Math Interactive Mindmap Hub (Ch.11–16 Live · More Coming Soon)"
+      }
+    };
+
     const OPEN_MAPS = [
       {
         badge: "S5 · Ch.11 & Ch.12",
         grade: "s5",
         title: "圓的幾何整合互動思維導圖",
-        en: "Basic Properties of Circles & Tangents / Four Centres",
+        en: "Circle Geometry Integrated Mind Map",
         desc: "串連圓心角與圓周角、弧弦關係、圓內接四邊形、切線定理、交錯弓形圓周角與三角形四心。",
+        descEn: "Connects angles in circles, arcs & chords, cyclic quadrilaterals, tangent theorems, alternate segment theorem, and the four centres of a triangle.",
         url: "./ch_11_ch_12.html",
         color: "from-emerald-500 to-teal-600"
       },
@@ -105,6 +159,7 @@
         title: "不等式互動思維導圖",
         en: "Compound & Quadratic Inequalities",
         desc: "一圖掌握複合不等式（AND／OR）、二次不等式圖像解法與判別式 Δ 條件分析。",
+        descEn: "Master compound linear inequalities (AND / OR), graphical quadratic inequalities (\"Under the Sea\"), and discriminant Δ conditions with live simulators.",
         url: "./ch_13_inequalities.html",
         color: "from-indigo-500 to-blue-600"
       },
@@ -114,6 +169,7 @@
         title: "線性規劃互動思維導圖",
         en: "Linear Programming",
         desc: "整理列約束不等式、可行域著色、目標函數移動方向與頂點代入求最值完整 SOP。",
+        descEn: "Covers constraints, feasible region shading, sliding line & vertex checking SOP, integer lattice points, and top DSE exam traps.",
         url: "./ch_14_linear_programming.html",
         color: "from-violet-500 to-purple-600"
       },
@@ -121,8 +177,9 @@
         badge: "S5 · Ch.15 & Ch.16",
         grade: "s5",
         title: "二維與三維三角學整合互動思維導圖",
-        en: "Applications of Trigonometry in 2D & 3D Problems",
+        en: "2D & 3D Trigonometry Integrated Mind Map",
         desc: "整合正弦公式（含兩解情況）、餘弦公式、面積公式、方位角，以及立體線面／面面夾角。",
+        descEn: "Integrates Sine & Cosine formulas (including Ambiguous Case SSA), triangle area, bearings, elevation/depression, and 3D line-plane / dihedral angles.",
         url: "./ch_15_ch_16.html",
         color: "from-sky-500 to-cyan-600"
       }
@@ -157,8 +214,39 @@
     const GRADE_LABEL = { s4: "S4", s5: "S5", s6: "S6" };
 
     let curFilter = "all";
+    let curLang = "zh";
+    try {
+      if (localStorage.getItem("mm-lang") === "en") curLang = "en";
+    } catch (_) {}
+
+    function setLang(l) {
+      curLang = l === "en" ? "en" : "zh";
+      try { localStorage.setItem("mm-lang", curLang); } catch (_) {}
+      applyLangUI();
+      render();
+    }
+
+    function applyLangUI() {
+      const t = UI[curLang] || UI.zh;
+      document.documentElement.lang = curLang === "en" ? "en" : "zh-Hant";
+      document.title = t.pageTitle;
+      const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+      set("hdr-title", t.hdrTitle); set("hdr-sub", t.hdrSub);
+      set("nav-hub", t.navHub); set("nav-home", t.navHome);
+      set("hero-badge", t.heroBadge); set("hero-title", t.heroTitle); set("hero-desc", t.heroDesc);
+      set("stat-open", t.statOpen); set("stat-soon-num", t.statSoonNum);
+      set("flt-label", t.fltLabel); set("flt-all", t.fltAll); set("flt-open", t.fltOpen);
+      set("flt-s4", t.fltS4); set("flt-s5", t.fltS5); set("flt-s6", t.fltS6);
+      set("sec-open-title", t.secOpenTitle); set("sec-soon-title", t.secSoonTitle);
+      set("footer-txt", t.footerTxt);
+      const bz = document.getElementById("btn-lang-zh"), be = document.getElementById("btn-lang-en");
+      if (bz) bz.className = "px-2.5 py-1 rounded-lg text-xs transition " + (curLang === "zh" ? "font-extrabold bg-indigo-600 text-white" : "font-bold text-slate-600 hover:text-slate-900");
+      if (be) be.className = "px-2.5 py-1 rounded-lg text-xs transition " + (curLang === "en" ? "font-extrabold bg-indigo-600 text-white" : "font-bold text-slate-600 hover:text-slate-900");
+    }
 
     function render() {
+      const isEn = curLang === "en";
+      const t = UI[curLang] || UI.zh;
       const openList = OPEN_MAPS.filter(m => curFilter === "all" || curFilter === "open" || m.grade === curFilter);
       const soonList = curFilter === "open" ? [] : SOON_CHAPTERS.filter(c => curFilter === "all" || c.g === curFilter);
 
@@ -171,13 +259,13 @@
           <div class="p-5 flex-1 flex flex-col gap-2">
             <div class="flex items-center justify-between gap-2">
               <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">${m.badge}</span>
-              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700">互動導圖</span>
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700">${t.tagMap}</span>
             </div>
-            <h4 class="text-base sm:text-lg font-extrabold text-slate-900 group-hover:text-indigo-700 transition">${m.title}</h4>
-            <p class="text-xs font-semibold text-slate-500">${m.en}</p>
-            <p class="text-sm text-slate-600 leading-relaxed flex-1">${m.desc}</p>
+            <h4 class="text-base sm:text-lg font-extrabold text-slate-900 group-hover:text-indigo-700 transition">${isEn ? m.en : m.title}</h4>
+            ${isEn ? "" : `<p class="text-xs font-semibold text-slate-500">${m.en}</p>`}
+            <p class="text-sm text-slate-600 leading-relaxed flex-1">${isEn ? m.descEn : m.desc}</p>
             <div class="pt-2 flex items-center justify-between text-xs font-bold text-indigo-600 group-hover:translate-x-0.5 transition">
-              <span>開啟互動思維導圖</span>
+              <span>${t.ctaOpen}</span>
               <span>→</span>
             </div>
           </div>
@@ -190,8 +278,8 @@
             <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${GRADE_TAG[c.g]}">${GRADE_LABEL[c.g]} · ${c.id}</span>
             <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-200 text-slate-600">Coming Soon</span>
           </div>
-          <div class="text-sm font-extrabold text-slate-700 mt-0.5">${c.title}</div>
-          <div class="text-xs text-slate-500">${c.en}</div>
+          <div class="text-sm font-extrabold text-slate-700 mt-0.5">${isEn ? c.en : c.title}</div>
+          ${isEn ? "" : `<div class="text-xs text-slate-500">${c.en}</div>`}
         </div>
       `).join("");
     }
@@ -206,6 +294,7 @@
       render();
     }
 
+    applyLangUI();
     render();
   </script>
 </body>
