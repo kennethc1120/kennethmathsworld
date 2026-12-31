@@ -157,7 +157,7 @@
         const sunLight = new THREE.DirectionalLight(0xffdfb0, 1.88);
         sunLight.position.copy(sunDir).multiplyScalar(78);
         sunLight.castShadow = true;
-        sunLight.shadow.mapSize.set(2048, 2048);
+        sunLight.shadow.mapSize.set(CFG.IS_MOBILE ? 1024 : 2048, CFG.IS_MOBILE ? 1024 : 2048);
         sunLight.shadow.bias = -0.0004;
         sunLight.shadow.normalBias = 0.028;
         const sc = sunLight.shadow.camera;
@@ -254,12 +254,20 @@
             `
         };
 
-        // 選擇性暖金柔光＋暗角後期管線（高／中檔啟用，流暢低檔完全關閉）
+        const isIOS = (function () {
+            if (typeof navigator === "undefined") return false;
+            const ua = navigator.userAgent || "";
+            return /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+        })();
+
+        // 選擇性暖金柔光＋暗角後期管線（懶建立：手機／iOS 自動檔與低檔完全唔配置 offscreen render targets，大幅減低 VRAM 同 GPU 負擔）
         let composer = null;
         let bloomPass = null;
         let gradeFxaaPass = null;
         let bloomEnabled = false;
-        if (THREE.EffectComposer && THREE.RenderPass && THREE.UnrealBloomPass && THREE.ShaderPass && THREE.GammaCorrectionShader) {
+        function ensureComposer() {
+            if (composer) return composer;
+            if (!(THREE.EffectComposer && THREE.RenderPass && THREE.UnrealBloomPass && THREE.ShaderPass && THREE.GammaCorrectionShader)) return null;
             try {
                 composer = new THREE.EffectComposer(renderer);
                 composer.addPass(new THREE.RenderPass(scene, camera));
@@ -274,15 +282,18 @@
                 composer.addPass(new THREE.ShaderPass(THREE.GammaCorrectionShader));
                 gradeFxaaPass = new THREE.ShaderPass(GradeFXAAShader);
                 composer.addPass(gradeFxaaPass);
+                return composer;
             } catch (_) {
                 composer = null;
                 bloomPass = null;
                 gradeFxaaPass = null;
+                return null;
             }
         }
 
         function detectInitialAutoQuality() {
             if (!CFG.IS_MOBILE) return "high";
+            if (isIOS) return "medium";
             const cores = (typeof navigator !== "undefined" && navigator.hardwareConcurrency) || 4;
             const mem = (typeof navigator !== "undefined" && navigator.deviceMemory) || 4;
             let gpuLow = false;
@@ -371,7 +382,8 @@
                     sunLight.shadow.map = null;
                 }
             }
-            bloomEnabled = Boolean(composer && preset.bloomEnabled !== false && currentQuality !== "low");
+            const wantBloom = Boolean(preset.bloomEnabled !== false && currentQuality !== "low" && !(isIOS && qualityMode === "auto"));
+            bloomEnabled = wantBloom ? Boolean(ensureComposer()) : false;
             baseFogDensity = preset.fogDensity;
             scene.fog.density = preset.fogDensity * zoneFogMult;
             camera.far = preset.far;

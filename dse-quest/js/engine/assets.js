@@ -240,7 +240,8 @@
     async function preloadList(urls, onProgress, concurrencyOverride) {
         let done = 0;
         const total = Math.max(1, urls.length);
-        const concurrency = concurrencyOverride || ((DQ.CONFIG && DQ.CONFIG.IS_MOBILE) ? 4 : 8);
+        const isMob = Boolean(DQ.CONFIG && DQ.CONFIG.IS_MOBILE);
+        const concurrency = concurrencyOverride || (isMob ? 2 : 8);
         const results = new Array(urls.length);
         let cursor = 0;
 
@@ -251,6 +252,8 @@
                 results[idx] = await loadModel(u);
                 done++;
                 if (onProgress) onProgress(done / total, u, done, total);
+                // iOS Safari 喘氣機制：每解析完一個模型讓出主執行緒繪製進度條，防止 Hang 機
+                if (isMob) await new Promise((r) => setTimeout(r, 0));
             }
         }
         const workers = [];

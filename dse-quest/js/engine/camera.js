@@ -23,9 +23,10 @@
         const desired = new THREE.Vector3();
         let landingDip = 0;
         let landingDipVel = 0;
-        const fadedMats = new Map();
+        const fadedMeshes = new Map(); // mesh -> { orig, fade, opacity, depthWrite, target }
         const fadeActiveSet = new Set();
         const hiddenRoots = new Set();
+        const rootFadeCache = new WeakMap();
 
         function triggerLandingDip(strength) {
             const s = Math.max(0.2, Math.min(1.0, Number(strength) || 0.6));
@@ -40,15 +41,10 @@
             });
             hiddenRoots.clear();
             fadeActiveSet.clear();
-            fadedMats.forEach((orig, mat) => {
-                if (mat) {
-                    mat.opacity = orig.opacity;
-                    mat.transparent = orig.transparent;
-                    mat.depthWrite = orig.depthWrite;
-                    mat.needsUpdate = true;
-                }
+            fadedMeshes.forEach((st, obj) => {
+                if (obj) obj.material = st.orig;
             });
-            fadedMats.clear();
+            fadedMeshes.clear();
         }
 
         function hideRoot(root) {
@@ -163,42 +159,58 @@
             syncCameraMatrices();
 
             // 嚴格遮擋白名單：只淡化建築／石柱／燈柱／樹／寶箱／攤檔（NPC 及怪物永遠保持 100% 不透明）
+            // iOS 優化：快取每個遮擋群組的 mesh 清單與透明材質複本，行路淡出入只切換材質參照，絕不每幀 traverse / clone / needsUpdate 重編 shader！
             hiddenRoots.forEach((root) => { if (root) root.visible = true; });
             hiddenRoots.clear();
             fadeActiveSet.clear();
-            const markFadeMat = (m, targetOpacity) => {
-                if (!m) return;
-                if (!fadedMats.has(m)) {
-                    fadedMats.set(m, {
-                        opacity: m.opacity !== undefined ? m.opacity : 1,
-                        transparent: !!m.transparent,
-                        depthWrite: m.depthWrite !== undefined ? m.depthWrite : true,
-                        target: targetOpacity
-                    });
-                    m.transparent = true;
-                    m.needsUpdate = true;
-                } else {
-                    const st = fadedMats.get(m);
-                    st.target = Math.min(st.target, targetOpacity);
-                }
-                fadeActiveSet.add(m);
-            };
-            const fadeMeshLocal = (obj, opacityVal) => {
-                if (!obj || !obj.isMesh || !obj.material) return;
-                if (!obj.userData._dqOccCloned) {
-                    obj.material = Array.isArray(obj.material) ? obj.material.map((mm) => (mm ? mm.clone() : mm)) : obj.material.clone();
-                    obj.userData._dqOccCloned = true;
-                }
-                const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-                mats.forEach((m) => markFadeMat(m, opacityVal));
-            };
             const isExcluded = (node) => !node || (node.userData && (node.userData._dqIsNpc || node.userData._dqIsEnemy || node.userData._dqNoOccFade));
-            const fadeRoot = (root, opacityVal) => {
-                if (isExcluded(root)) return;
+            const getFadeEntry = (obj) => {
+                let entry = obj.userData && obj.userData._dqOccEntry;
+                if (entry) return entry;
+                const orig = obj.material;
+                if (!orig) return null;
+                const cloneTransparent = (m) => {
+                    if (!m || !m.clone) return m;
+                    const fm = m.clone();
+                    fm.transparent = true;
+                    fm.depthWrite = false;
+                    return fm;
+                };
+                const fade = Array.isArray(orig) ? orig.map(cloneTransparent) : cloneTransparent(orig);
+                const fadeList = Array.isArray(fade) ? fade.filter(Boolean) : (fade ? [fade] : []);
+                entry = { orig, fade, fadeList, origOpacities: fadeList.map((m) => (m.opacity !== undefined ? m.opacity : 1)), curOpacity: 1, target: 1 };
+                obj.userData = obj.userData || {};
+                obj.userData._dqOccEntry = entry;
+                return entry;
+            };
+            const getRootMeshes = (root) => {
+                let list = rootFadeCache.get(root);
+                if (list) return list;
+                list = [];
                 root.traverse((obj) => {
                     if (!obj.isMesh || !obj.material || isExcluded(obj)) return;
-                    fadeMeshLocal(obj, opacityVal);
+                    list.push(obj);
                 });
+                rootFadeCache.set(root, list);
+                return list;
+            };
+            const fadeRoot = (root, opacityVal) => {
+                if (isExcluded(root)) return;
+                const meshes = getRootMeshes(root);
+                for (let mi = 0; mi < meshes.length; mi++) {
+                    const obj = meshes[mi];
+                    const entry = getFadeEntry(obj);
+                    if (!entry) continue;
+                    if (!fadedMeshes.has(obj)) {
+                        entry.curOpacity = 1;
+                        entry.target = opacityVal;
+                        obj.material = entry.fade;
+                        fadedMeshes.set(obj, entry);
+                    } else {
+                        entry.target = Math.min(entry.target, opacityVal);
+                    }
+                    fadeActiveSet.add(obj);
+                }
             };
             if (world && world.setCameraOcclusion) world.setCameraOcclusion(camera.position, target, true);
             const occs = world.getOccluders ? world.getOccluders() : [];
@@ -224,22 +236,24 @@
                     fadeRoot(oc.root, proxOpacity);
                 }
             }
-            // 平滑漸變不透明度與 depthWrite（低於 0.72 時關閉 depthWrite，杜絕硬邊半透明垂直牆／尖塔切過天空）
+            // 平滑漸變透明度：只更新 opacity uniform，零 shader 重編譯！恢復至接近 1.0 時切回原始材質
             const fadeLerp = 1 - Math.exp(-10 * dt);
-            fadedMats.forEach((orig, mat) => {
-                if (!mat) { fadedMats.delete(mat); return; }
-                const goal = fadeActiveSet.has(mat) ? orig.target : orig.opacity;
-                mat.opacity += (goal - mat.opacity) * fadeLerp;
-                const wantDepthWrite = mat.opacity >= 0.72 ? orig.depthWrite : false;
-                if (mat.depthWrite !== wantDepthWrite) mat.depthWrite = wantDepthWrite;
-                if (fadeActiveSet.has(mat)) {
-                    orig.target = orig.opacity;
-                } else if (Math.abs(mat.opacity - orig.opacity) < 0.02) {
-                    mat.opacity = orig.opacity;
-                    mat.transparent = orig.transparent;
-                    mat.depthWrite = orig.depthWrite;
-                    mat.needsUpdate = true;
-                    fadedMats.delete(mat);
+            fadedMeshes.forEach((entry, obj) => {
+                if (!obj) { fadedMeshes.delete(obj); return; }
+                const isActive = fadeActiveSet.has(obj);
+                const goal = isActive ? entry.target : 1.0;
+                entry.curOpacity += (goal - entry.curOpacity) * fadeLerp;
+                const fl = entry.fadeList;
+                for (let k = 0; k < fl.length; k++) {
+                    const fm = fl[k];
+                    const baseOp = entry.origOpacities[k];
+                    fm.opacity = baseOp * entry.curOpacity;
+                }
+                if (isActive) {
+                    entry.target = 1.0;
+                } else if (entry.curOpacity >= 0.96) {
+                    obj.material = entry.orig;
+                    fadedMeshes.delete(obj);
                 }
             });
         }

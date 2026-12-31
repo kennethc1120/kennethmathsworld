@@ -380,6 +380,8 @@
     let adjacentPreloadTimer = null;
     function scheduleAdjacentPreload(currentZoneId) {
         if (adjacentPreloadTimer) { clearTimeout(adjacentPreloadTimer); adjacentPreloadTimer = null; }
+        // iOS／手機避免喺行路中途背景解析下一王國 GLTF 引致窒頓（傳送時已有進度條按需載入）
+        if (CFG.IS_MOBILE) return;
         const order = DQ.ZONE_ORDER || ["zone1", "zone2", "zone3", "zone4", "zone5"];
         const idx = order.indexOf(currentZoneId);
         const nextZone = (idx >= 0 && idx < order.length - 1) ? order[idx + 1] : null;

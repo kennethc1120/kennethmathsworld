@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>⚔️ DSE 討伐戰 · Legend of DSE</title>
-    <link rel="stylesheet" href="./styles.css?v=20261230m68">
+    <title>?��? DSE 討�???· Legend of DSE</title>
+    <link rel="stylesheet" href="./styles.css?v=20261231m69">
     <script>
         window.MathJax = {
             tex: { inlineMath: [["\\(", "\\)"]] },
@@ -16,7 +16,7 @@
     <script>
         (function () {
             const qs = new URLSearchParams(window.location.search);
-            // 獨立 LV 1 新生試玩槽：?fresh=1 不會讀寫任何舊雲端或正式本機存檔！
+            // ?��? LV 1 ?��?試玩槽�??fresh=1 不�?讀寫任何�??�端?�正式本機�?檔�?
             if (qs.get("fresh") === "1") {
                 window.DSE_QUEST_LV1_DEMO = true;
                 window.DSE_QUEST_UNLOCK_ALL_ZONES = false;
@@ -99,129 +99,129 @@
 <body>
     <canvas id="gl"></canvas>
     <div id="enemy-hud-layer"></div>
-    <div id="lock-marker" class="lock-marker hidden">◆</div>
+    <div id="lock-marker" class="lock-marker hidden">??/div>
     <div id="link-time-vignette" class="link-vignette hidden"></div>
     <div id="floating-layer"></div>
 
-    <!-- 開場標題畫面 -->
+    <!-- ?�場標�??�面 -->
     <div id="invite-gate-overlay" class="overlay hidden" style="z-index:120;">
         <div class="title-card" style="max-width:420px;text-align:center;">
-            <div class="title-badge">🔑 專屬封測通道驗證中</div>
-            <p class="zone-desc" style="margin:14px 0 0;">正在向伺服器確認你的免登入測試邀請碼，請稍候…</p>
+            <div class="title-badge">?? 專屬封測?��?驗�?�?/div>
+            <p class="zone-desc" style="margin:14px 0 0;">�?��?�伺?�器確�?你�??�登?�測試�?請碼，�?稍候�?/p>
         </div>
     </div>
     <script>if (window.DSE_QUEST_INVITE_PENDING) { document.getElementById("invite-gate-overlay").classList.remove("hidden"); }</script>
 
     <div id="title-overlay" class="overlay">
         <div class="title-card">
-            <div class="title-badge">M4 五大王國完整版 · 1,560 題</div>
-            <h1 class="game-title">DSE 討伐戰</h1>
+            <div class="title-badge">M4 五大?��?完整??· 1,560 �?/div>
+            <h1 class="game-title">DSE 討�???/h1>
             <div class="game-subtitle">LEGEND OF DSE</div>
-            <div class="dedication-banner">🎄 獻給 2026–27 年度 5D 班聖誕天才匯演精彩演出 ✨</div>
+            <div class="dedication-banner">?? ?�給 2026??7 年度 5D ?��?誕天?�匯演精彩�?????/div>
             <div class="hero-pill hero-rename-pill">
-                <span class="hero-icon">🛡️</span>
-                <span>主角：<strong id="hero-title-name">柏霖（Simon）</strong></span>
-                <input id="hero-name-input" class="hero-name-input" type="text" maxlength="12" placeholder="自訂名（預設：柏霖）" aria-label="自訂主角名稱">
-                <button type="button" id="hero-name-reset" class="hero-name-reset" title="還原預設名稱">↺</button>
+                <span class="hero-icon">?���?/span>
+                <span>主�?�?strong id="hero-title-name">?��?（Simon�?/strong></span>
+                <input id="hero-name-input" class="hero-name-input" type="text" maxlength="12" placeholder="?��??��??�設：�??��?" aria-label="?��?主�??�稱">
+                <button type="button" id="hero-name-reset" class="hero-name-reset" title="?��??�設?�稱">??/button>
             </div>
             <div id="save-summary" class="save-summary-pill hidden"></div>
 
             <div class="zone-preview">
-                <div class="zone-tag">🌍 五大元素王國 × 1,560 題雙語 DSE MC × 幽靈殘影共鬥</div>
-                <div class="quick-ctrl-line">操作：<kbd>WASD</kbd> 移 · <kbd>J</kbd> 斬 · <kbd>K</kbd> 閃 · <kbd>F</kbd> 破防 · <kbd>E</kbd> 互動</div>
+                <div class="zone-tag">?? 五大?��??��? ? 1,560 題�?�?DSE MC ? 幽�?殘影?�鬥</div>
+                <div class="quick-ctrl-line">?��?�?kbd>WASD</kbd> �?· <kbd>J</kbd> ??· <kbd>K</kbd> ??· <kbd>F</kbd> ?�防 · <kbd>E</kbd> 互�?</div>
             </div>
 
             <details class="ctrl-details">
-                <summary>📖 展開完整電腦／手機操作說明</summary>
+                <summary>?? 展�?完整?�腦／�?機�?作說??/summary>
                 <div class="controls-grid">
                     <div class="ctrl-box">
-                        <div class="ctrl-head">💻 電腦操作</div>
-                        <div class="ctrl-line"><kbd>WASD</kbd> 移 · <kbd>Shift</kbd> 衝 · <kbd>Space</kbd> 跳</div>
-                        <div class="ctrl-line"><kbd>左鍵/J</kbd> 3連斬 · <kbd>K</kbd> 閃避 · <kbd>右鍵/L</kbd> 盾</div>
-                        <div class="ctrl-line"><kbd>F</kbd> 數學破防/神廟 · <kbd>E</kbd> 對話/寶箱</div>
-                        <div class="ctrl-line"><kbd>R</kbd> 藥水 · <kbd>Tab</kbd> 鎖定 · <kbd>Q/C</kbd> 視角</div>
+                        <div class="ctrl-head">?�� ?�腦?��?</div>
+                        <div class="ctrl-line"><kbd>WASD</kbd> �?· <kbd>Shift</kbd> �?· <kbd>Space</kbd> �?/div>
+                        <div class="ctrl-line"><kbd>左鍵/J</kbd> 3??�� · <kbd>K</kbd> ?�避 · <kbd>?�鍵/L</kbd> ??/div>
+                        <div class="ctrl-line"><kbd>F</kbd> ?�學?�防/神�? · <kbd>E</kbd> 對話/寶箱</div>
+                        <div class="ctrl-line"><kbd>R</kbd> ?�水 · <kbd>Tab</kbd> ?��? · <kbd>Q/C</kbd> 視�?</div>
                     </div>
                     <div class="ctrl-box">
-                        <div class="ctrl-head">📱 手機／平板</div>
-                        <div class="ctrl-line">左搖桿移動（推到底衝刺）</div>
-                        <div class="ctrl-line">滑動空白處自由轉視角</div>
-                        <div class="ctrl-line">右下：斬 / 閃 / 盾 / 跳 / ✨破防 / 🎯鎖 / 🧪</div>
-                        <div class="ctrl-line">支援雙拇指同時操作</div>
+                        <div class="ctrl-head">?�� ?��?／平??/div>
+                        <div class="ctrl-line">左�?桿移?��??�到底�??��?</div>
+                        <div class="ctrl-line">滑�?空白?�自?��?視�?</div>
+                        <div class="ctrl-line">?��?：斬 / ??/ ??/ �?/ ?�破??/ ?��??/ ?��</div>
+                        <div class="ctrl-line">?�援?��??��??��?�?/div>
                     </div>
                 </div>
             </details>
 
             <div class="load-area" id="load-area">
                 <div class="load-bar"><div class="load-fill" id="load-fill"></div></div>
-                <div class="load-text" id="load-text">正在喚醒海拉魯數學草原…</div>
+                <div class="load-text" id="load-text">�?��?��?海�?魯數學�??��?/div>
                 <div class="dse-tip-box" id="dse-loading-tip" aria-live="polite">
                     <div class="dse-tip-head">
-                        <span class="dse-tip-badge" id="dse-tip-topic">💡 DSE 溫書小知識</span>
-                        <button type="button" class="dse-tip-next" id="dse-tip-next-btn" title="隨機換一條小知識">🎲 換一條</button>
+                        <span class="dse-tip-badge" id="dse-tip-topic">?�� DSE 溫書小知�?/span>
+                        <button type="button" class="dse-tip-next" id="dse-tip-next-btn" title="?��??��?條�??��?">?�� ?��?�?/button>
                     </div>
-                    <div class="dse-tip-body" id="dse-tip-text">載入 DSE 數學溫書小知識中…</div>
+                    <div class="dse-tip-body" id="dse-tip-text">載入 DSE ?�學溫書小知識中??/div>
                 </div>
             </div>
             <div id="load-error-box" class="load-error-box hidden">
                 <div id="load-error-msg" class="load-error-msg"></div>
                 <div class="load-error-actions">
-                    <button type="button" id="load-retry-btn" class="load-retry-btn">🔄 重新載入</button>
-                    <button type="button" id="load-low-btn" class="load-retry-btn low">⚡ 低效能模式重試</button>
+                    <button type="button" id="load-retry-btn" class="load-retry-btn">?? ?�新載入</button>
+                    <button type="button" id="load-low-btn" class="load-retry-btn low">??低�??�模式�?�?/button>
                 </div>
             </div>
 
-            <button id="start-btn" class="start-btn" disabled>載入 3D 世界中…</button>
-            <button id="lv1-demo-btn" class="reset-demo-btn hidden" type="button">🧪 以 LV 1 新生視角試玩（保留舊存檔）</button>
-            <button id="reset-demo-btn" class="reset-demo-btn hidden" type="button">🔄 重置試玩存檔（由 LV 1 重新開始）</button>
+            <button id="start-btn" class="start-btn" disabled>載入 3D 世�?中�?/button>
+            <button id="lv1-demo-btn" class="reset-demo-btn hidden" type="button">?�� �?LV 1 ?��?視�?試玩（�??��?存�?�?/button>
+            <button id="reset-demo-btn" class="reset-demo-btn hidden" type="button">?? ?�置試玩存�?（由 LV 1 ?�新?��?�?/button>
             <div class="title-links">
-                <a href="../index.html" class="back-link">← 返回 Kenneth Mathsland</a>
+                <a href="../index.html" class="back-link">??返�? Kenneth Mathsland</a>
             </div>
         </div>
     </div>
 
-    <!-- 遊戲內 HUD -->
+    <!-- ?�戲??HUD -->
     <div id="hud" class="hidden">
-        <!-- 頂部中央 Boss 血條 -->
+        <!-- ?�部中央 Boss 血�?-->
         <div id="boss-bar" class="boss-bar hidden">
             <div class="boss-head">
-                <span id="boss-name">👹 代數巨獸酋長</span>
+                <span id="boss-name">?�� �?��巨獸?�長</span>
                 <span id="boss-shields" class="boss-shields"></span>
             </div>
             <div class="boss-track"><div class="boss-fill" id="boss-hp-fill"></div></div>
         </div>
 
-        <!-- 左上：主角狀態 -->
+        <!-- 左�?：主角�???-->
         <div class="hud-left">
             <div class="status-panel">
                 <div class="status-top">
-                    <span class="hero-name" id="hud-hero-name">柏霖 Simon</span>
+                    <span class="hero-name" id="hud-hero-name">?��? Simon</span>
                     <span class="hero-lv" id="hud-lv">LV 1</span>
                 </div>
                 <div class="hearts-row-wrap">
                     <span class="hearts-row" id="hearts-row" aria-label="HP"></span>
                     <span class="hp-num" id="hp-num">100/100</span>
                 </div>
-                <div class="bar-wrap sp-wrap" title="數學能量 SP">
+                <div class="bar-wrap sp-wrap" title="?�學?��? SP">
                     <div class="bar-fill sp-fill" id="sp-fill" style="width: 100%"></div>
                 </div>
                 <div class="inv-row">
                     <span id="inv-gold"><span class="gold-coin-ic">G</span> 0</span>
-                    <span id="inv-potion" class="inv-use-pill" title="點擊或按 R 飲用回血藥水">🧪 3</span>
-                    <span id="inv-elixir" class="inv-use-pill" title="點擊或按 G 飲用元氣藥水補滿 SP">⚡ 1</span>
-                    <span id="inv-hint">💡 3</span>
+                    <span id="inv-potion" class="inv-use-pill" title="點�??��? R 飲用?��??�水">?�� 3</span>
+                    <span id="inv-elixir" class="inv-use-pill" title="點�??��? G 飲用?�氣?�水補滿 SP">??1</span>
+                    <span id="inv-hint">?�� 3</span>
                 </div>
-                <div class="badges-row" id="badges-row" title="四大賢者徽章"></div>
+                <div class="badges-row" id="badges-row" title="?�大賢者徽�?></div>
             </div>
             <div class="chip-row">
-                <div class="zone-chip" id="zone-chip">🌿 代數翠綠草原</div>
-                <div class="cloud-chip" id="cloud-status">💾 本機</div>
-                <div class="perf-chip hidden" id="perf-badge">📊 -- FPS</div>
+                <div class="zone-chip" id="zone-chip">?�� �?��翠�??��?</div>
+                <div class="cloud-chip" id="cloud-status">?�� ?��?</div>
+                <div class="perf-chip hidden" id="perf-badge">?? -- FPS</div>
             </div>
             <div id="quest-tracker" class="quest-tracker hidden"></div>
-            <div class="combo-badge hidden" id="combo-badge">連擊 ×1</div>
+            <div class="combo-badge hidden" id="combo-badge">??? ?1</div>
         </div>
 
-        <!-- 右上：小地圖與快捷工具 -->
+        <!-- ?��?：�??��??�快?�工??-->
         <div class="hud-right">
             <div class="minimap-wrap">
                 <canvas id="minimap" width="116" height="116"></canvas>
@@ -229,61 +229,61 @@
             </div>
             <div class="toolbar">
                 <div class="tool-group">
-                    <button class="tool-btn gold-btn" id="map-open-btn" title="開啟五大王國世界地圖與世界王血條 (快捷鍵 M)">🗺️ 地圖</button>
-                    <button class="tool-btn gold-btn" id="shop-open-btn" title="開啟鐵匠舖與裝備強化 (快捷鍵 B)">🔨 鐵匠</button>
-                    <button class="tool-btn gold-btn" id="stats-open-btn" title="查看 DSE 13 課題正確率與錯題重溫 (快捷鍵 N)">📘 戰績</button>
-                    <button class="tool-btn" id="menu-toggle-btn" title="更多功能與設定">⚙️ 選單</button>
+                    <button class="tool-btn gold-btn" id="map-open-btn" title="?��?五大?��?世�??��??��??��?血�?(快捷??M)">?���??��?</button>
+                    <button class="tool-btn gold-btn" id="shop-open-btn" title="?��??��??��?裝�?強�? (快捷??B)">?�� ?��?</button>
+                    <button class="tool-btn gold-btn" id="stats-open-btn" title="?��? DSE 13 課�?�?��?��??��??�溫 (快捷??N)">?? ?�績</button>
+                    <button class="tool-btn" id="menu-toggle-btn" title="?��??�能?�設�?>?��? ?�單</button>
                 </div>
                 <div id="menu-drawer" class="menu-drawer hidden">
-                    <div class="drawer-sec-title">⚔️ 武器與補給</div>
-                    <div class="drawer-weapon-row" title="武器與盾牌切換">
-                        <button class="tool-btn active" data-weapon="sword">⚔️ 劍</button>
-                        <button class="tool-btn" data-weapon="spear">🔱 矛</button>
-                        <button class="tool-btn" data-weapon="bow">🏹 弓</button>
-                        <button class="tool-btn" data-weapon="axe">🪓 斧</button>
-                        <button class="tool-btn" data-weapon="claymore">🗡️ 巨劍</button>
-                        <button class="tool-btn" id="shield-toggle-btn" title="切換圓盾 / 方盾 / 凱爾特金盾">🛡️ 圓</button>
+                    <div class="drawer-sec-title">?��? 武器?��?�?/div>
+                    <div class="drawer-weapon-row" title="武器?�盾?��???>
+                        <button class="tool-btn active" data-weapon="sword">?��? ??/button>
+                        <button class="tool-btn" data-weapon="spear">?�� ??/button>
+                        <button class="tool-btn" data-weapon="bow">?�� �?/button>
+                        <button class="tool-btn" data-weapon="axe">?? ??/button>
+                        <button class="tool-btn" data-weapon="claymore">?���?巨�?</button>
+                        <button class="tool-btn" id="shield-toggle-btn" title="?��??�盾 / ?�盾 / ?�爾?��???>?���???/button>
                     </div>
-                    <button class="tool-btn" id="elixir-use-btn" title="飲用元氣藥水補滿 SP (快捷鍵 G)">⚡ 飲元氣藥水 (1)</button>
-                    <div class="drawer-sec-title">🗺️ 冒險與紀錄</div>
+                    <button class="tool-btn" id="elixir-use-btn" title="飲用?�氣?�水補滿 SP (快捷??G)">??飲�?�?���?(1)</button>
+                    <div class="drawer-sec-title">?���??�險?��???/div>
                     <div class="drawer-grid-2">
-                        <button class="tool-btn" id="rename-hero-btn" title="更改主角名稱">✏️ 改主角名</button>
-                        <button class="tool-btn" id="hero-style-btn" title="預覽並更換主角造型">🎭 騎士</button>
-                        <button class="tool-btn" id="sign-open-btn" title="留下安全預設符文路標">🪧 放路標</button>
-                        <button class="tool-btn" id="save-now-btn" title="立即儲存進度">💾 存檔</button>
+                        <button class="tool-btn" id="rename-hero-btn" title="?�改主�??�稱">?��? ?�主角�?</button>
+                        <button class="tool-btn" id="hero-style-btn" title="?�覽並更?�主角造�?">?�� 騎士</button>
+                        <button class="tool-btn" id="sign-open-btn" title="?��?安全?�設符�?路�?">?�� ?�路�?/button>
+                        <button class="tool-btn" id="save-now-btn" title="立即?��??�度">?�� 存�?</button>
                     </div>
-                    <div class="drawer-sec-title">⚙️ 畫面與音效</div>
+                    <div class="drawer-sec-title">?��? ?�面?�音??/div>
                     <div class="drawer-grid-2">
-                        <button class="tool-btn" id="cam-reset-btn" title="鏡頭回正至主角背後 (快捷鍵 V)">🎥 回正視角</button>
-                        <button class="tool-btn" id="quality-btn">畫質：高</button>
-                        <button class="tool-btn" id="perf-toggle-btn" title="顯示或隱藏即時 FPS 與畫質狀態">📊 FPS：關</button>
-                        <button class="tool-btn" id="touch-toggle-btn" title="手動顯示或隱藏螢幕虛擬搖桿與動作掣">📱 觸控掣</button>
-                        <button class="tool-btn" id="bgm-btn" title="開關背景音樂">🎵 音樂</button>
-                        <button class="tool-btn" id="mute-btn" title="開關全部音效">🔊 音效</button>
-                        <button class="tool-btn" id="shake-toggle-btn" title="開關鏡頭震動效果">📳 震動：開</button>
+                        <button class="tool-btn" id="cam-reset-btn" title="?�頭?�正?�主角�?�?(快捷??V)">?�� ?�正視�?</button>
+                        <button class="tool-btn" id="quality-btn">?�質：�?</button>
+                        <button class="tool-btn" id="perf-toggle-btn" title="顯示?�隱?�即??FPS ?�畫質�???>?? FPS：�?</button>
+                        <button class="tool-btn" id="touch-toggle-btn" title="?��?顯示?�隱?�螢幕�??��?桿�??��???>?�� 觸控??/button>
+                        <button class="tool-btn" id="bgm-btn" title="?��??�景?��?">?�� ?��?</button>
+                        <button class="tool-btn" id="mute-btn" title="?��??�部?��?">?? ?��?</button>
+                        <button class="tool-btn" id="shake-toggle-btn" title="?��??�頭?��??��?">?�� ?��?：�?</button>
                     </div>
-                    <div class="drawer-hint">自動畫質：掉幀時自動降低解像度，回穩後恢復以保持流暢</div>
-                    <label class="vol-row" title="調整音樂與環境聲音量">
-                        <span>🎵 音樂</span>
+                    <div class="drawer-hint">?��??�質：�?幀?�自?��?低解?�度，�?穩�??�復以�??��???/div>
+                    <label class="vol-row" title="調整?��??�環境聲?��?">
+                        <span>?�� ?��?</span>
                         <input id="bgm-volume-slider" type="range" min="0" max="100" value="80">
                     </label>
-                    <label class="vol-row" title="調整戰鬥與介面音效音量">
-                        <span>🔊 音效</span>
+                    <label class="vol-row" title="調整?�鬥?��??�音?�音??>
+                        <span>?? ?��?</span>
                         <input id="sfx-volume-slider" type="range" min="0" max="100" value="85">
                     </label>
-                    <a class="tool-btn tool-link" href="../index.html" title="返回樂園">🏠 返回樂園</a>
+                    <a class="tool-btn tool-link" href="../index.html" title="返�?樂�?">?? 返�?樂�?</a>
                 </div>
             </div>
-            <div class="cam-hint-mobile">滑動空白處轉視角</div>
+            <div class="cam-hint-mobile">滑�?空白?��?視�?</div>
         </div>
 
-        <!-- 螢幕邊緣任務方向箭頭 -->
+        <!-- ?��??�緣任�??��?箭頭 -->
         <div id="quest-arrow" class="quest-arrow hidden" aria-hidden="true">
-            <span id="qa-dir" class="qa-dir">➤</span>
+            <span id="qa-dir" class="qa-dir">??/span>
             <span id="qa-dist" class="qa-dist"></span>
         </div>
 
-        <!-- 薩爾達風格耐力圓環 -->
+        <!-- ?�爾?�風?�耐�??�環 -->
         <div id="stamina-ring" class="stamina-ring hidden">
             <svg viewBox="0 0 64 64" width="60" height="60">
                 <circle class="stam-bg" cx="32" cy="32" r="24"></circle>
@@ -291,100 +291,100 @@
             </svg>
         </div>
 
-        <!-- 情境互動提示（可點擊 / 電腦按 E） -->
+        <!-- ?��?互�??�示（可點�? / ?�腦??E�?-->
         <div id="poi-banner" class="poi-banner hidden">
             <div class="poi-title" id="poi-title"></div>
             <div class="poi-sub" id="poi-sub"></div>
-            <button type="button" id="poi-action-btn" class="poi-action-btn hidden">E · 互動</button>
+            <button type="button" id="poi-action-btn" class="poi-action-btn hidden">E · 互�?</button>
         </div>
 
-        <!-- 獲得徽章 / 解封慶祝橫幅 -->
+        <!-- ?��?徽�? / �???��?橫�? -->
         <div id="badge-toast" class="badge-toast hidden">
-            <button type="button" id="bt-close-btn" class="bt-close-btn" aria-label="關閉里程碑提示">✕</button>
-            <div class="bt-sub">LEGEND OF DSE · 里程碑達成</div>
+            <button type="button" id="bt-close-btn" class="bt-close-btn" aria-label="?��??��?碑�?�?>??/button>
+            <div class="bt-sub">LEGEND OF DSE · ?��?碑�???/div>
             <div class="bt-title" id="bt-title"></div>
             <div class="bt-desc" id="bt-sub"></div>
         </div>
 
-        <!-- 動作失敗短提示 Toast / 答題結算小卡 -->
+        <!-- ?��?失�??��?�?Toast / 答�?結�?小卡 -->
         <div id="action-toast" class="action-toast hidden"></div>
         <div id="quiz-result-banner" class="quiz-result-banner hidden"></div>
 
-        <!-- 地區登場橫幅 -->
+        <!-- ?��??�場橫�? -->
         <div id="zone-toast" class="zone-toast hidden">
             <div class="zt-sub" id="zt-sub">ZONE 1 · EMERALD PLAINS</div>
-            <div class="zt-title" id="zt-title">🌿 代數翠綠草原</div>
+            <div class="zt-title" id="zt-title">?�� �?��翠�??��?</div>
         </div>
 
-        <!-- 右下桌面提示 -->
+        <!-- ?��?桌面?�示 -->
         <div class="desktop-bar">
-            <span><kbd>WASD</kbd> 移</span>
+            <span><kbd>WASD</kbd> �?/span>
             <span><kbd>1-3</kbd> 武器</span>
-            <span><kbd>J</kbd> 斬/射</span>
-            <span><kbd>K</kbd> 閃</span>
-            <span><kbd>L</kbd> 盾</span>
-            <span><kbd>F</kbd> ✨破防</span>
-            <span><kbd>E</kbd> 互動</span>
-            <span><kbd>V</kbd> 回正</span>
-            <span><kbd>R/G</kbd> 藥水</span>
-            <span><kbd>M/B/N</kbd> 地圖/鐵匠/戰績</span>
+            <span><kbd>J</kbd> ??�?/span>
+            <span><kbd>K</kbd> ??/span>
+            <span><kbd>L</kbd> ??/span>
+            <span><kbd>F</kbd> ?�破??/span>
+            <span><kbd>E</kbd> 互�?</span>
+            <span><kbd>V</kbd> ?�正</span>
+            <span><kbd>R/G</kbd> ?�水</span>
+            <span><kbd>M/B/N</kbd> ?��?/?��?/?�績</span>
         </div>
     </div>
 
-    <!-- 手機／平板觸控層 -->
+    <!-- ?��?／平?�觸?�層 -->
     <div id="touch-controls" class="hidden">
         <div id="joy-zone">
             <div id="joy-base"></div>
             <div id="joy-knob"></div>
         </div>
         <div id="action-pad">
-            <button id="btn-potion" class="act-btn act-potion" aria-label="回血藥水">🧪<span>藥</span></button>
-            <button id="btn-lock" class="act-btn act-lock" aria-label="鎖定目標">🎯<span>鎖</span></button>
-            <button id="btn-math" class="act-btn act-math" aria-label="數學破防">✨<span>破防</span></button>
-            <button id="btn-shield" class="act-btn act-shield" aria-label="舉盾">🛡️<span>盾</span></button>
-            <button id="btn-jump" class="act-btn act-jump" aria-label="跳躍">⬆️<span>跳</span></button>
-            <button id="btn-roll" class="act-btn act-roll" aria-label="翻滾">💨<span>閃</span></button>
-            <button id="btn-attack" class="act-btn act-attack" aria-label="揮劍">⚔️<span>斬</span></button>
+            <button id="btn-potion" class="act-btn act-potion" aria-label="?��??�水">?��<span>??/span></button>
+            <button id="btn-lock" class="act-btn act-lock" aria-label="?��??��?">?��<span>??/span></button>
+            <button id="btn-math" class="act-btn act-math" aria-label="?�學?�防">??span>?�防</span></button>
+            <button id="btn-shield" class="act-btn act-shield" aria-label="?�盾">?���?span>??/span></button>
+            <button id="btn-jump" class="act-btn act-jump" aria-label="跳�?">⬆�?<span>�?/span></button>
+            <button id="btn-roll" class="act-btn act-roll" aria-label="翻滾">?��<span>??/span></button>
+            <button id="btn-attack" class="act-btn act-attack" aria-label="?��?">?��?<span>??/span></button>
         </div>
     </div>
 
-    <!-- DSE 數學破防答題彈窗（Simon 減速＋解題筆記） -->
+    <!-- DSE ?�學?�防答�?彈�?（Simon 減速�?�??筆�?�?-->
     <div id="quiz-modal" class="overlay qz-overlay hidden">
         <div class="qz-card">
             <div class="qz-header">
                 <div>
-                    <div class="qz-title" id="qz-title">✨ DSE 數學破防挑戰</div>
-                    <div class="qz-topic" id="qz-topic">📐 代數與公式</div>
+                    <div class="qz-title" id="qz-title">??DSE ?�學?�防?�戰</div>
+                    <div class="qz-topic" id="qz-topic">?? �?��?�公�?/div>
                 </div>
                 <div class="qz-tools">
-                    <button type="button" id="qz-hint-btn" class="qz-tool-btn">💡 50/50 (3)</button>
-                    <button type="button" id="qz-lang-btn" class="qz-tool-btn">🌐 繁中</button>
+                    <button type="button" id="qz-hint-btn" class="qz-tool-btn">?�� 50/50 (3)</button>
+                    <button type="button" id="qz-lang-btn" class="qz-tool-btn">?? 繁中</button>
                 </div>
             </div>
 
             <div class="qz-timer-wrap">
                 <div class="qz-timer-track"><div class="qz-timer-fill" id="qz-timer-fill"></div></div>
-                <div class="qz-timer-text" id="qz-timer-text">⚡ Simon 減速暴擊倒數：20.0s</div>
+                <div class="qz-timer-text" id="qz-timer-text">??Simon 減速暴?�倒數�?0.0s</div>
             </div>
 
             <div id="qz-svg" class="qz-svg hidden"></div>
-            <div id="qz-question" class="qz-question">題目載入中…</div>
+            <div id="qz-question" class="qz-question">題目載入中�?/div>
             <div id="qz-options" class="qz-options"></div>
 
             <div id="qz-explain" class="qz-explain hidden">
-                <div class="qz-exp-head">📘 解題筆記（已自動寫入專屬錯題本）</div>
+                <div class="qz-exp-head">?? �??筆�?（已?��?寫入專屬?��??��?</div>
                 <div class="qz-exp-ans" id="qz-exp-ans"></div>
                 <div class="qz-exp-trick" id="qz-exp-trick"></div>
                 <div class="qz-exp-body" id="qz-exp-body"></div>
                 <div class="qz-exp-actions">
-                    <button type="button" id="qz-retry-btn" class="qz-tool-btn">🔁 再練 1 題同課題</button>
-                    <button type="button" id="qz-continue-btn" class="qz-continue-btn">▶ 明白，繼續戰鬥 (Space / Enter)</button>
+                    <button type="button" id="qz-retry-btn" class="qz-tool-btn">?? ?�練 1 題�?課�?</button>
+                    <button type="button" id="qz-continue-btn" class="qz-continue-btn">???�白，繼續戰�?(Space / Enter)</button>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- 載入全 1,560 題雙語 DSE MC 題庫（13 課題 × 120 題） -->
+    <!-- 載入??1,560 題�?�?DSE MC 題庫�?3 課�? ? 120 題�? -->
     <script src="../data/dse_mc/bank.js"></script>
     <script src="../data/dse_mc/coord_ext.js"></script><script src="../data/dse_mc/coord_ext2.js"></script><script src="../data/dse_mc/coord_ext3.js"></script>
     <script src="../data/dse_mc/stats_ext.js"></script><script src="../data/dse_mc/stats_ext2.js"></script><script src="../data/dse_mc/stats_ext3.js"></script>
@@ -414,181 +414,181 @@
     <script src="../data/dse_mc/zh/mens_zh.js"></script><script src="../data/dse_mc/zh/mens_zh2.js"></script><script src="../data/dse_mc/zh/mens_zh3.js"></script>
     <script src="../data/dse_mc/zh/trig_zh.js"></script><script src="../data/dse_mc/zh/trig_zh2.js"></script><script src="../data/dse_mc/zh/trig_zh3.js"></script>
 
-    <!-- 村莊 NPC 對話視窗 -->
+    <!-- ?��? NPC 對話視�? -->
     <div id="dialog-modal" class="overlay qz-overlay hidden">
         <div class="dlg-card">
             <div class="dlg-head">
-                <div class="dlg-avatar" id="dlg-avatar">🧙</div>
+                <div class="dlg-avatar" id="dlg-avatar">??</div>
                 <div>
-                    <div class="dlg-name" id="dlg-name">村長Hugo</div>
-                    <div class="dlg-role" id="dlg-role">草原長老</div>
+                    <div class="dlg-name" id="dlg-name">?�長Hugo</div>
+                    <div class="dlg-role" id="dlg-role">?��??��?/div>
                 </div>
             </div>
             <div class="dlg-text" id="dlg-text"></div>
             <div class="dlg-actions" id="dlg-actions"></div>
-            <button type="button" id="dlg-close-btn" class="dlg-close-btn">關閉</button>
+            <button type="button" id="dlg-close-btn" class="dlg-close-btn">?��?</button>
         </div>
     </div>
 
-    <!-- 鐵匠舖與裝備強化彈窗 -->
+    <!-- ?��??��?裝�?強�?彈�? -->
     <div id="shop-modal" class="overlay qz-overlay hidden">
         <div class="shop-card">
             <div class="shop-head">
                 <div>
-                    <div class="shop-title">🔨 鐵匠Nathan · 裝備強化舖</div>
-                    <div class="shop-sub">強化 3D 武器發出銀輝／翡翠／希卡藍／聖金光！</div>
+                    <div class="shop-title">?�� ?��?Nathan · 裝�?強�???/div>
+                    <div class="shop-sub">強�? 3D 武器?�出?�輝�?翡�?／�??��?／�??��?�?/div>
                 </div>
                 <div class="shop-gold" id="shop-gold"><span class="gold-coin-ic">G</span> 0 G</div>
             </div>
             <div class="shop-tabs">
-                <button type="button" class="shop-tab active" data-shop-tab="weapons">⚔️ 武器</button>
-                <button type="button" class="shop-tab" data-shop-tab="shields">🛡️ 盾牌</button>
-                <button type="button" class="shop-tab" data-shop-tab="items">🧪 道具</button>
-                <button type="button" class="shop-tab" data-shop-tab="styles">🎭 造型</button>
-                <button type="button" class="shop-tab" data-shop-tab="badges">🏅 徽章</button>
+                <button type="button" class="shop-tab active" data-shop-tab="weapons">?��? 武器</button>
+                <button type="button" class="shop-tab" data-shop-tab="shields">?���??��?</button>
+                <button type="button" class="shop-tab" data-shop-tab="items">?�� ?�具</button>
+                <button type="button" class="shop-tab" data-shop-tab="styles">?�� ?��?</button>
+                <button type="button" class="shop-tab" data-shop-tab="badges">?? 徽�?</button>
             </div>
             <div class="shop-body" id="shop-body"></div>
-            <button type="button" id="shop-close-btn" class="dlg-close-btn">完成離開</button>
+            <button type="button" id="shop-close-btn" class="dlg-close-btn">完�??��?</button>
         </div>
     </div>
 
-    <!-- 五大王國世界地圖與全校共鬥世界王彈窗 -->
+    <!-- 五大?��?世�??��??�全?�共鬥�??��?彈�? -->
     <div id="map-modal" class="overlay qz-overlay hidden">
         <div class="shop-card">
             <div class="shop-head">
                 <div>
-                    <div class="shop-title">🗺️ 五大元素王國 · 世界傳送陣</div>
-                    <div class="shop-sub" id="map-sub">集齊 4 枚賢者徽章即可解封終極 5** 魔王城</div>
+                    <div class="shop-title">?���?五大?��??��? · 世�??�送陣</div>
+                    <div class="shop-sub" id="map-sub">?��? 4 ?�賢?�徽章即?�解封�?�?5** 魔�???/div>
                 </div>
-                <div class="shop-gold" id="map-badge-count">🏅 0 / 4</div>
+                <div class="shop-gold" id="map-badge-count">?? 0 / 4</div>
             </div>
             <div class="wb-box">
                 <div class="wb-head">
-                    <span id="wb-name">🔥 期終考・微積分魔龍 Leviathan</span>
+                    <span id="wb-name">?�� ?��??�・微�??��?�?Leviathan</span>
                     <span id="wb-hp-text">100%</span>
                 </div>
                 <div class="wb-track"><div class="wb-fill" id="wb-hp-fill"></div></div>
-                <div class="wb-sub" id="wb-sub">答對每題自動扣減全校共同血量！</div>
+                <div class="wb-sub" id="wb-sub">答�?每�??��?????�校?��?血?��?</div>
             </div>
             <div class="shop-body" id="map-zone-list"></div>
-            <button type="button" id="map-close-btn" class="dlg-close-btn">關閉地圖</button>
+            <button type="button" id="map-close-btn" class="dlg-close-btn">?��??��?</button>
         </div>
     </div>
 
-    <!-- DSE 13 課題戰績與錯題重溫彈窗 -->
+    <!-- DSE 13 課�??�績?�錯題�?溫�?�?-->
     <div id="stats-modal" class="overlay qz-overlay hidden">
         <div class="shop-card">
             <div class="shop-head">
                 <div>
-                    <div class="shop-title">📘 DSE 戰績 · 懸賞 ＆ 摘星試煉</div>
-                    <div class="shop-sub" id="stats-sub">即時追蹤各課題強弱、領取懸賞獎勵與挑戰 5** 摘星限時試煉！</div>
+                    <div class="shop-title">?? DSE ?�績 · ?��? �??��?試�?</div>
+                    <div class="shop-sub" id="stats-sub">?��?追蹤?�課題強弱、�??�懸賞�??��??�戰 5** ?��??��?試�?�?/div>
                 </div>
-                <div class="shop-gold" id="stats-acc-pill">🎯 100%</div>
+                <div class="shop-gold" id="stats-acc-pill">?�� 100%</div>
             </div>
             <div class="shop-tabs" style="grid-template-columns: repeat(5, 1fr);">
-                <button type="button" class="shop-tab active" data-stats-tab="progress">📖 進度圖鑑</button>
-                <button type="button" class="shop-tab" data-stats-tab="topics">📊 課題</button>
-                <button type="button" class="shop-tab" data-stats-tab="wrong" id="stats-wrong-tab">📕 錯題 (0)</button>
-                <button type="button" class="shop-tab" data-stats-tab="bounties" id="stats-bounty-tab">📜 懸賞</button>
-                <button type="button" class="shop-tab" data-stats-tab="trials" id="stats-trial-tab">🏆 試煉</button>
+                <button type="button" class="shop-tab active" data-stats-tab="progress">?? ?�度?��?</button>
+                <button type="button" class="shop-tab" data-stats-tab="topics">?? 課�?</button>
+                <button type="button" class="shop-tab" data-stats-tab="wrong" id="stats-wrong-tab">?? ?��? (0)</button>
+                <button type="button" class="shop-tab" data-stats-tab="bounties" id="stats-bounty-tab">?? ?��?</button>
+                <button type="button" class="shop-tab" data-stats-tab="trials" id="stats-trial-tab">?? 試�?</button>
             </div>
             <div class="shop-body" id="stats-body" style="max-height: 54vh; overflow-y: auto;"></div>
-            <button type="button" id="stats-close-btn" class="dlg-close-btn">關閉戰績書</button>
+            <button type="button" id="stats-close-btn" class="dlg-close-btn">?��??�績??/button>
         </div>
     </div>
 
-    <!-- 安全預設符文路標留言彈窗（禁止自由打字） -->
+    <!-- 安全?�設符�?路�??��?彈�?（�?止自?��?字�? -->
     <div id="sign-modal" class="overlay qz-overlay hidden">
         <div class="dlg-card">
             <div class="dlg-head">
-                <div class="dlg-avatar">🪧</div>
+                <div class="dlg-avatar">?��</div>
                 <div>
-                    <div class="dlg-name">刻下安全符文路標</div>
-                    <div class="dlg-role">同班同學探索此區時會見到你的藍色幽靈殘影</div>
+                    <div class="dlg-name">?��?安全符�?路�?</div>
+                    <div class="dlg-role">?�班?�學?�索此�??��?見到你�??�色幽�?殘影</div>
                 </div>
             </div>
             <div class="sign-list" id="sign-phrase-list"></div>
-            <button type="button" id="sign-close-btn" class="dlg-close-btn">取消</button>
+            <button type="button" id="sign-close-btn" class="dlg-close-btn">?��?</button>
         </div>
     </div>
 
-    <!-- 自訂主角名稱彈窗 -->
+    <!-- ?��?主�??�稱彈�? -->
     <div id="rename-modal" class="overlay qz-overlay hidden">
         <div class="dlg-card" style="max-width:400px;">
             <div class="dlg-head">
-                <div class="dlg-avatar">✏️</div>
+                <div class="dlg-avatar">?��?</div>
                 <div>
-                    <div class="dlg-name">更改主角名稱</div>
-                    <div class="dlg-role">最多 12 字，留空可還原預設「柏霖（Simon）」</div>
+                    <div class="dlg-name">?�改主�??�稱</div>
+                    <div class="dlg-role">?��?12 字�??�空?��??��?設「�??��?Simon）�?/div>
                 </div>
             </div>
-            <input id="rename-input" class="rename-modal-input" type="text" maxlength="12" placeholder="輸入你的主角名稱">
+            <input id="rename-input" class="rename-modal-input" type="text" maxlength="12" placeholder="輸入你�?主�??�稱">
             <div style="display:flex;gap:8px;margin-top:12px;">
-                <button type="button" id="rename-save-btn" class="start-btn" style="flex:1;margin:0;padding:10px;">確認改名</button>
-                <button type="button" id="rename-cancel-btn" class="dlg-close-btn" style="margin:0;width:auto;padding:10px 16px;">取消</button>
+                <button type="button" id="rename-save-btn" class="start-btn" style="flex:1;margin:0;padding:10px;">確�??��?</button>
+                <button type="button" id="rename-cancel-btn" class="dlg-close-btn" style="margin:0;width:auto;padding:10px 16px;">?��?</button>
             </div>
         </div>
     </div>
 
-    <!-- 終極 5** 通關慶典彈窗 -->
+    <!-- 終極 5** ?��??�典彈�? -->
     <div id="victory-modal" class="overlay qz-overlay hidden">
         <div class="dlg-card victory-card">
-            <div class="victory-crown">👑</div>
-            <h2 class="victory-title" id="victory-title">恭喜柏霖！DSE 討伐戰全破！</h2>
-            <p class="victory-sub">你已集齊四大賢者徽章，在浮空魔王城斬破三階段魔龍護盾，守護了 Kenneth Mathsland！</p>
+            <div class="victory-crown">??</div>
+            <h2 class="victory-title" id="victory-title">?��??��?！DSE 討�??�全?��?</h2>
+            <p class="victory-sub">你已?��??�大賢者徽章�??�浮空�??��??�破三�?段�?龍護?��?守護�?Kenneth Mathsland�?/p>
             <div class="victory-stats" id="victory-stats"></div>
-            <button type="button" id="victory-close-btn" class="start-btn">繼續自由探索五大王國</button>
+            <button type="button" id="victory-close-btn" class="start-btn">繼�??�由?�索五大?��?</button>
         </div>
     </div>
 
-    <!-- 戰敗檢討與營火復活彈窗（階段五閉環） -->
+    <!-- ?��?檢�??��??�復活�?窗�??�段五�??��? -->
     <div id="defeat-modal" class="overlay qz-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="defeat-title">
         <div class="dlg-card defeat-card">
-            <div class="defeat-icon">🔥</div>
-            <h2 class="defeat-title" id="defeat-title">戰敗撤退 · 營火復活</h2>
-            <div class="defeat-cause" id="defeat-cause">死因：魔物襲擊</div>
-            <div class="defeat-tip" id="defeat-tip">建議：觀察紅圈預警，善用閃避 (K) 或舉盾 (L) 反擊！</div>
-            <div class="defeat-status" id="defeat-status">✅ HP / SP 已回滿｜裝備、金幣、徽章與寶箱進度全部保留</div>
+            <div class="defeat-icon">?��</div>
+            <h2 class="defeat-title" id="defeat-title">?��??�退 · ?�火復活</h2>
+            <div class="defeat-cause" id="defeat-cause">死�?：�??�襲??/div>
+            <div class="defeat-tip" id="defeat-tip">建議：�?察�??��?警�??�用?�避 (K) ?��???(L) ?��?�?/div>
+            <div class="defeat-status" id="defeat-status">??HP / SP 已�?滿�?裝�??��?�?��徽章�?寶箱?�度?�部保�?</div>
             <div class="defeat-actions">
-                <button type="button" id="defeat-continue-btn" class="start-btn" style="flex:1;margin:0;padding:11px;">🔥 繼續冒險</button>
-                <button type="button" id="defeat-wrong-btn" class="dlg-close-btn" style="margin:0;width:auto;padding:11px 16px;">📕 重溫錯題</button>
+                <button type="button" id="defeat-continue-btn" class="start-btn" style="flex:1;margin:0;padding:11px;">?�� 繼�??�險</button>
+                <button type="button" id="defeat-wrong-btn" class="dlg-close-btn" style="margin:0;width:auto;padding:11px 16px;">?? ?�溫?��?</button>
             </div>
         </div>
     </div>
 
-    <!-- 傳送王國載入進度覆層（有進度條，唔黑屏卡死） -->
+    <!-- ?�送�??��??�進度覆層（�??�度條�??��?屏卡死�? -->
     <div id="zone-loading-overlay" class="zone-loading-overlay hidden" role="status" aria-live="polite">
         <div class="zone-load-card">
-            <div class="zone-load-icon" id="zone-load-icon">🗺️</div>
-            <div class="zone-load-title" id="zone-load-title">傳送中…</div>
+            <div class="zone-load-icon" id="zone-load-icon">?���?/div>
+            <div class="zone-load-title" id="zone-load-title">?�送中??/div>
             <div class="zone-load-track"><div class="zone-load-fill" id="zone-load-fill"></div></div>
             <div class="zone-load-text" id="zone-load-text">0%</div>
             <div class="zone-load-tip" id="zone-load-tip"></div>
         </div>
     </div>
 
-    <!-- 依序載入引擎與系統模組 -->
-    <script src="./js/config.js?v=20261230m68"></script>
-    <script src="./js/data/zones.js?v=20261230m68"></script>
-    <script src="./js/data/monsters.js?v=20261230m68"></script>
-    <script src="./js/data/items.js?v=20261230m68"></script>
-    <script src="./js/engine/assets.js?v=20261230m68"></script>
-    <script src="./js/engine/renderer.js?v=20261230m68"></script>
-    <script src="./js/engine/vfx.js?v=20261230m68"></script>
-    <script src="./js/engine/world.js?v=20261230m68"></script>
-    <script src="./js/engine/player.js?v=20261230m68"></script>
-    <script src="./js/engine/camera.js?v=20261230m68"></script>
-    <script src="./js/engine/input.js?v=20261230m68"></script>
-    <script src="./js/systems/save.js?v=20261230m68"></script>
-    <script src="./js/systems/social.js?v=20261230m68"></script>
-    <script src="./js/systems/quiz.js?v=20261230m68"></script>
-    <script src="./js/systems/combat.js?v=20261230m68"></script>
-    <script src="./js/systems/rpg.js?v=20261230m68"></script>
-    <script src="./js/main.js?v=20261230m68"></script>
+    <!-- 依�?載入引�??�系統模�?-->
+    <script src="./js/config.js?v=20261231m69"></script>
+    <script src="./js/data/zones.js?v=20261231m69"></script>
+    <script src="./js/data/monsters.js?v=20261231m69"></script>
+    <script src="./js/data/items.js?v=20261231m69"></script>
+    <script src="./js/engine/assets.js?v=20261231m69"></script>
+    <script src="./js/engine/renderer.js?v=20261231m69"></script>
+    <script src="./js/engine/vfx.js?v=20261231m69"></script>
+    <script src="./js/engine/world.js?v=20261231m69"></script>
+    <script src="./js/engine/player.js?v=20261231m69"></script>
+    <script src="./js/engine/camera.js?v=20261231m69"></script>
+    <script src="./js/engine/input.js?v=20261231m69"></script>
+    <script src="./js/systems/save.js?v=20261231m69"></script>
+    <script src="./js/systems/social.js?v=20261231m69"></script>
+    <script src="./js/systems/quiz.js?v=20261231m69"></script>
+    <script src="./js/systems/combat.js?v=20261231m69"></script>
+    <script src="./js/systems/rpg.js?v=20261231m69"></script>
+    <script src="./js/main.js?v=20261231m69"></script>
     <script>
         if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
             window.addEventListener("load", function () {
-                navigator.serviceWorker.register("./sw.js?v=20261230m68").catch(function () {});
+                navigator.serviceWorker.register("./sw.js?v=20261231m69").catch(function () {});
             });
         }
     </script>

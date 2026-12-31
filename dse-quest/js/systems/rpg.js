@@ -1185,13 +1185,43 @@
             return false;
         }
 
+        // 快取視窗尺寸（避免每幀讀取 clientWidth/clientHeight 引發 iOS layout reflow）
+        let cachedWinW = (typeof window !== "undefined" && window.innerWidth) || 1280;
+        let cachedWinH = (typeof window !== "undefined" && window.innerHeight) || 720;
+        if (typeof window !== "undefined" && window.addEventListener) {
+            window.addEventListener("resize", () => {
+                cachedWinW = window.innerWidth || cachedWinW;
+                cachedWinH = window.innerHeight || cachedWinH;
+            });
+        }
+        function setTagDom(el, state, hidden, text, leftPx, topPx, opStr) {
+            if (!el) return;
+            if (hidden) {
+                if (!state._hidden) { el.classList.add("hidden"); state._hidden = true; }
+                return;
+            }
+            if (state._hidden !== false) { el.classList.remove("hidden"); state._hidden = false; }
+            if (state._txt !== text) { el.textContent = text; state._txt = text; }
+            if (state._left === undefined || Math.abs(state._left - leftPx) >= 0.5) {
+                state._left = leftPx;
+                el.style.left = leftPx.toFixed(1) + "px";
+            }
+            if (state._top === undefined || Math.abs(state._top - topPx) >= 0.5) {
+                state._top = topPx;
+                el.style.top = topPx.toFixed(1) + "px";
+            }
+            if (state._op !== opStr) {
+                state._op = opStr;
+                el.style.opacity = opStr;
+            }
+        }
+
         function update(dt, activeInteractKey, inCombat) {
             time += dt;
             const cam = vfx.camera || window.__dqCam;
             const pPos = player && player.pos;
-            const glEl = typeof document !== "undefined" && document.getElementById ? document.getElementById("gl") : null;
-            const winW = (vfx.canvas && vfx.canvas.clientWidth) || (glEl && glEl.clientWidth) || (typeof window !== "undefined" && window.innerWidth) || 1280;
-            const winH = (vfx.canvas && vfx.canvas.clientHeight) || (glEl && glEl.clientHeight) || (typeof window !== "undefined" && window.innerHeight) || 720;
+            const winW = cachedWinW;
+            const winH = cachedWinH;
             const tagPadX = Math.min(winW * 0.5, 86);
 
             for (let i = 0; i < npcs.length; i++) {
@@ -1201,28 +1231,26 @@
                 if (n.ring) n.ring.material.opacity = 0.12 + Math.sin(time * 2.5 + i) * 0.04;
                 if (n.tagEl && cam && pPos) {
                     const d = Math.hypot(pPos.x - n.x, pPos.z - n.z);
-                    if (inCombat || d > 13 || !n.root || !n.root.visible) n.tagEl.classList.add("hidden");
+                    if (inCombat || d > 13 || !n.root || !n.root.visible) setTagDom(n.tagEl, n, true);
                     else {
                         const nx = n.root.position ? n.root.position.x : n.x;
                         const ny = n.root.position ? n.root.position.y : n.baseY;
                         const nz = n.root.position ? n.root.position.z : n.z;
                         if (isTagOccluded(cam.position, nx, nz)) {
-                            n.tagEl.classList.add("hidden");
+                            setTagDom(n.tagEl, n, true);
                             continue;
                         }
                         tagProj.set(nx, ny + 2.25, nz).project(cam);
                         const sx = (tagProj.x * 0.5 + 0.5) * winW;
                         const sy = (-tagProj.y * 0.5 + 0.5) * winH;
                         if (tagProj.z < -1 || tagProj.z > 1 || tagProj.x < -0.98 || tagProj.x > 0.98 || tagProj.y < -0.95 || tagProj.y > 0.98 || isTagInHudZone(sx, sy, winW, winH)) {
-                            n.tagEl.classList.add("hidden");
+                            setTagDom(n.tagEl, n, true);
                         } else {
-                            n.tagEl.classList.remove("hidden");
                             const showE = activeInteractKey === ("npc:" + n.id);
-                            n.tagEl.textContent = showE ? `${n.avatar} ${n.name} [E]` : `${n.avatar} ${n.name}`;
-                            n.tagEl.style.left = Math.max(tagPadX, Math.min(winW - tagPadX, sx)) + "px";
-                            n.tagEl.style.top = sy + "px";
+                            const txt = showE ? `${n.avatar} ${n.name} [E]` : `${n.avatar} ${n.name}`;
+                            const lx = Math.max(tagPadX, Math.min(winW - tagPadX, sx));
                             const nFade = d <= 9 ? 1 : Math.max(0.25, 1 - (d - 9) / 4);
-                            n.tagEl.style.opacity = nFade.toFixed(2);
+                            setTagDom(n.tagEl, n, false, txt, lx, sy, nFade.toFixed(2));
                         }
                     }
                 }
@@ -1231,31 +1259,29 @@
                 const c = chests[i];
                 if (c.ring && c.ring.visible) c.ring.rotation.z += dt * 1.2;
                 if (c.tagEl && cam && pPos) {
-                    if (inCombat || chestsOpened.includes(c.id)) { c.tagEl.classList.add("hidden"); continue; }
+                    if (inCombat || chestsOpened.includes(c.id)) { setTagDom(c.tagEl, c, true); continue; }
                     const d = Math.hypot(pPos.x - c.x, pPos.z - c.z);
-                    if (d > 13 || !c.root || !c.root.visible) c.tagEl.classList.add("hidden");
+                    if (d > 13 || !c.root || !c.root.visible) setTagDom(c.tagEl, c, true);
                     else {
                         const cx = c.root.position ? c.root.position.x : c.x;
                         const baseY = c.root.position ? c.root.position.y : (c.baseY !== undefined ? c.baseY : world.getWalkableHeight(c.x, c.z));
                         const cz = c.root.position ? c.root.position.z : c.z;
                         if (isTagOccluded(cam.position, cx, cz)) {
-                            c.tagEl.classList.add("hidden");
+                            setTagDom(c.tagEl, c, true);
                             continue;
                         }
                         tagProj.set(cx, baseY + 1.05, cz).project(cam);
                         const sx = (tagProj.x * 0.5 + 0.5) * winW;
                         const sy = (-tagProj.y * 0.5 + 0.5) * winH;
                         if (tagProj.z < -1 || tagProj.z > 1 || tagProj.x < -0.98 || tagProj.x > 0.98 || tagProj.y < -0.95 || tagProj.y > 0.98 || isTagInHudZone(sx, sy, winW, winH)) {
-                            c.tagEl.classList.add("hidden");
+                            setTagDom(c.tagEl, c, true);
                         } else {
                             const locked = c.requireBoss && !bossesDefeated.includes(c.requireBoss);
                             const showE = !locked && activeInteractKey === ("chest:" + c.id);
-                            c.tagEl.classList.remove("hidden");
-                            c.tagEl.textContent = locked ? `🔒 ${c.name}（先擊敗首領）` : (showE ? `🎁 ${c.name} [E]` : `🎁 ${c.name}`);
-                            c.tagEl.style.left = Math.max(tagPadX, Math.min(winW - tagPadX, sx)) + "px";
-                            c.tagEl.style.top = sy + "px";
+                            const txt = locked ? `🔒 ${c.name}（先擊敗首領）` : (showE ? `🎁 ${c.name} [E]` : `🎁 ${c.name}`);
+                            const lx = Math.max(tagPadX, Math.min(winW - tagPadX, sx));
                             const cFade = d <= 9 ? 1 : Math.max(0.25, 1 - (d - 9) / 4);
-                            c.tagEl.style.opacity = cFade.toFixed(2);
+                            setTagDom(c.tagEl, c, false, txt, lx, sy, cFade.toFixed(2));
                         }
                     }
                 }
