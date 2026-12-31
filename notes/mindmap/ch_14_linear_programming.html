@@ -1145,7 +1145,8 @@
                   <li>改寫斜截式：<span class="mask-target">y = -(a/b)x + P/b</span>（斜率 <span class="math">-a/b</span>，<span class="math">y</span>-截距 <span class="math">P/b</span>）。</li>
                   <li><strong>關鍵方向口訣：</strong><br>
                     • <span class="math">b &gt; 0</span>：<span class="math">y</span>-截距越大 ➔ <span class="mask-target">P 越大 (推到最上方找 max)</span><br>
-                    • <span class="math">b &lt; 0</span>：<span class="math">y</span>-截距越大 ➔ <span class="mask-target">P 越小 (推到最下方找 max!)</span>
+                    • <span class="math">b &lt; 0</span>：<span class="math">y</span>-截距越大 ➔ <span class="mask-target">P 越小 (推到最下方找 max!)</span><br>
+                    • <span class="math">b = 0</span>：等值線為鉛垂線 <span class="math">x = P/a</span>（<strong>不可用斜截式／上下平移判讀，須改為左右平移！</strong>）
                   </li>
                 </ul>
                 <div class="svg-box" style="margin-top:6px;">
@@ -1531,7 +1532,17 @@
       [1, 2, 3].forEach(k => {
         document.getElementById('preset-lp-' + k).className = (k === id) ? 'btn btn-primary' : 'btn';
       });
-      if (id === 3) document.getElementById('lp-lattice-chk').checked = true;
+      if (id === 1) {
+        document.getElementById('lp-a').value = 1;
+        document.getElementById('lp-b').value = 1;
+        lpGoal = 'max';
+        document.getElementById('lp-mode-max').className = 'btn btn-primary';
+        document.getElementById('lp-mode-min').className = 'btn';
+        document.getElementById('lp-lattice-chk').checked = false;
+      } else if (id === 3) {
+        // P0：虛線邊界預設唔好自動開整數格點，直接呈現開邊界無最大值（sup P = 16）
+        document.getElementById('lp-lattice-chk').checked = false;
+      }
       updateLP(true);
     }
 
@@ -1654,7 +1665,10 @@
       if (isStrictUnattained) {
         const supPts = vertexRows.filter(v => !v.valid && Math.abs(v.val - supVal) < 1e-6);
         const supStr = supPts.map(p => `(${Number.isInteger(p.x) ? p.x : p.x.toFixed(2)}, ${Number.isInteger(p.y) ? p.y : p.y.toFixed(2)})`).join(', ');
-        document.getElementById('lp-best-badge').textContent = `無${lpGoal === 'max' ? '最大' : '最小'}值 · ${lpGoal === 'max' ? 'sup' : 'inf'} P = ${Number.isInteger(supVal) ? supVal : supVal.toFixed(2)} @ ${supStr} (虛線排除)`;
+        const opTxt = lpGoal === 'max' ? '<' : '>';
+        const supLabel = lpGoal === 'max' ? 'sup' : 'inf';
+        const noneLabel = lpGoal === 'max' ? '無最大值（開邊界）' : '無最小值（開邊界）';
+        document.getElementById('lp-best-badge').textContent = `${noneLabel} · P ${opTxt} ${Number.isInteger(supVal) ? supVal : supVal.toFixed(2)} · ${supLabel} P = ${Number.isInteger(supVal) ? supVal : supVal.toFixed(2)} @ ${supStr}（未達到）`;
       } else {
         const lbl = latticeOnly ? `整數最優 ${bestLabel}` : bestLabel;
         document.getElementById('lp-best-badge').textContent = `${lbl} P = ${Number.isInteger(bestValidVal) ? bestValidVal : bestValidVal.toFixed(2)} @ ${optStr}${optPts.length > 2 ? '…' : ''}`;

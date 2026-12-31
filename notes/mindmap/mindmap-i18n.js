@@ -10,6 +10,19 @@
 
   // Exact normalized string map (whitespace-collapsed) covering Ch.11-12, Ch.13, Ch.14, Ch.15-16
   const EXACT_MAP = {
+    "成比例關係": "Proportional relations",
+    "：等值線為鉛垂線": ": iso-profit/cost line is vertical: ",
+    "等值線為鉛垂線": "Iso-profit/cost line is vertical: ",
+    "不可用斜截式／上下平移判讀，須改為左右平移！": "DO NOT use slope-intercept / vertical sliding — slide LEFT or RIGHT!",
+    "（空集）或": " (empty set) or ",
+    "且": " and ",
+    "，水上/兩側）→": ", above sea / outer sides) → ",
+    "，水下/中間）→": ", under sea / middle) → ",
+    "（同圓或等圓內）": " (in the same or equal circles)",
+    "（必須係": " (must be ",
+    "，再計": ", then ",
+    "有 1 解；": " gives 1 solution; ",
+    "無解。": " gives no solution.",
     "）⇔ 同號": ") ⇔ same sign",
     "AB ≥ 0 且 B ≠ 0": "AB ≥ 0 and B ≠ 0",
     "同理）。": " similarly).",
@@ -731,6 +744,8 @@
 
   // Regex rules for dynamic JS strings containing live numbers
   const REGEX_RULES = [
+    [/^無最大值（開邊界） · P < (.+) · sup P = (.+) @ (.+)（未達到）$/, "No Maximum (Open Boundary) · P < $1 · sup P = $2 @ $3 (not attained)"],
+    [/^無最小值（開邊界） · P > (.+) · inf P = (.+) @ (.+)（未達到）$/, "No Minimum (Open Boundary) · P > $1 · inf P = $2 @ $3 (not attained)"],
     [/^整數最優 (Max|Min) P = (.+)$/, "Integer Optimal $1 P = $2"],
     [/^無最大值 · sup P = (.+) \(虛線排除\)$/, "No Max · sup P = $1 (dashed excluded)"],
     [/^無最小值 · inf P = (.+) \(虛線排除\)$/, "No Min · inf P = $1 (dashed excluded)"],
@@ -788,10 +803,25 @@
   function translateText(raw) {
     const k = norm(raw);
     if (!k || !/[\u4e00-\u9fff]/.test(k)) return null;
+    function cleanEn(s) {
+      return s
+        .replace(/，/g, ", ")
+        .replace(/。/g, ". ")
+        .replace(/：/g, ": ")
+        .replace(/；/g, "; ")
+        .replace(/！/g, "!")
+        .replace(/（/g, " (")
+        .replace(/）/g, ")")
+        .replace(/「/g, '"')
+        .replace(/」/g, '"')
+        .replace(/、/g, ", ")
+        .replace(/  +/g, " ");
+    }
     if (Object.prototype.hasOwnProperty.call(EXACT_MAP, k)) {
-      const lead = /^\s/.test(raw) ? " " : "";
-      const trail = /\s$/.test(raw) ? " " : "";
-      return lead + EXACT_MAP[k] + trail;
+      const val = cleanEn(EXACT_MAP[k]);
+      const lead = (/^\s/.test(raw) || /^\(/.test(val)) ? " " : "";
+      const trail = (/\s$/.test(raw) || /[:;,.]$/.test(val.trim())) ? " " : "";
+      return (lead + val.trim() + trail).replace(/  +/g, " ");
     }
     for (let i = 0; i < REGEX_RULES.length; i++) {
       const [re, rep] = REGEX_RULES[i];

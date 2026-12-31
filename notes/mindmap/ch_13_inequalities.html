@@ -645,8 +645,8 @@
                 </svg>
               </div>
               <div class="bg-white rounded-lg p-2 border border-emerald-100 space-y-1">
-                <p>• <code>a(x−α)(x−β) &gt; 0</code>（水上/兩側）→ <span class="blur-target bg-emerald-100 text-emerald-900 border border-emerald-200" onclick="toggleReveal(this)">x &lt; α or x &gt; β</span>（用 <strong>OR</strong>）</p>
-                <p>• <code>a(x−α)(x−β) &lt; 0</code>（水下/中間）→ <span class="blur-target bg-blue-100 text-blue-900 border border-blue-200" onclick="toggleReveal(this)">α &lt; x &lt; β</span>（用 <strong>AND</strong>）</p>
+                <p>• <code>a(x−α)(x−β) &gt; 0</code>（設 <code>α &lt; β</code> 且 <code>a &gt; 0</code>，水上/兩側）→ <span class="blur-target bg-emerald-100 text-emerald-900 border border-emerald-200" onclick="toggleReveal(this)">x &lt; α or x &gt; β</span>（用 <strong>OR</strong>）</p>
+                <p>• <code>a(x−α)(x−β) &lt; 0</code>（設 <code>α &lt; β</code> 且 <code>a &gt; 0</code>，水下/中間）→ <span class="blur-target bg-blue-100 text-blue-900 border border-blue-200" onclick="toggleReveal(this)">α &lt; x &lt; β</span>（用 <strong>AND</strong>）</p>
                 <p class="text-[11px] font-bold text-emerald-800 pt-0.5">口訣：「大於睇兩邊 (OR)，細於夾中間 (AND)」（前提 a &gt; 0）</p>
               </div>
             </div>
@@ -785,7 +785,7 @@
             </div>
             <div class="node-body mt-1.5 text-[11px] space-y-1.5">
               <div class="bg-white rounded-lg p-1.5 border border-rose-100">
-                <strong class="text-rose-800">✗ 亂寫無意義雙不等式：</strong>若意思係 x 在 2 與 5 之外，應寫 <span class="blur-target bg-rose-100 text-rose-900 border border-rose-200" onclick="toggleReveal(this)">x &lt; 2 or x &gt; 5</span>，不可寫成 <code>2 &lt; x &lt; 5</code> 或 <code>5 &lt; x &lt; 2</code>（空集）。
+                <strong class="text-rose-800">✗ 亂寫無意義雙不等式：</strong>若意思係 x 在 2 與 5 之外，應寫 <span class="blur-target bg-rose-100 text-rose-900 border border-rose-200" onclick="toggleReveal(this)">x &lt; 2 or x &gt; 5</span>，不可寫成 <code>5 &lt; x &lt; 2</code>（空集）或 <code>2 &lt; x &lt; 5</code>。
               </div>
               <div class="bg-white rounded-lg p-1.5 border border-rose-100">
                 <strong class="text-rose-800">✗ 負係數忘記轉向：</strong><code>−x²+5x−6 &gt; 0</code> 先乘 −1 得 <code>x²−5x+6 &lt; 0</code> ⇒ <span class="blur-target bg-rose-100 text-rose-900 border border-rose-200" onclick="toggleReveal(this)">2 &lt; x &lt; 3</span>
