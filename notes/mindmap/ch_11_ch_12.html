@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ch.11 &amp; Ch.12 圓的幾何整合互動思維導圖 | HKDSE S5 Math</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '"Noto Sans TC"', 'system-ui', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans TC', system-ui, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Mind Map Tree Connectors */
+    .tree-branch {
+      position: relative;
+      padding-left: 1.25rem;
+    }
+    .tree-branch::before {
+      content: '';
+      position: absolute;
+      left: 0.45rem;
+      top: 0;
+      bottom: 0.75rem;
+      width: 2px;
+      background-color: currentColor;
+      opacity: 0.28;
+      border-radius: 999px;
+    }
+    .tree-node {
+      position: relative;
+    }
+    .tree-node::before {
+      content: '';
+      position: absolute;
+      left: -0.8rem;
+      top: 1.35rem;
+      width: 0.8rem;
+      height: 2px;
+      background-color: currentColor;
+      opacity: 0.28;
+    }
+
+    /* Reason Tag & Memory Mask Mode */
+    .reason-tag {
+      display: inline-flex;
+      align-items: center;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 0.15rem 0.5rem;
+      border-radius: 0.375rem;
+      transition: all 0.2s ease;
+      cursor: pointer;
+      user-select: none;
+    }
+    body.mask-mode .reason-tag:not(.revealed) {
+      color: transparent !important;
+      text-shadow: 0 0 8px rgba(15, 23, 42, 0.55);
+      background-color: #cbd5e1 !important;
+      border-color: #94a3b8 !important;
+      position: relative;
+    }
+    body.mask-mode .reason-tag:not(.revealed):hover {
+      background-color: #94a3b8 !important;
+    }
+    body.mask-mode .reason-tag.revealed {
+      box-shadow: 0 0 0 2px #f59e0b;
+    }
+
+    /* Smooth chevron rotation */
+    .chevron {
+      transition: transform 0.2s ease;
+    }
+    .collapsed > .node-header .chevron {
+      transform: rotate(-90deg);
+    }
+    .collapsed > .node-body {
+      display: none;
+    }
+
+    /* Print / PDF A4 Landscape Mode */
+    @media print {
+      @page {
+        size: A4 landscape;
+        margin: 8mm;
+      }
+      body {
+        background: #ffffff !important;
+        color: #0f172a !important;
+        font-size: 10px !important;
+        line-height: 1.35 !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .print-only {
+        display: flex !important;
+      }
+      /* Force expand all collapsed nodes */
+      .collapsed > .node-body {
+        display: block !important;
+      }
+      /* Force reveal all masked reason tags */
+      body.mask-mode .reason-tag:not(.revealed) {
+        color: inherit !important;
+        text-shadow: none !important;
+        background-color: #f1f5f9 !important;
+        border-color: #cbd5e1 !important;
+      }
+      .mindmap-grid {
+        display: grid !important;
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        gap: 10px !important;
+        align-items: start !important;
+      }
+      .main-branch-card {
+        display: block !important;
+        box-shadow: none !important;
+        border-width: 1.5px !important;
+        padding: 10px !important;
+      }
+      .sub-card {
+        break-inside: avoid;
+        page-break-inside: avoid;
+        box-shadow: none !important;
+        padding: 8px !important;
+        margin-bottom: 6px !important;
+      }
+      .reason-tag {
+        font-size: 9px !important;
+        padding: 1px 4px !important;
+      }
+      svg.geo-svg {
+        width: 44px !important;
+        height: 44px !important;
+      }
+    }
+    .print-only {
+      display: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Sticky Interactive Toolbar (Screen Only) -->
+  <header class="no-print sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-sm">
+    <div class="max-w-[1440px] mx-auto px-3 sm:px-6 py-3 space-y-3">
+      <!-- Row 1: Title + Primary Actions -->
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 via-teal-600 to-amber-500 flex items-center justify-center text-white font-black text-lg shadow-sm shrink-0">
+            ◎
+          </div>
+          <div>
+            <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight">
+              Ch.11 &amp; Ch.12 圓的幾何整合思維導圖
+            </h1>
+            <p class="text-xs font-semibold text-slate-500">
+              HKDSE S5 Math (補3衝4/5) • 中英對照 + DSE 官方理由縮寫 + 實戰觸發器
+            </p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="expandAll()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer">
+            全部展開
+          </button>
+          <button onclick="collapseAll()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer">
+            全部收合
+          </button>
+          <button id="btn-mask-toggle" onclick="toggleMaskMode()" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-xs font-extrabold transition cursor-pointer">
+            <span id="mask-icon">👁️</span>
+            <span id="mask-label">記憶遮罩：關</span>
+          </button>
+          <button onclick="window.print()" class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-sm transition cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6v-8z"/></svg>
+            列印 / 匯出 PDF (A4 橫向)
+          </button>
+        </div>
+      </div>
+
+      <!-- Row 2: Filter Pills & Live Search -->
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-2.5 pt-1 border-t border-slate-100">
+        <div class="flex flex-wrap items-center gap-1.5" id="filter-bar">
+          <button onclick="setFilter('all')" data-filter="all" class="filter-btn px-3 py-1 rounded-full text-xs font-bold bg-slate-900 text-white transition cursor-pointer">全部 All</button>
+          <button onclick="setFilter('ch11')" data-filter="ch11" class="filter-btn px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-800 border border-blue-200 hover:bg-blue-100 transition cursor-pointer">Ch.11 圓的基本性質</button>
+          <button onclick="setFilter('ch12')" data-filter="ch12" class="filter-btn px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 transition cursor-pointer">Ch.12 圓的切線</button>
+          <button onclick="setFilter('converse')" data-filter="converse" class="filter-btn px-3 py-1 rounded-full text-xs font-bold bg-purple-50 text-purple-800 border border-purple-200 hover:bg-purple-100 transition cursor-pointer">★ 逆定理／證明專用</button>
+          <button onclick="setFilter('centres')" data-filter="centres" class="filter-btn px-3 py-1 rounded-full text-xs font-bold bg-teal-50 text-teal-800 border border-teal-200 hover:bg-teal-100 transition cursor-pointer">三角形四心</button>
+          <button onclick="setFilter('triggers')" data-filter="triggers" class="filter-btn px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-900 border border-amber-200 hover:bg-amber-100 transition cursor-pointer">⚡ 解題觸發器</button>
+        </div>
+
+        <div class="relative w-full md:w-72">
+          <input type="text" id="search-input" oninput="applyFilters()" placeholder="搜尋中英文術語或縮寫 (如: cyclic, 弦切角)..."
+                 class="w-full pl-9 pr-8 py-1.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-blue-500 focus:outline-none text-xs sm:text-sm" />
+          <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M11 19a8 8 0 100-16 8 8 0 000 16z"/></svg>
+          <button id="clear-search" onclick="clearSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 text-xs font-bold">✕</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-6 py-5">
+
+    <!-- Print-only Compact Header -->
+    <div class="print-only justify-between items-end border-b-2 border-slate-900 pb-1.5 mb-3">
+      <div>
+        <h1 class="text-base font-black text-slate-900">中五數學 Ch.11 &amp; Ch.12 圓的幾何整合思維導圖 (HKDSE 補3衝4/5)</h1>
+        <p class="text-[10px] text-slate-600">Basic Properties of Circles • Tangents to Circles • DSE Problem-Solving Triggers</p>
+      </div>
+      <span class="text-[10px] font-mono font-bold text-slate-700">A4 橫向溫習總覽</span>
+    </div>
+
+    <!-- Central Root Node Banner (Screen Only) -->
+    <div class="no-print flex flex-col items-center mb-6">
+      <div class="px-6 py-3 rounded-2xl bg-slate-900 text-white shadow-md text-center border-2 border-slate-700">
+        <div class="text-[11px] font-bold tracking-wider text-amber-300 uppercase">HKDSE Circle Geometry Master Map</div>
+        <div class="text-base sm:text-lg font-black">圓的幾何總覽（Ch.11 + Ch.12）</div>
+      </div>
+      <div class="hidden lg:block w-0.5 h-5 bg-slate-300"></div>
+      <div class="hidden lg:block w-2/3 h-0.5 bg-slate-300 rounded-full"></div>
+    </div>
+
+    <!-- Mask Mode Hint Banner -->
+    <div id="mask-hint" class="no-print hidden mb-4 p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-xs sm:text-sm flex items-center justify-between gap-2">
+      <span>🧠 <strong>記憶遮罩模式已開啟：</strong>所有英文 DSE 理由縮寫已模糊隱藏，<strong>點擊單個灰色標籤</strong>即可偷看核對！</span>
+      <button onclick="resetRevealed()" class="px-2.5 py-1 rounded-lg bg-amber-200 hover:bg-amber-300 text-amber-950 text-xs font-bold shrink-0">全部重新遮蓋</button>
+    </div>
+
+    <!-- Empty Search State -->
+    <div id="empty-state" class="hidden text-center py-12 bg-white rounded-2xl border border-slate-200">
+      <p class="text-slate-500 font-bold text-sm">找不到符合關鍵字的節點，請嘗試其他中英文詞彙。</p>
+      <button onclick="clearSearch(); setFilter('all');" class="mt-3 px-4 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-bold">重設篩選</button>
+    </div>
+
+    <!-- 3-Column Mind Map Grid -->
+    <div class="mindmap-grid grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
+
+      <!-- ===================================================================== -->
+      <!-- BRANCH 1: CH.11 BASIC PROPERTIES OF CIRCLES (ACADEMIC BLUE)           -->
+      <!-- ===================================================================== -->
+      <section data-branch="ch11" class="main-branch-card bg-white rounded-2xl border-2 border-blue-200 shadow-sm p-4 sm:p-5 space-y-3">
+        <div class="flex items-center justify-between border-b-2 border-blue-100 pb-3">
+          <div>
+            <span class="inline-block px-2.5 py-0.5 rounded-md bg-blue-600 text-white text-xs font-extrabold">主分支 1 • Ch.11</span>
+            <h2 class="text-base sm:text-lg font-black text-blue-950 mt-1">圓的基本性質 <span class="text-xs font-bold text-blue-600 block sm:inline">Basic Properties of Circles</span></h2>
+          </div>
+        </div>
+
+        <div class="tree-branch text-blue-500 space-y-3">
+
+          <!-- 1.1 Chords & Centre -->
+          <div class="tree-node sub-card bg-blue-50/40 rounded-xl border border-blue-200/80 p-3 text-slate-800" data-tags="ch11 chord centre 弦 圓心 垂線 中點 等弦 弦心距 converse 逆定理">
+            <div class="node-header flex items-center justify-between cursor-pointer select-none" onclick="toggleNode(this)">
+              <h3 class="text-sm font-extrabold text-blue-950">1. 弦與圓心 <span class="text-xs font-semibold text-blue-700">Chords &amp; Centre</span></h3>
+              <span class="chevron text-blue-600 text-xs font-bold no-print">▼</span>
+            </div>
+            <div class="node-body mt-2 space-y-2 text-xs">
+              <div class="bg-white rounded-lg p-2 border border-blue-100">
+                <p class="font-bold text-slate-900">垂線平分弦</p>
+                <span class="reason-tag bg-blue-100 text-blue-900 border border-blue-200 mt-1" onclick="toggleReveal(this)">⊥ from centre to chord bisects chord</span>
+              </div>
+              <div class="bg-white rounded-lg p-2 border border-blue-100">
+                <p class="font-bold text-slate-900">中點連線垂直</p>
+                <span class="reason-tag bg-blue-100 text-blue-900 border border-blue-200 mt-1" onclick="toggleReveal(this)">line joining centre to mid-pt. of chord ⊥ chord</span>
+              </div>
+              <div class="bg-white rounded-lg p-2 border border-blue-100">
+                <p class="font-bold text-slate-900">垂直平分線過圓心</p>
+                <span class="reason-tag bg-blue-100 text-blue-900 border border-blue-200 mt-1" onclick="toggleReveal(this)">⊥ bisector of chord passes through centre</span>
+              </div>
+              <div class="bg-white rounded-lg p-2 border border-blue-100">
+                <p class="font-bold text-slate-900">等弦與弦心距</p>
+                <div class="flex flex-wrap gap-1 mt-1">
+                  <span class="reason-tag bg-blue-100 text-blue-900 border border-blue-200" onclick="toggleReveal(this)">equal chords, equidistant from centre</span>
+                  <span class="reason-tag bg-purple-100 text-purple-900 border border-purple-200" onclick="toggleReveal(this)">逆: chords equidistant from centre are equal</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 1.2 Angles in a Circle -->
+          <div class="tree-node sub-card bg-blue-50/40 rounded-xl border border-blue-200/80 p-3 text-slate-800" data-tags="ch11 angle 圓心角 圓周角 半圓 直徑 同弓形 converse 逆定理">
+            <div class="node-header flex items-center justify-between cursor-pointer select-none" onclick="toggleNode(this)">
+              <h3 class="text-sm font-extrabold text-blue-950">2. 圓上的角 <span class="text-xs font-semibold text-blue-700">Angles in a Circle</span></h3>
+              <span class="chevron text-blue-600 text-xs font-bold no-print">▼</span>
+            </div>
+            <div class="node-body mt-2 space-y-2 text-xs">
+              <!-- Angle at centre twice angle at circumference + SVG -->
+              <div class="bg-white rounded-lg p-2 border border-blue-100 flex items-center justify-between gap-2">
+                <div class="space-y-1">
+                  <p class="font-bold text-slate-900">圓心角與圓周角（2倍關係）</p>
+                  <span class="reason-tag bg-blue-100 text-blue-900 border border-blue-200" onclick="toggleReveal(this)">∠ at centre twice ∠ at circumference</span>
+                </div>
+                <!-- SVG: Angle at centre = 2x circumference -->
+                <svg class="geo-svg w-14 h-14 shrink-0" viewBox="0 0 64 64" fill="none">
+                  <circle cx="32" cy="32" r="24" stroke="#334155" stroke-width="2"/>
+                  <path d="M15 49 L32 8 L49 49" stroke="#2563eb" stroke-width="2" stroke-linejoin="round"/>
+                  <path d="M15 49 L32 32 L49 49" stroke="#e11d48" stroke-width="2" stroke-linejoin="round"/>
+                  <circle cx="32" cy="32" r="2.2" fill="#e11d48"/>
+                  <text x="29" y="21" font-size="8" font-weight="bold" fill="#2563eb">x</text>
+                  <text x="27" y="44" font-size="8" font-weight="bold" fill="#e11d48">2x</text>
+                </svg>
+              </div>
+
+              <!-- Angle in semi-circle + SVG -->
+              <div class="bg-white rounded-lg p-2 border border-blue-100 flex items-center justify-between gap-2">
+                <div class="space-y-1">
+                  <p class="font-bold text-slate-900">半圓上的角 (= 90°)</p>
+                  <div class="flex flex-wrap gap-1">
+                    <span class="reason-tag bg-blue-100 text-blue-900 border border-blue-200" onclick="toggleReveal(this)">∠ in semi-circle</span>
+                    <span class="reason-tag bg-purple-100 text-purple-900 border border-purple-200" onclick="toggleReveal(this)">逆(證直徑): converse of ∠ in semi-circle</span>
+                  </div>
+                </div>
+                <!-- SVG: Semi-circle 90 deg -->
+                <svg class="geo-svg w-14 h-14 shrink-0" viewBox="0 0 64 64" fill="none">
+                  <circle cx="32" cy="32" r="24" stroke="#334155" stroke-width="2"/>
+                  <line x1="8" y1="32" x2="56" y2="32" stroke="#0f172a" stroke-width="2"/>
+                  <path d="M8 32 L38 9 L56 32" stroke="#2563eb" stroke-width="2" stroke-linejoin="round"/>
+                  <path d="M34 12 L37 16 L41 13" stroke="#e11d48" stroke-width="1.5"/>
+                  <circle cx="32" cy="32" r="2" fill="#0f172a"/>
+                </svg>
+              </div>
+
+              <!-- Angles in same segment -->
+              <div class="bg-white rounded-lg p-2 border border-blue-100">
+                <p class="font-bold text-slate-900">同弓形內的角（同弧所對圓周角相等）</p>
+                <span class="reason-tag bg-blue-100 text-blue-900 border border-blue-200 mt-1" onclick="toggleReveal(this)">∠s in the same segment</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 1.3 Arcs, Chords & Angles -->
+          <div class="tree-node sub-card bg-blue-50/40 rounded-xl border border-blue-200/80 p-3 text-slate-800" data-tags="ch11 arc chord angle 弧 弦 角 比例">
+            <div class="node-header flex items-center justify-between cursor-pointer select-none" onclick="toggleNode(this)">
+              <h3 class="text-sm font-extrabold text-blue-950">3. 弧、弦與角的關係 <span class="text-xs font-semibold text-blue-700">Arcs, Chords &amp; Angles</span></h3>
+              <span class="chevron text-blue-600 text-xs font-bold no-print">▼</span>
+            </div>
+            <div class="node-body mt-2 space-y-2 text-xs">
+              <div class="bg-white rounded-lg p-2 border border-blue-100">
+                <p class="font-bold text-slate-900">相等關係（三者互推）</p>
+                <div class="flex flex-wrap gap-1 mt-1">
+                  <span class="reason-tag bg-blue-100 text-blue-900 border border-blue-200" onclick="toggleReveal(this)">equal angles, equal arcs</span>
+                  <span class="reason-tag bg-blue-100 text-blue-900 border border-blue-200" onclick="toggleReveal(this)">equal chords, equal arcs</span>
+                  <span class="reason-tag bg-blue-100 text-blue-900 border border-blue-200" onclick="toggleReveal(this)">equal arcs, equal angles</span>
+                </div>
+              </div>
+              <div class="bg-white rounded-lg p-2 border border-blue-100">
+                <p class="font-bold text-slate-900">成比例關係</p>
+                <div class="flex flex-wrap gap-1 mt-1">
+                  <span class="reason-tag bg-blue-100 text-blue-900 border border-blue-200" onclick="toggleReveal(this)">arcs prop. to ∠s at centre</span>
+                  <span class="reason-tag bg-blue-100 text-blue-900 border border-blue-200" onclick="toggleReveal(this)">arcs prop. to ∠s at circumference</span>
+                </div>
+                <p class="mt-1.5 px-2 py-1 rounded bg-rose-50 border border-rose-200 text-rose-800 font-bold text-[11px]">
+                  ⚠️ 警示：只限「弧與角」成比例，「弦」不成比例！
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- 1.4 Cyclic Quadrilaterals -->
+          <div class="tree-node sub-card bg-blue-50/40 rounded-xl border border-blue-200/80 p-3 text-slate-800" data-tags="ch11 cyclic quad 圓內接四邊形 對角互補 外角">
+            <div class="node-header flex items-center justify-between cursor-pointer select-none" onclick="toggleNode(this)">
+              <h3 class="text-sm font-extrabold text-blue-950">4. 圓內接四邊形 <span class="text-xs font-semibold text-blue-700">Cyclic Quadrilaterals</span></h3>
+              <span class="chevron text-blue-600 text-xs font-bold no-print">▼</span>
+            </div>
+            <div class="node-body mt-2 text-xs">
+              <div class="bg-white rounded-lg p-2 border border-blue-100 flex items-center justify-between gap-2">
+                <div class="space-y-1.5">
+                  <div>
+                    <p class="font-bold text-slate-900">對角互補 (A + C = 180°)</p>
+                    <span class="reason-tag bg-blue-100 text-blue-900 border border-blue-200 mt-0.5" onclick="toggleReveal(this)">opp. ∠s, cyclic quad.</span>
+                  </div>
+                  <div>
+                    <p class="font-bold text-slate-900">外角等於內對角</p>
+                    <span class="reason-tag bg-blue-100 text-blue-900 border border-blue-200 mt-0.5" onclick="toggleReveal(this)">ext. ∠, cyclic quad.</span>
+                  </div>
+                </div>
+                <!-- SVG: Cyclic Quad + Ext angle -->
+                <svg class="geo-svg w-16 h-16 shrink-0" viewBox="0 0 68 64" fill="none">
+                  <circle cx="30" cy="32" r="22" stroke="#334155" stroke-width="2"/>
+                  <polygon points="14,18 45,16 49,43 18,49" fill="rgba(37,99,235,0.08)" stroke="#2563eb" stroke-width="2"/>
+                  <line x1="49" y1="43" x2="65" y2="41" stroke="#e11d48" stroke-width="2" stroke-dasharray="3 2"/>
+                  <text x="17" y="27" font-size="8" font-weight="bold" fill="#2563eb">x</text>
+                  <text x="52" y="38" font-size="8" font-weight="bold" fill="#e11d48">x</text>
+                </svg>
+              </div>
+            </div>
+          </div>
+
+          <!-- 1.5 Tests for Concyclic Points -->
+          <div class="tree-node sub-card bg-purple-50/70 rounded-xl border border-purple-200 p-3 text-slate-800" data-tags="ch11 converse concyclic 四點共圓 證明 逆定理">
+            <div class="node-header flex items-center justify-between cursor-pointer select-none" onclick="toggleNode(this)">
+              <h3 class="text-sm font-extrabold text-purple-950">5. 證明四點共圓 <span class="text-xs font-bold text-purple-700">★ 解釋題必考</span></h3>
+              <span class="chevron text-purple-600 text-xs font-bold no-print">▼</span>
+            </div>
+            <div class="node-body mt-2 space-y-1.5 text-xs">
+              <div class="bg-white rounded-lg p-2 border border-purple-100">
+                <p class="font-bold text-slate-900">同側張角相等</p>
+                <span class="reason-tag bg-purple-100 text-purple-900 border border-purple-200 mt-0.5" onclick="toggleReveal(this)">converse of ∠s in the same segment</span>
+              </div>
+              <div class="bg-white rounded-lg p-2 border border-purple-100">
+                <p class="font-bold text-slate-900">對角互補</p>
+                <span class="reason-tag bg-purple-100 text-purple-900 border border-purple-200 mt-0.5" onclick="toggleReveal(this)">opp. ∠s supp.</span>
+              </div>
+              <div class="bg-white rounded-lg p-2 border border-purple-100">
+                <p class="font-bold text-slate-900">外角等於內對角</p>
+                <span class="reason-tag bg-purple-100 text-purple-900 border border-purple-200 mt-0.5" onclick="toggleReveal(this)">ext. ∠ = int. opp. ∠</span>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- BRANCH 2: CH.12 TANGENTS TO CIRCLES (EMERALD / TEAL)                  -->
+      <!-- ===================================================================== -->
+      <section data-branch="ch12" class="main-branch-card bg-white rounded-2xl border-2 border-emerald-200 shadow-sm p-4 sm:p-5 space-y-3">
+        <div class="flex items-center justify-between border-b-2 border-emerald-100 pb-3">
+          <div>
+            <span class="inline-block px-2.5 py-0.5 rounded-md bg-emerald-600 text-white text-xs font-extrabold">主分支 2 • Ch.12</span>
+            <h2 class="text-base sm:text-lg font-black text-emerald-950 mt-1">圓的切線 <span class="text-xs font-bold text-emerald-600 block sm:inline">Tangents to Circles</span></h2>
+          </div>
+        </div>
+
+        <div class="tree-branch text-emerald-500 space-y-3">
+
+          <!-- 2.1 Tangent Properties -->
+          <div class="tree-node sub-card bg-emerald-50/40 rounded-xl border border-emerald-200/80 p-3 text-slate-800" data-tags="ch12 tangent radius 切線 半徑 垂直 切線等長 converse 逆定理">
+            <div class="node-header flex items-center justify-between cursor-pointer select-none" onclick="toggleNode(this)">
+              <h3 class="text-sm font-extrabold text-emerald-950">1. 切線核心性質 <span class="text-xs font-semibold text-emerald-700">Tangent Properties</span></h3>
+              <span class="chevron text-emerald-600 text-xs font-bold no-print">▼</span>
+            </div>
+            <div class="node-body mt-2 space-y-2 text-xs">
+              <!-- Tangent perp radius + SVG -->
+              <div class="bg-white rounded-lg p-2 border border-emerald-100 flex items-center justify-between gap-2">
+                <div class="space-y-1">
+                  <p class="font-bold text-slate-900">切線垂直半徑</p>
+                  <div class="flex flex-wrap gap-1">
+                    <span class="reason-tag bg-emerald-100 text-emerald-900 border border-emerald-200" onclick="toggleReveal(this)">tangent ⊥ radius</span>
+                    <span class="reason-tag bg-purple-100 text-purple-900 border border-purple-200" onclick="toggleReveal(this)">逆(證切線): converse of tangent ⊥ radius</span>
+                  </div>
+                </div>
+                <!-- SVG: Tangent perp radius -->
+                <svg class="geo-svg w-14 h-14 shrink-0" viewBox="0 0 64 64" fill="none">
+                  <circle cx="32" cy="28" r="20" stroke="#334155" stroke-width="2"/>
+                  <line x1="6" y1="48" x2="58" y2="48" stroke="#059669" stroke-width="2.2"/>
+                  <line x1="32" y1="28" x2="32" y2="48" stroke="#2563eb" stroke-width="2"/>
+                  <polyline points="32,42 38,42 38,48" stroke="#e11d48" stroke-width="1.5"/>
+                  <circle cx="32" cy="28" r="2.2" fill="#0f172a"/>
+                </svg>
+              </div>
+
+              <!-- Two tangents from external point + SVG -->
+              <div class="bg-white rounded-lg p-2 border border-emerald-100 flex items-center justify-between gap-2">
+                <div class="space-y-1">
+                  <p class="font-bold text-slate-900">圓外一點 T 作兩條切線 TA, TB</p>
+                  <span class="reason-tag bg-emerald-100 text-emerald-900 border border-emerald-200" onclick="toggleReveal(this)">tangent properties</span>
+                  <ul class="text-[11px] text-slate-600 list-disc pl-3.5 space-y-0.5 pt-0.5">
+                    <li>切線等長：<strong>TA = TB</strong></li>
+                    <li>OT 平分夾角：<strong>∠ATO = ∠BTO</strong></li>
+                    <li>OT 平分圓心角：<strong>∠AOT = ∠BOT</strong></li>
+                  </ul>
+                </div>
+                <!-- SVG: Two tangents -->
+                <svg class="geo-svg w-16 h-16 shrink-0" viewBox="0 0 68 64" fill="none">
+                  <circle cx="24" cy="32" r="16" stroke="#334155" stroke-width="2"/>
+                  <line x1="62" y1="32" x2="31" y2="17" stroke="#059669" stroke-width="2"/>
+                  <line x1="62" y1="32" x2="31" y2="47" stroke="#059669" stroke-width="2"/>
+                  <line x1="24" y1="32" x2="62" y2="32" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="3 2"/>
+                  <circle cx="24" cy="32" r="2" fill="#0f172a"/>
+                  <text x="58" y="27" font-size="8" font-weight="bold" fill="#059669">T</text>
+                  <text x="29" y="13" font-size="8" font-weight="bold" fill="#0f172a">A</text>
+                  <text x="29" y="57" font-size="8" font-weight="bold" fill="#0f172a">B</text>
+                </svg>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2.2 Angles in Alternate Segment -->
+          <div class="tree-node sub-card bg-emerald-50/40 rounded-xl border border-emerald-200/80 p-3 text-slate-800" data-tags="ch12 alt segment 交錯弓形 弦切角 converse 逆定理">
+            <div class="node-header flex items-center justify-between cursor-pointer select-none" onclick="toggleNode(this)">
+              <h3 class="text-sm font-extrabold text-emerald-950">2. 交錯弓形的圓周角 <span class="text-xs font-semibold text-emerald-700">Alt. Segment</span></h3>
+              <span class="chevron text-emerald-600 text-xs font-bold no-print">▼</span>
+            </div>
+            <div class="node-body mt-2 text-xs">
+              <div class="bg-white rounded-lg p-2 border border-emerald-100 flex items-center justify-between gap-2">
+                <div class="space-y-1">
+                  <p class="font-bold text-slate-900">弦切角 = 內對角</p>
+                  <div class="flex flex-wrap gap-1">
+                    <span class="reason-tag bg-emerald-100 text-emerald-900 border border-emerald-200" onclick="toggleReveal(this)">∠ in alt. segment</span>
+                    <span class="reason-tag bg-purple-100 text-purple-900 border border-purple-200" onclick="toggleReveal(this)">逆(證切線): converse of ∠ in alt. segment</span>
+                  </div>
+                </div>
+                <!-- SVG: Angle in alt segment -->
+                <svg class="geo-svg w-14 h-14 shrink-0" viewBox="0 0 64 64" fill="none">
+                  <circle cx="32" cy="28" r="20" stroke="#334155" stroke-width="2"/>
+                  <line x1="6" y1="48" x2="58" y2="48" stroke="#059669" stroke-width="2.2"/>
+                  <polygon points="32,48 16,18 49,21" fill="rgba(5,150,105,0.08)" stroke="#2563eb" stroke-width="1.8"/>
+                  <text x="19" y="27" font-size="8" font-weight="bold" fill="#e11d48">x</text>
+                  <text x="41" y="45" font-size="8" font-weight="bold" fill="#e11d48">x</text>
+                </svg>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2.3 Four Centres of a Triangle -->
+          <div class="tree-node sub-card bg-teal-50/60 rounded-xl border border-teal-200 p-3 text-slate-800" data-tags="ch12 centres 四心 內心 incentre 外心 circumcentre 重心 形心 centroid 垂心 orthocentre">
+            <div class="node-header flex items-center justify-between cursor-pointer select-none" onclick="toggleNode(this)">
+              <h3 class="text-sm font-extrabold text-teal-950">3. 三角形四心 <span class="text-xs font-semibold text-teal-700">Four Centres of a △</span></h3>
+              <span class="chevron text-teal-600 text-xs font-bold no-print">▼</span>
+            </div>
+            <div class="node-body mt-2 space-y-2 text-xs">
+              <div class="bg-white rounded-lg p-2 border border-teal-100">
+                <div class="flex justify-between items-center">
+                  <span class="font-extrabold text-emerald-800">內心 Incentre (I)</span>
+                  <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold">永遠在△內</span>
+                </div>
+                <p class="text-[11px] text-slate-600 mt-0.5"><strong>角平分線</strong>交點｜內切圓圓心（到三邊等距）</p>
+              </div>
+              <div class="bg-white rounded-lg p-2 border border-teal-100">
+                <div class="flex justify-between items-center">
+                  <span class="font-extrabold text-blue-800">外心 Circumcentre (O)</span>
+                  <span class="text-[10px] px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 font-bold">直角:斜邊中點</span>
+                </div>
+                <p class="text-[11px] text-slate-600 mt-0.5"><strong>垂直平分線</strong>交點｜外接圓圓心（到三頂點等距）｜銳角內、鈍角外</p>
+              </div>
+              <div class="bg-white rounded-lg p-2 border border-teal-100">
+                <div class="flex justify-between items-center">
+                  <span class="font-extrabold text-purple-800">形心／重心 Centroid (G)</span>
+                  <span class="text-[10px] px-1.5 py-0.5 rounded bg-purple-100 text-purple-800 font-bold">永遠在△內</span>
+                </div>
+                <p class="text-[11px] text-slate-600 mt-0.5"><strong>中線</strong>交點｜以 <strong>2 : 1</strong> 分中線</p>
+              </div>
+              <div class="bg-white rounded-lg p-2 border border-teal-100">
+                <div class="flex justify-between items-center">
+                  <span class="font-extrabold text-rose-800">垂心 Orthocentre (H)</span>
+                  <span class="text-[10px] px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 font-bold">直角:直角頂點</span>
+                </div>
+                <p class="text-[11px] text-slate-600 mt-0.5"><strong>高線</strong>交點｜銳角內、鈍角外</p>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- BRANCH 3: CROSS-TOPIC TRIGGERS (AMBER / ORANGE)                       -->
+      <!-- ===================================================================== -->
+      <section data-branch="triggers" class="main-branch-card bg-white rounded-2xl border-2 border-amber-300 shadow-sm p-4 sm:p-5 space-y-3">
+        <div class="flex items-center justify-between border-b-2 border-amber-100 pb-3">
+          <div>
+            <span class="inline-block px-2.5 py-0.5 rounded-md bg-amber-500 text-white text-xs font-extrabold">主分支 3 • 實戰連繫</span>
+            <h2 class="text-base sm:text-lg font-black text-amber-950 mt-1">跨課題解題觸發器 <span class="text-xs font-bold text-amber-700 block sm:inline">Ch.11 × Ch.12 DSE Triggers</span></h2>
+          </div>
+        </div>
+
+        <div class="tree-branch text-amber-500 space-y-2.5">
+
+          <!-- Trigger 1 -->
+          <div class="tree-node sub-card bg-amber-50/50 rounded-xl border border-amber-200 p-2.5 text-slate-800 text-xs" data-tags="triggers ch11 直徑 diameter semi-circle 輔助線">
+            <div class="font-extrabold text-amber-950">🔍 見到「直徑 (Diameter)」</div>
+            <p class="mt-1">➔ 連圓周角得 <strong>90°</strong> <span class="reason-tag bg-amber-100 text-amber-950 border border-amber-300" onclick="toggleReveal(this)">∠ in semi-circle</span></p>
+            <p class="mt-1 text-[11px] text-rose-700 font-semibold">⚠️ 陷阱：忘記自己加輔助線把直徑兩端連到圓周上。</p>
+          </div>
+
+          <!-- Trigger 2 -->
+          <div class="tree-node sub-card bg-amber-50/50 rounded-xl border border-amber-200 p-2.5 text-slate-800 text-xs" data-tags="triggers ch12 圓心 切線 tangent radius">
+            <div class="font-extrabold text-amber-950">🔍 見到「圓心 + 切線」</div>
+            <p class="mt-1">➔ 連切點半徑得 <strong>90°</strong> <span class="reason-tag bg-amber-100 text-amber-950 border border-amber-300" onclick="toggleReveal(this)">tangent ⊥ radius</span></p>
+            <p class="mt-1 text-[11px] text-rose-700 font-semibold">⚠️ 陷阱：誤把非切點的半徑當成垂直。</p>
+          </div>
+
+          <!-- Trigger 3 -->
+          <div class="tree-node sub-card bg-amber-50/50 rounded-xl border border-amber-200 p-2.5 text-slate-800 text-xs" data-tags="triggers ch12 切線 內接三角形 弦切角 alt segment">
+            <div class="font-extrabold text-amber-950">🔍 見到「切線 + 內接三角形」</div>
+            <p class="mt-1">➔ 鎖定弦切角轉角 <span class="reason-tag bg-amber-100 text-amber-950 border border-amber-300" onclick="toggleReveal(this)">∠ in alt. segment</span></p>
+            <p class="mt-1 text-[11px] text-rose-700 font-semibold">⚠️ 陷阱：認錯「對面」的圓周角（應找切線與弦所夾弧對面的角）。</p>
+          </div>
+
+          <!-- Trigger 4 -->
+          <div class="tree-node sub-card bg-amber-50/50 rounded-xl border border-amber-200 p-2.5 text-slate-800 text-xs" data-tags="triggers ch12 相交切線 tangent properties 等腰">
+            <div class="font-extrabold text-amber-950">🔍 見到「兩條相交切線」</div>
+            <p class="mt-1">➔ 得等腰三角形 (<strong>TA = TB</strong>) <span class="reason-tag bg-amber-100 text-amber-950 border border-amber-300" onclick="toggleReveal(this)">tangent properties</span></p>
+            <p class="mt-1 text-[11px] text-rose-700 font-semibold">⚠️ 陷阱：漏了 OT ⊥ AB 及角平分性質。</p>
+          </div>
+
+          <!-- Trigger 5 -->
+          <div class="tree-node sub-card bg-amber-50/50 rounded-xl border border-amber-200 p-2.5 text-slate-800 text-xs" data-tags="triggers ch12 centres 內切圓 inscribed circle 內心">
+            <div class="font-extrabold text-amber-950">🔍 見到「內切圓 (Inscribed Circle)」</div>
+            <p class="mt-1">➔ 三邊皆為切線，設三段切線長 <strong>x, y, z</strong> 解聯立方程。</p>
+            <p class="mt-1 text-[11px] text-rose-700 font-semibold">⚠️ 陷阱：忘記內心到三邊垂直距離 = 內切圓半徑 r。</p>
+          </div>
+
+          <!-- Trigger 6 -->
+          <div class="tree-node sub-card bg-amber-50/50 rounded-xl border border-amber-200 p-2.5 text-slate-800 text-xs" data-tags="triggers ch11 ch12 centres 外接圓 circumcircle 外心">
+            <div class="font-extrabold text-amber-950">🔍 見到「外接圓 (Circumcircle)」</div>
+            <p class="mt-1">➔ 外心即圓心，連三頂點皆為半徑（製造等腰三角形）。</p>
+            <p class="mt-1 text-[11px] text-rose-700 font-semibold">⚠️ 陷阱：忽略直角三角形的斜邊就是外接圓直徑。</p>
+          </div>
+
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <footer class="no-print border-t border-slate-200 bg-white py-3.5 mt-6">
+    <div class="max-w-[1440px] mx-auto px-4 text-center text-xs text-slate-500">
+      Ch.11 &amp; Ch.12 圓的幾何整合互動思維導圖 • 點擊標題可展開／收合 • 開啟「記憶遮罩」可自測 DSE 理由縮寫
+    </div>
+  </footer>
+
+  <!-- Interactive Script -->
+  <script>
+    let currentFilter = 'all';
+    let isMaskMode = false;
+
+    // Expand / Collapse single node
+    function toggleNode(headerEl) {
+      const card = headerEl.closest('.sub-card');
+      if (card) card.classList.toggle('collapsed');
+    }
+
+    function expandAll() {
+      document.querySelectorAll('.sub-card').forEach(el => el.classList.remove('collapsed'));
+    }
+
+    function collapseAll() {
+      document.querySelectorAll('.sub-card').forEach(el => {
+        if (el.querySelector('.node-body')) el.classList.add('collapsed');
+      });
+    }
+
+    // Memory Mask Mode (Blur DSE English Reason Tags)
+    function toggleMaskMode() {
+      isMaskMode = !isMaskMode;
+      document.body.classList.toggle('mask-mode', isMaskMode);
+      document.getElementById('mask-hint').classList.toggle('hidden', !isMaskMode);
+
+      const btn = document.getElementById('btn-mask-toggle');
+      const label = document.getElementById('mask-label');
+      const icon = document.getElementById('mask-icon');
+
+      if (isMaskMode) {
+        label.textContent = '記憶遮罩：開';
+        icon.textContent = '🙈';
+        btn.className = 'inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white border border-amber-600 text-xs font-extrabold shadow-sm transition cursor-pointer';
+        resetRevealed();
+      } else {
+        label.textContent = '記憶遮罩：關';
+        icon.textContent = '👁️';
+        btn.className = 'inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-xs font-extrabold transition cursor-pointer';
+      }
+    }
+
+    function toggleReveal(tagEl) {
+      if (!isMaskMode) return;
+      tagEl.classList.toggle('revealed');
+    }
+
+    function resetRevealed() {
+      document.querySelectorAll('.reason-tag.revealed').forEach(el => el.classList.remove('revealed'));
+    }
+
+    // Filter & Live Search
+    function setFilter(filterKey) {
+      currentFilter = filterKey;
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        const key = btn.dataset.filter;
+        if (key === filterKey) {
+          btn.classList.add('ring-2', 'ring-offset-1', 'ring-slate-900', 'scale-[1.02]');
+        } else {
+          btn.classList.remove('ring-2', 'ring-offset-1', 'ring-slate-900', 'scale-[1.02]');
+        }
+      });
+      applyFilters();
+    }
+
+    function clearSearch() {
+      const input = document.getElementById('search-input');
+      input.value = '';
+      applyFilters();
+      input.focus();
+    }
+
+    function applyFilters() {
+      const query = document.getElementById('search-input').value.trim().toLowerCase();
+      document.getElementById('clear-search').classList.toggle('hidden', query.length === 0);
+
+      let totalVisibleCards = 0;
+
+      document.querySelectorAll('.main-branch-card').forEach(branch => {
+        const branchKey = branch.dataset.branch;
+        const cards = branch.querySelectorAll('.sub-card');
+        let visibleInBranch = 0;
+
+        cards.forEach(card => {
+          const tags = (card.dataset.tags || '').toLowerCase();
+          const text = card.innerText.toLowerCase();
+
+          let matchesFilter = true;
+          if (currentFilter === 'ch11') matchesFilter = (branchKey === 'ch11');
+          else if (currentFilter === 'ch12') matchesFilter = (branchKey === 'ch12');
+          else if (currentFilter === 'triggers') matchesFilter = (branchKey === 'triggers');
+          else if (currentFilter === 'converse') matchesFilter = tags.includes('converse');
+          else if (currentFilter === 'centres') matchesFilter = tags.includes('centres');
+
+          const matchesSearch = !query || text.includes(query) || tags.includes(query);
+
+          if (matchesFilter && matchesSearch) {
+            card.classList.remove('hidden');
+            if (query) card.classList.remove('collapsed');
+            visibleInBranch++;
+            totalVisibleCards++;
+          } else {
+            card.classList.add('hidden');
+          }
+        });
+
+        branch.classList.toggle('hidden', visibleInBranch === 0);
+      });
+
+      document.getElementById('empty-state').classList.toggle('hidden', totalVisibleCards > 0);
+    }
+  </script>
+</body>
+</html>

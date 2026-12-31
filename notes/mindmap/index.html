@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HKDSE 數學互動思維導圖館 | Mindmap Hub</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', 'Noto Sans TC', sans-serif; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
+  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-purple-600 text-white font-black text-xl flex items-center justify-center shadow-sm">🧠</div>
+        <div>
+          <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight">HKDSE 數學互動思維導圖館</h1>
+          <p class="text-[11px] font-semibold text-indigo-600">Interactive Mindmaps • Ch.11–16 已開放 · 其餘課題 Coming Soon</p>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <a href="../dse-revision-hub.html" class="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition">📖 24 課溫習 Hub</a>
+        <a href="../../index.html" class="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">← 返回樂園</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+    <!-- Hero -->
+    <section class="bg-gradient-to-br from-slate-900 via-indigo-950 to-purple-950 rounded-2xl p-6 sm:p-8 text-white shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-5">
+      <div class="space-y-2 max-w-2xl">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 text-indigo-100 text-xs font-semibold">
+          <span>HKDSE S4–S6 Mindmaps</span><span>•</span><span>4 份互動思維導圖（Ch.11–16）已上線</span>
+        </div>
+        <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight">一圖串連核心概念與解題思路</h2>
+        <p class="text-indigo-100/90 text-sm sm:text-base leading-relaxed">
+          精選中五核心課題 <strong class="text-white">Ch.11–16</strong> 互動式思維導圖，幫你快速睇清定理關係、解題流程與常見伏位；其餘中四至中六課題即將推出（Coming Soon）。
+        </p>
+      </div>
+      <div class="grid grid-cols-2 gap-3 shrink-0 text-center">
+        <div class="bg-white/10 backdrop-blur rounded-xl px-4 py-3 border border-white/15">
+          <div class="text-2xl font-black text-emerald-300">Ch.11–16</div>
+          <div class="text-[11px] text-indigo-100 mt-0.5">6 課已開放</div>
+        </div>
+        <div class="bg-white/10 backdrop-blur rounded-xl px-4 py-3 border border-white/15">
+          <div class="text-2xl font-black text-amber-200">18 課</div>
+          <div class="text-[11px] text-indigo-100 mt-0.5">Coming Soon</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Filters -->
+    <div class="flex flex-wrap items-center gap-2">
+      <span class="text-xs font-bold text-slate-500 mr-1">篩選：</span>
+      <button onclick="setFilter('all')" id="flt-all" class="flt-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-slate-900 text-white transition">全部 24 課</button>
+      <button onclick="setFilter('open')" id="flt-open" class="flt-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-white border border-emerald-200 text-emerald-800 hover:bg-emerald-50 transition">✅ 已開放 (Ch.11–16)</button>
+      <button onclick="setFilter('s4')" id="flt-s4" class="flt-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-white border border-sky-200 text-sky-800 hover:bg-sky-50 transition">中四 S4 (Ch.1–10)</button>
+      <button onclick="setFilter('s5')" id="flt-s5" class="flt-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-white border border-emerald-200 text-emerald-800 hover:bg-emerald-50 transition">中五 S5 (Ch.11–21)</button>
+      <button onclick="setFilter('s6')" id="flt-s6" class="flt-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-white border border-amber-200 text-amber-800 hover:bg-amber-50 transition">中六 S6 (Ch.22–24)</button>
+    </div>
+
+    <!-- Open Featured Mindmaps -->
+    <section id="sec-open" class="space-y-3">
+      <div class="flex items-center gap-2">
+        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+        <h3 class="text-base sm:text-lg font-extrabold text-slate-900">✨ 已開放互動思維導圖（Ch.11–16）</h3>
+      </div>
+      <div id="grid-open" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </section>
+
+    <!-- Coming Soon Chapters -->
+    <section id="sec-soon" class="space-y-3 pt-2">
+      <div class="flex items-center gap-2">
+        <span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
+        <h3 class="text-base sm:text-lg font-extrabold text-slate-700">🚧 其餘課題（Coming Soon）</h3>
+      </div>
+      <div id="grid-soon" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
+    </section>
+  </main>
+
+  <footer class="border-t border-slate-200 bg-white py-4 mt-8">
+    <div class="max-w-7xl mx-auto px-4 text-center text-xs text-slate-500">
+      Kenneth Mathsland • HKDSE 數學互動思維導圖館（Ch.11–16 已開放 · 其餘課題製作中）
+    </div>
+  </footer>
+
+  <script>
+    const OPEN_MAPS = [
+      {
+        badge: "S5 · Ch.11 & Ch.12",
+        grade: "s5",
+        title: "圓的幾何整合互動思維導圖",
+        en: "Basic Properties of Circles & Tangents / Four Centres",
+        desc: "串連圓心角與圓周角、弧弦關係、圓內接四邊形、切線定理、交錯弓形圓周角與三角形四心。",
+        url: "./ch_11_ch_12.html",
+        color: "from-emerald-500 to-teal-600"
+      },
+      {
+        badge: "S5 · Ch.13",
+        grade: "s5",
+        title: "不等式互動思維導圖",
+        en: "Compound & Quadratic Inequalities",
+        desc: "一圖掌握複合不等式（AND／OR）、二次不等式圖像解法與判別式 Δ 條件分析。",
+        url: "./ch_13_inequalities.html",
+        color: "from-indigo-500 to-blue-600"
+      },
+      {
+        badge: "S5 · Ch.14",
+        grade: "s5",
+        title: "線性規劃互動思維導圖",
+        en: "Linear Programming",
+        desc: "整理列約束不等式、可行域著色、目標函數移動方向與頂點代入求最值完整 SOP。",
+        url: "./ch_14_linear_programming.html",
+        color: "from-violet-500 to-purple-600"
+      },
+      {
+        badge: "S5 · Ch.15 & Ch.16",
+        grade: "s5",
+        title: "二維與三維三角學整合互動思維導圖",
+        en: "Applications of Trigonometry in 2D & 3D Problems",
+        desc: "整合正弦公式（含兩解情況）、餘弦公式、面積公式、方位角，以及立體線面／面面夾角。",
+        url: "./ch_15_ch_16.html",
+        color: "from-sky-500 to-cyan-600"
+      }
+    ];
+
+    const SOON_CHAPTERS = [
+      { id: "Ch.1",  g: "s4", title: "一元二次方程 (I)", en: "Quadratic Equations (I)" },
+      { id: "Ch.2",  g: "s4", title: "一元二次方程 (II)", en: "Quadratic Equations (II)" },
+      { id: "Ch.3",  g: "s4", title: "函數及其圖像", en: "Functions & Graphs" },
+      { id: "Ch.4",  g: "s4", title: "直線的方程", en: "Equations of Straight Lines" },
+      { id: "Ch.5",  g: "s4", title: "續多項式", en: "More about Polynomials" },
+      { id: "Ch.6",  g: "s4", title: "指數函數", en: "Exponential Functions" },
+      { id: "Ch.7",  g: "s4", title: "對數函數", en: "Logarithmic Functions" },
+      { id: "Ch.8",  g: "s4", title: "續方程", en: "More about Equations" },
+      { id: "Ch.9",  g: "s4", title: "變分", en: "Variations" },
+      { id: "Ch.10", g: "s4", title: "續三角學", en: "More about Trigonometry" },
+      { id: "Ch.17", g: "s5", title: "圓的方程", en: "Equations of Circles" },
+      { id: "Ch.18", g: "s5", title: "軌跡", en: "Loci" },
+      { id: "Ch.19", g: "s5", title: "離差的量度", en: "Measures of Dispersion" },
+      { id: "Ch.20", g: "s5", title: "排列與組合", en: "Permutation & Combination" },
+      { id: "Ch.21", g: "s5", title: "續概率", en: "More about Probability" },
+      { id: "Ch.22", g: "s6", title: "等差與等比數列", en: "Arithmetic & Geometric Sequences" },
+      { id: "Ch.23", g: "s6", title: "數列求和法", en: "Summation of Sequences" },
+      { id: "Ch.24", g: "s6", title: "函數圖像變換", en: "Transformations of Graphs" }
+    ];
+
+    const GRADE_TAG = {
+      s4: "bg-sky-100 text-sky-800",
+      s5: "bg-emerald-100 text-emerald-800",
+      s6: "bg-amber-100 text-amber-800"
+    };
+    const GRADE_LABEL = { s4: "S4", s5: "S5", s6: "S6" };
+
+    let curFilter = "all";
+
+    function render() {
+      const openList = OPEN_MAPS.filter(m => curFilter === "all" || curFilter === "open" || m.grade === curFilter);
+      const soonList = curFilter === "open" ? [] : SOON_CHAPTERS.filter(c => curFilter === "all" || c.g === curFilter);
+
+      document.getElementById("sec-open").classList.toggle("hidden", openList.length === 0);
+      document.getElementById("sec-soon").classList.toggle("hidden", soonList.length === 0);
+
+      document.getElementById("grid-open").innerHTML = openList.map(m => `
+        <a href="${m.url}" class="group bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-lg hover:border-indigo-300 transition overflow-hidden flex flex-col">
+          <div class="h-2 bg-gradient-to-r ${m.color}"></div>
+          <div class="p-5 flex-1 flex flex-col gap-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">${m.badge}</span>
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700">互動導圖</span>
+            </div>
+            <h4 class="text-base sm:text-lg font-extrabold text-slate-900 group-hover:text-indigo-700 transition">${m.title}</h4>
+            <p class="text-xs font-semibold text-slate-500">${m.en}</p>
+            <p class="text-sm text-slate-600 leading-relaxed flex-1">${m.desc}</p>
+            <div class="pt-2 flex items-center justify-between text-xs font-bold text-indigo-600 group-hover:translate-x-0.5 transition">
+              <span>開啟互動思維導圖</span>
+              <span>→</span>
+            </div>
+          </div>
+        </a>
+      `).join("");
+
+      document.getElementById("grid-soon").innerHTML = soonList.map(c => `
+        <div class="bg-white/75 rounded-2xl border border-dashed border-slate-300 p-4 flex flex-col gap-1.5 opacity-80">
+          <div class="flex items-center justify-between gap-2">
+            <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${GRADE_TAG[c.g]}">${GRADE_LABEL[c.g]} · ${c.id}</span>
+            <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-200 text-slate-600">Coming Soon</span>
+          </div>
+          <div class="text-sm font-extrabold text-slate-700 mt-0.5">${c.title}</div>
+          <div class="text-xs text-slate-500">${c.en}</div>
+        </div>
+      `).join("");
+    }
+
+    function setFilter(f) {
+      curFilter = f;
+      document.querySelectorAll(".flt-btn").forEach(btn => {
+        btn.className = "flt-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition";
+      });
+      const act = document.getElementById("flt-" + f);
+      if (act) act.className = "flt-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-slate-900 text-white transition";
+      render();
+    }
+
+    render();
+  </script>
+</body>
+</html>

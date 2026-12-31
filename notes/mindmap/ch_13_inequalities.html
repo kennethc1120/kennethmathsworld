@@ -1,0 +1,1150 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ch.13 不等式 (Inequalities) 互動思維導圖 | HKDSE S5 Math</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '"Noto Sans TC"', 'system-ui', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans TC', system-ui, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Mind Map Tree Connectors */
+    .tree-branch {
+      position: relative;
+      padding-left: 1.15rem;
+    }
+    .tree-branch::before {
+      content: '';
+      position: absolute;
+      left: 0.35rem;
+      top: 0;
+      bottom: 0.75rem;
+      width: 2px;
+      background-color: currentColor;
+      opacity: 0.28;
+      border-radius: 999px;
+    }
+    .tree-node {
+      position: relative;
+    }
+    .tree-node::before {
+      content: '';
+      position: absolute;
+      left: -0.8rem;
+      top: 1.25rem;
+      width: 0.8rem;
+      height: 2px;
+      background-color: currentColor;
+      opacity: 0.28;
+    }
+
+    /* Formula / Key Conclusion Pills & Memory Blur Mode */
+    .blur-target {
+      display: inline-flex;
+      align-items: center;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 0.1rem 0.45rem;
+      border-radius: 0.375rem;
+      transition: all 0.2s ease;
+      cursor: pointer;
+      user-select: none;
+    }
+    body.mask-mode .blur-target:not(.revealed) {
+      color: transparent !important;
+      text-shadow: 0 0 8px rgba(15, 23, 42, 0.55);
+      background-color: #cbd5e1 !important;
+      border-color: #94a3b8 !important;
+    }
+    body.mask-mode .blur-target:not(.revealed):hover {
+      background-color: #94a3b8 !important;
+    }
+    body.mask-mode .blur-target.revealed {
+      box-shadow: 0 0 0 2px #f59e0b;
+    }
+
+    /* Smooth chevron & collapse */
+    .chevron {
+      transition: transform 0.2s ease;
+    }
+    .collapsed > .node-header .chevron,
+    .branch-collapsed > .branch-header .chevron {
+      transform: rotate(-90deg);
+    }
+    .collapsed > .node-body,
+    .branch-collapsed > .tree-branch {
+      display: none;
+    }
+
+    /* Subtle search highlight */
+    .search-match {
+      box-shadow: 0 0 0 2px #f59e0b !important;
+    }
+
+    /* Print / PDF A4 Landscape Mode */
+    @media print {
+      @page {
+        size: A4 landscape;
+        margin: 7mm;
+      }
+      * {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      body {
+        background: #ffffff !important;
+        color: #0f172a !important;
+        font-size: 9.5px !important;
+        line-height: 1.32 !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .print-only {
+        display: flex !important;
+      }
+      /* Force expand all collapsed nodes & branches */
+      .collapsed > .node-body,
+      .branch-collapsed > .tree-branch {
+        display: block !important;
+      }
+      /* Force reveal all blurred items */
+      body.mask-mode .blur-target:not(.revealed) {
+        color: inherit !important;
+        text-shadow: none !important;
+        background-color: #f1f5f9 !important;
+        border-color: #cbd5e1 !important;
+      }
+      .mindmap-grid {
+        display: grid !important;
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        gap: 8px !important;
+        align-items: start !important;
+      }
+      .main-branch-card {
+        display: block !important;
+        box-shadow: none !important;
+        border-width: 1.5px !important;
+        padding: 8px !important;
+      }
+      .sub-card {
+        break-inside: avoid;
+        page-break-inside: avoid;
+        box-shadow: none !important;
+        padding: 6px !important;
+        margin-bottom: 5px !important;
+      }
+      .blur-target {
+        font-size: 8.5px !important;
+        padding: 1px 3px !important;
+      }
+      .tree-branch {
+        padding-left: 0.9rem !important;
+      }
+      .tree-node::before {
+        left: -0.55rem !important;
+        width: 0.55rem !important;
+      }
+      .tree-branch::before {
+        left: 0.25rem !important;
+      }
+    }
+    .print-only {
+      display: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Sticky Interactive Toolbar (Screen Only) -->
+  <header class="no-print sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-sm">
+    <div class="max-w-[1440px] mx-auto px-3 sm:px-6 py-3 space-y-2.5">
+      <!-- Row 1: Title + Primary Actions -->
+      <div class="flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-700 via-emerald-600 to-amber-500 flex items-center justify-center text-white font-black text-lg shadow-sm shrink-0">
+            ≤
+          </div>
+          <div>
+            <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight">
+              Ch.13 不等式 (Inequalities) 互動思維導圖
+            </h1>
+            <p class="text-xs font-semibold text-slate-500">
+              中英對照 DSE 溫習思維導圖｜目標：補 3 衝 4/5
+            </p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <button onclick="expandAll()" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer">
+            全部展開
+          </button>
+          <button onclick="collapseAll()" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer">
+            全部收合
+          </button>
+          <button id="btn-sim-toggle" onclick="toggleSimulator()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs font-extrabold transition cursor-pointer">
+            <span>🧪</span>
+            <span id="sim-btn-label">即時模擬器</span>
+          </button>
+          <button id="btn-mask-toggle" onclick="toggleMaskMode()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-xs font-extrabold transition cursor-pointer">
+            <span id="mask-icon">👁️</span>
+            <span id="mask-label">背誦遮罩：關</span>
+          </button>
+          <button onclick="window.print()" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-sm transition cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6v-8z"/></svg>
+            列印 A4 橫向
+          </button>
+        </div>
+      </div>
+
+      <!-- Row 2: Filter Chips & Live Search -->
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-2 pt-1.5 border-t border-slate-100">
+        <div class="flex flex-wrap items-center gap-1.5" id="filter-bar">
+          <button onclick="setFilter('all')" data-filter="all" class="filter-btn px-3 py-1 rounded-full text-xs font-bold bg-slate-900 text-white transition cursor-pointer">全部</button>
+          <button onclick="setFilter('andor')" data-filter="andor" class="filter-btn px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-800 border border-blue-200 hover:bg-blue-100 transition cursor-pointer">AND / OR</button>
+          <button onclick="setFilter('sea')" data-filter="sea" class="filter-btn px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 transition cursor-pointer">圖像法 &amp; 海平面</button>
+          <button onclick="setFilter('delta')" data-filter="delta" class="filter-btn px-3 py-1 rounded-full text-xs font-bold bg-teal-50 text-teal-800 border border-teal-200 hover:bg-teal-100 transition cursor-pointer">Δ 特殊情況</button>
+          <button onclick="setFilter('traps')" data-filter="traps" class="filter-btn px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-900 border border-amber-200 hover:bg-amber-100 transition cursor-pointer">跨課題 &amp; 陷阱</button>
+        </div>
+
+        <div class="relative w-full md:w-80">
+          <input type="text" id="search-input" oninput="applyFilters()" placeholder="搜尋關鍵字，如：Under the Sea、Δ、OR、陷阱..."
+                 class="w-full pl-9 pr-8 py-1.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-blue-500 focus:outline-none text-xs sm:text-sm" />
+          <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M11 19a8 8 0 100-16 8 8 0 000 16z"/></svg>
+          <button id="clear-search" onclick="clearSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 text-xs font-bold">✕</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-6 py-4">
+
+    <!-- Collapsible Interactive Mini-Lab Drawer (Screen Only) -->
+    <section id="sim-drawer" class="no-print hidden mb-5 bg-white rounded-2xl border-2 border-indigo-200 shadow-md overflow-hidden">
+      <div class="bg-indigo-50/80 border-b border-indigo-100 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <button onclick="switchSimTab('numline')" id="tab-sim-numline" class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-indigo-600 text-white shadow-sm transition cursor-pointer">
+            Tab A: 數線複合不等式模擬器 (AND / OR)
+          </button>
+          <button onclick="switchSimTab('quad')" id="tab-sim-quad" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 transition cursor-pointer">
+            Tab B: 二次不等式「Under the Sea」模擬器
+          </button>
+        </div>
+        <button onclick="toggleSimulator()" class="text-xs font-bold text-slate-500 hover:text-slate-800 px-2 py-1">收起 ✕</button>
+      </div>
+
+      <!-- Tab A: AND / OR Number Line Lab -->
+      <div id="sim-panel-numline" class="p-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+        <div class="lg:col-span-5 space-y-3 text-xs sm:text-sm">
+          <div class="p-3 rounded-xl bg-blue-50/70 border border-blue-200 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="font-extrabold text-blue-900">條件 1 (藍色)</span>
+              <span class="font-mono font-bold text-blue-700" id="nl-c1-label">x &gt; -2</span>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <button onclick="setNLOp(1, '<')" data-c="1" data-op="<" class="nl-op-btn px-2.5 py-1 rounded-lg bg-white border border-blue-200 font-bold text-xs cursor-pointer">&lt;</button>
+              <button onclick="setNLOp(1, '<=')" data-c="1" data-op="<=" class="nl-op-btn px-2.5 py-1 rounded-lg bg-white border border-blue-200 font-bold text-xs cursor-pointer">≤</button>
+              <button onclick="setNLOp(1, '>')" data-c="1" data-op=">" class="nl-op-btn px-2.5 py-1 rounded-lg bg-blue-600 text-white border border-blue-600 font-bold text-xs cursor-pointer">&gt;</button>
+              <button onclick="setNLOp(1, '>=')" data-c="1" data-op=">=" class="nl-op-btn px-2.5 py-1 rounded-lg bg-white border border-blue-200 font-bold text-xs cursor-pointer">≥</button>
+              <input type="range" id="nl-a" min="-5" max="5" step="1" value="-2" oninput="renderNumLine()" class="flex-1 min-w-[110px] accent-blue-600">
+            </div>
+          </div>
+
+          <div class="flex items-center justify-center gap-2">
+            <button onclick="setNLLogic('AND')" id="nl-logic-and" class="flex-1 py-1.5 rounded-xl font-extrabold text-xs bg-slate-900 text-white cursor-pointer">AND (且 / 交集 ∩)</button>
+            <button onclick="setNLLogic('OR')" id="nl-logic-or" class="flex-1 py-1.5 rounded-xl font-bold text-xs bg-slate-100 text-slate-700 border border-slate-300 cursor-pointer">OR (或 / 聯集 ∪)</button>
+          </div>
+
+          <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="font-extrabold text-emerald-900">條件 2 (綠色)</span>
+              <span class="font-mono font-bold text-emerald-700" id="nl-c2-label">x ≤ 3</span>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <button onclick="setNLOp(2, '<')" data-c="2" data-op="<" class="nl-op-btn px-2.5 py-1 rounded-lg bg-white border border-emerald-200 font-bold text-xs cursor-pointer">&lt;</button>
+              <button onclick="setNLOp(2, '<=')" data-c="2" data-op="<=" class="nl-op-btn px-2.5 py-1 rounded-lg bg-emerald-600 text-white border border-emerald-600 font-bold text-xs cursor-pointer">≤</button>
+              <button onclick="setNLOp(2, '>')" data-c="2" data-op=">" class="nl-op-btn px-2.5 py-1 rounded-lg bg-white border border-emerald-200 font-bold text-xs cursor-pointer">&gt;</button>
+              <button onclick="setNLOp(2, '>=')" data-c="2" data-op=">=" class="nl-op-btn px-2.5 py-1 rounded-lg bg-white border border-emerald-200 font-bold text-xs cursor-pointer">≥</button>
+              <input type="range" id="nl-b" min="-5" max="5" step="1" value="3" oninput="renderNumLine()" class="flex-1 min-w-[110px] accent-emerald-600">
+            </div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-7 space-y-3">
+          <div class="bg-slate-50 rounded-xl border border-slate-200 p-3 overflow-x-auto">
+            <svg id="svg-numline-lab" viewBox="0 0 560 155" class="w-full h-auto min-w-[320px]"></svg>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="text-[11px] text-slate-400">DSE 簡化最終答案 (Simplified Answer)</div>
+              <div id="nl-result-text" class="text-base font-extrabold font-mono text-amber-300">-2 &lt; x ≤ 3</div>
+            </div>
+            <div id="nl-result-desc" class="text-xs text-slate-200 bg-white/10 px-2.5 py-1 rounded-lg">相向重疊 → 夾住區間</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab B: Quadratic "Under the Sea" Lab -->
+      <div id="sim-panel-quad" class="hidden p-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+        <div class="lg:col-span-5 space-y-3 text-xs sm:text-sm">
+          <div>
+            <div class="font-extrabold text-slate-700 mb-1.5">1. 首項係數正負 (Leading Coefficient a)</div>
+            <div class="grid grid-cols-2 gap-2">
+              <button onclick="setQLabA(1)" id="qlab-a-pos" class="py-1.5 rounded-xl font-extrabold text-xs bg-emerald-600 text-white cursor-pointer">a &gt; 0 (開口向上 ∪)</button>
+              <button onclick="setQLabA(-1)" id="qlab-a-neg" class="py-1.5 rounded-xl font-bold text-xs bg-slate-100 text-slate-700 border border-slate-300 cursor-pointer">a &lt; 0 (開口向下 ∩)</button>
+            </div>
+          </div>
+          <div>
+            <div class="font-extrabold text-slate-700 mb-1.5">2. 判別式情況 (Discriminant Δ)</div>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button onclick="setQLabDelta('gt')" id="qlab-d-gt" class="py-1.5 rounded-xl font-extrabold text-xs bg-emerald-600 text-white cursor-pointer">Δ &gt; 0 (兩實根)</button>
+              <button onclick="setQLabDelta('eq')" id="qlab-d-eq" class="py-1.5 rounded-xl font-bold text-xs bg-slate-100 text-slate-700 border border-slate-300 cursor-pointer">Δ = 0 (重根 α)</button>
+              <button onclick="setQLabDelta('lt')" id="qlab-d-lt" class="py-1.5 rounded-xl font-bold text-xs bg-slate-100 text-slate-700 border border-slate-300 cursor-pointer">Δ &lt; 0 (無實根)</button>
+            </div>
+          </div>
+          <div>
+            <div class="font-extrabold text-slate-700 mb-1.5">3. 不等號 (Operator)</div>
+            <div class="grid grid-cols-4 gap-1.5">
+              <button onclick="setQLabOp('>')" id="qlab-op-gt" class="py-1.5 rounded-xl font-bold text-xs bg-slate-100 text-slate-700 border border-slate-300 cursor-pointer">&gt; 0</button>
+              <button onclick="setQLabOp('>=')" id="qlab-op-ge" class="py-1.5 rounded-xl font-bold text-xs bg-slate-100 text-slate-700 border border-slate-300 cursor-pointer">≥ 0</button>
+              <button onclick="setQLabOp('<')" id="qlab-op-lt" class="py-1.5 rounded-xl font-extrabold text-xs bg-blue-600 text-white cursor-pointer">&lt; 0</button>
+              <button onclick="setQLabOp('<=')" id="qlab-op-le" class="py-1.5 rounded-xl font-bold text-xs bg-slate-100 text-slate-700 border border-slate-300 cursor-pointer">≤ 0</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-7 space-y-3">
+          <div class="bg-slate-50 rounded-xl border border-slate-200 p-3">
+            <svg id="svg-quad-lab" viewBox="0 0 520 185" class="w-full h-auto"></svg>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="text-[11px] text-slate-400">對應解集 (Solution Set)</div>
+              <div id="qlab-result-text" class="text-base font-extrabold font-mono text-amber-300">α &lt; x &lt; β</div>
+            </div>
+            <div id="qlab-result-desc" class="text-xs text-slate-200 bg-white/10 px-2.5 py-1 rounded-lg">水下 (Under the Sea) → 中間夾住</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Print-only Compact Header -->
+    <div class="print-only justify-between items-end border-b-2 border-slate-900 pb-1.5 mb-2.5">
+      <div>
+        <h1 class="text-sm font-black text-slate-900">Ch.13 不等式總覽 (More about Inequalities) — 中英對照 DSE 溫習思維導圖</h1>
+        <p class="text-[9px] text-slate-600">Compound Linear Inequalities • Quadratic Inequalities (Under the Sea) • Cross-topic Triggers &amp; Common Traps</p>
+      </div>
+      <span class="text-[9px] font-mono font-bold text-slate-700">目標：補 3 衝 4/5</span>
+    </div>
+
+    <!-- Central Root Node Banner (Screen Only) -->
+    <div class="no-print flex flex-col items-center mb-5">
+      <div class="px-6 py-3 rounded-2xl bg-slate-900 text-white shadow-md text-center border-2 border-slate-700">
+        <div class="text-[11px] font-bold tracking-wider text-amber-300 uppercase">HKDSE S5 Math • Ch.13 Mind Map</div>
+        <div class="text-base sm:text-lg font-black">Ch.13 不等式總覽 (More about Inequalities)</div>
+      </div>
+      <div class="hidden lg:block w-0.5 h-4 bg-slate-300"></div>
+      <div class="hidden lg:block w-2/3 h-0.5 bg-slate-300 rounded-full"></div>
+    </div>
+
+    <!-- Mask Mode Hint Banner -->
+    <div id="mask-hint" class="no-print hidden mb-4 p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-xs sm:text-sm flex items-center justify-between gap-2">
+      <span>🧠 <strong>背誦遮罩模式已開啟：</strong>關鍵結論與區間公式已隱藏，<strong>點擊單個灰色標籤</strong>即可偷看核對！</span>
+      <button onclick="resetRevealed()" class="px-2.5 py-1 rounded-lg bg-amber-200 hover:bg-amber-300 text-amber-950 text-xs font-bold shrink-0 cursor-pointer">全部重新遮蓋</button>
+    </div>
+
+    <!-- Empty Search State -->
+    <div id="empty-state" class="hidden text-center py-12 bg-white rounded-2xl border border-slate-200">
+      <p class="text-slate-500 font-bold text-sm">找不到符合關鍵字的節點，請嘗試其他中英文詞彙。</p>
+      <button onclick="clearSearch(); setFilter('all');" class="mt-3 px-4 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-bold cursor-pointer">重設篩選</button>
+    </div>
+
+    <!-- 3-Column Mind Map Grid -->
+    <div class="mindmap-grid grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
+
+      <!-- ===================================================================== -->
+      <!-- BRANCH 1: COMPOUND LINEAR INEQUALITIES (BLUE #1d4ed8 / #eff6ff)       -->
+      <!-- ===================================================================== -->
+      <section data-branch="andor" class="main-branch-card bg-white rounded-2xl border-2 border-blue-200 shadow-sm p-4 space-y-3">
+        <div class="branch-header flex items-center justify-between border-b-2 border-blue-100 pb-2.5 cursor-pointer select-none" onclick="toggleBranch(this)">
+          <div>
+            <span class="inline-block px-2 py-0.5 rounded-md bg-blue-700 text-white text-[11px] font-extrabold">主分支 1</span>
+            <h2 class="text-base font-black text-blue-950 mt-0.5">複合線性不等式 <span class="text-xs font-bold text-blue-700 block sm:inline">Compound Linear Inequalities</span></h2>
+          </div>
+          <span class="chevron text-blue-700 text-sm font-bold no-print">▼</span>
+        </div>
+
+        <div class="tree-branch text-blue-600 space-y-2.5">
+
+          <!-- 1.1 Basic Rules & Number Line -->
+          <div class="tree-node sub-card bg-blue-50/60 rounded-xl border border-blue-200 p-2.5 text-slate-800" data-tags="andor 基本規則 負數 轉向 空心 實心 flip sign number line">
+            <div class="node-header flex items-center justify-between cursor-pointer select-none" onclick="toggleNode(this)">
+              <h3 class="text-xs sm:text-sm font-extrabold text-blue-950">1. 基本規則與數線記號 <span class="text-[11px] font-semibold text-blue-700">Basic Rules</span></h3>
+              <span class="chevron text-blue-600 text-xs font-bold no-print">▼</span>
+            </div>
+            <div class="node-body mt-2 space-y-1.5 text-xs">
+              <div class="bg-white rounded-lg p-2 border border-rose-200">
+                <p class="font-bold text-rose-800">⚠️ 常犯陷阱：乘除負數必轉向</p>
+                <p class="text-[11px] text-slate-600 mt-0.5"><code>multiply / divide by negative → flip sign</code></p>
+                <p class="mt-1">例：<code>−2x &lt; 6</code> ⇒ <span class="blur-target bg-rose-100 text-rose-900 border border-rose-200" onclick="toggleReveal(this)">x &gt; −3</span></p>
+              </div>
+              <div class="bg-white rounded-lg p-2 border border-blue-100 flex items-center justify-between gap-2 text-[11px]">
+                <div class="flex items-center gap-1.5">
+                  <span class="inline-block w-3.5 h-3.5 rounded-full border-2 border-blue-700 bg-white"></span>
+                  <span><strong>空心圈 ○</strong>：<code>&lt;, &gt;</code> (不包含)</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <span class="inline-block w-3.5 h-3.5 rounded-full bg-blue-700"></span>
+                  <span><strong>實心點 ●</strong>：<code>≤, ≥</code> (包含)</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 1.2 AND / Intersection -->
+          <div class="tree-node sub-card bg-blue-50/60 rounded-xl border border-blue-200 p-2.5 text-slate-800" data-tags="andor AND 且 交集 intersection 重疊 大中取大 小中取小 無解">
+            <div class="node-header flex items-center justify-between cursor-pointer select-none" onclick="toggleNode(this)">
+              <h3 class="text-xs sm:text-sm font-extrabold text-blue-950">2. 「AND」且 / 交集 <span class="text-[11px] font-semibold text-blue-700">Intersection</span></h3>
+              <span class="chevron text-blue-600 text-xs font-bold no-print">▼</span>
+            </div>
+            <div class="node-body mt-2 space-y-1.5 text-[11px]">
+              <p class="text-blue-900 font-semibold italic">兩條件<strong>同時滿足</strong>（取重疊區間，設 a &lt; b）</p>
+
+              <!-- 4 mini SVG cases -->
+              <div class="grid grid-cols-1 gap-1.5">
+                <div class="bg-white rounded-lg p-1.5 border border-blue-100 flex items-center justify-between gap-2">
+                  <div>
+                    <div class="font-bold text-slate-900">同向大 (大中取大)</div>
+                    <span class="blur-target bg-blue-100 text-blue-900 border border-blue-200 mt-0.5" onclick="toggleReveal(this)">x &gt; b</span>
+                  </div>
+                  <svg class="w-28 h-8 shrink-0" viewBox="0 0 112 32">
+                    <line x1="6" y1="22" x2="106" y2="22" stroke="#94a3b8" stroke-width="1.5"/>
+                    <line x1="28" y1="15" x2="102" y2="15" stroke="#2563eb" stroke-width="2"/><circle cx="28" cy="15" r="2.8" fill="#fff" stroke="#2563eb" stroke-width="1.5"/>
+                    <line x1="62" y1="8" x2="102" y2="8" stroke="#059669" stroke-width="2"/><circle cx="62" cy="8" r="2.8" fill="#fff" stroke="#059669" stroke-width="1.5"/>
+                    <rect x="62" y="19" width="40" height="6" fill="rgba(29,78,216,0.28)"/>
+                    <text x="25" y="30" font-size="7" fill="#334155">a</text><text x="59" y="30" font-size="7" fill="#334155">b</text>
+                  </svg>
+                </div>
+
+                <div class="bg-white rounded-lg p-1.5 border border-blue-100 flex items-center justify-between gap-2">
+                  <div>
+                    <div class="font-bold text-slate-900">同向小 (小中取小)</div>
+                    <span class="blur-target bg-blue-100 text-blue-900 border border-blue-200 mt-0.5" onclick="toggleReveal(this)">x &lt; a</span>
+                  </div>
+                  <svg class="w-28 h-8 shrink-0" viewBox="0 0 112 32">
+                    <line x1="6" y1="22" x2="106" y2="22" stroke="#94a3b8" stroke-width="1.5"/>
+                    <line x1="10" y1="15" x2="46" y2="15" stroke="#2563eb" stroke-width="2"/><circle cx="46" cy="15" r="2.8" fill="#fff" stroke="#2563eb" stroke-width="1.5"/>
+                    <line x1="10" y1="8" x2="78" y2="8" stroke="#059669" stroke-width="2"/><circle cx="78" cy="8" r="2.8" fill="#fff" stroke="#059669" stroke-width="1.5"/>
+                    <rect x="10" y="19" width="36" height="6" fill="rgba(29,78,216,0.28)"/>
+                    <text x="43" y="30" font-size="7" fill="#334155">a</text><text x="75" y="30" font-size="7" fill="#334155">b</text>
+                  </svg>
+                </div>
+
+                <div class="bg-white rounded-lg p-1.5 border border-blue-100 flex items-center justify-between gap-2">
+                  <div>
+                    <div class="font-bold text-slate-900">相向重疊 (夾中間)</div>
+                    <span class="blur-target bg-blue-100 text-blue-900 border border-blue-200 mt-0.5" onclick="toggleReveal(this)">a &lt; x &lt; b</span>
+                  </div>
+                  <svg class="w-28 h-8 shrink-0" viewBox="0 0 112 32">
+                    <line x1="6" y1="22" x2="106" y2="22" stroke="#94a3b8" stroke-width="1.5"/>
+                    <line x1="30" y1="15" x2="102" y2="15" stroke="#2563eb" stroke-width="2"/><circle cx="30" cy="15" r="2.8" fill="#fff" stroke="#2563eb" stroke-width="1.5"/>
+                    <line x1="10" y1="8" x2="80" y2="8" stroke="#059669" stroke-width="2"/><circle cx="80" cy="8" r="2.8" fill="#fff" stroke="#059669" stroke-width="1.5"/>
+                    <rect x="30" y="19" width="50" height="6" fill="rgba(29,78,216,0.28)"/>
+                    <text x="27" y="30" font-size="7" fill="#334155">a</text><text x="77" y="30" font-size="7" fill="#334155">b</text>
+                  </svg>
+                </div>
+
+                <div class="bg-white rounded-lg p-1.5 border border-rose-100 flex items-center justify-between gap-2">
+                  <div>
+                    <div class="font-bold text-rose-800">背向無重疊</div>
+                    <span class="blur-target bg-rose-100 text-rose-900 border border-rose-200 mt-0.5" onclick="toggleReveal(this)">no solution</span>
+                  </div>
+                  <svg class="w-28 h-8 shrink-0" viewBox="0 0 112 32">
+                    <line x1="6" y1="22" x2="106" y2="22" stroke="#94a3b8" stroke-width="1.5"/>
+                    <line x1="10" y1="12" x2="36" y2="12" stroke="#2563eb" stroke-width="2"/><circle cx="36" cy="12" r="2.8" fill="#fff" stroke="#2563eb" stroke-width="1.5"/>
+                    <line x1="74" y1="12" x2="102" y2="12" stroke="#059669" stroke-width="2"/><circle cx="74" cy="12" r="2.8" fill="#fff" stroke="#059669" stroke-width="1.5"/>
+                    <text x="33" y="30" font-size="7" fill="#334155">a</text><text x="71" y="30" font-size="7" fill="#334155">b</text>
+                  </svg>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 1.3 OR / Union -->
+          <div class="tree-node sub-card bg-blue-50/60 rounded-xl border border-blue-200 p-2.5 text-slate-800" data-tags="andor OR 或 聯集 union 合併 大中取小 小中取大 所有實數 all real">
+            <div class="node-header flex items-center justify-between cursor-pointer select-none" onclick="toggleNode(this)">
+              <h3 class="text-xs sm:text-sm font-extrabold text-blue-950">3. 「OR」或 / 聯集 <span class="text-[11px] font-semibold text-blue-700">Union</span></h3>
+              <span class="chevron text-blue-600 text-xs font-bold no-print">▼</span>
+            </div>
+            <div class="node-body mt-2 space-y-1.5 text-[11px]">
+              <p class="text-blue-900 font-semibold italic">滿足<strong>其中一個</strong>即可（合併所有區間，設 a &lt; b）</p>
+
+              <div class="grid grid-cols-1 gap-1.5">
+                <div class="bg-white rounded-lg p-1.5 border border-blue-100 flex items-center justify-between gap-2">
+                  <div>
+                    <div class="font-bold text-slate-900">同向大 (大中取小)</div>
+                    <span class="blur-target bg-blue-100 text-blue-900 border border-blue-200 mt-0.5" onclick="toggleReveal(this)">x &gt; a</span>
+                  </div>
+                  <svg class="w-28 h-8 shrink-0" viewBox="0 0 112 32">
+                    <line x1="6" y1="22" x2="106" y2="22" stroke="#94a3b8" stroke-width="1.5"/>
+                    <line x1="28" y1="15" x2="102" y2="15" stroke="#2563eb" stroke-width="2"/><circle cx="28" cy="15" r="2.8" fill="#fff" stroke="#2563eb" stroke-width="1.5"/>
+                    <line x1="62" y1="8" x2="102" y2="8" stroke="#059669" stroke-width="2"/><circle cx="62" cy="8" r="2.8" fill="#fff" stroke="#059669" stroke-width="1.5"/>
+                    <rect x="28" y="19" width="74" height="6" fill="rgba(5,150,105,0.28)"/>
+                    <text x="25" y="30" font-size="7" fill="#334155">a</text><text x="59" y="30" font-size="7" fill="#334155">b</text>
+                  </svg>
+                </div>
+
+                <div class="bg-white rounded-lg p-1.5 border border-blue-100 flex items-center justify-between gap-2">
+                  <div>
+                    <div class="font-bold text-slate-900">同向小 (小中取大)</div>
+                    <span class="blur-target bg-blue-100 text-blue-900 border border-blue-200 mt-0.5" onclick="toggleReveal(this)">x &lt; b</span>
+                  </div>
+                  <svg class="w-28 h-8 shrink-0" viewBox="0 0 112 32">
+                    <line x1="6" y1="22" x2="106" y2="22" stroke="#94a3b8" stroke-width="1.5"/>
+                    <line x1="10" y1="15" x2="46" y2="15" stroke="#2563eb" stroke-width="2"/><circle cx="46" cy="15" r="2.8" fill="#fff" stroke="#2563eb" stroke-width="1.5"/>
+                    <line x1="10" y1="8" x2="78" y2="8" stroke="#059669" stroke-width="2"/><circle cx="78" cy="8" r="2.8" fill="#fff" stroke="#059669" stroke-width="1.5"/>
+                    <rect x="10" y="19" width="68" height="6" fill="rgba(5,150,105,0.28)"/>
+                    <text x="43" y="30" font-size="7" fill="#334155">a</text><text x="75" y="30" font-size="7" fill="#334155">b</text>
+                  </svg>
+                </div>
+
+                <div class="bg-white rounded-lg p-1.5 border border-emerald-100 flex items-center justify-between gap-2">
+                  <div>
+                    <div class="font-bold text-emerald-800">相向覆蓋整條數線</div>
+                    <span class="blur-target bg-emerald-100 text-emerald-900 border border-emerald-200 mt-0.5" onclick="toggleReveal(this)">all real values of x</span>
+                  </div>
+                  <svg class="w-28 h-8 shrink-0" viewBox="0 0 112 32">
+                    <line x1="6" y1="22" x2="106" y2="22" stroke="#94a3b8" stroke-width="1.5"/>
+                    <line x1="30" y1="15" x2="102" y2="15" stroke="#2563eb" stroke-width="2"/><circle cx="30" cy="15" r="2.8" fill="#fff" stroke="#2563eb" stroke-width="1.5"/>
+                    <line x1="10" y1="8" x2="80" y2="8" stroke="#059669" stroke-width="2"/><circle cx="80" cy="8" r="2.8" fill="#fff" stroke="#059669" stroke-width="1.5"/>
+                    <rect x="6" y="19" width="100" height="6" fill="rgba(5,150,105,0.28)"/>
+                    <text x="27" y="30" font-size="7" fill="#334155">a</text><text x="77" y="30" font-size="7" fill="#334155">b</text>
+                  </svg>
+                </div>
+
+                <div class="bg-white rounded-lg p-1.5 border border-blue-100 flex items-center justify-between gap-2">
+                  <div>
+                    <div class="font-bold text-slate-900">背向分開 (保留兩段)</div>
+                    <span class="blur-target bg-blue-100 text-blue-900 border border-blue-200 mt-0.5" onclick="toggleReveal(this)">x &lt; a or x &gt; b</span>
+                  </div>
+                  <svg class="w-28 h-8 shrink-0" viewBox="0 0 112 32">
+                    <line x1="6" y1="22" x2="106" y2="22" stroke="#94a3b8" stroke-width="1.5"/>
+                    <line x1="10" y1="12" x2="36" y2="12" stroke="#2563eb" stroke-width="2"/><circle cx="36" cy="12" r="2.8" fill="#fff" stroke="#2563eb" stroke-width="1.5"/>
+                    <line x1="74" y1="12" x2="102" y2="12" stroke="#059669" stroke-width="2"/><circle cx="74" cy="12" r="2.8" fill="#fff" stroke="#059669" stroke-width="1.5"/>
+                    <rect x="10" y="19" width="26" height="6" fill="rgba(5,150,105,0.28)"/>
+                    <rect x="74" y="19" width="28" height="6" fill="rgba(5,150,105,0.28)"/>
+                    <text x="33" y="30" font-size="7" fill="#334155">a</text><text x="71" y="30" font-size="7" fill="#334155">b</text>
+                  </svg>
+                </div>
+              </div>
+
+              <div class="bg-amber-50 border border-amber-200 rounded-lg p-1.5 text-[10.5px] text-amber-950 space-y-0.5">
+                <p><strong>特殊邊界：</strong></p>
+                <p>• <code>x ≤ a OR x ≥ a</code> → <span class="blur-target bg-white text-amber-900 border border-amber-300" onclick="toggleReveal(this)">所有實數</span></p>
+                <p>• <code>x &lt; a OR x &gt; a</code> → <span class="blur-target bg-white text-amber-900 border border-amber-300" onclick="toggleReveal(this)">x ≠ a</span></p>
+                <p>• <code>x ≤ a AND x ≥ a</code> → <span class="blur-target bg-white text-amber-900 border border-amber-300" onclick="toggleReveal(this)">x = a</span></p>
+              </div>
+            </div>
+          </div>
+
+          <!-- 1.4 Double Inequalities -->
+          <div class="tree-node sub-card bg-blue-50/60 rounded-xl border border-blue-200 p-2.5 text-slate-800" data-tags="andor double inequality 雙重不等式 拆分 AND">
+            <div class="node-header flex items-center justify-between cursor-pointer select-none" onclick="toggleNode(this)">
+              <h3 class="text-xs sm:text-sm font-extrabold text-blue-950">4. 雙重不等式拆分 <span class="text-[11px] font-semibold text-blue-700">Double Inequalities</span></h3>
+              <span class="chevron text-blue-600 text-xs font-bold no-print">▼</span>
+            </div>
+            <div class="node-body mt-1.5 text-xs bg-white rounded-lg p-2 border border-blue-100">
+              <p>遇到 <code>A &lt; f(x) &lt; B</code> 必須拆成：</p>
+              <p class="mt-1"><span class="blur-target bg-blue-100 text-blue-900 border border-blue-200" onclick="toggleReveal(this)">A &lt; f(x) AND f(x) &lt; B</span></p>
+              <p class="text-[11px] text-slate-600 mt-1">中間永遠係 <strong>AND</strong>，切勿漏解或漏寫轉向。</p>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- BRANCH 2: QUADRATIC INEQUALITIES (EMERALD #047857 / #ecfdf5)          -->
+      <!-- ===================================================================== -->
+      <section data-branch="quadratic" class="main-branch-card bg-white rounded-2xl border-2 border-emerald-200 shadow-sm p-4 space-y-3">
+        <div class="branch-header flex items-center justify-between border-b-2 border-emerald-100 pb-2.5 cursor-pointer select-none" onclick="toggleBranch(this)">
+          <div>
+            <span class="inline-block px-2 py-0.5 rounded-md bg-emerald-700 text-white text-[11px] font-extrabold">主分支 2</span>
+            <h2 class="text-base font-black text-emerald-950 mt-0.5">二次不等式 <span class="text-xs font-bold text-emerald-700 block sm:inline">Quadratic Inequalities</span></h2>
+          </div>
+          <span class="chevron text-emerald-700 text-sm font-bold no-print">▼</span>
+        </div>
+
+        <div class="tree-branch text-emerald-600 space-y-2.5">
+
+          <!-- 2.1 4-Step SOP -->
+          <div class="tree-node sub-card bg-emerald-50/60 rounded-xl border border-emerald-200 p-2.5 text-slate-800" data-tags="sea delta SOP 步驟 移項 拋物線 因式分解 計數機">
+            <div class="node-header flex items-center justify-between cursor-pointer select-none" onclick="toggleNode(this)">
+              <h3 class="text-xs sm:text-sm font-extrabold text-emerald-950">1. DSE 標準解題 4 步 SOP</h3>
+              <span class="chevron text-emerald-600 text-xs font-bold no-print">▼</span>
+            </div>
+            <div class="node-body mt-2 bg-white rounded-lg p-2 border border-emerald-100 text-[11.5px] space-y-1">
+              <p><strong>Step 1：</strong>移項令右邊為 <code>0</code>，首項係數化為 <span class="blur-target bg-emerald-100 text-emerald-900 border border-emerald-200" onclick="toggleReveal(this)">a &gt; 0</span>（若 a &lt; 0 全式乘 −1 並<strong>立即轉向</strong>）。</p>
+              <p><strong>Step 2：</strong>解對應二次方程 <code>ax² + bx + c = 0</code> 找 x-截距（因式分解 / 公式法 / 計數機）。</p>
+              <p><strong>Step 3：</strong>畫開口向上拋物線草圖（看判別式 Δ 相交情況）。</p>
+              <p><strong>Step 4：</strong>用 <strong>海平面口訣 ("Under the Sea")</strong> 讀出區間。</p>
+            </div>
+          </div>
+
+          <!-- 2.2 Graphical Method "Under the Sea" -->
+          <div class="tree-node sub-card bg-emerald-50/60 rounded-xl border border-emerald-200 p-2.5 text-slate-800" data-tags="sea Under the Sea 海平面 圖像法 graphical 兩側撐開 中間夾住">
+            <div class="node-header flex items-center justify-between cursor-pointer select-none" onclick="toggleNode(this)">
+              <h3 class="text-xs sm:text-sm font-extrabold text-emerald-950">2. 圖像法 <span class="text-[11px] font-semibold text-emerald-700">"Under the Sea" 海平面概念</span></h3>
+              <span class="chevron text-emerald-600 text-xs font-bold no-print">▼</span>
+            </div>
+            <div class="node-body mt-2 space-y-2 text-[11.5px]">
+              <div class="bg-white rounded-lg p-2 border border-emerald-100">
+                <svg viewBox="0 0 280 112" class="w-full h-auto">
+                  <!-- Above Sea (>0) tint -->
+                  <rect x="0" y="0" width="280" height="58" fill="rgba(16,185,129,0.09)"/>
+                  <!-- Under the Sea (<0) tint -->
+                  <rect x="0" y="58" width="280" height="54" fill="rgba(59,130,246,0.12)"/>
+                  <!-- Sea line (x-axis) -->
+                  <line x1="10" y1="58" x2="270" y2="58" stroke="#0284c7" stroke-width="2"/>
+                  <!-- Shaded middle interval -->
+                  <rect x="78" y="54" width="124" height="8" fill="rgba(37,99,235,0.28)" rx="2"/>
+                  <!-- Parabola (a > 0) -->
+                  <path d="M40 8 Q140 165 240 8" fill="none" stroke="#047857" stroke-width="2.5"/>
+                  <!-- Roots -->
+                  <circle cx="80" cy="58" r="4" fill="#fff" stroke="#047857" stroke-width="2"/>
+                  <circle cx="200" cy="58" r="4" fill="#fff" stroke="#047857" stroke-width="2"/>
+                  <text x="72" y="75" font-size="11" font-weight="bold" fill="#0f172a">α</text>
+                  <text x="197" y="75" font-size="11" font-weight="bold" fill="#0f172a">β</text>
+                  <!-- Labels -->
+                  <text x="12" y="16" font-size="9" font-weight="bold" fill="#047857">Above Sea &gt; 0 (OR)</text>
+                  <text x="200" y="16" font-size="9" font-weight="bold" fill="#047857">&gt; 0 (OR)</text>
+                  <text x="93" y="99" font-size="9.5" font-weight="bold" fill="#1d4ed8">Under the Sea &lt; 0 (AND)</text>
+                </svg>
+              </div>
+              <div class="bg-white rounded-lg p-2 border border-emerald-100 space-y-1">
+                <p>• <code>a(x−α)(x−β) &gt; 0</code>（水上/兩側）→ <span class="blur-target bg-emerald-100 text-emerald-900 border border-emerald-200" onclick="toggleReveal(this)">x &lt; α or x &gt; β</span>（用 <strong>OR</strong>）</p>
+                <p>• <code>a(x−α)(x−β) &lt; 0</code>（水下/中間）→ <span class="blur-target bg-blue-100 text-blue-900 border border-blue-200" onclick="toggleReveal(this)">α &lt; x &lt; β</span>（用 <strong>AND</strong>）</p>
+                <p class="text-[11px] font-bold text-emerald-800 pt-0.5">口訣：「大於睇兩邊 (OR)，細於夾中間 (AND)」（前提 a &gt; 0）</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2.3 Discriminant 3 Cases Table -->
+          <div class="tree-node sub-card bg-emerald-50/60 rounded-xl border border-emerald-200 p-2.5 text-slate-800" data-tags="delta 判別式 重根 無實根 相切 特殊情況 單點解">
+            <div class="node-header flex items-center justify-between cursor-pointer select-none" onclick="toggleNode(this)">
+              <h3 class="text-xs sm:text-sm font-extrabold text-emerald-950">3. 判別式三大情況對照表 <span class="text-[11px] font-semibold text-emerald-700">(設 a &gt; 0)</span></h3>
+              <span class="chevron text-emerald-600 text-xs font-bold no-print">▼</span>
+            </div>
+            <div class="node-body mt-2 overflow-x-auto">
+              <table class="w-full bg-white rounded-lg border border-emerald-200 border-collapse text-[10.5px] text-center">
+                <thead class="bg-emerald-100/80 text-emerald-950 font-extrabold">
+                  <tr>
+                    <th class="p-1.5 border border-emerald-200">情況</th>
+                    <th class="p-1 border border-emerald-200">
+                      Δ &gt; 0<br>
+                      <svg class="w-10 h-6 mx-auto" viewBox="0 0 40 24"><line x1="2" y1="14" x2="38" y2="14" stroke="#0284c7" stroke-width="1"/><path d="M6 2 Q20 30 34 2" fill="none" stroke="#047857" stroke-width="1.5"/></svg>
+                    </th>
+                    <th class="p-1 border border-emerald-200">
+                      Δ = 0<br>
+                      <svg class="w-10 h-6 mx-auto" viewBox="0 0 40 24"><line x1="2" y1="17" x2="38" y2="17" stroke="#0284c7" stroke-width="1"/><path d="M6 2 Q20 32 34 2" fill="none" stroke="#047857" stroke-width="1.5"/></svg>
+                    </th>
+                    <th class="p-1 border border-emerald-200">
+                      Δ &lt; 0<br>
+                      <svg class="w-10 h-6 mx-auto" viewBox="0 0 40 24"><line x1="2" y1="20" x2="38" y2="20" stroke="#0284c7" stroke-width="1"/><path d="M8 2 Q20 26 32 2" fill="none" stroke="#047857" stroke-width="1.5"/></svg>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody class="font-mono">
+                  <tr>
+                    <td class="p-1 border border-emerald-100 font-bold bg-slate-50">&gt; 0</td>
+                    <td class="p-1 border border-emerald-100"><span class="blur-target bg-emerald-50 text-emerald-900 border border-emerald-200" onclick="toggleReveal(this)">x&lt;α or x&gt;β</span></td>
+                    <td class="p-1 border border-emerald-100"><span class="blur-target bg-amber-50 text-amber-900 border border-amber-200" onclick="toggleReveal(this)">x ≠ α</span></td>
+                    <td class="p-1 border border-emerald-100"><span class="blur-target bg-emerald-50 text-emerald-900 border border-emerald-200" onclick="toggleReveal(this)">all real x</span></td>
+                  </tr>
+                  <tr>
+                    <td class="p-1 border border-emerald-100 font-bold bg-slate-50">≥ 0</td>
+                    <td class="p-1 border border-emerald-100"><span class="blur-target bg-emerald-50 text-emerald-900 border border-emerald-200" onclick="toggleReveal(this)">x≤α or x≥β</span></td>
+                    <td class="p-1 border border-emerald-100"><span class="blur-target bg-emerald-50 text-emerald-900 border border-emerald-200" onclick="toggleReveal(this)">all real x</span></td>
+                    <td class="p-1 border border-emerald-100"><span class="blur-target bg-emerald-50 text-emerald-900 border border-emerald-200" onclick="toggleReveal(this)">all real x</span></td>
+                  </tr>
+                  <tr>
+                    <td class="p-1 border border-emerald-100 font-bold bg-slate-50">&lt; 0</td>
+                    <td class="p-1 border border-emerald-100"><span class="blur-target bg-blue-50 text-blue-900 border border-blue-200" onclick="toggleReveal(this)">α&lt;x&lt;β</span></td>
+                    <td class="p-1 border border-emerald-100"><span class="blur-target bg-rose-50 text-rose-900 border border-rose-200" onclick="toggleReveal(this)">no sol.</span></td>
+                    <td class="p-1 border border-emerald-100"><span class="blur-target bg-rose-50 text-rose-900 border border-rose-200" onclick="toggleReveal(this)">no sol.</span></td>
+                  </tr>
+                  <tr>
+                    <td class="p-1 border border-emerald-100 font-bold bg-slate-50">≤ 0</td>
+                    <td class="p-1 border border-emerald-100"><span class="blur-target bg-blue-50 text-blue-900 border border-blue-200" onclick="toggleReveal(this)">α≤x≤β</span></td>
+                    <td class="p-1 border border-emerald-100 bg-amber-100/70"><span class="blur-target bg-amber-200 text-amber-950 border border-amber-400" onclick="toggleReveal(this)">x = α</span></td>
+                    <td class="p-1 border border-emerald-100"><span class="blur-target bg-rose-50 text-rose-900 border border-rose-200" onclick="toggleReveal(this)">no sol.</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- 2.4 Algebraic Method & Rational Bridge -->
+          <div class="tree-node sub-card bg-emerald-50/60 rounded-xl border border-emerald-200 p-2.5 text-slate-800" data-tags="algebraic 分式不等式 符號分析 衝4 衝5 rational">
+            <div class="node-header flex items-center justify-between cursor-pointer select-none" onclick="toggleNode(this)">
+              <h3 class="text-xs sm:text-sm font-extrabold text-emerald-950">4. 代數法與分式延伸 <span class="text-[11px] font-semibold text-emerald-700">衝 4/5</span></h3>
+              <span class="chevron text-emerald-600 text-xs font-bold no-print">▼</span>
+            </div>
+            <div class="node-body mt-1.5 text-[11px] bg-white rounded-lg p-2 border border-emerald-100 space-y-1">
+              <p>• <strong>符號分析：</strong><code>(x−α)(x−β) &gt; 0</code> ⇔ 同號 <code>(+,+) OR (−,−)</code>；<code>&lt; 0</code> ⇔ 異號 <code>(+,−) OR (−,+)</code>。</p>
+              <p>• <strong>分式安全轉換：</strong>切勿亂乘未知數分母！用 <code>A/B &gt; 0</code> ⇔ <span class="blur-target bg-emerald-100 text-emerald-900 border border-emerald-200" onclick="toggleReveal(this)">AB &gt; 0 (B ≠ 0)</span>；若遇 <code>≥ 0</code> 分子可為 0、分母<strong>不可為 0</strong>。</p>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- BRANCH 3: CROSS-TOPIC TRIGGERS & DSE TRAPS (AMBER #b45309 / #fffbeb)  -->
+      <!-- ===================================================================== -->
+      <section data-branch="traps" class="main-branch-card bg-white rounded-2xl border-2 border-amber-300 shadow-sm p-4 space-y-3">
+        <div class="branch-header flex items-center justify-between border-b-2 border-amber-100 pb-2.5 cursor-pointer select-none" onclick="toggleBranch(this)">
+          <div>
+            <span class="inline-block px-2 py-0.5 rounded-md bg-amber-600 text-white text-[11px] font-extrabold">主分支 3</span>
+            <h2 class="text-base font-black text-amber-950 mt-0.5">跨課題觸發器與 DSE 陷阱 <span class="text-xs font-bold text-amber-700 block sm:inline">Triggers &amp; Traps</span></h2>
+          </div>
+          <span class="chevron text-amber-700 text-sm font-bold no-print">▼</span>
+        </div>
+
+        <div class="tree-branch text-amber-500 space-y-2.5">
+
+          <!-- 3.1 Discriminant Link -->
+          <div class="tree-node sub-card bg-amber-50/60 rounded-xl border border-amber-200 p-2.5 text-slate-800" data-tags="traps delta 判別式 real roots distinct equal 實根 重根">
+            <div class="node-header flex items-center justify-between cursor-pointer select-none" onclick="toggleNode(this)">
+              <h3 class="text-xs sm:text-sm font-extrabold text-amber-950">1. 觸發器：判別式 Δ 連繫 <span class="text-[11px] font-semibold text-amber-700">Ch.1 × Ch.13</span></h3>
+              <span class="chevron text-amber-600 text-xs font-bold no-print">▼</span>
+            </div>
+            <div class="node-body mt-1.5 text-[11.5px] bg-white rounded-lg p-2 border border-amber-100 space-y-1">
+              <p>• 兩相異實根 (<code>two distinct real roots</code>) → <span class="blur-target bg-amber-100 text-amber-900 border border-amber-300" onclick="toggleReveal(this)">Δ &gt; 0</span></p>
+              <p>• 重根／相切 (<code>equal roots / touches x-axis</code>) → <span class="blur-target bg-amber-100 text-amber-900 border border-amber-300" onclick="toggleReveal(this)">Δ = 0</span></p>
+              <p>• 有實根 (<code>real roots</code>) → <span class="blur-target bg-amber-100 text-amber-900 border border-amber-300" onclick="toggleReveal(this)">Δ ≥ 0</span> (⚠️ 別漏等號)</p>
+              <p>• 無實根 (<code>no real roots</code>) → <span class="blur-target bg-amber-100 text-amber-900 border border-amber-300" onclick="toggleReveal(this)">Δ &lt; 0</span></p>
+              <p class="text-[11px] text-amber-900 font-semibold pt-0.5">💡 若稱 "quadratic equation" 且含 <code>kx²</code>，緊記檢查 <code>k ≠ 0</code>！</p>
+            </div>
+          </div>
+
+          <!-- 3.2 Always Positive / Negative -->
+          <div class="tree-node sub-card bg-amber-50/60 rounded-xl border border-amber-200 p-2.5 text-slate-800" data-tags="traps delta 恆成立 for all real values 恆正 恆負">
+            <div class="node-header flex items-center justify-between cursor-pointer select-none" onclick="toggleNode(this)">
+              <h3 class="text-xs sm:text-sm font-extrabold text-amber-950">2. 觸發器：恆成立條件 <span class="text-[11px] font-semibold text-amber-700">for all real x</span></h3>
+              <span class="chevron text-amber-600 text-xs font-bold no-print">▼</span>
+            </div>
+            <div class="node-body mt-1.5 text-[11.5px] bg-white rounded-lg p-2 border border-amber-100 space-y-1.5">
+              <p>• <code>ax² + bx + c &gt; 0</code> 恆成立 ⇔ <span class="blur-target bg-emerald-100 text-emerald-900 border border-emerald-200" onclick="toggleReveal(this)">a &gt; 0 AND Δ &lt; 0</span></p>
+              <p>• <code>ax² + bx + c &lt; 0</code> 恆成立 ⇔ <span class="blur-target bg-blue-100 text-blue-900 border border-blue-200" onclick="toggleReveal(this)">a &lt; 0 AND Δ &lt; 0</span></p>
+              <p class="text-[11px] text-slate-600">若沒指明是 "quadratic"，需另驗 <code>a = 0</code> 的退化情況。</p>
+            </div>
+          </div>
+
+          <!-- 3.3 Word Problems & Integer Solutions -->
+          <div class="tree-node sub-card bg-amber-50/60 rounded-xl border border-amber-200 p-2.5 text-slate-800" data-tags="traps 應用題 整數解 least greatest integer 最小 最大">
+            <div class="node-header flex items-center justify-between cursor-pointer select-none" onclick="toggleNode(this)">
+              <h3 class="text-xs sm:text-sm font-extrabold text-amber-950">3. 應用題與整數解 <span class="text-[11px] font-semibold text-amber-700">Integer Solutions</span></h3>
+              <span class="chevron text-amber-600 text-xs font-bold no-print">▼</span>
+            </div>
+            <div class="node-body mt-1.5 text-[11.5px] bg-white rounded-lg p-2 border border-amber-100 space-y-1">
+              <p>• 物理／幾何限制：邊長、人數、時間要求 <code>x &gt; 0</code>（與解作 <strong>AND</strong>）。</p>
+              <p>• <code>x &gt; 3</code> ⇒ 最小整數 (<code>least integer</code>) 是 <span class="blur-target bg-amber-100 text-amber-900 border border-amber-300" onclick="toggleReveal(this)">4</span></p>
+              <p>• <code>x ≤ 5.8</code> ⇒ 最大整數 (<code>greatest integer</code>) 是 <span class="blur-target bg-amber-100 text-amber-900 border border-amber-300" onclick="toggleReveal(this)">5</span></p>
+            </div>
+          </div>
+
+          <!-- 3.4 Red Light Common Traps -->
+          <div class="tree-node sub-card bg-rose-50/70 rounded-xl border border-rose-200 p-2.5 text-slate-800" data-tags="traps 陷阱 失分 轉向 雙不等式 單點解 分母">
+            <div class="node-header flex items-center justify-between cursor-pointer select-none" onclick="toggleNode(this)">
+              <h3 class="text-xs sm:text-sm font-extrabold text-rose-900">4. DSE 高頻失分陷阱紅燈區</h3>
+              <span class="chevron text-rose-600 text-xs font-bold no-print">▼</span>
+            </div>
+            <div class="node-body mt-1.5 text-[11px] space-y-1.5">
+              <div class="bg-white rounded-lg p-1.5 border border-rose-100">
+                <strong class="text-rose-800">✗ 亂寫無意義雙不等式：</strong>不可寫 <code>5 &lt; x &lt; 2</code>，應寫 <span class="blur-target bg-rose-100 text-rose-900 border border-rose-200" onclick="toggleReveal(this)">x &lt; 2 or x &gt; 5</span>
+              </div>
+              <div class="bg-white rounded-lg p-1.5 border border-rose-100">
+                <strong class="text-rose-800">✗ 負係數忘記轉向：</strong><code>−x²+5x−6 &gt; 0</code> 先乘 −1 得 <code>x²−5x+6 &lt; 0</code> ⇒ <span class="blur-target bg-rose-100 text-rose-900 border border-rose-200" onclick="toggleReveal(this)">2 &lt; x &lt; 3</span>
+              </div>
+              <div class="bg-white rounded-lg p-1.5 border border-rose-100">
+                <strong class="text-rose-800">✗ 混淆 AND 與 OR：</strong>兩側撐開必須用 <strong>OR</strong>，不可寫成 <code>and</code>。
+              </div>
+              <div class="bg-white rounded-lg p-1.5 border border-rose-100">
+                <strong class="text-rose-800">✗ 忽略單點解／嚴格號：</strong><code>(x−3)² ≤ 0</code> ⇒ <span class="blur-target bg-rose-100 text-rose-900 border border-rose-200" onclick="toggleReveal(this)">x = 3</span>；<code>(x−3)² &gt; 0</code> ⇒ <span class="blur-target bg-rose-100 text-rose-900 border border-rose-200" onclick="toggleReveal(this)">x ≠ 3</span>
+              </div>
+              <div class="bg-white rounded-lg p-1.5 border border-rose-100">
+                <strong class="text-rose-800">✗ 直接消去未知數分母：</strong>兩邊乘 <code>x</code> 沒有考慮 <code>x &lt; 0</code> 要轉向。
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+    </div>
+
+    <!-- Print-only Footer -->
+    <div class="print-only mt-2.5 pt-1.5 border-t border-slate-300 justify-between items-center text-[9px] text-slate-600">
+      <span>中五數學 Ch.13 不等式 (Inequalities) 互動思維導圖溫習卡｜補3衝4及5</span>
+      <span>姓名 Name: ___________________ &nbsp;&nbsp; 溫習日期 Date: _______________</span>
+    </div>
+
+  </main>
+
+  <footer class="no-print border-t border-slate-200 bg-white py-3 mt-6">
+    <div class="max-w-[1440px] mx-auto px-4 text-center text-xs text-slate-500">
+      Ch.13 不等式 (Inequalities) 互動思維導圖 • 點擊「即時模擬器」互動驗證數線與拋物線 • 開啟「背誦遮罩」自測公式
+    </div>
+  </footer>
+
+  <!-- Interactive JavaScript -->
+  <script>
+    // ---------- GLOBAL STATE ----------
+    let currentFilter = 'all';
+    let isMaskMode = false;
+
+    // Expand / Collapse nodes & branches
+    function toggleNode(headerEl) {
+      const card = headerEl.closest('.sub-card');
+      if (card) card.classList.toggle('collapsed');
+    }
+    function toggleBranch(headerEl) {
+      const branch = headerEl.closest('.main-branch-card');
+      if (branch) branch.classList.toggle('branch-collapsed');
+    }
+    function expandAll() {
+      document.querySelectorAll('.sub-card').forEach(el => el.classList.remove('collapsed'));
+      document.querySelectorAll('.main-branch-card').forEach(el => el.classList.remove('branch-collapsed'));
+    }
+    function collapseAll() {
+      document.querySelectorAll('.sub-card').forEach(el => {
+        if (el.querySelector('.node-body')) el.classList.add('collapsed');
+      });
+    }
+
+    // Memory Mask Mode
+    function toggleMaskMode() {
+      isMaskMode = !isMaskMode;
+      document.body.classList.toggle('mask-mode', isMaskMode);
+      document.getElementById('mask-hint').classList.toggle('hidden', !isMaskMode);
+
+      const btn = document.getElementById('btn-mask-toggle');
+      const label = document.getElementById('mask-label');
+      const icon = document.getElementById('mask-icon');
+
+      if (isMaskMode) {
+        label.textContent = '背誦遮罩：開';
+        icon.textContent = '🙈';
+        btn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white border border-amber-600 text-xs font-extrabold shadow-sm transition cursor-pointer';
+        resetRevealed();
+      } else {
+        label.textContent = '背誦遮罩：關';
+        icon.textContent = '👁️';
+        btn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-xs font-extrabold transition cursor-pointer';
+      }
+    }
+    function toggleReveal(el) {
+      if (!isMaskMode) return;
+      el.classList.toggle('revealed');
+    }
+    function resetRevealed() {
+      document.querySelectorAll('.blur-target.revealed').forEach(el => el.classList.remove('revealed'));
+    }
+
+    // Filter & Search
+    function setFilter(key) {
+      currentFilter = key;
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        if (btn.dataset.filter === key) {
+          btn.classList.add('ring-2', 'ring-offset-1', 'ring-slate-900');
+        } else {
+          btn.classList.remove('ring-2', 'ring-offset-1', 'ring-slate-900');
+        }
+      });
+      applyFilters();
+    }
+    function clearSearch() {
+      const input = document.getElementById('search-input');
+      input.value = '';
+      applyFilters();
+      input.focus();
+    }
+    function applyFilters() {
+      const q = document.getElementById('search-input').value.trim().toLowerCase();
+      document.getElementById('clear-search').classList.toggle('hidden', q.length === 0);
+
+      let totalVisible = 0;
+      document.querySelectorAll('.main-branch-card').forEach(branch => {
+        let visInBranch = 0;
+        branch.querySelectorAll('.sub-card').forEach(card => {
+          const tags = (card.dataset.tags || '').toLowerCase();
+          const text = card.innerText.toLowerCase();
+          const matchFilter = (currentFilter === 'all') || tags.includes(currentFilter);
+          const matchSearch = !q || text.includes(q) || tags.includes(q);
+
+          card.classList.remove('search-match');
+          if (matchFilter && matchSearch) {
+            card.classList.remove('hidden');
+            if (q) {
+              card.classList.remove('collapsed');
+              branch.classList.remove('branch-collapsed');
+              card.classList.add('search-match');
+            }
+            visInBranch++;
+            totalVisible++;
+          } else {
+            card.classList.add('hidden');
+          }
+        });
+        branch.classList.toggle('hidden', visInBranch === 0);
+      });
+      document.getElementById('empty-state').classList.toggle('hidden', totalVisible > 0);
+    }
+
+    // ---------- SIMULATOR DRAWER ----------
+    function toggleSimulator() {
+      const drawer = document.getElementById('sim-drawer');
+      const isHidden = drawer.classList.toggle('hidden');
+      document.getElementById('sim-btn-label').textContent = isHidden ? '即時模擬器' : '隱藏模擬器';
+      if (!isHidden) {
+        renderNumLine();
+        renderQuadLab();
+      }
+    }
+    function switchSimTab(tab) {
+      document.getElementById('sim-panel-numline').classList.toggle('hidden', tab !== 'numline');
+      document.getElementById('sim-panel-quad').classList.toggle('hidden', tab !== 'quad');
+      document.getElementById('tab-sim-numline').className = tab === 'numline' ? 'px-3 py-1.5 rounded-xl text-xs font-extrabold bg-indigo-600 text-white shadow-sm cursor-pointer' : 'px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200 cursor-pointer';
+      document.getElementById('tab-sim-quad').className = tab === 'quad' ? 'px-3 py-1.5 rounded-xl text-xs font-extrabold bg-indigo-600 text-white shadow-sm cursor-pointer' : 'px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200 cursor-pointer';
+    }
+
+    // ---------- TAB A: NUMBER LINE LAB ----------
+    let nlOp1 = '>', nlOp2 = '<=', nlLogic = 'AND';
+    const opSym = op => op === '<=' ? '≤' : op === '>=' ? '≥' : op;
+
+    function setNLOp(which, op) {
+      if (which === 1) nlOp1 = op; else nlOp2 = op;
+      document.querySelectorAll(`.nl-op-btn[data-c="${which}"]`).forEach(btn => {
+        const active = btn.dataset.op === op;
+        if (which === 1) btn.className = active ? 'nl-op-btn px-2.5 py-1 rounded-lg bg-blue-600 text-white border border-blue-600 font-bold text-xs cursor-pointer' : 'nl-op-btn px-2.5 py-1 rounded-lg bg-white border border-blue-200 font-bold text-xs cursor-pointer';
+        else btn.className = active ? 'nl-op-btn px-2.5 py-1 rounded-lg bg-emerald-600 text-white border border-emerald-600 font-bold text-xs cursor-pointer' : 'nl-op-btn px-2.5 py-1 rounded-lg bg-white border border-emerald-200 font-bold text-xs cursor-pointer';
+      });
+      renderNumLine();
+    }
+    function setNLLogic(logic) {
+      nlLogic = logic;
+      document.getElementById('nl-logic-and').className = logic === 'AND' ? 'flex-1 py-1.5 rounded-xl font-extrabold text-xs bg-slate-900 text-white cursor-pointer' : 'flex-1 py-1.5 rounded-xl font-bold text-xs bg-slate-100 text-slate-700 border border-slate-300 cursor-pointer';
+      document.getElementById('nl-logic-or').className = logic === 'OR' ? 'flex-1 py-1.5 rounded-xl font-extrabold text-xs bg-slate-900 text-white cursor-pointer' : 'flex-1 py-1.5 rounded-xl font-bold text-xs bg-slate-100 text-slate-700 border border-slate-300 cursor-pointer';
+      renderNumLine();
+    }
+    function evalCond(x, op, v) {
+      if (op === '>') return x > v;
+      if (op === '>=') return x >= v;
+      if (op === '<') return x < v;
+      return x <= v;
+    }
+    function renderNumLine() {
+      const a = parseInt(document.getElementById('nl-a').value);
+      const b = parseInt(document.getElementById('nl-b').value);
+      document.getElementById('nl-c1-label').textContent = `x ${opSym(nlOp1)} ${a}`;
+      document.getElementById('nl-c2-label').textContent = `x ${opSym(nlOp2)} ${b}`;
+
+      const svg = document.getElementById('svg-numline-lab');
+      const toX = v => 35 + ((v + 6) / 12) * 490;
+      const baseY = 112;
+
+      let html = '';
+      // Shaded combined solution strips (sample every 0.1)
+      let anyTrue = false, allTrue = true;
+      for (let x = -6; x < 6; x += 0.1) {
+        const m = x + 0.05;
+        const ok = nlLogic === 'AND' ? (evalCond(m, nlOp1, a) && evalCond(m, nlOp2, b)) : (evalCond(m, nlOp1, a) || evalCond(m, nlOp2, b));
+        if (ok) {
+          anyTrue = true;
+          html += `<rect x="${toX(x)}" y="${baseY - 12}" width="${(490 / 12) * 0.1 + 0.6}" height="24" fill="${nlLogic === 'AND' ? 'rgba(29,78,216,0.22)' : 'rgba(5,150,105,0.22)'}"/>`;
+        } else {
+          allTrue = false;
+        }
+      }
+
+      // Main axis
+      html += `<line x1="20" y1="${baseY}" x2="540" y2="${baseY}" stroke="#0f172a" stroke-width="2"/>`;
+      for (let i = -5; i <= 5; i++) {
+        const px = toX(i);
+        html += `<line x1="${px}" y1="${baseY - 4}" x2="${px}" y2="${baseY + 4}" stroke="#475569" stroke-width="1.5"/>`;
+        html += `<text x="${px}" y="${baseY + 20}" text-anchor="middle" font-size="11" font-weight="bold" fill="#334155">${i}</text>`;
+      }
+
+      // Condition 1 Ray (blue)
+      const x1 = toX(a), r1 = (nlOp1 === '>' || nlOp1 === '>='), c1 = (nlOp1 === '>=' || nlOp1 === '<=');
+      html += `<line x1="${x1}" y1="36" x2="${r1 ? 535 : 25}" y2="36" stroke="#2563eb" stroke-width="3"/>`;
+      html += `<circle cx="${x1}" cy="36" r="5" fill="${c1 ? '#2563eb' : '#fff'}" stroke="#2563eb" stroke-width="2.5"/>`;
+
+      // Condition 2 Ray (emerald)
+      const x2 = toX(b), r2 = (nlOp2 === '>' || nlOp2 === '>='), c2 = (nlOp2 === '>=' || nlOp2 === '<=');
+      html += `<line x1="${x2}" y1="68" x2="${r2 ? 535 : 25}" y2="68" stroke="#059669" stroke-width="3"/>`;
+      html += `<circle cx="${x2}" cy="68" r="5" fill="${c2 ? '#059669' : '#fff'}" stroke="#059669" stroke-width="2.5"/>`;
+
+      svg.innerHTML = html;
+
+      // Exact simplified text answer
+      let res = '', desc = '';
+      if (a === b && nlOp1.replace('=','') !== nlOp2.replace('=','')) {
+        if (nlLogic === 'AND') {
+          if (c1 && c2) { res = `x = ${a}`; desc = '單點交集'; }
+          else { res = 'no solution (無解)'; desc = '沒有重疊點'; }
+        } else {
+          if (c1 || c2) { res = 'all real values of x'; desc = '覆蓋整條數線'; }
+          else { res = `x ≠ ${a}`; desc = '挖空單一點'; }
+        }
+      } else if (!anyTrue) {
+        res = 'no solution (無解)'; desc = '背向無重疊';
+      } else if (allTrue) {
+        res = 'all real values of x'; desc = '覆蓋整條數線';
+      } else if (r1 && r2) {
+        if (nlLogic === 'AND') { res = a > b ? `x ${opSym(nlOp1)} ${a}` : b > a ? `x ${opSym(nlOp2)} ${b}` : `x ${(c1 && c2) ? '≥' : '>'} ${a}`; desc = '同向大 → 大中取大'; }
+        else { res = a < b ? `x ${opSym(nlOp1)} ${a}` : b < a ? `x ${opSym(nlOp2)} ${b}` : `x ${(c1 || c2) ? '≥' : '>'} ${a}`; desc = '同向大 → 大中取小'; }
+      } else if (!r1 && !r2) {
+        if (nlLogic === 'AND') { res = a < b ? `x ${opSym(nlOp1)} ${a}` : b < a ? `x ${opSym(nlOp2)} ${b}` : `x ${(c1 && c2) ? '≤' : '<'} ${a}`; desc = '同向小 → 小中取小'; }
+        else { res = a > b ? `x ${opSym(nlOp1)} ${a}` : b > a ? `x ${opSym(nlOp2)} ${b}` : `x ${(c1 || c2) ? '≤' : '<'} ${a}`; desc = '同向小 → 小中取大'; }
+      } else {
+        const lo = r1 ? a : b, hi = r1 ? b : a;
+        const loOp = r1 ? nlOp1 : nlOp2, hiOp = r1 ? nlOp2 : nlOp1;
+        if (nlLogic === 'AND') { res = `${lo} ${loOp === '>=' ? '≤' : '<'} x ${opSym(hiOp)} ${hi}`; desc = '相向重疊 → 夾住區間'; }
+        else { res = `x ${opSym(hiOp)} ${hi} or x ${opSym(loOp)} ${lo}`; desc = '背向分開 → 保留兩段'; }
+      }
+      document.getElementById('nl-result-text').textContent = res;
+      document.getElementById('nl-result-desc').textContent = desc;
+    }
+
+    // ---------- TAB B: QUADRATIC UNDER THE SEA LAB ----------
+    let qLabA = 1, qLabD = 'gt', qLabOp = '<';
+
+    function setQLabA(val) {
+      qLabA = val;
+      document.getElementById('qlab-a-pos').className = val === 1 ? 'py-1.5 rounded-xl font-extrabold text-xs bg-emerald-600 text-white cursor-pointer' : 'py-1.5 rounded-xl font-bold text-xs bg-slate-100 text-slate-700 border border-slate-300 cursor-pointer';
+      document.getElementById('qlab-a-neg').className = val === -1 ? 'py-1.5 rounded-xl font-extrabold text-xs bg-rose-600 text-white cursor-pointer' : 'py-1.5 rounded-xl font-bold text-xs bg-slate-100 text-slate-700 border border-slate-300 cursor-pointer';
+      renderQuadLab();
+    }
+    function setQLabDelta(d) {
+      qLabD = d;
+      ['gt', 'eq', 'lt'].forEach(k => {
+        document.getElementById('qlab-d-' + k).className = k === d ? 'py-1.5 rounded-xl font-extrabold text-xs bg-emerald-600 text-white cursor-pointer' : 'py-1.5 rounded-xl font-bold text-xs bg-slate-100 text-slate-700 border border-slate-300 cursor-pointer';
+      });
+      renderQuadLab();
+    }
+    function setQLabOp(op) {
+      qLabOp = op;
+      const map = { '>': 'gt', '>=': 'ge', '<': 'lt', '<=': 'le' };
+      ['gt', 'ge', 'lt', 'le'].forEach(k => {
+        document.getElementById('qlab-op-' + k).className = k === map[op] ? 'py-1.5 rounded-xl font-extrabold text-xs bg-blue-600 text-white cursor-pointer' : 'py-1.5 rounded-xl font-bold text-xs bg-slate-100 text-slate-700 border border-slate-300 cursor-pointer';
+      });
+      renderQuadLab();
+    }
+    function renderQuadLab() {
+      const svg = document.getElementById('svg-quad-lab');
+      const seaY = 92;
+      const wantPos = (qLabOp === '>' || qLabOp === '>=');
+      const isStrict = (qLabOp === '>' || qLabOp === '<');
+
+      let html = `
+        <rect x="0" y="0" width="520" height="${seaY}" fill="rgba(16,185,129,0.08)"/>
+        <rect x="0" y="${seaY}" width="520" height="${185 - seaY}" fill="rgba(59,130,246,0.11)"/>
+        <line x1="16" y1="${seaY}" x2="504" y2="${seaY}" stroke="#0284c7" stroke-width="2"/>
+        <text x="20" y="18" font-size="11" font-weight="bold" fill="#047857">Above Sea (&gt; 0)</text>
+        <text x="20" y="172" font-size="11" font-weight="bold" fill="#1d4ed8">Under the Sea (&lt; 0)</text>
+      `;
+
+      // Determine parabola path
+      let pathD = '';
+      if (qLabA === 1) {
+        if (qLabD === 'gt') pathD = `M110 14 Q260 220 410 14`;
+        else if (qLabD === 'eq') pathD = `M120 14 Q260 170 400 14`;
+        else pathD = `M130 10 Q260 124 390 10`;
+      } else {
+        if (qLabD === 'gt') pathD = `M110 170 Q260 -36 410 170`;
+        else if (qLabD === 'eq') pathD = `M120 170 Q260 14 400 170`;
+        else pathD = `M130 175 Q260 60 390 175`;
+      }
+
+      // Compute solution & shading
+      let res = '', desc = '';
+      if (qLabD === 'gt') {
+        const inside = (qLabA === 1 && !wantPos) || (qLabA === -1 && wantPos);
+        if (inside) {
+          html += `<rect x="168" y="${seaY - 8}" width="184" height="16" fill="rgba(37,99,235,0.28)" rx="3"/>`;
+          res = `α ${isStrict ? '<' : '≤'} x ${isStrict ? '<' : '≤'} β`;
+          desc = '中間夾住 (AND)';
+        } else {
+          html += `<rect x="16" y="${seaY - 8}" width="152" height="16" fill="rgba(5,150,105,0.28)" rx="3"/>`;
+          html += `<rect x="352" y="${seaY - 8}" width="152" height="16" fill="rgba(5,150,105,0.28)" rx="3"/>`;
+          res = `x ${isStrict ? '<' : '≤'} α or x ${isStrict ? '>' : '≥'} β`;
+          desc = '兩側撐開 (OR)';
+        }
+        html += `<path d="${pathD}" fill="none" stroke="${qLabA === 1 ? '#047857' : '#e11d48'}" stroke-width="3"/>`;
+        html += `<circle cx="168" cy="${seaY}" r="5" fill="${isStrict ? '#fff' : '#0f172a'}" stroke="#0f172a" stroke-width="2"/>`;
+        html += `<circle cx="352" cy="${seaY}" r="5" fill="${isStrict ? '#fff' : '#0f172a'}" stroke="#0f172a" stroke-width="2"/>`;
+        html += `<text x="162" y="${seaY + 22}" font-size="12" font-weight="bold" fill="#0f172a">α</text>`;
+        html += `<text x="348" y="${seaY + 22}" font-size="12" font-weight="bold" fill="#0f172a">β</text>`;
+      } else if (qLabD === 'eq') {
+        const alwaysSign = (qLabA === 1 && wantPos) || (qLabA === -1 && !wantPos);
+        if (alwaysSign && !isStrict) {
+          html += `<rect x="16" y="${seaY - 8}" width="488" height="16" fill="rgba(5,150,105,0.28)" rx="3"/>`;
+          res = 'all real values of x'; desc = '整條拋物線符合';
+        } else if (alwaysSign && isStrict) {
+          html += `<rect x="16" y="${seaY - 8}" width="488" height="16" fill="rgba(5,150,105,0.28)" rx="3"/>`;
+          res = 'x ≠ α'; desc = '挖空重根點 α';
+        } else if (!alwaysSign && !isStrict) {
+          res = 'x = α'; desc = '只有單一點符合';
+        } else {
+          res = 'no solution (無解)'; desc = '沒有任何點符合';
+        }
+        html += `<path d="${pathD}" fill="none" stroke="${qLabA === 1 ? '#047857' : '#e11d48'}" stroke-width="3"/>`;
+        html += `<circle cx="260" cy="${seaY}" r="5.5" fill="${(!isStrict) ? '#f59e0b' : '#fff'}" stroke="#0f172a" stroke-width="2"/>`;
+        html += `<text x="255" y="${seaY + 22}" font-size="12" font-weight="bold" fill="#0f172a">α</text>`;
+      } else {
+        const alwaysSign = (qLabA === 1 && wantPos) || (qLabA === -1 && !wantPos);
+        if (alwaysSign) {
+          html += `<rect x="16" y="${seaY - 8}" width="488" height="16" fill="rgba(5,150,105,0.28)" rx="3"/>`;
+          res = 'all real values of x'; desc = '恆成立 (無實根)';
+        } else {
+          res = 'no solution (無解)'; desc = '永不成立 (無實根)';
+        }
+        html += `<path d="${pathD}" fill="none" stroke="${qLabA === 1 ? '#047857' : '#e11d48'}" stroke-width="3"/>`;
+      }
+
+      svg.innerHTML = html;
+      document.getElementById('qlab-result-text').textContent = res;
+      document.getElementById('qlab-result-desc').textContent = desc;
+    }
+
+    // Initial render
+    renderNumLine();
+    renderQuadLab();
+  </script>
+</body>
+</html>

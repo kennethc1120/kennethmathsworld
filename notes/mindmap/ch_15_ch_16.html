@@ -1,0 +1,2050 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ch.15 & Ch.16 二維與三維三角學 — 整合互動思維導圖 | HKDSE S5 Math</title>
+  <style>
+    /* =====================================================================
+       1. DESIGN TOKENS & BASE RESET (PURE OFFLINE, ZERO EXTERNAL CDN)
+    ===================================================================== */
+    :root {
+      --bg-page: #f4f6f9;
+      --bg-card: #ffffff;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --border-soft: #e2e8f0;
+
+      /* Branch 1: Academic Blue (Ch.15 2D) */
+      --blue-main: #1d4ed8;
+      --blue-dark: #1e3a8a;
+      --blue-soft: #eff6ff;
+      --blue-border: #bfdbfe;
+
+      /* Branch 2: Emerald Green (Ch.16 3D) */
+      --green-main: #047857;
+      --green-dark: #064e3b;
+      --green-soft: #ecfdf5;
+      --green-border: #a7f3d0;
+
+      /* Branch 3: Amber / Alert Red (Triggers & Traps) */
+      --amber-main: #c2410c;
+      --amber-dark: #7c2d12;
+      --amber-soft: #fff7ed;
+      --amber-border: #fed7aa;
+      --red-main: #b91c1c;
+      --red-dark: #7f1d1d;
+      --red-soft: #fef2f2;
+      --red-border: #fecaca;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang HK", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+      background-color: var(--bg-page);
+      color: var(--text-main);
+      line-height: 1.5;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .math {
+      font-family: "Cambria Math", "Times New Roman", Georgia, serif;
+      font-style: italic;
+      font-weight: 600;
+    }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    .hidden { display: none !important; }
+
+    /* =====================================================================
+       2. TOP HEADER & STICKY TOOLBAR
+    ===================================================================== */
+    .top-header {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 60%, #065f46 100%);
+      color: #ffffff;
+      padding: 16px 20px 14px;
+    }
+    .top-header-inner {
+      max-width: 1480px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .top-header h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 900;
+      letter-spacing: 0.01em;
+    }
+    .top-header p {
+      margin: 4px 0 0;
+      font-size: 12.5px;
+      color: #dbeafe;
+      font-weight: 500;
+    }
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .header-badge {
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 60;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid #cbd5e1;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+      padding: 10px 16px;
+    }
+    .toolbar-inner {
+      max-width: 1480px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .toolbar-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn {
+      appearance: none;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #1e293b;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 6px 11px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+    .btn:hover { background: #e2e8f0; }
+    .btn-dark { background: #0f172a; color: #fff; border-color: #0f172a; }
+    .btn-dark:hover { background: #1e293b; }
+    .btn-sim { background: #eef2ff; color: #3730a3; border-color: #c7d2fe; }
+    .btn-sim:hover { background: #e0e7ff; }
+    .btn-mask { background: #fef3c7; color: #92400e; border-color: #fcd34d; }
+    .btn-mask.active { background: #d97706; color: #fff; border-color: #b45309; }
+
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .filter-pill {
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      color: #475569;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 4px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .filter-pill.active {
+      background: #0f172a;
+      color: #fff;
+      border-color: #0f172a;
+    }
+
+    .search-box-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+      min-width: 240px;
+      max-width: 400px;
+    }
+    .search-wrap {
+      position: relative;
+      flex: 1;
+    }
+    .search-input {
+      width: 100%;
+      padding: 6px 28px 6px 30px;
+      border-radius: 10px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      font-size: 12.5px;
+      color: #0f172a;
+      outline: none;
+    }
+    .search-input:focus {
+      background: #fff;
+      border-color: var(--blue-main);
+      box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.14);
+    }
+    .search-icon {
+      position: absolute;
+      left: 9px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 12px;
+      color: #64748b;
+      pointer-events: none;
+    }
+    .search-clear {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      border: none;
+      background: none;
+      color: #64748b;
+      font-weight: 800;
+      cursor: pointer;
+      display: none;
+    }
+    .search-count {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--blue-main);
+      white-space: nowrap;
+    }
+
+    /* =====================================================================
+       3. CONTAINER, MASK MODE & ROOT NODE
+    ===================================================================== */
+    .container {
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    .mask-hint {
+      display: none;
+      margin-bottom: 14px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: #fffbeb;
+      border: 1.5px solid #fcd34d;
+      color: #78350f;
+      font-size: 12.5px;
+      font-weight: 600;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    body.mask-mode .mask-hint { display: flex; }
+
+    .mask {
+      display: inline-block;
+      padding: 1px 5px;
+      border-radius: 5px;
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      font-weight: 700;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.91em;
+      cursor: pointer;
+      transition: filter 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+    }
+    body.mask-mode .mask:not(.revealed) {
+      filter: blur(5.5px);
+      background: #e2e8f0 !important;
+      color: transparent !important;
+      text-shadow: 0 0 8px rgba(15, 23, 42, 0.7);
+      user-select: none;
+      position: relative;
+    }
+    body.mask-mode .mask:not(.revealed):hover {
+      filter: blur(3px);
+      background: #fef3c7 !important;
+    }
+    body.mask-mode .mask.revealed {
+      filter: none;
+      box-shadow: 0 0 0 2px #f59e0b;
+    }
+
+    .root-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    .root-node {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 60%, #1d4ed8 100%);
+      color: #fff;
+      padding: 12px 28px;
+      border-radius: 16px;
+      text-align: center;
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.18);
+      border: 2px solid #334155;
+    }
+    .root-kicker {
+      font-size: 11px;
+      font-weight: 700;
+      color: #fde68a;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .root-title {
+      font-size: 18px;
+      font-weight: 900;
+      margin: 2px 0 0;
+    }
+    .connector-v {
+      width: 2px;
+      height: 16px;
+      background: #94a3b8;
+    }
+    .connector-h {
+      width: 66.66%;
+      height: 2px;
+      background: #94a3b8;
+      border-radius: 999px;
+    }
+
+    /* =====================================================================
+       4. 3-COLUMN MIND MAP TREE STRUCTURE
+    ===================================================================== */
+    .mindmap-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 1100px) {
+      .mindmap-grid { grid-template-columns: 1fr; }
+      .connector-v, .connector-h { display: none; }
+    }
+
+    .branch-card {
+      background: var(--bg-card);
+      border-radius: 16px;
+      padding: 14px;
+      border: 2px solid var(--border-soft);
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
+    }
+    .branch-blue { border-color: var(--blue-border); }
+    .branch-green { border-color: var(--green-border); }
+    .branch-amber { border-color: var(--amber-border); }
+
+    .branch-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 10px;
+      margin-bottom: 10px;
+      border-bottom: 2px solid var(--border-soft);
+      cursor: pointer;
+      user-select: none;
+    }
+    .branch-blue .branch-header { border-bottom-color: var(--blue-soft); }
+    .branch-green .branch-header { border-bottom-color: var(--green-soft); }
+    .branch-amber .branch-header { border-bottom-color: var(--amber-soft); }
+
+    .branch-badge {
+      display: inline-block;
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 6px;
+      color: #fff;
+      margin-bottom: 4px;
+    }
+    .branch-blue .branch-badge { background: var(--blue-main); }
+    .branch-green .branch-badge { background: var(--green-main); }
+    .branch-amber .branch-badge { background: var(--amber-main); }
+
+    .branch-title {
+      font-size: 15.5px;
+      font-weight: 900;
+      margin: 0;
+    }
+    .branch-blue .branch-title { color: var(--blue-dark); }
+    .branch-green .branch-title { color: var(--green-dark); }
+    .branch-amber .branch-title { color: var(--amber-dark); }
+
+    .branch-sub {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #64748b;
+    }
+
+    .tree-branch {
+      position: relative;
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .tree-branch::before {
+      content: '';
+      position: absolute;
+      left: 6px;
+      top: 0;
+      bottom: 14px;
+      width: 2px;
+      border-radius: 999px;
+      opacity: 0.32;
+    }
+    .branch-blue .tree-branch::before { background: var(--blue-main); }
+    .branch-green .tree-branch::before { background: var(--green-main); }
+    .branch-amber .tree-branch::before { background: var(--amber-main); }
+
+    .sub-card {
+      position: relative;
+      border-radius: 12px;
+      padding: 10px 12px;
+      border: 1px solid var(--border-soft);
+      background: #f8fafc;
+      transition: box-shadow 0.15s ease;
+    }
+    .sub-card::before {
+      content: '';
+      position: absolute;
+      left: -12px;
+      top: 18px;
+      width: 12px;
+      height: 2px;
+      opacity: 0.32;
+    }
+    .branch-blue .sub-card { background: var(--blue-soft); border-color: var(--blue-border); }
+    .branch-blue .sub-card::before { background: var(--blue-main); }
+    .branch-green .sub-card { background: var(--green-soft); border-color: var(--green-border); }
+    .branch-green .sub-card::before { background: var(--green-main); }
+    .branch-amber .sub-card { background: var(--amber-soft); border-color: var(--amber-border); }
+    .branch-amber .sub-card::before { background: var(--amber-main); }
+    .sub-card.red-card { background: var(--red-soft); border-color: var(--red-border); }
+    .sub-card.red-card::before { background: var(--red-main); }
+
+    .node-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .node-title {
+      font-size: 13px;
+      font-weight: 800;
+      margin: 0;
+      color: #0f172a;
+    }
+    .toggle-sign {
+      width: 20px;
+      height: 20px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid rgba(15, 23, 42, 0.18);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 900;
+      color: #334155;
+      flex-shrink: 0;
+    }
+    .collapsed > .node-body,
+    .branch-collapsed > .tree-branch {
+      display: none;
+    }
+    .node-body {
+      margin-top: 8px;
+      font-size: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .inner-box {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 9px;
+      padding: 8px 10px;
+    }
+    .inner-box p { margin: 2px 0; }
+    .inner-box ul { margin: 4px 0 0; padding-left: 16px; }
+    .inner-box li { margin-bottom: 3px; }
+
+    .search-match {
+      box-shadow: 0 0 0 2.5px #f59e0b !important;
+    }
+
+    table.mini-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11px;
+      background: #fff;
+      border-radius: 7px;
+      overflow: hidden;
+    }
+    table.mini-table th, table.mini-table td {
+      border: 1px solid #e2e8f0;
+      padding: 4px 6px;
+      text-align: left;
+      vertical-align: top;
+    }
+    table.mini-table th {
+      background: #f1f5f9;
+      color: #1e293b;
+      font-weight: 800;
+    }
+
+    .svg-box {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 6px;
+      text-align: center;
+    }
+    .svg-box svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    .svg-caption {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #475569;
+      margin-top: 2px;
+    }
+    .svg-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .template-quote {
+      background: #f0fdf4;
+      border-left: 3px solid var(--green-main);
+      padding: 6px 8px;
+      font-size: 11px;
+      color: #064e3b;
+      border-radius: 0 6px 6px 0;
+      font-style: italic;
+    }
+
+    /* =====================================================================
+       5. 3-IN-1 INTERACTIVE SIMULATION STUDIO
+    ===================================================================== */
+    .sim-studio {
+      background: #fff;
+      border: 2px solid #c7d2fe;
+      border-radius: 16px;
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.06);
+      margin-bottom: 18px;
+      overflow: hidden;
+    }
+    .sim-header {
+      background: #eef2ff;
+      border-bottom: 1px solid #c7d2fe;
+      padding: 10px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .sim-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .sim-tab {
+      border: 1px solid #c7d2fe;
+      background: #fff;
+      color: #3730a3;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 6px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    .sim-tab.active {
+      background: #3730a3;
+      color: #fff;
+      border-color: #3730a3;
+    }
+    .sim-body {
+      padding: 14px;
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 980px) {
+      .sim-body { grid-template-columns: 1fr; }
+    }
+    .canvas-wrap {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      max-height: 410px;
+      background: #ffffff;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 12px;
+      overflow: hidden;
+      position: relative;
+    }
+    .canvas-wrap canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+    .control-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 12px;
+    }
+    .ctrl-label {
+      font-weight: 800;
+      color: #1e293b;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .slider-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .slider-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    @media (max-width: 560px) {
+      .slider-grid-2, .slider-grid-3 { grid-template-columns: 1fr; }
+    }
+    input[type="range"] { width: 100%; cursor: pointer; }
+
+    .status-strip {
+      padding: 8px 11px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 700;
+      border: 1px solid transparent;
+    }
+    .st-ok { background: #ecfdf5; border-color: #6ee7b7; color: #065f46; }
+    .st-warn { background: #fff7ed; border-color: #fdba74; color: #9a3412; }
+    .st-bad { background: #fef2f2; border-color: #fca5a5; color: #991b1b; }
+    .st-info { background: #eff6ff; border-color: #93c5fd; color: #1e40af; }
+
+    .footer {
+      text-align: center;
+      font-size: 11.5px;
+      color: #64748b;
+      padding: 14px;
+      border-top: 1px solid #e2e8f0;
+      background: #fff;
+      margin-top: 24px;
+    }
+
+    /* =====================================================================
+       6. A4 LANDSCAPE PRINT MODE
+    ===================================================================== */
+    .print-only { display: none; }
+    @media print {
+      @page {
+        size: A4 landscape;
+        margin: 7mm;
+      }
+      * {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      body {
+        background: #fff !important;
+        color: #0f172a !important;
+        font-size: 8.6px !important;
+        line-height: 1.26 !important;
+      }
+      .no-print, .top-header, .toolbar, .sim-studio, .mask-hint, .toggle-sign, .footer, .root-wrap {
+        display: none !important;
+      }
+      .print-only {
+        display: flex !important;
+        justify-content: space-between;
+        align-items: flex-end;
+        border-bottom: 2px solid #0f172a;
+        padding-bottom: 3px;
+        margin-bottom: 6px;
+      }
+      .container {
+        max-width: 100% !important;
+        padding: 0 !important;
+      }
+      .mindmap-grid {
+        display: grid !important;
+        grid-template-columns: repeat(3, 1fr) !important;
+        gap: 7px !important;
+      }
+      .branch-card {
+        display: block !important;
+        box-shadow: none !important;
+        padding: 6px 7px !important;
+        border-width: 1.2px !important;
+      }
+      .branch-header { padding-bottom: 4px !important; margin-bottom: 5px !important; }
+      .branch-title { font-size: 11px !important; }
+      .sub-card {
+        display: block !important;
+        break-inside: avoid;
+        page-break-inside: avoid;
+        padding: 5px 6px !important;
+        margin-bottom: 4px !important;
+        box-shadow: none !important;
+      }
+      .collapsed > .node-body,
+      .branch-collapsed > .tree-branch {
+        display: flex !important;
+      }
+      .tree-branch {
+        padding-left: 10px !important;
+        gap: 4px !important;
+      }
+      .tree-branch::before { left: 3px !important; }
+      .sub-card::before { left: -7px !important; width: 7px !important; }
+      .node-title { font-size: 9.2px !important; }
+      .node-body { font-size: 8.2px !important; gap: 3px !important; margin-top: 3px !important; }
+      .inner-box { padding: 3px 5px !important; }
+      table.mini-table { font-size: 7.8px !important; }
+      table.mini-table th, table.mini-table td { padding: 2px 3px !important; }
+      body.mask-mode .mask:not(.revealed) {
+        filter: none !important;
+        color: #0f172a !important;
+        text-shadow: none !important;
+        background: #f1f5f9 !important;
+      }
+      .mask {
+        font-size: 8px !important;
+        padding: 0 3px !important;
+        border-color: #94a3b8 !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ===================================================================== -->
+  <!-- 1. TOP HEADER                                                         -->
+  <!-- ===================================================================== -->
+  <header class="top-header no-print">
+    <div class="top-header-inner">
+      <div>
+        <h1>Ch.15 &amp; Ch.16 二維與三維三角學 — 整合互動思維導圖</h1>
+        <p>2D &amp; 3D Trigonometry Interactive Mind Map｜S5 Math Term 1｜DSE 補 3 衝 4–5 專用</p>
+      </div>
+      <div class="badge-row">
+        <span class="header-badge">中英對照</span>
+        <span class="header-badge">可列印 A4 橫向</span>
+        <span class="header-badge">純離線互動</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- 2. STICKY INTERACTIVE TOOLBAR                                         -->
+  <!-- ===================================================================== -->
+  <nav class="toolbar no-print">
+    <div class="toolbar-inner">
+      <div class="toolbar-row">
+        <div class="filter-bar">
+          <button class="filter-pill active" data-filter="all" onclick="setFilter('all')">全部顯示 (All)</button>
+          <button class="filter-pill" data-filter="formulas" onclick="setFilter('formulas')">Ch.15 公式與兩解</button>
+          <button class="filter-pill" data-filter="bearings" onclick="setFilter('bearings')">方位角與仰俯角</button>
+          <button class="filter-pill" data-filter="trigo3d" onclick="setFilter('trigo3d')">Ch.16 投影與交角</button>
+          <button class="filter-pill" data-filter="traps" onclick="setFilter('traps')">陷阱與觸發器</button>
+        </div>
+
+        <div class="search-box-wrap">
+          <div class="search-wrap">
+            <span class="search-icon">🔍</span>
+            <input type="text" id="search-input" class="search-input" oninput="applyFilters()" placeholder="搜尋：Heron, 兩解, bearing, 投影, APC, 俯角..." />
+            <button class="search-clear" id="search-clear" onclick="clearSearch()">✕</button>
+          </div>
+          <span class="search-count" id="search-count"></span>
+        </div>
+      </div>
+
+      <div class="toolbar-row">
+        <div class="btn-group">
+          <button class="btn" onclick="expandAll()">全部展開</button>
+          <button class="btn" onclick="collapseAll()">全部收合</button>
+          <button class="btn btn-mask" id="btn-mask-toggle" onclick="toggleMaskMode()">🙈 背誦遮罩：關</button>
+          <button class="btn btn-sim" id="btn-sim-toggle" onclick="toggleSimStudio()">收合 互動模擬實驗室 ▲</button>
+        </div>
+        <button class="btn btn-dark" onclick="window.print()">🖨️ 列印 A4 橫向 / 匯出 PDF</button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container">
+
+    <!-- Print-Only Header -->
+    <div class="print-only">
+      <div>
+        <h1 style="margin:0;font-size:13px;font-weight:900;">Ch.15 &amp; Ch.16 二維與三維三角學 — 整合溫習思維導圖 (2D &amp; 3D Trigonometry)</h1>
+        <p style="margin:1px 0 0;font-size:8.2px;color:#475569;">HKDSE S5 Math Term 1｜Area, Sine SSA, Cosine, Bearings, Elev./Depr., 3D Projections, Dihedral Angle ∠APC &amp; Common Traps</p>
+      </div>
+      <span class="mono" style="font-size:8.5px;font-weight:700;">補 3 衝 4–5 專用</span>
+    </div>
+
+    <!-- Mask Mode Hint -->
+    <div class="mask-hint no-print">
+      <span>🧠 <strong>背誦遮罩模式已開啟：</strong>核心公式、角度關係與 DSE 結論已模糊隱藏，<strong>點擊單個遮罩標籤</strong>即可切換顯示／模糊！</span>
+      <button class="btn" onclick="resetRevealed()">全部重新遮蓋</button>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- 3. 3-IN-1 INTERACTIVE SIMULATION STUDIO (DEFAULT EXPANDED)          -->
+    <!-- =================================================================== -->
+    <section class="sim-studio no-print" id="sim-studio">
+      <div class="sim-header">
+        <div class="sim-tabs">
+          <button class="sim-tab active" id="sim-tab-btn-1" onclick="switchSimTab(1)">分頁 1：正弦公式兩解判定 (SSA)</button>
+          <button class="sim-tab" id="sim-tab-btn-2" onclick="switchSimTab(2)">分頁 2：方位角與仰俯角小工具</button>
+          <button class="sim-tab" id="sim-tab-btn-3" onclick="switchSimTab(3)">分頁 3：3D 立體投影與交角透視室</button>
+        </div>
+        <button class="btn" onclick="toggleSimStudio()">收合面板 ✕</button>
+      </div>
+
+      <!-- TAB 1: AMBIGUOUS CASE SIMULATOR -->
+      <div class="sim-body" id="sim-tab-1">
+        <div>
+          <div class="canvas-wrap"><canvas id="canvas-ssa"></canvas></div>
+          <div id="ssa-status-strip" class="status-strip st-warn" style="margin-top:8px;"></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:9px;">
+          <div class="control-box">
+            <div class="ctrl-label"><span>快速預設 (Presets)</span></div>
+            <div class="btn-group">
+              <button class="btn btn-dark" onclick="setSSAPreset(35, 10, 7.2)">經典 2 解 (h&lt;a&lt;b)</button>
+              <button class="btn" onclick="setSSAPreset(35, 10, 4.2)">無解 (a&lt;h)</button>
+              <button class="btn" onclick="setSSAPreset(30, 10, 5.0)">直角 1 解 (a=h)</button>
+              <button class="btn" onclick="setSSAPreset(35, 8, 10.5)">唯一解 (a&gt;b)</button>
+              <button class="btn" onclick="setSSAPreset(110, 9, 7.5)">鈍角無解 (A&gt;90°, a≤b)</button>
+            </div>
+          </div>
+          <div class="control-box">
+            <div class="ctrl-label"><span>調整三角形條件 (Given ∠A, b, a)</span></div>
+            <div class="slider-grid-3">
+              <div>
+                <div class="ctrl-label" style="font-size:11px;"><span>∠A = <strong id="ssa-A-val">35°</strong></span></div>
+                <input type="range" id="ssa-A" min="15" max="135" step="1" value="35" oninput="updateSSA()" />
+              </div>
+              <div>
+                <div class="ctrl-label" style="font-size:11px;"><span>b = AC = <strong id="ssa-b-val">10.0</strong></span></div>
+                <input type="range" id="ssa-b" min="5" max="14" step="0.2" value="10" oninput="updateSSA()" />
+              </div>
+              <div>
+                <div class="ctrl-label" style="font-size:11px;"><span>a = CB = <strong id="ssa-a-val">7.2</strong></span></div>
+                <input type="range" id="ssa-a" min="2" max="14" step="0.1" value="7.2" oninput="updateSSA()" />
+              </div>
+            </div>
+          </div>
+          <div class="control-box">
+            <div class="ctrl-label"><span>即時計算儀表板 (Dashboard)</span><span class="mono" id="ssa-h-badge" style="color:#1d4ed8;"></span></div>
+            <div id="ssa-dashboard" style="font-size:12px;line-height:1.55;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: BEARINGS & ELEVATION/DEPRESSION LAB -->
+      <div class="sim-body hidden" id="sim-tab-2">
+        <div>
+          <div class="canvas-wrap"><canvas id="canvas-be"></canvas></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:9px;">
+          <div class="control-box">
+            <div class="ctrl-label"><span>子模式切換 (Sub-mode)</span></div>
+            <div class="btn-group">
+              <button class="btn btn-dark" id="be-mode-btn-bearing" onclick="setBEMode('bearing')">🧭 方位角 (Bearings)</button>
+              <button class="btn" id="be-mode-btn-elev" onclick="setBEMode('elev')">📐 仰角與俯角 (Elevation &amp; Depression)</button>
+            </div>
+          </div>
+
+          <div class="control-box" id="be-ctrl-bearing">
+            <div class="ctrl-label"><span>從 A 測 B 的真方位角 θ</span><strong class="mono" id="be-theta-val" style="color:#1d4ed8;">065°</strong></div>
+            <input type="range" id="be-theta" min="0" max="359" step="1" value="65" oninput="updateBE()" />
+            <div id="be-bearing-info" class="mono" style="font-size:12px;background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:8px 10px;line-height:1.6;"></div>
+          </div>
+
+          <div class="control-box hidden" id="be-ctrl-elev">
+            <div class="slider-grid-2">
+              <div>
+                <div class="ctrl-label" style="font-size:11px;"><span>水平距離 d = <strong id="be-d-val">40 m</strong></span></div>
+                <input type="range" id="be-d" min="10" max="100" step="1" value="40" oninput="updateBE()" />
+              </div>
+              <div>
+                <div class="ctrl-label" style="font-size:11px;"><span>高度差 h = <strong id="be-h-val">25 m</strong></span></div>
+                <input type="range" id="be-h" min="5" max="60" step="1" value="25" oninput="updateBE()" />
+              </div>
+            </div>
+            <div id="be-elev-info" class="mono" style="font-size:12px;background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:8px 10px;line-height:1.6;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: 3D PROJECTION & ANGLE STUDIO -->
+      <div class="sim-body hidden" id="sim-tab-3">
+        <div>
+          <div class="canvas-wrap"><canvas id="canvas-3d" style="cursor:grab;"></canvas></div>
+          <p style="font-size:11px;color:#64748b;margin:6px 0 0;text-align:center;">
+            💡 直接喺畫布上<strong>拖動旋轉 3D 視角</strong>（支援滑鼠與觸控），觀察垂足與投影線！
+          </p>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:9px;">
+          <div class="control-box">
+            <div class="ctrl-label">
+              <span>1. 選擇立體模型</span>
+              <button class="btn" onclick="reset3DCamera()" style="padding:3px 8px;font-size:11px;">↺ 重設視角</button>
+            </div>
+            <div class="btn-group">
+              <button class="btn btn-dark" id="m3d-btn-pyr" onclick="set3DModel('pyramid')">正四棱錐 VABCD</button>
+              <button class="btn" id="m3d-btn-cub" onclick="set3DModel('cuboid')">長方體 ABCDEFGH</button>
+            </div>
+            <div class="btn-group" id="m3d-modes-pyr">
+              <button class="btn btn-sim" id="p-mode-va" onclick="set3DMode('va')">① 線面 ∠VAO</button>
+              <button class="btn" id="p-mode-vmo" onclick="set3DMode('vmo')">② 面底 ∠VMO</button>
+              <button class="btn" id="p-mode-apc" onclick="set3DMode('apc')">③ 兩側面 ∠APC (大熱!)</button>
+            </div>
+            <div class="btn-group hidden" id="m3d-modes-cub">
+              <button class="btn btn-sim" id="c-mode-gac" onclick="set3DMode('gac')">① 對角線對底 ∠GAC</button>
+              <button class="btn" id="c-mode-had" onclick="set3DMode('had')">② 斜面對底 ∠HAD</button>
+              <button class="btn" id="c-mode-gaf" onclick="set3DMode('gaf')">③ 對角線對側面 ∠GAF</button>
+            </div>
+          </div>
+
+          <div class="control-box">
+            <div class="ctrl-label"><span>2. 尺寸與視角微調</span></div>
+            <div class="slider-grid-2" id="m3d-sl-pyr">
+              <div>
+                <div class="ctrl-label" style="font-size:11px;"><span>底邊長 AB = <strong id="pyr-s-val">8</strong></span></div>
+                <input type="range" id="pyr-s" min="4" max="12" step="0.5" value="8" oninput="update3D()" />
+              </div>
+              <div>
+                <div class="ctrl-label" style="font-size:11px;"><span>垂高 VO = <strong id="pyr-h-val">7</strong></span></div>
+                <input type="range" id="pyr-h" min="3" max="12" step="0.5" value="7" oninput="update3D()" />
+              </div>
+            </div>
+            <div class="slider-grid-3 hidden" id="m3d-sl-cub">
+              <div>
+                <div class="ctrl-label" style="font-size:11px;"><span>長 AB = <strong id="cub-l-val">8</strong></span></div>
+                <input type="range" id="cub-l" min="4" max="12" step="0.5" value="8" oninput="update3D()" />
+              </div>
+              <div>
+                <div class="ctrl-label" style="font-size:11px;"><span>寬 BC = <strong id="cub-w-val">5</strong></span></div>
+                <input type="range" id="cub-w" min="3" max="10" step="0.5" value="5" oninput="update3D()" />
+              </div>
+              <div>
+                <div class="ctrl-label" style="font-size:11px;"><span>高 AE = <strong id="cub-h-val">6</strong></span></div>
+                <input type="range" id="cub-h" min="3" max="10" step="0.5" value="6" oninput="update3D()" />
+              </div>
+            </div>
+            <div class="slider-grid-2">
+              <div>
+                <div class="ctrl-label" style="font-size:11px;"><span>偏航 Yaw = <strong id="cam-yaw-val">-38°</strong></span></div>
+                <input type="range" id="cam-yaw" min="-180" max="180" step="1" value="-38" oninput="syncCamSliders()" />
+              </div>
+              <div>
+                <div class="ctrl-label" style="font-size:11px;"><span>俯仰 Pitch = <strong id="cam-pitch-val">26°</strong></span></div>
+                <input type="range" id="cam-pitch" min="-15" max="80" step="1" value="26" oninput="syncCamSliders()" />
+              </div>
+            </div>
+          </div>
+
+          <div id="m3d-trap-strip" class="status-strip st-bad hidden"></div>
+          <div class="control-box" id="m3d-info-panel" style="font-size:12px;line-height:1.55;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- 4. CENTRAL ROOT NODE BANNER                                         -->
+    <!-- =================================================================== -->
+    <div class="root-wrap no-print">
+      <div class="root-node">
+        <div class="root-kicker">HKDSE S5 Math • Ch.15 &amp; Ch.16 Integrated Mind Map</div>
+        <div class="root-title">三角學應用總覽 Trigonometry (Ch.15 2D + Ch.16 3D)</div>
+      </div>
+      <div class="connector-v"></div>
+      <div class="connector-h"></div>
+    </div>
+
+    <div id="empty-state" class="hidden" style="text-align:center;padding:34px;background:#fff;border-radius:16px;border:1px solid #e2e8f0;">
+      <p style="color:#64748b;font-weight:700;margin:0 0 10px;">找不到符合關鍵字的節點，請試試其他中英文術語。</p>
+      <button class="btn btn-dark" onclick="clearSearch(); setFilter('all');">重設篩選</button>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- 5. 3-COLUMN MIND MAP GRID                                           -->
+    <!-- =================================================================== -->
+    <div class="mindmap-grid">
+
+      <!-- ================================================================= -->
+      <!-- BRANCH 1: CH.15 2D TRIGONOMETRY (BLUE)                            -->
+      <!-- ================================================================= -->
+      <section class="branch-card branch-blue" data-branch="ch15">
+        <div class="branch-header" onclick="toggleBranch(this)">
+          <div>
+            <span class="branch-badge">主分支一 • 學術藍</span>
+            <h2 class="branch-title">Ch.15 二維三角學</h2>
+            <span class="branch-sub">2D Trigonometry &amp; Applications</span>
+          </div>
+          <span class="toggle-sign">−</span>
+        </div>
+
+        <div class="tree-branch">
+          <!-- Card 1.1: Area -->
+          <div class="sub-card" data-tags="formulas area 面積 heron 希羅公式 included angle 夾角">
+            <div class="node-header" onclick="toggleNode(this)">
+              <h3 class="node-title">1.1 三角形面積公式 (Area of a Triangle)</h3>
+              <span class="toggle-sign">−</span>
+            </div>
+            <div class="node-body">
+              <div class="inner-box">
+                <p><strong>兩邊夾角公式：</strong><span class="mask">Area = (1/2)ab sin C</span>（必須係<strong>夾角 included angle</strong>）。</p>
+                <p><strong>希羅公式 (Heron's Formula, SSS)：</strong><br>
+                先計 <span class="mask">s = (a+b+c)/2</span>，再計 <span class="mask">Area = √[s(s−a)(s−b)(s−c)]</span>。</p>
+              </div>
+              <div class="svg-grid-2">
+                <div class="svg-box">
+                  <svg viewBox="0 0 110 68">
+                    <polygon points="15,56 95,56 62,14" fill="rgba(29,78,216,0.12)" stroke="#1d4ed8" stroke-width="1.8"/>
+                    <path d="M 80 56 A 15 15 0 0 0 85 43" fill="none" stroke="#b91c1c" stroke-width="1.5"/>
+                    <text x="86" y="48" font-size="9" font-weight="bold" fill="#b91c1c">C</text>
+                    <text x="50" y="65" font-size="9" font-weight="bold" fill="#1e3a8a">a</text>
+                    <text x="80" y="34" font-size="9" font-weight="bold" fill="#1e3a8a">b</text>
+                  </svg>
+                  <div class="svg-caption">SAS：夾角 C</div>
+                </div>
+                <div class="svg-box">
+                  <svg viewBox="0 0 110 68">
+                    <polygon points="15,56 95,56 48,14" fill="rgba(4,120,87,0.12)" stroke="#047857" stroke-width="1.8"/>
+                    <text x="52" y="65" font-size="9" font-weight="bold" fill="#064e3b">c</text>
+                    <text x="24" y="34" font-size="9" font-weight="bold" fill="#064e3b">b</text>
+                    <text x="76" y="34" font-size="9" font-weight="bold" fill="#064e3b">a</text>
+                  </svg>
+                  <div class="svg-caption">SSS：Heron</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 1.2: Sine Formula & Ambiguous Case -->
+          <div class="sub-card" data-tags="formulas sine 正弦公式 兩解 ambiguous case SSA 鈍角">
+            <div class="node-header" onclick="toggleNode(this)">
+              <h3 class="node-title">1.2 正弦公式與兩解陷阱 (Sine Formula &amp; SSA)</h3>
+              <span class="toggle-sign">−</span>
+            </div>
+            <div class="node-body">
+              <div class="inner-box">
+                <p><strong>公式：</strong><span class="mask">a/sin A = b/sin B = c/sin C</span>（適用 AAS, ASA, <strong>SSA</strong>）。</p>
+                <p style="margin-top:4px;"><strong>SSA 判定（∠A 銳角，高 <span class="math">h = b sin A</span>）：</strong></p>
+                <table class="mini-table">
+                  <tr><th>條件</th><th>解數</th><th>說明</th></tr>
+                  <tr><td><span class="math">a &lt; h</span></td><td><span class="mask">0 解</span></td><td>無交點 (No solution)</td></tr>
+                  <tr><td><span class="math">a = h</span></td><td><span class="mask">1 解</span></td><td>直角三角形 (∠B = 90°)</td></tr>
+                  <tr><td><span class="math">h &lt; a &lt; b</span></td><td><span class="mask">2 解!</span></td><td>銳角 <span class="math">θ</span> 與鈍角 <span class="math">180°−θ</span></td></tr>
+                  <tr><td><span class="math">a ≥ b</span></td><td><span class="mask">1 解</span></td><td>唯一銳角 ∠B</td></tr>
+                </table>
+                <p style="margin-top:4px;"><strong>∠A ≥ 90° 時：</strong><span class="math">a &gt; b</span> 有 1 解；<span class="math">a ≤ b</span> 無解。</p>
+                <p><strong>必檢口訣：</strong>算出銳角 <span class="math">θ</span> 後，檢查 <span class="mask">180°−θ + ∠A &lt; 180°</span>。</p>
+              </div>
+              <!-- 4 Mini SVG Cases -->
+              <div class="svg-grid-2">
+                <div class="svg-box">
+                  <svg viewBox="0 0 110 56">
+                    <line x1="8" y1="46" x2="104" y2="46" stroke="#64748b" stroke-width="1.2"/>
+                    <line x1="16" y1="46" x2="48" y2="12" stroke="#1e3a8a" stroke-width="1.8"/>
+                    <line x1="48" y1="12" x2="48" y2="46" stroke="#94a3b8" stroke-dasharray="3 2"/>
+                    <path d="M 32 30 A 24 24 0 0 0 64 30" fill="none" stroke="#b91c1c" stroke-width="1.6"/>
+                  </svg>
+                  <div class="svg-caption">a &lt; h：無解</div>
+                </div>
+                <div class="svg-box">
+                  <svg viewBox="0 0 110 56">
+                    <line x1="8" y1="46" x2="104" y2="46" stroke="#64748b" stroke-width="1.2"/>
+                    <line x1="16" y1="46" x2="48" y2="12" stroke="#1e3a8a" stroke-width="1.8"/>
+                    <line x1="48" y1="12" x2="48" y2="46" stroke="#047857" stroke-width="1.8"/>
+                    <rect x="48" y="40" width="6" height="6" fill="none" stroke="#047857" stroke-width="1"/>
+                  </svg>
+                  <div class="svg-caption">a = h：直角 1 解</div>
+                </div>
+                <div class="svg-box">
+                  <svg viewBox="0 0 110 56">
+                    <line x1="8" y1="46" x2="104" y2="46" stroke="#64748b" stroke-width="1.2"/>
+                    <line x1="16" y1="46" x2="48" y2="12" stroke="#1e3a8a" stroke-width="1.8"/>
+                    <line x1="48" y1="12" x2="30" y2="46" stroke="#c2410c" stroke-width="1.6"/>
+                    <line x1="48" y1="12" x2="66" y2="46" stroke="#047857" stroke-width="1.6"/>
+                    <circle cx="30" cy="46" r="2.2" fill="#c2410c"/><circle cx="66" cy="46" r="2.2" fill="#047857"/>
+                    <text x="20" y="54" font-size="7" fill="#c2410c">B₂</text><text x="64" y="54" font-size="7" fill="#047857">B₁</text>
+                  </svg>
+                  <div class="svg-caption">h &lt; a &lt; b：2 解</div>
+                </div>
+                <div class="svg-box">
+                  <svg viewBox="0 0 110 56">
+                    <line x1="8" y1="46" x2="104" y2="46" stroke="#64748b" stroke-width="1.2"/>
+                    <line x1="16" y1="46" x2="48" y2="12" stroke="#1e3a8a" stroke-width="1.8"/>
+                    <line x1="48" y1="12" x2="94" y2="46" stroke="#1d4ed8" stroke-width="1.8"/>
+                  </svg>
+                  <div class="svg-caption">a ≥ b：唯一 1 解</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 1.3: Cosine Formula -->
+          <div class="sub-card" data-tags="formulas cosine 餘弦公式 SSS SAS 鈍角 最大角">
+            <div class="node-header" onclick="toggleNode(this)">
+              <h3 class="node-title">1.3 餘弦公式 (Cosine Formula)</h3>
+              <span class="toggle-sign">−</span>
+            </div>
+            <div class="node-body">
+              <div class="inner-box">
+                <p><strong>求邊 (SAS)：</strong><span class="mask">a² = b² + c² − 2bc cos A</span></p>
+                <p><strong>求角 (SSS)：</strong><span class="mask">cos A = (b²+c²−a²) / (2bc)</span></p>
+                <p style="color:#065f46;font-weight:700;">✓ 優點：<span class="math">cos A &gt; 0</span> 銳角、<span class="math">cos A &lt; 0</span> 鈍角，<strong>永無兩解</strong>！</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 1.4: Bearings -->
+          <div class="sub-card" data-tags="bearings 方位角 true bearing compass reverse 反方位 三位數">
+            <div class="node-header" onclick="toggleNode(this)">
+              <h3 class="node-title">1.4 方位角 (Bearings)</h3>
+              <span class="toggle-sign">−</span>
+            </div>
+            <div class="node-body">
+              <div class="inner-box">
+                <ul>
+                  <li><strong>真方位角 (True)：</strong>由正北 N 順時針量度，必寫<span class="mask">三位數</span>（例：<span class="mask">045°</span>, 210°）。</li>
+                  <li><strong>羅盤方位角 (Compass)：</strong>由 N/S 轉向 E/W，0°–90°（如 N45°E）。</li>
+                  <li><strong>反方位角 (Reverse)：</strong>真方位角<span class="mask">± 180°</span>；羅盤 <span class="mask">N↔S、E↔W</span>。</li>
+                  <li><strong>審題鐵律：</strong>"bearing of A from B" ➔ <span class="mask">企喺 B 點</span>畫十字！</li>
+                </ul>
+              </div>
+              <div class="svg-box">
+                <svg viewBox="0 0 210 88">
+                  <!-- A station -->
+                  <line x1="45" y1="80" x2="45" y2="16" stroke="#94a3b8" stroke-width="1.1"/>
+                  <line x1="15" y1="54" x2="75" y2="54" stroke="#94a3b8" stroke-width="1.1"/>
+                  <!-- B station -->
+                  <line x1="155" y1="74" x2="155" y2="8" stroke="#94a3b8" stroke-width="1.1"/>
+                  <line x1="125" y1="30" x2="185" y2="30" stroke="#94a3b8" stroke-width="1.1"/>
+                  <!-- Line AB -->
+                  <line x1="45" y1="54" x2="155" y2="30" stroke="#1d4ed8" stroke-width="2"/>
+                  <!-- Arc at A -->
+                  <path d="M 45 36 A 18 18 0 0 1 62 50" fill="none" stroke="#1d4ed8" stroke-width="1.6"/>
+                  <!-- Arc at B -->
+                  <path d="M 155 12 A 18 18 0 1 1 138 34" fill="none" stroke="#b91c1c" stroke-width="1.6"/>
+                  <circle cx="45" cy="54" r="3" fill="#0f172a"/><circle cx="155" cy="30" r="3" fill="#0f172a"/>
+                  <text x="41" y="13" font-size="8" font-weight="bold">N</text><text x="151" y="7" font-size="8" font-weight="bold">N</text>
+                  <text x="34" y="64" font-size="9" font-weight="bold">A</text><text x="160" y="39" font-size="9" font-weight="bold">B</text>
+                  <text x="58" y="34" font-size="8.5" font-weight="bold" fill="#1d4ed8">065°</text>
+                  <text x="165" y="18" font-size="8.5" font-weight="bold" fill="#b91c1c">245° (S65°W)</text>
+                </svg>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 1.5: Elevation & Depression -->
+          <div class="sub-card" data-tags="bearings elevation depression 仰角 俯角 水平線 內錯角">
+            <div class="node-header" onclick="toggleNode(this)">
+              <h3 class="node-title">1.5 仰角與俯角 (Elevation &amp; Depression)</h3>
+              <span class="toggle-sign">−</span>
+            </div>
+            <div class="node-body">
+              <div class="inner-box">
+                <p><strong>仰角 (Elevation)：</strong>視線向上偏離<span class="mask">水平線</span>。</p>
+                <p><strong>俯角 (Depression)：</strong>視線向下偏離<span class="mask">水平線</span>（切勿量度鉛垂線！）。</p>
+                <p><strong>Z 字內錯角：</strong>由 A 看 B 仰角 = <span class="mask">由 B 看 A 俯角</span> (alt. ∠s, // lines)。</p>
+              </div>
+              <div class="svg-box">
+                <svg viewBox="0 0 210 74">
+                  <line x1="15" y1="62" x2="195" y2="62" stroke="#64748b" stroke-width="1.2" stroke-dasharray="4 3"/>
+                  <line x1="100" y1="18" x2="195" y2="18" stroke="#64748b" stroke-width="1.2" stroke-dasharray="4 3"/>
+                  <rect x="160" y="18" width="22" height="44" fill="#cbd5e1" stroke="#475569"/>
+                  <line x1="30" y1="62" x2="160" y2="18" stroke="#047857" stroke-width="2"/>
+                  <path d="M 56 62 A 26 26 0 0 0 54 54" fill="none" stroke="#1d4ed8" stroke-width="1.8"/>
+                  <path d="M 134 18 A 26 26 0 0 0 136 26" fill="none" stroke="#b91c1c" stroke-width="1.8"/>
+                  <text x="58" y="56" font-size="8.5" font-weight="bold" fill="#1d4ed8">仰角 θ</text>
+                  <text x="108" y="31" font-size="8.5" font-weight="bold" fill="#b91c1c">俯角 θ</text>
+                  <text x="24" y="71" font-size="8" font-weight="bold">A</text><text x="163" y="13" font-size="8" font-weight="bold">B</text>
+                </svg>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- BRANCH 2: CH.16 3D TRIGONOMETRY (EMERALD GREEN)                   -->
+      <!-- ================================================================= -->
+      <section class="branch-card branch-green" data-branch="ch16">
+        <div class="branch-header" onclick="toggleBranch(this)">
+          <div>
+            <span class="branch-badge">主分支二 • 翠綠色</span>
+            <h2 class="branch-title">Ch.16 三維三角學</h2>
+            <span class="branch-sub">3D Trigonometry &amp; Projections</span>
+          </div>
+          <span class="toggle-sign">−</span>
+        </div>
+
+        <div class="tree-branch">
+          <!-- Card 2.1: 3-Step SOP -->
+          <div class="sub-card" data-tags="trigo3d SOP 3步 垂足 投影 projection">
+            <div class="node-header" onclick="toggleNode(this)">
+              <h3 class="node-title">2.1 求 3D 交角核心 3 步口訣 (3-Step SOP)</h3>
+              <span class="toggle-sign">−</span>
+            </div>
+            <div class="node-body">
+              <div class="inner-box">
+                <p><strong>Step 1 找垂足 / 投影：</strong>從斜線端點向目標平面作垂線得垂足 N。</p>
+                <p><strong>Step 2 連投影線 / 公垂線：</strong>組成獨立直角三角形，旁畫 <strong>2D 平面圖</strong>。</p>
+                <p><strong>Step 3 2D 三角計算：</strong>先用畢氏／正弦／餘弦求邊，最後用 sin / cos / tan 求角。</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 2.2: Line & Plane -->
+          <div class="sub-card" data-tags="trigo3d 線面交角 line plane 正射影 orthogonal projection VAO">
+            <div class="node-header" onclick="toggleNode(this)">
+              <h3 class="node-title">2.2 線與平面之交角 (Line &amp; Plane)</h3>
+              <span class="toggle-sign">−</span>
+            </div>
+            <div class="node-body">
+              <div class="inner-box">
+                <p>直線 AB 與其在平面 π 上之<span class="mask">正射影 (projection)</span> BN 所夾銳角 <span class="mask">∠ABN</span>（AN ⊥ π）。</p>
+                <p>例：正四棱錐側棱 VA 與底面 ABCD 之交角 = <span class="mask">∠VAO</span>（VO ⊥ 底面）。</p>
+              </div>
+              <div class="svg-box">
+                <svg viewBox="0 0 180 86">
+                  <polygon points="18,68 78,44 162,44 102,68" fill="rgba(4,120,87,0.1)" stroke="#64748b" stroke-width="1.2"/>
+                  <line x1="90" y1="12" x2="90" y2="56" stroke="#b91c1c" stroke-width="1.8" stroke-dasharray="3 2"/>
+                  <line x1="90" y1="56" x2="48" y2="62" stroke="#1d4ed8" stroke-width="2"/>
+                  <line x1="90" y1="12" x2="48" y2="62" stroke="#047857" stroke-width="2.2"/>
+                  <rect x="84" y="51" width="6" height="5" fill="none" stroke="#b91c1c"/>
+                  <text x="88" y="9" font-size="9" font-weight="bold">V</text>
+                  <text x="93" y="61" font-size="8.5" font-weight="bold" fill="#b91c1c">O</text>
+                  <text x="40" y="67" font-size="8.5" font-weight="bold" fill="#1d4ed8">A</text>
+                  <text x="58" y="58" font-size="8" font-weight="bold" fill="#1d4ed8">∠VAO</text>
+                </svg>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 2.3: Two Planes -->
+          <div class="sub-card" data-tags="trigo3d 兩面交角 two planes dihedral 交線 VMO">
+            <div class="node-header" onclick="toggleNode(this)">
+              <h3 class="node-title">2.3 兩平面之交角 (Dihedral Angle)</h3>
+              <span class="toggle-sign">−</span>
+            </div>
+            <div class="node-body">
+              <div class="inner-box">
+                <p>先找<strong>交線 XY</strong>；於交線<strong>同一點 M</strong> 分別在兩平面內作垂線 <span class="mask">PM ⊥ XY</span> 及 <span class="mask">QM ⊥ XY</span>，交角為 <span class="mask">∠PMQ</span>。</p>
+                <p><strong>例（面底交角）：</strong>側面 VBC 與底面 ABCD ➔ 取 BC 中點 M，交角 = <span class="mask">∠VMO</span>。</p>
+              </div>
+              <div class="svg-box">
+                <svg viewBox="0 0 180 76">
+                  <polygon points="20,62 90,62 115,38 45,38" fill="rgba(29,78,216,0.1)" stroke="#1d4ed8"/>
+                  <polygon points="20,62 90,62 108,16 38,16" fill="rgba(4,120,87,0.12)" stroke="#047857"/>
+                  <line x1="20" y1="62" x2="90" y2="62" stroke="#0f172a" stroke-width="2.2"/>
+                  <line x1="55" y1="62" x2="72" y2="18" stroke="#047857" stroke-width="1.8"/>
+                  <line x1="55" y1="62" x2="80" y2="42" stroke="#1d4ed8" stroke-width="1.8"/>
+                  <circle cx="55" cy="62" r="2.5" fill="#b91c1c"/>
+                  <text x="51" y="72" font-size="8.5" font-weight="bold" fill="#b91c1c">M</text>
+                  <text x="12" y="64" font-size="8" font-weight="bold">X</text><text x="93" y="64" font-size="8" font-weight="bold">Y</text>
+                  <text x="74" y="17" font-size="8" font-weight="bold" fill="#047857">P</text>
+                  <text x="83" y="44" font-size="8" font-weight="bold" fill="#1d4ed8">Q</text>
+                </svg>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 2.4: Two Slanted Faces (HOT!) -->
+          <div class="sub-card red-card" data-tags="trigo3d traps APC 兩側面 VAB VBC 面積法 鈍角 大熱">
+            <div class="node-header" onclick="toggleNode(this)">
+              <h3 class="node-title" style="color:#7f1d1d;">2.4 兩側面夾角 — DSE 衝 4/5 大熱！(∠APC)</h3>
+              <span class="toggle-sign">−</span>
+            </div>
+            <div class="node-body">
+              <div class="inner-box" style="border-color:#fecaca;">
+                <p>正四棱錐側面 VAB 與 VBC（交線為斜棱 VB）：<strong style="color:#b91c1c;">絕不可誤取 ∠ABC = 90°！</strong></p>
+                <p><strong>正解：</strong>於 VB 上找 P 使 <span class="mask">AP ⊥ VB 且 CP ⊥ VB</span>，用面積法求高 <span class="mask">AP = 2·Area△VAB / VB</span>，再於 △APC 用<strong>餘弦公式</strong>求鈍角 <span class="mask">∠APC</span>。</p>
+              </div>
+              <div class="template-quote">
+                "Let P be a point on VB such that AP ⊥ VB. By symmetry, CP ⊥ VB. Therefore, the angle between planes VAB and VBC is ∠APC."
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 2.5: Greatest Slope & Shortest Distance -->
+          <div class="sub-card" data-tags="trigo3d 最大斜率 line of greatest slope 最短距離 體積 對角線">
+            <div class="node-header" onclick="toggleNode(this)">
+              <h3 class="node-title">2.5 最大斜率直線與最短距離</h3>
+              <span class="toggle-sign">−</span>
+            </div>
+            <div class="node-body">
+              <div class="inner-box">
+                <ul>
+                  <li><strong>最大斜率直線 (Line of Greatest Slope)：</strong>斜面上<span class="mask">垂直於交線</span>的直線（最陡，傾角 = 斜面傾角）。</li>
+                  <li><strong>點到直線距離：</strong>面積反求 <span class="mask">d = 2·Area / base</span>。</li>
+                  <li><strong>點到平面距離：</strong>等體積法 <span class="mask">V = (1/3) A_base · h</span>。</li>
+                  <li><strong>長方體空間對角線：</strong><span class="mask">d = √(l² + w² + h²)</span>。</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 2.6: Moving Point & Max Inclination -->
+          <div class="sub-card" data-tags="trigo3d 動態 移動點 極角 最大傾角 max inclination 垂足">
+            <div class="node-header" onclick="toggleNode(this)">
+              <h3 class="node-title">2.6 動態移動與極角分析 (Max Inclination)</h3>
+              <span class="toggle-sign">−</span>
+            </div>
+            <div class="node-body">
+              <div class="inner-box">
+                <p>P 沿底面直線 AB 移動，高度 <span class="math">h</span> 固定：<span class="mask">tan θ = h / OP</span>。</p>
+                <p>OP 越短 ➔ tan θ 越大 ➔ <strong>最大傾角必出現於 O 到 AB 的<span class="mask">垂足位置 (OP ⊥ AB)</span></strong>。</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- BRANCH 3: TRIGGERS & DSE TRAPS (AMBER / RED)                      -->
+      <!-- ================================================================= -->
+      <section class="branch-card branch-amber" data-branch="traps">
+        <div class="branch-header" onclick="toggleBranch(this)">
+          <div>
+            <span class="branch-badge">主分支三 • 琥珀橘／警紅</span>
+            <h2 class="branch-title">跨課題觸發器 &amp; DSE 陷阱紅燈區</h2>
+            <span class="branch-sub">Problem Triggers &amp; Common Traps</span>
+          </div>
+          <span class="toggle-sign">−</span>
+        </div>
+
+        <div class="tree-branch">
+          <!-- Card 3.1: Trigger Table -->
+          <div class="sub-card" data-tags="traps 觸發器 trigger SSS SSA 兩側面 最大仰角 行程 體積">
+            <div class="node-header" onclick="toggleNode(this)">
+              <h3 class="node-title">3.1 見到線索即聯想 — 解題觸發器速查表</h3>
+              <span class="toggle-sign">−</span>
+            </div>
+            <div class="node-body">
+              <table class="mini-table">
+                <thead><tr><th>題目線索 (Clue)</th><th>優先方法 (Action)</th></tr></thead>
+                <tbody>
+                  <tr><td>SSS 求面積或角</td><td><span class="mask">Heron / Cosine</span></td></tr>
+                  <tr><td>SSA 條件求角</td><td><span class="mask">檢查兩解 (Ambiguous)</span></td></tr>
+                  <tr><td>兩側面交角（非底邊）</td><td><span class="mask">面積求高 AP,CP + 餘弦</span></td></tr>
+                  <tr><td>點在線上移動問最大仰角</td><td><span class="mask">垂足求最短 OP</span></td></tr>
+                  <tr><td>多段方向＋距離行程題</td><td><span class="mask">逐點畫十字 + 內錯角</span></td></tr>
+                  <tr><td>四面體求垂高／點到斜面</td><td><span class="mask">等體積法 (1/3)A₁h₁=(1/3)A₂h₂</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Card 3.2: Top 7 Traps -->
+          <div class="sub-card red-card" data-tags="traps 陷阱 兩解 042 俯角 APC 畢氏 過早四捨五入 解釋">
+            <div class="node-header" onclick="toggleNode(this)">
+              <h3 class="node-title" style="color:#7f1d1d;">3.2 DSE 七大高頻失分陷阱紅燈區</h3>
+              <span class="toggle-sign">−</span>
+            </div>
+            <div class="node-body">
+              <div class="inner-box" style="border-color:#fecaca;">
+                <ul>
+                  <li><strong>陷阱 1：</strong>漏寫 Ambiguous Case <span class="mask">第二解 (180°−θ)</span>。</li>
+                  <li><strong>陷阱 2：</strong>True Bearing 漏補零（<span class="mask">042°</span> 寫成 42°）；搞錯 "of A from B" 站立點（應在 B）。</li>
+                  <li><strong>陷阱 3：</strong>俯角誤量度與<span class="mask">鉛垂線</span>的夾角（正確對水平線）。</li>
+                  <li><strong>陷阱 4：</strong>3D 兩側面交角誤寫 <span class="mask">∠ABC = 90°</span>；不等腰亂取中點。</li>
+                  <li><strong>陷阱 5：</strong>一般棱錐／斜柱體<strong>未證實垂直</strong>就亂用畢氏定理。</li>
+                  <li><strong>陷阱 6：</strong><span class="mask">過早四捨五入</span>（中間保留 5–6 sig. fig.，答案取 3 sig. fig.）。</li>
+                  <li><strong>陷阱 7：</strong>解釋題漏寫「<strong>哪兩條線於同一點同時垂直於交線</strong>」。</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <footer class="footer no-print">
+    Ch.15 &amp; Ch.16 二維與三維三角學互動思維導圖 • 完全離線單檔 • 專為 HKDSE 補 3 衝 4 及 5 同學設計
+  </footer>
+
+  <!-- ===================================================================== -->
+  <!-- JAVASCRIPT ENGINE (PURE VANILLA JS, ZERO DEPENDENCIES)                -->
+  <!-- ===================================================================== -->
+  <script>
+    const DEG = Math.PI / 180;
+    const RAD = 180 / Math.PI;
+    const EPS = 1e-6;
+
+    // ---------- 1. UI: COLLAPSE, MASK, FILTER, SEARCH, PRINT ----------
+    let currentFilter = 'all';
+    let isMaskMode = false;
+    let savedCollapsedNodes = [];
+    let savedCollapsedBranches = [];
+
+    function updateSign(headerEl, isCollapsed) {
+      const sign = headerEl.querySelector('.toggle-sign');
+      if (sign) sign.textContent = isCollapsed ? '+' : '−';
+    }
+    function toggleNode(headerEl) {
+      const card = headerEl.closest('.sub-card');
+      const collapsed = card.classList.toggle('collapsed');
+      updateSign(headerEl, collapsed);
+    }
+    function toggleBranch(headerEl) {
+      const branch = headerEl.closest('.branch-card');
+      const collapsed = branch.classList.toggle('branch-collapsed');
+      updateSign(headerEl, collapsed);
+    }
+    function expandAll() {
+      document.querySelectorAll('.sub-card').forEach(c => {
+        c.classList.remove('collapsed');
+        updateSign(c.querySelector('.node-header'), false);
+      });
+      document.querySelectorAll('.branch-card').forEach(b => {
+        b.classList.remove('branch-collapsed');
+        updateSign(b.querySelector('.branch-header'), false);
+      });
+    }
+    function collapseAll() {
+      document.querySelectorAll('.sub-card').forEach(c => {
+        c.classList.add('collapsed');
+        updateSign(c.querySelector('.node-header'), true);
+      });
+    }
+
+    function toggleMaskMode() {
+      isMaskMode = !isMaskMode;
+      document.body.classList.toggle('mask-mode', isMaskMode);
+      const btn = document.getElementById('btn-mask-toggle');
+      if (isMaskMode) {
+        btn.classList.add('active');
+        btn.textContent = '🙈 背誦遮罩：開';
+        resetRevealed();
+      } else {
+        btn.classList.remove('active');
+        btn.textContent = '🙈 背誦遮罩：關';
+      }
+    }
+    function resetRevealed() {
+      document.querySelectorAll('.mask.revealed').forEach(el => el.classList.remove('revealed'));
+    }
+    document.addEventListener('click', (e) => {
+      if (isMaskMode && e.target.classList.contains('mask')) {
+        e.target.classList.toggle('revealed');
+      }
+    });
+
+    function setFilter(key) {
+      currentFilter = key;
+      document.querySelectorAll('.filter-pill').forEach(p => p.classList.toggle('active', p.dataset.filter === key));
+      applyFilters();
+    }
+    function clearSearch() {
+      document.getElementById('search-input').value = '';
+      applyFilters();
+    }
+    function applyFilters() {
+      const q = document.getElementById('search-input').value.trim().toLowerCase();
+      document.getElementById('search-clear').style.display = q ? 'block' : 'none';
+      let visibleTotal = 0;
+
+      document.querySelectorAll('.branch-card').forEach(branch => {
+        let visInBranch = 0;
+        branch.querySelectorAll('.sub-card').forEach(card => {
+          const tags = (card.dataset.tags || '').toLowerCase();
+          const text = card.innerText.toLowerCase();
+          const okFilter = currentFilter === 'all' || tags.includes(currentFilter);
+          const okSearch = !q || text.includes(q) || tags.includes(q);
+          card.classList.remove('search-match');
+
+          if (okFilter && okSearch) {
+            card.classList.remove('hidden');
+            if (q) {
+              card.classList.remove('collapsed');
+              updateSign(card.querySelector('.node-header'), false);
+              branch.classList.remove('branch-collapsed');
+              updateSign(branch.querySelector('.branch-header'), false);
+              card.classList.add('search-match');
+            }
+            visInBranch++;
+            visibleTotal++;
+          } else {
+            card.classList.add('hidden');
+          }
+        });
+        branch.classList.toggle('hidden', visInBranch === 0);
+      });
+
+      document.getElementById('empty-state').classList.toggle('hidden', visibleTotal > 0);
+      document.getElementById('search-count').textContent = q ? `符合 ${visibleTotal} 項` : '';
+    }
+
+    // Print state backup & restore
+    window.addEventListener('beforeprint', () => {
+      savedCollapsedNodes = [...document.querySelectorAll('.sub-card.collapsed')];
+      savedCollapsedBranches = [...document.querySelectorAll('.branch-card.branch-collapsed')];
+      expandAll();
+    });
+    window.addEventListener('afterprint', () => {
+      savedCollapsedNodes.forEach(el => {
+        el.classList.add('collapsed');
+        updateSign(el.querySelector('.node-header'), true);
+      });
+      savedCollapsedBranches.forEach(el => {
+        el.classList.add('branch-collapsed');
+        updateSign(el.querySelector('.branch-header'), true);
+      });
+    });
+
+    // ---------- 2. SIMULATION STUDIO TABS & CANVAS HELPER ----------
+    let simOpen = true;
+    let activeSimTab = 1;
+
+    function toggleSimStudio() {
+      simOpen = !simOpen;
+      document.getElementById('sim-studio').classList.toggle('hidden', !simOpen);
+      document.getElementById('btn-sim-toggle').textContent = simOpen ? '收合 互動模擬實驗室 ▲' : '展開 互動模擬實驗室 ▼';
+      if (simOpen) setTimeout(redrawActiveTab, 30);
+    }
+    function switchSimTab(tab) {
+      activeSimTab = tab;
+      [1, 2, 3].forEach(k => {
+        document.getElementById('sim-tab-' + k).classList.toggle('hidden', k !== tab);
+        document.getElementById('sim-tab-btn-' + k).classList.toggle('active', k === tab);
+      });
+      setTimeout(redrawActiveTab, 30);
+    }
+    function setupCanvasDPI(id) {
+      const c = document.getElementById(id);
+      if (!c) return null;
+      const r = c.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) return null;
+      const dpr = window.devicePixelRatio || 1;
+      c.width = Math.round(r.width * dpr);
+      c.height = Math.round(r.height * dpr);
+      const ctx = c.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, w: r.width, h: r.height, canvas: c };
+    }
+
+    // ---------- 3. TAB 1: AMBIGUOUS CASE SIMULATOR (SSA) ----------
+    function setSSAPreset(A, b, a) {
+      document.getElementById('ssa-A').value = A;
+      document.getElementById('ssa-b').value = b;
+      document.getElementById('ssa-a').value = a;
+      updateSSA();
+    }
+    function updateSSA() {
+      const A = parseFloat(document.getElementById('ssa-A').value);
+      const b = parseFloat(document.getElementById('ssa-b').value);
+      const a = parseFloat(document.getElementById('ssa-a').value);
+      document.getElementById('ssa-A-val').textContent = `${A}°`;
+      document.getElementById('ssa-b-val').textContent = b.toFixed(1);
+      document.getElementById('ssa-a-val').textContent = a.toFixed(1);
+
+      const h = b * Math.sin(A * DEG);
+      const Cx = b * Math.cos(A * DEG);
+      const Cy = h;
+      document.getElementById('ssa-h-badge').textContent = `h = b sin A = ${h.toFixed(2)}`;
+
+      // Intersections of circle (Cx, Cy, r=a) with y = 0
+      const disc = a * a - Cy * Cy;
+      const rawRoots = [];
+      if (disc >= -1e-4) {
+        const dx = Math.sqrt(Math.max(0, disc));
+        if (dx < 0.08) rawRoots.push(Cx);
+        else { rawRoots.push(Cx - dx); rawRoots.push(Cx + dx); }
+      }
+      const validRoots = rawRoots.filter(x => x > 0.05).sort((u, v) => v - u); // B1 farthest (acute), B2 closer (obtuse)
+      const invalidRoots = rawRoots.filter(x => x <= 0.05);
+
+      const strip = document.getElementById('ssa-status-strip');
+      const dash = document.getElementById('ssa-dashboard');
+
+      let html = `<div>條件比較：<strong>∠A = ${A}°</strong>，<strong>a = ${a.toFixed(1)}</strong>，<strong>b = ${b.toFixed(1)}</strong>，<strong>h = ${h.toFixed(2)}</strong></div>`;
+      if (validRoots.length === 0) {
+        strip.className = 'status-strip st-bad';
+        strip.textContent = A >= 90 ? '0 解：∠A ≥ 90° 且 a ≤ b，無法形成三角形！' : '0 解：a < h，圓弧未能觸及水平射線 Ax！';
+        html += `<div style="color:#991b1b;font-weight:700;margin-top:4px;">無效交點在 A 點後方或沒有交點。</div>`;
+      } else if (validRoots.length === 1 && Math.abs(disc) < 0.15) {
+        strip.className = 'status-strip st-info';
+        strip.textContent = '1 解（直角三角形）：a = h，∠B = 90°！';
+        const c1 = validRoots[0];
+        const C1 = 180 - A - 90;
+        html += `<div style="margin-top:4px;">• <strong>△AB₁C：</strong>∠B₁ = 90.0°，∠C₁ = ${C1.toFixed(1)}°，c₁ = ${c1.toFixed(2)}</div>`;
+      } else if (validRoots.length === 2) {
+        strip.className = 'status-strip st-warn';
+        strip.textContent = '2 解 (Ambiguous Case)：h < a < b，同時存在銳角 B₁ 與鈍角 B₂！';
+        const c1 = validRoots[0], c2 = validRoots[1];
+        const sinB = Math.min(1, (b * Math.sin(A * DEG)) / a);
+        const B1 = Math.asin(sinB) * RAD;
+        const B2 = 180 - B1;
+        html += `<div style="color:#065f46;margin-top:4px;">• <strong>解 1 (銳角 △AB₁C)：</strong>∠B₁ = ${B1.toFixed(1)}°，∠C₁ = ${(180-A-B1).toFixed(1)}°，c₁ = ${c1.toFixed(2)}</div>`;
+        html += `<div style="color:#9a3412;">• <strong>解 2 (鈍角 △AB₂C)：</strong>∠B₂ = ${B2.toFixed(1)}°，∠C₂ = ${(180-A-B2).toFixed(1)}°，c₂ = ${c2.toFixed(2)}</div>`;
+      } else {
+        strip.className = 'status-strip st-ok';
+        strip.textContent = '1 解（唯一三角形）：a ≥ b 或 ∠A ≥ 90° 且 a > b。';
+        const c1 = validRoots[0];
+        const sinB = Math.min(1, (b * Math.sin(A * DEG)) / a);
+        const B1 = Math.asin(sinB) * RAD;
+        html += `<div style="color:#065f46;margin-top:4px;">• <strong>唯一解 △AB₁C：</strong>∠B₁ = ${B1.toFixed(1)}°，∠C₁ = ${(180-A-B1).toFixed(1)}°，c₁ = ${c1.toFixed(2)}</div>`;
+        if (invalidRoots.length > 0) html += `<div style="color:#64748b;">（另一交點位於 x &lt; 0，即 A 點後方，不合！）</div>`;
+      }
+      dash.innerHTML = html;
+
+      drawSSACanvas(A, b, a, Cx, Cy, validRoots, invalidRoots);
+    }
+    function drawSSACanvas(A, b, a, Cx, Cy, validRoots, invalidRoots) {
+      const info = setupCanvasDPI('canvas-ssa');
+      if (!info) return;
+      const { ctx, w, h } = info;
+      ctx.clearRect(0, 0, w, h);
+
+      const scale = Math.min((w - 80) / 22, (h - 60) / 14);
+      const ox = w * 0.30;
+      const oy = h * 0.78;
+      const toX = x => ox + x * scale;
+      const toY = y => oy - y * scale;
+
+      // Baseline ray Ax and rear negative extension
+      ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.moveTo(16, oy); ctx.lineTo(ox, oy); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(w - 16, oy); ctx.stroke();
+
+      // Altitude CH
+      ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 3]);
+      ctx.beginPath(); ctx.moveTo(toX(Cx), toY(Cy)); ctx.lineTo(toX(Cx), oy); ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Circle arc centered at C, radius a
+      ctx.strokeStyle = 'rgba(29, 78, 216, 0.35)'; ctx.lineWidth = 1.6; ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      ctx.arc(toX(Cx), toY(Cy), a * scale, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Side b = AC
+      ctx.strokeStyle = '#1e3a8a'; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(toX(Cx), toY(Cy)); ctx.stroke();
+
+      // Valid solutions
+      if (validRoots.length >= 1) {
+        const bx = toX(validRoots[0]);
+        ctx.fillStyle = 'rgba(4, 120, 87, 0.12)';
+        ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(toX(Cx), toY(Cy)); ctx.lineTo(bx, oy); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = '#047857'; ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.moveTo(toX(Cx), toY(Cy)); ctx.lineTo(bx, oy); ctx.stroke();
+        ctx.fillStyle = '#047857'; ctx.beginPath(); ctx.arc(bx, oy, 4.5, 0, Math.PI*2); ctx.fill();
+        ctx.font = 'bold 11px sans-serif'; ctx.fillText('B₁', bx - 4, oy + 16);
+      }
+      if (validRoots.length === 2) {
+        const bx = toX(validRoots[1]);
+        ctx.fillStyle = 'rgba(194, 65, 12, 0.16)';
+        ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(toX(Cx), toY(Cy)); ctx.lineTo(bx, oy); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = '#c2410c'; ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.moveTo(toX(Cx), toY(Cy)); ctx.lineTo(bx, oy); ctx.stroke();
+        ctx.fillStyle = '#c2410c'; ctx.beginPath(); ctx.arc(bx, oy, 4.5, 0, Math.PI*2); ctx.fill();
+        ctx.font = 'bold 11px sans-serif'; ctx.fillText('B₂', bx - 4, oy + 16);
+      }
+      // Invalid rear intersection X marks
+      invalidRoots.forEach(rx => {
+        const px = toX(rx);
+        ctx.strokeStyle = '#64748b'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(px-5, oy-5); ctx.lineTo(px+5, oy+5); ctx.moveTo(px+5, oy-5); ctx.lineTo(px-5, oy+5); ctx.stroke();
+        ctx.fillStyle = '#64748b'; ctx.font = 'bold 10px sans-serif'; ctx.fillText('無效', px - 10, oy + 16);
+      });
+
+      // Labels A, C, h
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath(); ctx.arc(ox, oy, 4.5, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(toX(Cx), toY(Cy), 4.5, 0, Math.PI*2); ctx.fill();
+      ctx.font = 'bold 12px sans-serif';
+      ctx.fillText('A', ox - 14, oy + 15);
+      ctx.fillText('C', toX(Cx) - 4, toY(Cy) - 9);
+      ctx.fillStyle = '#64748b'; ctx.font = 'bold 10px sans-serif';
+      ctx.fillText(`h=${Cy.toFixed(1)}`, toX(Cx) + 4, (toY(Cy) + oy) / 2);
+    }
+
+    // ---------- 4. TAB 2: BEARINGS & ELEVATION/DEPRESSION LAB ----------
+    let beMode = 'bearing';
+    function setBEMode(m) {
+      beMode = m;
+      document.getElementById('be-mode-btn-bearing').className = m === 'bearing' ? 'btn btn-dark' : 'btn';
+      document.getElementById('be-mode-btn-elev').className = m === 'elev' ? 'btn btn-dark' : 'btn';
+      document.getElementById('be-ctrl-bearing').classList.toggle('hidden', m !== 'bearing');
+      document.getElementById('be-ctrl-elev').classList.toggle('hidden', m !== 'elev');
+      updateBE();
+    }
+    function toCompass(deg) {
+      const d = ((deg % 360) + 360) % 360;
+      if (d === 0) return 'N (正北)';
+      if (d === 90) return 'E (正東)';
+      if (d === 180) return 'S (正南)';
+      if (d === 270) return 'W (正西)';
+      if (d < 90) return `N${d}°E`;
+      if (d < 180) return `S${180 - d}°E`;
+      if (d < 270) return `S${d - 180}°W`;
+      return `N${360 - d}°W`;
+    }
+    function pad3(deg) {
+      return String(Math.round(((deg % 360) + 360) % 360)).padStart(3, '0') + '°';
+    }
+    function updateBE() {
+      if (beMode === 'bearing') {
+        const theta = parseInt(document.getElementById('be-theta').value, 10);
+        const rev = (theta + 180) % 360;
+        document.getElementById('be-theta-val').textContent = pad3(theta);
+        document.getElementById('be-bearing-info').innerHTML =
+          `• <strong>A → B (of B from A，站 A)：</strong>真 ${pad3(theta)} | 羅盤 ${toCompass(theta)}<br>` +
+          `• <strong>B → A (of A from B，站 B)：</strong>真 ${pad3(rev)} | 羅盤 ${toCompass(rev)}<br>` +
+          `<span style="color:#b91c1c;">關係：${pad3(rev)} = ${pad3(theta)} ${theta < 180 ? '+ 180°' : '− 180°'}</span>`;
+        drawBearingCanvas(theta, rev);
+      } else {
+        const d = parseInt(document.getElementById('be-d').value, 10);
+        const h = parseInt(document.getElementById('be-h').value, 10);
+        const ang = Math.atan2(h, d) * RAD;
+        const dist = Math.hypot(d, h);
+        document.getElementById('be-d-val').textContent = `${d} m`;
+        document.getElementById('be-h-val').textContent = `${h} m`;
+        document.getElementById('be-elev-info').innerHTML =
+          `• 仰角 = 俯角 θ = arctan(${h}/${d}) = <strong>${ang.toFixed(1)}°</strong><br>` +
+          `• 視線斜距 AB = √(${d}² + ${h}²) = <strong>${dist.toFixed(2)} m</strong>`;
+        drawElevCanvas(d, h, ang);
+      }
+    }
+    function drawBearingCanvas(theta, rev) {
+      const info = setupCanvasDPI('canvas-be');
+      if (!info) return;
+      const { ctx, w, h } = info;
+      ctx.clearRect(0, 0, w, h);
+
+      const cx = w / 2, cy = h / 2;
+      const R = Math.min(w, h) * 0.28;
+      const rad = (theta - 90) * DEG;
+      const ax = cx - Math.cos(rad) * R * 0.8;
+      const ay = cy - Math.sin(rad) * R * 0.8;
+      const bx = cx + Math.cos(rad) * R * 0.8;
+      const by = cy + Math.sin(rad) * R * 0.8;
+
+      const drawCross = (x, y, label) => {
+        ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(x, y - 48); ctx.lineTo(x, y + 48); ctx.moveTo(x - 48, y); ctx.lineTo(x + 48, y); ctx.stroke();
+        ctx.fillStyle = '#475569'; ctx.font = 'bold 10px sans-serif';
+        ctx.fillText('N', x - 4, y - 52); ctx.fillText(label, x + 6, y + 14);
+      };
+      drawCross(ax, ay, 'A');
+      drawCross(bx, by, 'B');
+
+      // Line AB
+      ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+
+      // Arc at A (True bearing theta)
+      ctx.strokeStyle = '#1d4ed8'; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.arc(ax, ay, 28, -Math.PI/2, -Math.PI/2 + theta * DEG); ctx.stroke();
+
+      // Arc at B (Reverse bearing rev)
+      ctx.strokeStyle = '#b91c1c'; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.arc(bx, by, 28, -Math.PI/2, -Math.PI/2 + rev * DEG); ctx.stroke();
+
+      ctx.fillStyle = '#1d4ed8'; ctx.beginPath(); ctx.arc(ax, ay, 4.5, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#b91c1c'; ctx.beginPath(); ctx.arc(bx, by, 4.5, 0, Math.PI*2); ctx.fill();
+
+      ctx.font = 'bold 11px sans-serif';
+      ctx.fillStyle = '#1d4ed8'; ctx.fillText(`A→B: ${pad3(theta)}`, 14, 22);
+      ctx.fillStyle = '#b91c1c'; ctx.fillText(`B→A: ${pad3(rev)}`, 14, 38);
+    }
+    function drawElevCanvas(d, h, ang) {
+      const info = setupCanvasDPI('canvas-be');
+      if (!info) return;
+      const { ctx, w, h: ch } = info;
+      ctx.clearRect(0, 0, w, ch);
+
+      const xA = w * 0.16, yBase = ch * 0.80;
+      const xB = w * 0.80, yB = ch * 0.80 - (h / 65) * (ch * 0.56);
+
+      // Horizontal dashed lines (Z-shape)
+      ctx.strokeStyle = '#64748b'; ctx.lineWidth = 1.4; ctx.setLineDash([5, 4]);
+      ctx.beginPath(); ctx.moveTo(16, yBase); ctx.lineTo(w - 16, yBase); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(xB - 140, yB); ctx.lineTo(w - 16, yB); ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Building
+      ctx.fillStyle = '#cbd5e1'; ctx.strokeStyle = '#475569';
+      ctx.fillRect(xB, yB, 28, yBase - yB);
+      ctx.strokeRect(xB, yB, 28, yBase - yB);
+
+      // Line of sight
+      ctx.strokeStyle = '#047857'; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.moveTo(xA, yBase); ctx.lineTo(xB, yB); ctx.stroke();
+
+      // Angles
+      const r = 34;
+      ctx.strokeStyle = '#1d4ed8'; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.arc(xA, yBase, r, -ang * DEG, 0); ctx.stroke();
+      ctx.strokeStyle = '#b91c1c'; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.arc(xB, yB, r, Math.PI - ang * DEG, Math.PI); ctx.stroke();
+
+      ctx.fillStyle = '#1d4ed8'; ctx.font = 'bold 11px sans-serif'; ctx.fillText(`仰角 ${ang.toFixed(1)}°`, xA + 38, yBase - 8);
+      ctx.fillStyle = '#b91c1c'; ctx.fillText(`俯角 ${ang.toFixed(1)}°`, xB - 96, yB + 20);
+      ctx.fillStyle = '#0f172a'; ctx.fillText('A', xA - 14, yBase + 4); ctx.fillText('B', xB + 4, yB - 8);
+      ctx.fillStyle = '#475569'; ctx.fillText(`d = ${d} m`, (xA + xB)/2 - 18, yBase + 18);
+      ctx.fillText(`h = ${h} m`, xB + 34, (yB + yBase)/2);
+    }
+
+    // ---------- 5. TAB 3: 3D PROJECTION & ANGLE STUDIO ----------
+    let m3dModel = 'pyramid';
+    let m3dMode = 'va';
+    let camYaw = -38, camPitch = 26;
+    let drag3D = false, lastX = 0, lastY = 0;
+
+    function set3DModel(model) {
+      m3dModel = model;
+      document.getElementById('m3d-btn-pyr').className = model === 'pyramid' ? 'btn btn-dark' : 'btn';
+      document.getElementById('m3d-btn-cub').className = model === 'cuboid' ? 'btn btn-dark' : 'btn';
+      document.getElementById('m3d-modes-pyr').classList.toggle('hidden', model !== 'pyramid');
+      document.getElementById('m3d-modes-cub').classList.toggle('hidden', model !== 'cuboid');
+      document.getElementById('m3d-sl-pyr').classList.toggle('hidden', model !== 'pyramid');
+      document.getElementById('m3d-sl-cub').classList.toggle('hidden', model !== 'cuboid');
+      set3DMode(model === 'pyramid' ? 'va' : 'gac');
+    }
+    function set3DMode(mode) {
+      m3dMode = mode;
+      ['va', 'vmo', 'apc'].forEach(k => {
+        document.getElementById('p-mode-' + k).className = (k === mode) ? 'btn btn-sim' : 'btn';
+      });
+      ['gac', 'had', 'gaf'].forEach(k => {
+        document.getElementById('c-mode-' + k).className = (k === mode) ? 'btn btn-sim' : 'btn';
+      });
+      update3D();
+    }
+    function reset3DCamera() {
+      camYaw = -38; camPitch = 26;
+      document.getElementById('cam-yaw').value = camYaw;
+      document.getElementById('cam-pitch').value = camPitch;
+      document.getElementById('cam-yaw-val').textContent = `${camYaw}°`;
+      document.getElementById('cam-pitch-val').textContent = `${camPitch}°`;
+      update3D();
+    }
+    function syncCamSliders() {
+      camYaw = parseInt(document.getElementById('cam-yaw').value, 10);
+      camPitch = parseInt(document.getElementById('cam-pitch').value, 10);
+      document.getElementById('cam-yaw-val').textContent = `${camYaw}°`;
+      document.getElementById('cam-pitch-val').textContent = `${camPitch}°`;
+      update3D();
+    }
+
+    function project3D(p, w, h, scale) {
+      const y = camYaw * DEG, pt = camPitch * DEG;
+      const x1 = p.x * Math.cos(y) - p.y * Math.sin(y);
+      const y1 = p.x * Math.sin(y) + p.y * Math.cos(y);
+      const z1 = p.z;
+      const y2 = y1 * Math.cos(pt) - z1 * Math.sin(pt);
+      const z2 = y1 * Math.sin(pt) + z1 * Math.cos(pt);
+      const persp = 1 / (1 + y2 * 0.032);
+      return { x: w * 0.5 + x1 * scale * persp, y: h * 0.56 - z2 * scale * persp };
+    }
+    function drawSeg3D(ctx, p1, p2, w, h, s, color, lw = 1.8, dash = []) {
+      const a = project3D(p1, w, h, s), b = project3D(p2, w, h, s);
+      ctx.beginPath(); ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.setLineDash(dash);
+      ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.setLineDash([]);
+    }
+    function drawPt3D(ctx, p, w, h, s, label, color = '#0f172a') {
+      const pt = project3D(p, w, h, s);
+      ctx.fillStyle = color; ctx.beginPath(); ctx.arc(pt.x, pt.y, 4, 0, Math.PI*2); ctx.fill();
+      ctx.font = 'bold 11px sans-serif'; ctx.fillText(label, pt.x + 6, pt.y - 5);
+    }
+
+    function update3D() {
+      const info = setupCanvasDPI('canvas-3d');
+      if (!info) return;
+      const { ctx, w, h } = info;
+      ctx.clearRect(0, 0, w, h);
+
+      const trapStrip = document.getElementById('m3d-trap-strip');
+      const panel = document.getElementById('m3d-info-panel');
+      trapStrip.classList.add('hidden');
+
+      if (m3dModel === 'pyramid') {
+        const S = parseFloat(document.getElementById('pyr-s').value);
+        const H = parseFloat(document.getElementById('pyr-h').value);
+        document.getElementById('pyr-s-val').textContent = S;
+        document.getElementById('pyr-h-val').textContent = H;
+        const s = S / 2;
+        const scale = Math.min(w, h) / (Math.max(S, H) * 1.9);
+
+        const A = { x: -s, y: -s, z: 0 }, B = { x: s, y: -s, z: 0 }, C = { x: s, y: s, z: 0 }, D = { x: -s, y: s, z: 0 };
+        const O = { x: 0, y: 0, z: 0 }, V = { x: 0, y: 0, z: H };
+        const M = { x: s, y: 0, z: 0 };
+
+        // Wireframe
+        [ [A,B],[B,C],[C,D],[D,A],[V,A],[V,B],[V,C],[V,D] ].forEach(e => drawSeg3D(ctx, e[0], e[1], w, h, scale, '#94a3b8', 1.6));
+        drawSeg3D(ctx, V, O, w, h, scale, '#64748b', 1.4, [4,3]);
+
+        if (m3dMode === 'va') {
+          const OA = Math.hypot(s, s);
+          const ang = Math.atan2(H, OA) * RAD;
+          drawSeg3D(ctx, V, A, w, h, scale, '#047857', 3);
+          drawSeg3D(ctx, V, O, w, h, scale, '#b91c1c', 2.4, [5,3]);
+          drawSeg3D(ctx, O, A, w, h, scale, '#1d4ed8', 2.6);
+          panel.innerHTML = `<strong>線面交角：∠VAO = <span style="color:#1d4ed8;font-size:14px;">${ang.toFixed(1)}°</span></strong><br>
+            OA = √(${s.toFixed(1)}²+${s.toFixed(1)}²) = ${OA.toFixed(2)}，tan ∠VAO = VO / OA = ${H}/${OA.toFixed(2)}<br>
+            <div class="template-quote" style="margin-top:4px;">"Since VO ⊥ base ABCD, OA is the projection of VA on ABCD. The angle is ∠VAO."</div>`;
+        } else if (m3dMode === 'vmo') {
+          const OM = s;
+          const ang = Math.atan2(H, OM) * RAD;
+          drawSeg3D(ctx, V, M, w, h, scale, '#047857', 3);
+          drawSeg3D(ctx, V, O, w, h, scale, '#b91c1c', 2.4, [5,3]);
+          drawSeg3D(ctx, O, M, w, h, scale, '#1d4ed8', 2.6);
+          drawPt3D(ctx, M, w, h, scale, 'M', '#b91c1c');
+          panel.innerHTML = `<strong>面底交角 (最大斜率)：∠VMO = <span style="color:#047857;font-size:14px;">${ang.toFixed(1)}°</span></strong><br>
+            OM = ${OM.toFixed(2)}，tan ∠VMO = VO / OM = ${H}/${OM.toFixed(2)}<br>
+            <div class="template-quote" style="margin-top:4px;">"Let M be the mid-point of BC. VM ⊥ BC and OM ⊥ BC. The angle is ∠VMO."</div>`;
+        } else if (m3dMode === 'apc') {
+          // Exact foot P on VB: t = h^2 / (2s^2 + h^2) from B toward V
+          const t = (H * H) / (2 * s * s + H * H);
+          const P = { x: B.x + t * (V.x - B.x), y: B.y + t * (V.y - B.y), z: B.z + t * (V.z - B.z) };
+          const AP = Math.hypot(A.x - P.x, A.y - P.y, A.z - P.z);
+          const AC = Math.hypot(C.x - A.x, C.y - A.y);
+          const cosAPC = Math.max(-1, Math.min(1, (2 * AP * AP - AC * AC) / (2 * AP * AP)));
+          const ang = Math.acos(cosAPC) * RAD;
+
+          // Shade triangle APC
+          const pA = project3D(A, w, h, scale), pP = project3D(P, w, h, scale), pC = project3D(C, w, h, scale);
+          ctx.fillStyle = 'rgba(185, 28, 28, 0.16)';
+          ctx.beginPath(); ctx.moveTo(pA.x, pA.y); ctx.lineTo(pP.x, pP.y); ctx.lineTo(pC.x, pC.y); ctx.closePath(); ctx.fill();
+
+          drawSeg3D(ctx, V, B, w, h, scale, '#0f172a', 3);
+          drawSeg3D(ctx, A, P, w, h, scale, '#b91c1c', 2.8);
+          drawSeg3D(ctx, C, P, w, h, scale, '#b91c1c', 2.8);
+          drawSeg3D(ctx, A, C, w, h, scale, '#c2410c', 2, [4,3]);
+          drawPt3D(ctx, P, w, h, scale, 'P', '#b91c1c');
+
+          trapStrip.classList.remove('hidden');
+          trapStrip.textContent = `⚠️ 實際鈍角 ∠APC = ${ang.toFixed(1)}° ≠ 錯誤答案 ∠ABC = 90°！`;
+          panel.innerHTML = `<strong>兩側面交角：∠APC = <span style="color:#b91c1c;font-size:14px;">${ang.toFixed(1)}°</span></strong><br>
+            AP = CP = ${AP.toFixed(2)}，AC = ${AC.toFixed(2)}，cos ∠APC = (2AP²−AC²)/(2AP²)<br>
+            <div class="template-quote" style="margin-top:4px;">"Let P be a point on VB such that AP ⊥ VB. By symmetry, CP ⊥ VB. Therefore, the angle between planes VAB and VBC is ∠APC."</div>`;
+        }
+        drawPt3D(ctx, V, w, h, scale, 'V'); drawPt3D(ctx, A, w, h, scale, 'A');
+        drawPt3D(ctx, B, w, h, scale, 'B'); drawPt3D(ctx, C, w, h, scale, 'C');
+        drawPt3D(ctx, D, w, h, scale, 'D'); drawPt3D(ctx, O, w, h, scale, 'O', '#64748b');
+      } else {
+        const L = parseFloat(document.getElementById('cub-l').value);
+        const W = parseFloat(document.getElementById('cub-w').value);
+        const H = parseFloat(document.getElementById('cub-h').value);
+        document.getElementById('cub-l-val').textContent = L;
+        document.getElementById('cub-w-val').textContent = W;
+        document.getElementById('cub-h-val').textContent = H;
+        const scale = Math.min(w, h) / (Math.hypot(L, W, H) * 1.45);
+        const ox = L/2, oy = W/2;
+        const A = {x:-ox,y:-oy,z:0}, B = {x:ox,y:-oy,z:0}, C = {x:ox,y:oy,z:0}, D = {x:-ox,y:oy,z:0};
+        const E = {x:-ox,y:-oy,z:H}, F = {x:ox,y:-oy,z:H}, G = {x:ox,y:oy,z:H}, Hpt = {x:-ox,y:oy,z:H};
+
+        [[A,B],[B,C],[C,D],[D,A],[E,F],[F,G],[G,Hpt],[Hpt,E],[A,E],[B,F],[C,G],[D,Hpt]].forEach(e => drawSeg3D(ctx, e[0], e[1], w, h, scale, '#94a3b8', 1.5));
+
+        if (m3dMode === 'gac') {
+          const AC = Math.hypot(L, W);
+          const ang = Math.atan2(H, AC) * RAD;
+          drawSeg3D(ctx, A, G, w, h, scale, '#047857', 3);
+          drawSeg3D(ctx, G, C, w, h, scale, '#b91c1c', 2.4, [4,3]);
+          drawSeg3D(ctx, A, C, w, h, scale, '#1d4ed8', 2.6);
+          panel.innerHTML = `<strong>空間對角線對底面：∠GAC = <span style="color:#1d4ed8;font-size:14px;">${ang.toFixed(1)}°</span></strong><br>
+            AC = √(${L}²+${W}²) = ${AC.toFixed(2)}，tan ∠GAC = GC / AC = ${H}/${AC.toFixed(2)}`;
+        } else if (m3dMode === 'had') {
+          const ang = Math.atan2(H, W) * RAD;
+          drawSeg3D(ctx, A, B, w, h, scale, '#0f172a', 3);
+          drawSeg3D(ctx, A, Hpt, w, h, scale, '#047857', 3);
+          drawSeg3D(ctx, A, D, w, h, scale, '#1d4ed8', 2.6);
+          panel.innerHTML = `<strong>斜面對底面：∠HAD = <span style="color:#047857;font-size:14px;">${ang.toFixed(1)}°</span></strong><br>
+            交線 AB；AH ⊥ AB 且 AD ⊥ AB，tan ∠HAD = HD / AD = ${H}/${W}`;
+        } else {
+          const AF = Math.hypot(L, H);
+          const ang = Math.atan2(W, AF) * RAD;
+          drawSeg3D(ctx, A, G, w, h, scale, '#047857', 3);
+          drawSeg3D(ctx, G, F, w, h, scale, '#b91c1c', 2.6);
+          drawSeg3D(ctx, A, F, w, h, scale, '#1d4ed8', 2.6);
+          panel.innerHTML = `<strong>空間對角線對垂直側面 ABFE：∠GAF = <span style="color:#b91c1c;font-size:14px;">${ang.toFixed(1)}°</span></strong><br>
+            垂足 F (GF ⊥ ABFE)，AF = √(${L}²+${H}²) = ${AF.toFixed(2)}，tan ∠GAF = GF / AF = ${W}/${AF.toFixed(2)}`;
+        }
+        drawPt3D(ctx,A,w,h,scale,'A'); drawPt3D(ctx,B,w,h,scale,'B'); drawPt3D(ctx,C,w,h,scale,'C'); drawPt3D(ctx,D,w,h,scale,'D');
+        drawPt3D(ctx,E,w,h,scale,'E'); drawPt3D(ctx,F,w,h,scale,'F'); drawPt3D(ctx,G,w,h,scale,'G'); drawPt3D(ctx,Hpt,w,h,scale,'H');
+      }
+    }
+
+    // 3D drag rotation
+    const c3d = document.getElementById('canvas-3d');
+    c3d.addEventListener('pointerdown', (e) => { drag3D = true; lastX = e.clientX; lastY = e.clientY; c3d.setPointerCapture(e.pointerId); });
+    c3d.addEventListener('pointermove', (e) => {
+      if (!drag3D) return;
+      camYaw += (e.clientX - lastX) * 0.65;
+      camPitch = Math.max(-15, Math.min(80, camPitch + (e.clientY - lastY) * 0.45));
+      lastX = e.clientX; lastY = e.clientY;
+      document.getElementById('cam-yaw').value = Math.round(camYaw);
+      document.getElementById('cam-pitch').value = Math.round(camPitch);
+      document.getElementById('cam-yaw-val').textContent = `${Math.round(camYaw)}°`;
+      document.getElementById('cam-pitch-val').textContent = `${Math.round(camPitch)}°`;
+      update3D();
+    });
+    c3d.addEventListener('pointerup', () => { drag3D = false; });
+
+    function redrawActiveTab() {
+      if (activeSimTab === 1) updateSSA();
+      else if (activeSimTab === 2) updateBE();
+      else update3D();
+    }
+    window.addEventListener('resize', redrawActiveTab);
+    window.addEventListener('load', () => {
+      updateSSA();
+      updateBE();
+      update3D();
+    });
+  </script>
+</body>
+</html>

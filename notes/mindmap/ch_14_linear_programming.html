@@ -1,0 +1,1967 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ch.14 線性規劃 (Linear Programming) 互動思維導圖 | HKDSE S5 Math</title>
+  <style>
+    /* =====================================================================
+       1. DESIGN TOKENS & RESET (OFFLINE SELF-CONTAINED, NO EXTERNAL CDN)
+    ===================================================================== */
+    :root {
+      --bg-page: #f1f5f9;
+      --bg-card: #ffffff;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --border-soft: #e2e8f0;
+
+      /* Branch 1: Academic Blue */
+      --blue-main: #2563eb;
+      --blue-dark: #1e3a8a;
+      --blue-soft: #eff6ff;
+      --blue-border: #bfdbfe;
+
+      /* Branch 2: Emerald Green */
+      --green-main: #059669;
+      --green-dark: #064e3b;
+      --green-soft: #ecfdf5;
+      --green-border: #a7f3d0;
+
+      /* Branch 3: Amber & Rose */
+      --amber-main: #d97706;
+      --amber-dark: #78350f;
+      --amber-soft: #fffbeb;
+      --amber-border: #fde68a;
+      --rose-main: #e11d48;
+      --rose-dark: #881337;
+      --rose-soft: #fff1f2;
+      --rose-border: #fecdd3;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang HK", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+      background-color: var(--bg-page);
+      color: var(--text-main);
+      line-height: 1.5;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .math {
+      font-family: "Cambria Math", "Times New Roman", Georgia, serif;
+      font-style: italic;
+      font-weight: 600;
+    }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    /* =====================================================================
+       2. STICKY INTERACTIVE TOOLBAR
+    ===================================================================== */
+    .toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid #cbd5e1;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+      padding: 10px 16px;
+    }
+    .toolbar-inner {
+      max-width: 1440px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .toolbar-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #2563eb, #059669 55%, #d97706);
+      color: #fff;
+      font-weight: 900;
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25);
+    }
+    .brand-title {
+      font-size: 16px;
+      font-weight: 800;
+      margin: 0;
+      color: #0f172a;
+      line-height: 1.2;
+    }
+    .brand-sub {
+      font-size: 11px;
+      font-weight: 600;
+      color: #64748b;
+      margin: 2px 0 0;
+    }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn {
+      appearance: none;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #334155;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 6px 11px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+    .btn:hover { background: #e2e8f0; }
+    .btn-primary { background: #0f172a; color: #fff; border-color: #0f172a; }
+    .btn-primary:hover { background: #1e293b; }
+    .btn-sim { background: #eef2ff; color: #3730a3; border-color: #c7d2fe; }
+    .btn-sim:hover { background: #e0e7ff; }
+    .btn-mask { background: #fef3c7; color: #92400e; border-color: #fcd34d; }
+    .btn-mask.active { background: #d97706; color: #fff; border-color: #b45309; }
+
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .filter-pill {
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      color: #475569;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 4px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .filter-pill.active {
+      background: #0f172a;
+      color: #fff;
+      border-color: #0f172a;
+    }
+
+    .search-wrap {
+      position: relative;
+      min-width: 240px;
+      flex: 1;
+      max-width: 340px;
+    }
+    .search-input {
+      width: 100%;
+      padding: 6px 28px 6px 30px;
+      border-radius: 10px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      font-size: 12.5px;
+      color: #0f172a;
+      outline: none;
+    }
+    .search-input:focus {
+      background: #fff;
+      border-color: #2563eb;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+    }
+    .search-icon {
+      position: absolute;
+      left: 9px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 12px;
+      color: #64748b;
+      pointer-events: none;
+    }
+    .search-clear {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      border: none;
+      background: none;
+      color: #64748b;
+      font-weight: 800;
+      cursor: pointer;
+      display: none;
+    }
+
+    /* =====================================================================
+       3. CONTAINER, ROOT BANNER & TREE CONNECTORS
+    ===================================================================== */
+    .container {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    .mask-hint {
+      display: none;
+      margin-bottom: 14px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: #fffbeb;
+      border: 1.5px solid #fcd34d;
+      color: #78350f;
+      font-size: 12.5px;
+      font-weight: 600;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    body.mask-mode .mask-hint { display: flex; }
+
+    /* Blur Mask Targets */
+    .mask-target {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      font-weight: 700;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.92em;
+      cursor: pointer;
+      transition: filter 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+    }
+    body.mask-mode .mask-target:not(.revealed) {
+      filter: blur(5.5px);
+      background: #cbd5e1 !important;
+      user-select: none;
+    }
+    body.mask-mode .mask-target:not(.revealed):hover {
+      filter: blur(3.5px);
+    }
+    body.mask-mode .mask-target.revealed {
+      filter: none;
+      box-shadow: 0 0 0 2px #f59e0b;
+    }
+
+    /* Central Root Node & Connectors */
+    .root-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    .root-node {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 65%, #1e3a8a 100%);
+      color: #fff;
+      padding: 12px 26px;
+      border-radius: 16px;
+      text-align: center;
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.2);
+      border: 2px solid #334155;
+    }
+    .root-kicker {
+      font-size: 11px;
+      font-weight: 700;
+      color: #fcd34d;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .root-title {
+      font-size: 19px;
+      font-weight: 900;
+      margin: 2px 0 0;
+    }
+    .connector-v {
+      width: 2px;
+      height: 16px;
+      background: #94a3b8;
+    }
+    .connector-h {
+      width: 66.66%;
+      height: 2px;
+      background: #94a3b8;
+      border-radius: 999px;
+    }
+
+    /* 3-Column Mind Map Grid */
+    .mindmap-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 1080px) {
+      .mindmap-grid {
+        grid-template-columns: 1fr;
+      }
+      .connector-v, .connector-h { display: none; }
+    }
+
+    .branch-card {
+      background: var(--bg-card);
+      border-radius: 16px;
+      padding: 14px;
+      border: 2px solid var(--border-soft);
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
+    }
+    .branch-blue { border-color: var(--blue-border); }
+    .branch-green { border-color: var(--green-border); }
+    .branch-amber { border-color: var(--amber-border); }
+
+    .branch-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 10px;
+      margin-bottom: 10px;
+      border-bottom: 2px solid var(--border-soft);
+      cursor: pointer;
+      user-select: none;
+    }
+    .branch-blue .branch-header { border-bottom-color: var(--blue-soft); }
+    .branch-green .branch-header { border-bottom-color: var(--green-soft); }
+    .branch-amber .branch-header { border-bottom-color: var(--amber-soft); }
+
+    .branch-badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 6px;
+      color: #fff;
+      margin-bottom: 4px;
+    }
+    .branch-blue .branch-badge { background: var(--blue-main); }
+    .branch-green .branch-badge { background: var(--green-main); }
+    .branch-amber .branch-badge { background: var(--amber-main); }
+
+    .branch-title {
+      font-size: 15.5px;
+      font-weight: 900;
+      margin: 0;
+    }
+    .branch-blue .branch-title { color: var(--blue-dark); }
+    .branch-green .branch-title { color: var(--green-dark); }
+    .branch-amber .branch-title { color: var(--amber-dark); }
+
+    .branch-sub {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #64748b;
+    }
+
+    /* Tree Branch Connectors */
+    .tree-branch {
+      position: relative;
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .tree-branch::before {
+      content: '';
+      position: absolute;
+      left: 6px;
+      top: 0;
+      bottom: 14px;
+      width: 2px;
+      border-radius: 999px;
+      opacity: 0.32;
+    }
+    .branch-blue .tree-branch::before { background: var(--blue-main); }
+    .branch-green .tree-branch::before { background: var(--green-main); }
+    .branch-amber .tree-branch::before { background: var(--amber-main); }
+
+    .sub-card {
+      position: relative;
+      border-radius: 12px;
+      padding: 10px 12px;
+      border: 1px solid var(--border-soft);
+      background: #f8fafc;
+      transition: box-shadow 0.15s ease;
+    }
+    .sub-card::before {
+      content: '';
+      position: absolute;
+      left: -12px;
+      top: 18px;
+      width: 12px;
+      height: 2px;
+      opacity: 0.32;
+    }
+    .branch-blue .sub-card { background: var(--blue-soft); border-color: var(--blue-border); }
+    .branch-blue .sub-card::before { background: var(--blue-main); }
+    .branch-green .sub-card { background: var(--green-soft); border-color: var(--green-border); }
+    .branch-green .sub-card::before { background: var(--green-main); }
+    .branch-amber .sub-card { background: var(--amber-soft); border-color: var(--amber-border); }
+    .branch-amber .sub-card::before { background: var(--amber-main); }
+    .sub-card.rose-card { background: var(--rose-soft); border-color: var(--rose-border); }
+    .sub-card.rose-card::before { background: var(--rose-main); }
+
+    .node-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .node-title {
+      font-size: 13px;
+      font-weight: 800;
+      margin: 0;
+      color: #0f172a;
+    }
+    .chevron {
+      font-size: 11px;
+      font-weight: 900;
+      color: #64748b;
+      transition: transform 0.2s ease;
+      flex-shrink: 0;
+    }
+    .collapsed > .node-header .chevron,
+    .branch-collapsed > .branch-header .chevron {
+      transform: rotate(-90deg);
+    }
+    .collapsed > .node-body,
+    .branch-collapsed > .tree-branch {
+      display: none;
+    }
+    .node-body {
+      margin-top: 8px;
+      font-size: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .inner-box {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 9px;
+      padding: 8px 10px;
+    }
+    .inner-box p { margin: 2px 0; }
+    .inner-box ul { margin: 4px 0 0; padding-left: 16px; }
+    .inner-box li { margin-bottom: 3px; }
+
+    .search-match {
+      box-shadow: 0 0 0 2.5px #f59e0b !important;
+    }
+    .hidden { display: none !important; }
+
+    /* Compact Table */
+    table.mini-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11.2px;
+      background: #fff;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    table.mini-table th, table.mini-table td {
+      border: 1px solid #e2e8f0;
+      padding: 5px 6px;
+      text-align: left;
+      vertical-align: top;
+    }
+    table.mini-table th {
+      background: #fef3c7;
+      color: #78350f;
+      font-weight: 800;
+    }
+
+    .svg-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .svg-box {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 6px;
+      text-align: center;
+    }
+    .svg-box svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    .svg-caption {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #334155;
+      margin-top: 3px;
+    }
+
+    /* =====================================================================
+       4. INTERACTIVE SIMULATOR PANEL (2 TABS, HIGH-DPI CANVAS)
+    ===================================================================== */
+    .sim-panel {
+      background: #fff;
+      border: 2px solid #c7d2fe;
+      border-radius: 16px;
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.06);
+      margin-bottom: 18px;
+      overflow: hidden;
+    }
+    .sim-header {
+      background: #eef2ff;
+      border-bottom: 1px solid #c7d2fe;
+      padding: 10px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .sim-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .sim-tab {
+      border: 1px solid #c7d2fe;
+      background: #fff;
+      color: #3730a3;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 6px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    .sim-tab.active {
+      background: #4338ca;
+      color: #fff;
+      border-color: #4338ca;
+    }
+    .sim-body {
+      padding: 14px;
+      display: grid;
+      grid-template-columns: 1.05fr 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 960px) {
+      .sim-body { grid-template-columns: 1fr; }
+    }
+    .canvas-wrap {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      max-height: 410px;
+      background: #ffffff;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 12px;
+      overflow: hidden;
+      position: relative;
+    }
+    .canvas-wrap canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+    .control-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 11px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 12px;
+    }
+    .ctrl-label {
+      font-weight: 800;
+      color: #1e293b;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .slider-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    @media (max-width: 560px) {
+      .slider-grid { grid-template-columns: 1fr; }
+    }
+    input[type="range"] {
+      width: 100%;
+      cursor: pointer;
+    }
+    .alert-strip {
+      padding: 8px 11px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 700;
+      border: 1px solid transparent;
+    }
+    .alert-warn {
+      background: #fff1f2;
+      border-color: #fda4af;
+      color: #9f1239;
+    }
+    .alert-ok {
+      background: #ecfdf5;
+      border-color: #6ee7b7;
+      color: #065f46;
+    }
+    .alert-info {
+      background: #eff6ff;
+      border-color: #93c5fd;
+      color: #1e40af;
+    }
+    .alert-parallel {
+      background: #fef3c7;
+      border-color: #fcd34d;
+      color: #92400e;
+    }
+
+    table.vertex-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11.5px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      background: #fff;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    table.vertex-table th, table.vertex-table td {
+      border-bottom: 1px solid #e2e8f0;
+      padding: 5px 7px;
+      text-align: left;
+    }
+    table.vertex-table th {
+      background: #f1f5f9;
+      color: #334155;
+      font-family: inherit;
+    }
+    table.vertex-table tr.opt-row {
+      background: #ecfdf5;
+      color: #065f46;
+      font-weight: 800;
+    }
+    table.vertex-table tr.excluded-row {
+      background: #fff1f2;
+      color: #9f1239;
+      text-decoration: line-through;
+    }
+
+    .footer {
+      text-align: center;
+      font-size: 11.5px;
+      color: #64748b;
+      padding: 14px;
+      border-top: 1px solid #e2e8f0;
+      background: #fff;
+      margin-top: 24px;
+    }
+
+    /* =====================================================================
+       5. PRINT / PDF A4 LANDSCAPE MODE
+    ===================================================================== */
+    .print-only { display: none; }
+    @media print {
+      @page {
+        size: A4 landscape;
+        margin: 7mm;
+      }
+      * {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      body {
+        background: #fff !important;
+        font-size: 9.2px !important;
+        line-height: 1.3 !important;
+      }
+      .no-print, .toolbar, .sim-panel, .mask-hint, .chevron, .footer {
+        display: none !important;
+      }
+      .print-only {
+        display: flex !important;
+        justify-content: space-between;
+        align-items: flex-end;
+        border-bottom: 2px solid #0f172a;
+        padding-bottom: 4px;
+        margin-bottom: 8px;
+      }
+      .container {
+        max-width: 100% !important;
+        padding: 0 !important;
+      }
+      .root-wrap { display: none !important; }
+      .mindmap-grid {
+        display: grid !important;
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        gap: 8px !important;
+      }
+      .branch-card {
+        display: block !important;
+        box-shadow: none !important;
+        padding: 8px !important;
+        border-width: 1.5px !important;
+      }
+      .sub-card {
+        display: block !important;
+        break-inside: avoid;
+        page-break-inside: avoid;
+        padding: 6px 8px !important;
+        margin-bottom: 5px !important;
+      }
+      .collapsed > .node-body,
+      .branch-collapsed > .tree-branch {
+        display: flex !important;
+      }
+      .tree-branch {
+        padding-left: 12px !important;
+        gap: 5px !important;
+      }
+      .tree-branch::before { left: 4px !important; }
+      .sub-card::before { left: -8px !important; width: 8px !important; }
+      .node-title { font-size: 10px !important; }
+      .node-body { font-size: 8.8px !important; gap: 4px !important; margin-top: 4px !important; }
+      .inner-box { padding: 4px 6px !important; }
+      body.mask-mode .mask-target:not(.revealed) {
+        filter: none !important;
+        background: #f1f5f9 !important;
+      }
+      .svg-row { gap: 4px !important; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ===================================================================== -->
+  <!-- STICKY INTERACTIVE TOOLBAR                                            -->
+  <!-- ===================================================================== -->
+  <header class="toolbar no-print">
+    <div class="toolbar-inner">
+      <div class="toolbar-row">
+        <div class="brand">
+          <div class="brand-icon">LP</div>
+          <div>
+            <h1 class="brand-title">Ch.14 線性規劃 (Linear Programming) 互動思維導圖</h1>
+            <p class="brand-sub">HKDSE 中五數學 • 補 3 衝 4 及 5 • 中英對照 + 雙互動模擬器 + A4 橫向列印</p>
+          </div>
+        </div>
+        <div class="btn-group">
+          <button class="btn" onclick="expandAll()">全部展開</button>
+          <button class="btn" onclick="collapseAll()">全部收合</button>
+          <button class="btn btn-sim" id="btn-sim-toggle" onclick="toggleSimPanel()">收合模擬器 ▲</button>
+          <button class="btn btn-mask" id="btn-mask-toggle" onclick="toggleMaskMode()">🙈 背誦遮罩：關</button>
+          <button class="btn btn-primary" onclick="window.print()">🖨️ 列印 A4 橫向</button>
+        </div>
+      </div>
+
+      <div class="toolbar-row">
+        <div class="filter-bar">
+          <button class="filter-pill active" data-filter="all" onclick="setFilter('all')">全部 (All)</button>
+          <button class="filter-pill" data-filter="shading" onclick="setFilter('shading')">畫圖與區域</button>
+          <button class="filter-pill" data-filter="sop" onclick="setFilter('sop')">4步 SOP</button>
+          <button class="filter-pill" data-filter="words" onclick="setFilter('words')">文字與格點</button>
+          <button class="filter-pill" data-filter="traps" onclick="setFilter('traps')">陷阱警示</button>
+        </div>
+        <div class="search-wrap">
+          <span class="search-icon">🔍</span>
+          <input type="text" id="search-input" class="search-input" oninput="applyFilters()" placeholder="搜尋中英文術語 (如: lattice, b<0, 虛線, 至少)..." />
+          <button class="search-clear" id="search-clear" onclick="clearSearch()">✕</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- Print-Only Header -->
+    <div class="print-only">
+      <div>
+        <h1 style="margin:0;font-size:14px;font-weight:900;">Ch.14 線性規劃 (Linear Programming) — DSE 中英對照溫習思維導圖</h1>
+        <p style="margin:2px 0 0;font-size:9px;color:#475569;">Feasible Region • 4-Step SOP &amp; Sliding Line • Word Triggers, Lattice Points &amp; Top 7 Traps</p>
+      </div>
+      <span class="mono" style="font-size:9px;font-weight:700;">HKDSE S5 Math (補3衝4/5)</span>
+    </div>
+
+    <!-- Mask Mode Hint -->
+    <div class="mask-hint no-print">
+      <span>🧠 <strong>背誦遮罩模式已開啟：</strong>核心結論、不等號、斜截式公式與陷阱重點已模糊隱藏，<strong>點擊單個模糊標籤</strong>即可切換顯示／隱藏！</span>
+      <button class="btn" onclick="resetRevealed()">全部重新遮蓋</button>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- INTERACTIVE SIMULATOR PANEL (2 TABS, DEFAULT EXPANDED)              -->
+    <!-- =================================================================== -->
+    <section class="sim-panel no-print" id="sim-panel">
+      <div class="sim-header">
+        <div class="sim-tabs">
+          <button class="sim-tab active" id="sim-tab-btn-1" onclick="switchSimTab(1)">
+            分頁 1：平移直線與格點模擬器 (Sliding Line &amp; Lattice)
+          </button>
+          <button class="sim-tab" id="sim-tab-btn-2" onclick="switchSimTab(2)">
+            分頁 2：單條不等式畫線與測試點沙盒 (Test Point Sandbox)
+          </button>
+        </div>
+        <button class="btn" onclick="toggleSimPanel()">收合面板 ✕</button>
+      </div>
+
+      <!-- TAB 1: SLIDING LINE & LATTICE SIMULATOR -->
+      <div class="sim-body" id="sim-tab-1">
+        <div>
+          <div class="canvas-wrap">
+            <canvas id="canvas-lp"></canvas>
+          </div>
+          <div id="lp-alert-strip" class="alert-strip alert-info" style="margin-top:8px;"></div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <!-- Presets -->
+          <div class="control-box">
+            <div class="ctrl-label"><span>1. 可行區域預設 (Feasible Region Presets)</span></div>
+            <div class="btn-group">
+              <button class="btn btn-primary" id="preset-lp-1" onclick="setLPPresetRegion(1)">預設 1：標準多邊形 (平行多解)</button>
+              <button class="btn" id="preset-lp-2" onclick="setLPPresetRegion(2)">預設 2：非整數頂點 (2.71, 2.86)</button>
+              <button class="btn" id="preset-lp-3" onclick="setLPPresetRegion(3)">預設 3：含虛線邊界 (&lt; 6)</button>
+            </div>
+          </div>
+
+          <!-- Objective Function Controls -->
+          <div class="control-box">
+            <div class="ctrl-label">
+              <span>2. 目標函數 <span class="math">P = a x + b y</span></span>
+              <span class="mono" id="lp-eq-display" style="color:#4338ca;">P = 2x + 3y</span>
+            </div>
+            <div class="btn-group">
+              <button class="btn" onclick="setLPObjPreset(2, 3, 'max')">一般 max (2x+3y)</button>
+              <button class="btn btn-mask" onclick="setLPObjPreset(2, -3, 'max')">⚠️ b&lt;0 陷阱 (2x−3y)</button>
+              <button class="btn" onclick="setLPObjPreset(1, 1, 'max')">平行多解 (x+y)</button>
+              <button class="btn" onclick="setLPObjPreset(2, 3, 'min')">找最小值 min</button>
+            </div>
+            <div class="slider-grid">
+              <div>
+                <div class="ctrl-label" style="font-size:11px;"><span>a = <strong id="lp-a-val">2</strong></span></div>
+                <input type="range" id="lp-a" min="-5" max="5" step="1" value="2" oninput="updateLP()" />
+              </div>
+              <div>
+                <div class="ctrl-label" style="font-size:11px;"><span>b = <strong id="lp-b-val">3</strong></span></div>
+                <input type="range" id="lp-b" min="-5" max="5" step="1" value="3" oninput="updateLP()" />
+              </div>
+              <div>
+                <div class="ctrl-label" style="font-size:11px;"><span>平移 P = <strong id="lp-p-val">12</strong></span></div>
+                <input type="range" id="lp-p" min="-20" max="30" step="0.5" value="12" oninput="updateLPFromSlider()" />
+              </div>
+            </div>
+            <div class="btn-group" style="justify-content:space-between;margin-top:2px;">
+              <div class="btn-group">
+                <button class="btn btn-primary" id="lp-mode-max" onclick="setLPGoal('max')">求最大值 Max</button>
+                <button class="btn" id="lp-mode-min" onclick="setLPGoal('min')">求最小值 Min</button>
+              </div>
+              <label style="display:flex;align-items:center;gap:5px;font-weight:700;cursor:pointer;font-size:11.5px;">
+                <input type="checkbox" id="lp-lattice-chk" onchange="updateLP()" />
+                僅限整數格點 (Lattice)
+              </label>
+              <button class="btn btn-sim" onclick="jumpToOptimal()">🎯 一鍵跳至最優解</button>
+            </div>
+            <div id="lp-slope-info" class="mono" style="font-size:11.5px;color:#334155;background:#fff;padding:6px 8px;border-radius:7px;border:1px solid #e2e8f0;"></div>
+          </div>
+
+          <!-- Vertex Checking Table -->
+          <div class="control-box">
+            <div class="ctrl-label">
+              <span>3. 頂點代入對照表 (Vertex Checking Table)</span>
+              <span id="lp-best-badge" class="mono" style="font-size:11px;color:#065f46;"></span>
+            </div>
+            <div style="overflow-x:auto;">
+              <table class="vertex-table">
+                <thead>
+                  <tr>
+                    <th>頂點 (x, y)</th>
+                    <th>狀態</th>
+                    <th style="text-align:right;">P 值</th>
+                  </tr>
+                </thead>
+                <tbody id="lp-vertex-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: TEST POINT SANDBOX -->
+      <div class="sim-body hidden" id="sim-tab-2">
+        <div>
+          <div class="canvas-wrap">
+            <canvas id="canvas-tp" style="cursor:grab;"></canvas>
+          </div>
+          <p style="font-size:11px;color:#64748b;margin:6px 0 0;text-align:center;">
+            💡 提示：直接喺畫布上<strong>拖動或點擊</strong>以移動測試點 <span class="math">(x₀, y₀)</span>（支援滑鼠與觸控）
+          </p>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <div class="control-box">
+            <div class="ctrl-label">
+              <span>1. 設定不等式 <span class="math">Ax + By [op] C</span></span>
+              <span class="mono" id="tp-eq-display" style="color:#2563eb;">x − 2y ≤ 2</span>
+            </div>
+            <div class="slider-grid">
+              <div>
+                <div class="ctrl-label" style="font-size:11px;"><span>A = <strong id="tp-a-val">1</strong></span></div>
+                <input type="range" id="tp-a" min="-4" max="4" step="1" value="1" oninput="updateTP()" />
+              </div>
+              <div>
+                <div class="ctrl-label" style="font-size:11px;"><span>B = <strong id="tp-b-val">-2</strong></span></div>
+                <input type="range" id="tp-b" min="-4" max="4" step="1" value="-2" oninput="updateTP()" />
+              </div>
+              <div>
+                <div class="ctrl-label" style="font-size:11px;"><span>C = <strong id="tp-c-val">2</strong></span></div>
+                <input type="range" id="tp-c" min="-8" max="8" step="1" value="2" oninput="updateTP()" />
+              </div>
+            </div>
+            <div class="btn-group">
+              <button class="btn btn-primary" data-tpop="<=" onclick="setTPOp('<=')">≤ (實線)</button>
+              <button class="btn" data-tpop=">=" onclick="setTPOp('>=')">≥ (實線)</button>
+              <button class="btn" data-tpop="<" onclick="setTPOp('<')">&lt; (虛線)</button>
+              <button class="btn" data-tpop=">" onclick="setTPOp('>')">&gt; (虛線)</button>
+              <button class="btn" onclick="resetTestPoint()" style="margin-left:auto;">重設測試點回 (0,0)</button>
+            </div>
+          </div>
+
+          <div class="control-box">
+            <div class="ctrl-label"><span>2. 測試點代入結果 (Test Point Substitution)</span></div>
+            <div id="tp-calc-box" class="mono" style="background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:8px 10px;font-size:12px;"></div>
+            <div id="tp-result-strip" class="alert-strip alert-ok"></div>
+          </div>
+
+          <div class="control-box">
+            <div class="ctrl-label"><span>3. 斜截式方向速判 (y-intercept Rule)</span></div>
+            <div id="tp-slope-box" style="background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:8px 10px;font-size:12px;"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- CENTRAL ROOT NODE BANNER                                            -->
+    <!-- =================================================================== -->
+    <div class="root-wrap no-print">
+      <div class="root-node">
+        <div class="root-kicker">HKDSE S5 Math • Term 1 Revision Mind Map</div>
+        <div class="root-title">Ch.14 線性規劃 Linear Programming</div>
+      </div>
+      <div class="connector-v"></div>
+      <div class="connector-h"></div>
+    </div>
+
+    <!-- Empty Search State -->
+    <div id="empty-state" class="hidden" style="text-align:center;padding:36px;background:#fff;border-radius:16px;border:1px solid #e2e8f0;">
+      <p style="color:#64748b;font-weight:700;margin:0 0 10px;">找不到符合關鍵字的節點，請嘗試其他中英文詞彙。</p>
+      <button class="btn btn-primary" onclick="clearSearch(); setFilter('all');">重設篩選</button>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- 3-COLUMN MIND MAP GRID                                              -->
+    <!-- =================================================================== -->
+    <div class="mindmap-grid">
+
+      <!-- ================================================================= -->
+      <!-- BRANCH 1: LINEAR INEQUALITIES & SHADING (ACADEMIC BLUE)           -->
+      <!-- ================================================================= -->
+      <section class="branch-card branch-blue" data-branch="shading">
+        <div class="branch-header" onclick="toggleBranch(this)">
+          <div>
+            <span class="branch-badge">分支一 • Blue</span>
+            <h2 class="branch-title">二元一次不等式與可行區域</h2>
+            <span class="branch-sub">Linear Inequalities in 2 Unknowns &amp; Shading</span>
+          </div>
+          <span class="chevron">▼</span>
+        </div>
+
+        <div class="tree-branch">
+          <!-- 1.1 Solid vs Dashed -->
+          <div class="sub-card" data-tags="shading 邊界線 實線 虛線 solid dashed included excluded">
+            <div class="node-header" onclick="toggleNode(this)">
+              <h3 class="node-title">1. 邊界線：實線 vs 虛線 (Solid vs Dashed Line)</h3>
+              <span class="chevron">▼</span>
+            </div>
+            <div class="node-body">
+              <div class="inner-box">
+                <ul>
+                  <li><strong>≤ 或 ≥</strong> ➔ <span class="mask-target">實線 Solid Line</span>（包含邊界上的點 included）</li>
+                  <li><strong>&lt; 或 &gt;</strong> ➔ <span class="mask-target">虛線 Dashed / Dotted Line</span>（不包含邊界點 excluded）</li>
+                </ul>
+              </div>
+              <div class="svg-row">
+                <div class="svg-box">
+                  <svg viewBox="0 0 120 82">
+                    <line x1="10" y1="68" x2="112" y2="68" stroke="#64748b" stroke-width="1.2"/>
+                    <line x1="25" y1="76" x2="25" y2="6" stroke="#64748b" stroke-width="1.2"/>
+                    <polygon points="10,74 96,10 112,10 112,74" fill="rgba(37,99,235,0.18)"/>
+                    <line x1="10" y1="74" x2="96" y2="10" stroke="#2563eb" stroke-width="2.2"/>
+                  </svg>
+                  <div class="svg-caption">實線陰影：<span class="math">y ≤ x + 1</span></div>
+                </div>
+                <div class="svg-box">
+                  <svg viewBox="0 0 120 82">
+                    <line x1="10" y1="68" x2="112" y2="68" stroke="#64748b" stroke-width="1.2"/>
+                    <line x1="25" y1="76" x2="25" y2="6" stroke="#64748b" stroke-width="1.2"/>
+                    <polygon points="10,74 96,10 10,10" fill="rgba(225,29,72,0.15)"/>
+                    <line x1="10" y1="74" x2="96" y2="10" stroke="#e11d48" stroke-width="2.2" stroke-dasharray="5 3"/>
+                  </svg>
+                  <div class="svg-caption">虛線陰影：<span class="math">y &gt; x + 1</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 1.2 Plotting & Shading Direction -->
+          <div class="sub-card" data-tags="shading test point 測試點 原點 陰影 上方 下方 y截距">
+            <div class="node-header" onclick="toggleNode(this)">
+              <h3 class="node-title">2. 畫直線與判斷陰影方向 (Plotting &amp; Shading)</h3>
+              <span class="chevron">▼</span>
+            </div>
+            <div class="node-body">
+              <div class="inner-box">
+                <p><strong>畫直線：</strong>令 <span class="math">Ax + By = C</span>，找 <span class="math">x</span>-截距 (<span class="math">y=0</span>)、<span class="math">y</span>-截距 (<span class="math">x=0</span>)，再加第 3 點驗算。</p>
+                <p><strong>方法 A：測試點法 (Test Point Method)</strong><br>
+                直線不過原點時，代入 <span class="mask-target">(0, 0)</span> 最快！<br>
+                • 符合不等式 ➔ 陰影塗向 <span class="math">(0, 0)</span><br>
+                • 不符合 ➔ 塗背向 <span class="math">(0, 0)</span>（過原點改試 <span class="math">(1, 0)</span>）</p>
+                <p><strong>方法 B：<span class="math">y</span>-截距方向速判</strong>（化為 <span class="math">y = mx + c</span>，⚠️ 除負數要反號！）：<br>
+                • <span class="math">y ≥ mx + c</span> ➔ <span class="mask-target">塗上方 (above)</span><br>
+                • <span class="math">y ≤ mx + c</span> ➔ <span class="mask-target">塗下方 (below)</span><br>
+                • 垂直線：<span class="math">x ≥ k</span> 塗右方、<span class="math">x ≤ k</span> 塗左方。</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- 1.3 System of Inequalities & Feasible Region -->
+          <div class="sub-card" data-tags="shading feasible region 可行區域 隱含約束 交集 vertices">
+            <div class="node-header" onclick="toggleNode(this)">
+              <h3 class="node-title">3. 聯立不等式與可行區域 (Feasible Region)</h3>
+              <span class="chevron">▼</span>
+            </div>
+            <div class="node-body">
+              <div class="inner-box" style="display:flex;gap:8px;align-items:center;">
+                <div style="flex:1;">
+                  <p><strong>可行區域 <span class="math">R</span></strong> = 所有不等式陰影的<strong>重疊交集 (Intersection)</strong>。</p>
+                  <p><strong>隱含約束 (Hidden Constraints)：</strong>人數/件數/時間必寫 <span class="mask-target">x ≥ 0, y ≥ 0</span>。</p>
+                  <p style="color:#be123c;font-weight:700;">⚠️ 讀題：分清「以陰影表示解」定「刪去不合區域」。</p>
+                </div>
+                <svg viewBox="0 0 110 92" style="width:96px;flex-shrink:0;">
+                  <line x1="12" y1="78" x2="104" y2="78" stroke="#334155" stroke-width="1.5"/>
+                  <line x1="20" y1="86" x2="20" y2="8" stroke="#334155" stroke-width="1.5"/>
+                  <polygon points="20,78 20,26 52,18 82,48 82,78" fill="rgba(37,99,235,0.2)" stroke="#2563eb" stroke-width="2"/>
+                  <line x1="52" y1="18" x2="82" y2="48" stroke="#e11d48" stroke-width="2.2" stroke-dasharray="4 3"/>
+                  <circle cx="20" cy="26" r="3" fill="#2563eb"/>
+                  <circle cx="52" cy="18" r="3" fill="#e11d48"/>
+                  <circle cx="82" cy="48" r="3" fill="#e11d48"/>
+                  <circle cx="82" cy="78" r="3" fill="#2563eb"/>
+                  <text x="44" y="56" font-size="13" font-weight="900" fill="#1e3a8a">R</text>
+                </svg>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- BRANCH 2: 4-STEP SOP & FINDING OPTIMA (EMERALD GREEN)             -->
+      <!-- ================================================================= -->
+      <section class="branch-card branch-green" data-branch="sop">
+        <div class="branch-header" onclick="toggleBranch(this)">
+          <div>
+            <span class="branch-badge">分支二 • Emerald</span>
+            <h2 class="branch-title">DSE 標準 4 步解題流程與求極值</h2>
+            <span class="branch-sub">4-Step SOP &amp; Finding Optima</span>
+          </div>
+          <span class="chevron">▼</span>
+        </div>
+
+        <div class="tree-branch">
+          <!-- Step 1 -->
+          <div class="sub-card" data-tags="sop step 1 未知數 約束 constraints">
+            <div class="node-header" onclick="toggleNode(this)">
+              <h3 class="node-title">Step 1：設未知數與列約束 (Constraints)</h3>
+              <span class="chevron">▼</span>
+            </div>
+            <div class="node-body">
+              <div class="inner-box">
+                <p>清楚定義 <span class="math">x, y</span> 代表甚麼（連單位），列出全部文字約束不等式，並檢查有否漏寫 <span class="mask-target">x ≥ 0, y ≥ 0</span>。</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Step 2 -->
+          <div class="sub-card" data-tags="sop step 2 shading 可行區域 坐標軸 刻度">
+            <div class="node-header" onclick="toggleNode(this)">
+              <h3 class="node-title">Step 2：繪畫可行區域 (Draw Feasible Region)</h3>
+              <span class="chevron">▼</span>
+            </div>
+            <div class="node-body">
+              <div class="inner-box">
+                <p>畫出坐標軸、統一刻度、寫上每條邊界線方程、區分實線/虛線，並清楚陰影標示可行區域 <span class="math">R</span>。</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Step 3 -->
+          <div class="sub-card" data-tags="sop step 3 objective function sliding line vertex 平移直線 頂點代入 b<0">
+            <div class="node-header" onclick="toggleNode(this)">
+              <h3 class="node-title">Step 3：目標函數與求極值 (Two Methods)</h3>
+              <span class="chevron">▼</span>
+            </div>
+            <div class="node-body">
+              <div class="inner-box">
+                <p><strong>目標函數：</strong><span class="math">P = ax + by</span>（如利潤 Profit / 成本 Cost）</p>
+                <p style="margin-top:4px;"><strong>【Method 1：平移直線法 Sliding Line】</strong>（長題規定必用）</p>
+                <ul>
+                  <li>畫出斜率相同的參考線（如 <span class="math">ax + by = 0</span>）。</li>
+                  <li>改寫斜截式：<span class="mask-target">y = -(a/b)x + P/b</span>（斜率 <span class="math">-a/b</span>，<span class="math">y</span>-截距 <span class="math">P/b</span>）。</li>
+                  <li><strong>關鍵方向口訣：</strong><br>
+                    • <span class="math">b &gt; 0</span>：<span class="math">y</span>-截距越大 ➔ <span class="mask-target">P 越大 (推到最上方找 max)</span><br>
+                    • <span class="math">b &lt; 0</span>：<span class="math">y</span>-截距越大 ➔ <span class="mask-target">P 越小 (推到最下方找 max!)</span>
+                  </li>
+                </ul>
+                <div class="svg-box" style="margin-top:6px;">
+                  <svg viewBox="0 0 240 105">
+                    <line x1="18" y1="88" x2="225" y2="88" stroke="#334155" stroke-width="1.3"/>
+                    <line x1="34" y1="96" x2="34" y2="8" stroke="#334155" stroke-width="1.3"/>
+                    <polygon points="34,88 34,36 96,24 156,58 156,88" fill="rgba(5,150,105,0.16)" stroke="#059669" stroke-width="2"/>
+                    <!-- Reference line -->
+                    <line x1="20" y1="78" x2="132" y2="28" stroke="#64748b" stroke-width="1.5" stroke-dasharray="4 3"/>
+                    <!-- Optimal sliding line -->
+                    <line x1="22" y1="54" x2="168" y2="-10" stroke="#e11d48" stroke-width="2.2"/>
+                    <!-- Arrow -->
+                    <line x1="125" y1="45" x2="112" y2="20" stroke="#e11d48" stroke-width="1.8"/>
+                    <polygon points="112,20 119,24 110,28" fill="#e11d48"/>
+                    <circle cx="96" cy="24" r="4" fill="#e11d48"/>
+                    <text x="8" y="54" font-size="9" font-weight="bold" fill="#be123c">P/b</text>
+                    <text x="103" y="22" font-size="9" font-weight="bold" fill="#be123c">最優切點</text>
+                    <text x="128" y="34" font-size="8.5" font-weight="bold" fill="#475569">平行平移</text>
+                  </svg>
+                </div>
+              </div>
+
+              <div class="inner-box">
+                <p><strong>【Method 2：頂點代入法 Vertex Checking】</strong>（MC 最快 / 雙重驗算）</p>
+                <ul>
+                  <li>解聯立方程求所有頂點準確座標，逐一代入 <span class="math">P = ax + by</span> 比較。</li>
+                  <li>長題如要求「由圖/直線求極值」，必須畫平移線並以聯立方程覆核。</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <!-- Step 4 -->
+          <div class="sub-card" data-tags="sop step 4 verify conclude 答句 單位 整數">
+            <div class="node-header" onclick="toggleNode(this)">
+              <h3 class="node-title">Step 4：檢驗條件與完整答句 (Verify &amp; Conclude)</h3>
+              <span class="chevron">▼</span>
+            </div>
+            <div class="node-body">
+              <div class="inner-box">
+                <p>核對最優點是否符合所有約束（特別係<strong>虛線邊界</strong>與<strong>整數條件</strong>）。</p>
+                <p>完整寫明：「當 <span class="math">x = …, y = …</span> 時，最大／最小值 <span class="math">P = …</span>」（留意單位）。</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- BRANCH 3: WORD TRIGGERS, LATTICE & TRAPS (AMBER & ROSE)           -->
+      <!-- ================================================================= -->
+      <section class="branch-card branch-amber" data-branch="words traps">
+        <div class="branch-header" onclick="toggleBranch(this)">
+          <div>
+            <span class="branch-badge">分支三 • Amber &amp; Rose</span>
+            <h2 class="branch-title">文字轉換、整數解與 DSE 陷阱紅燈區</h2>
+            <span class="branch-sub">Word Triggers, Lattice Points &amp; Top 7 Traps</span>
+          </div>
+          <span class="chevron">▼</span>
+        </div>
+
+        <div class="tree-branch">
+          <!-- 3.1 Word to Inequality Table -->
+          <div class="sub-card" data-tags="words 文字 至少 最多 多於 少於 倍數 比例">
+            <div class="node-header" onclick="toggleNode(this)">
+              <h3 class="node-title">1. 文字轉不等式速查表 (Word-to-Inequality)</h3>
+              <span class="chevron">▼</span>
+            </div>
+            <div class="node-body">
+              <table class="mini-table">
+                <thead>
+                  <tr>
+                    <th>題目字眼 (中英對照)</th>
+                    <th style="width:76px;">符號</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>至少 / 不少於 / 最少 (at least / not less than)</td>
+                    <td><span class="mask-target">≥ (實線)</span></td>
+                  </tr>
+                  <tr>
+                    <td>最多 / 不多於 / 不超過 (at most / max.)</td>
+                    <td><span class="mask-target">≤ (實線)</span></td>
+                  </tr>
+                  <tr>
+                    <td>多於 / 超過 / 大於 (more than / exceeds)</td>
+                    <td><span class="mask-target">&gt; (虛線)</span></td>
+                  </tr>
+                  <tr>
+                    <td>少於 / 低於 / 小於 (less than / fewer than)</td>
+                    <td><span class="mask-target">&lt; (虛線)</span></td>
+                  </tr>
+                  <tr>
+                    <td>「x 至少是 y 的 2 倍」</td>
+                    <td><span class="mask-target">x ≥ 2y</span></td>
+                  </tr>
+                  <tr>
+                    <td>「x 與 y 之比不少於 2 : 3」(y &gt; 0)</td>
+                    <td><span class="mask-target">3x ≥ 2y</span></td>
+                  </tr>
+                  <tr>
+                    <td>「x 不超過 y 加上 5」</td>
+                    <td><span class="mask-target">x ≤ y + 5</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- 3.2 Lattice Points -->
+          <div class="sub-card" data-tags="words lattice 整數解 格點 四捨五入 小數">
+            <div class="node-header" onclick="toggleNode(this)">
+              <h3 class="node-title">2. 整數解與格點處理 (Lattice Points)</h3>
+              <span class="chevron">▼</span>
+            </div>
+            <div class="node-body">
+              <div class="inner-box">
+                <p>若理論頂點係小數（如 <span class="math">(2.71, 2.86)</span>），<strong>絕不可直接四捨五入</strong>（可能跑出區域如 <span class="math">(3,3)</span>！）。</p>
+                <p><strong>正確做法：</strong>把最優平移直線微微退回區域內，圈出最先接觸的整數格點，逐一驗算並比較 <span class="math">P</span> 值。</p>
+                <div class="svg-box" style="margin-top:6px;">
+                  <svg viewBox="0 0 210 92">
+                    <polygon points="20,82 20,24 115,34 155,82" fill="rgba(5,150,105,0.14)" stroke="#059669" stroke-width="1.8"/>
+                    <line x1="20" y1="82" x2="185" y2="82" stroke="#334155" stroke-width="1.2"/>
+                    <line x1="20" y1="82" x2="20" y2="8" stroke="#334155" stroke-width="1.2"/>
+                    <!-- Valid lattice dots -->
+                    <circle cx="65" cy="54" r="4" fill="#059669"/>
+                    <circle cx="95" cy="54" r="4" fill="#059669"/>
+                    <circle cx="110" cy="70" r="4" fill="#2563eb"/>
+                    <!-- Out of bound rounded point (3,3) -->
+                    <circle cx="128" cy="24" r="5" fill="#fff" stroke="#e11d48" stroke-width="2"/>
+                    <line x1="125" y1="21" x2="131" y2="27" stroke="#e11d48" stroke-width="1.8"/>
+                    <line x1="131" y1="21" x2="125" y2="27" stroke="#e11d48" stroke-width="1.8"/>
+                    <text x="137" y="27" font-size="8.5" font-weight="bold" fill="#be123c">四捨五入出界 ✗</text>
+                    <text x="48" y="45" font-size="8.5" font-weight="bold" fill="#065f46">有效格點 ✓</text>
+                  </svg>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3.3 Multiple Optimal Solutions -->
+          <div class="sub-card" data-tags="words sop 平行 多個最優解 multiple optimal">
+            <div class="node-header" onclick="toggleNode(this)">
+              <h3 class="node-title">3. 特殊情況：多個最優解 (Multiple Optima)</h3>
+              <span class="chevron">▼</span>
+            </div>
+            <div class="node-body">
+              <div class="inner-box">
+                <p>當目標直線斜率 <span class="math">-(a/b)</span> 與某條邊界線斜率相同（互相平行）時，該邊界上的<strong>所有點</strong>（或所有有效整數格點）皆達到相同極值 <span class="math">P</span>。</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3.4 Top 7 Traps -->
+          <div class="sub-card rose-card" data-tags="traps 陷阱 失分 b<0 虛線 隱含條件 轉向 倍數 四捨五入">
+            <div class="node-header" onclick="toggleNode(this)">
+              <h3 class="node-title" style="color:#881337;">4. DSE 高頻失分陷阱紅燈區 (Top 7 Traps)</h3>
+              <span class="chevron">▼</span>
+            </div>
+            <div class="node-body">
+              <div class="inner-box" style="border-color:#fecdd3;">
+                <ul>
+                  <li><strong>陷阱 1：</strong><span class="mask-target">b &lt; 0 顛倒方向</span>（如 <span class="math">P=2x-3y</span>，max <span class="math">P</span> 在 <span class="math">y</span>-截距最<strong>低</strong>處）</li>
+                  <li><strong>陷阱 2：</strong><span class="mask-target">虛線邊界 (&lt;, &gt;)</span> 上的頂點誤當有效解！</li>
+                  <li><strong>陷阱 3：</strong>應用題漏寫隱含條件 <span class="mask-target">x ≥ 0, y ≥ 0</span>。</li>
+                  <li><strong>陷阱 4：</strong>乘除負數忘記<span class="mask-target">反轉不等號</span>（<span class="math">-2y ≤ 6 ⇒ y ≥ -3</span>）。</li>
+                  <li><strong>陷阱 5：</strong>「A 至少是 B 的 k 倍」寫反次序（代數字驗算！）。</li>
+                  <li><strong>陷阱 6：</strong>非整數頂點直接四捨五入，冇檢查有冇越界。</li>
+                  <li><strong>陷阱 7：</strong>答非所問（分清題目問「極值 P」定「數量 x, y」）。</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <footer class="footer no-print">
+    Ch.14 線性規劃 (Linear Programming) 互動思維導圖 • 離線單檔即開即用 • 專為香港 DSE 補 3 衝 4 及 5 同學設計
+  </footer>
+
+  <!-- ===================================================================== -->
+  <!-- JAVASCRIPT ENGINE                                                     -->
+  <!-- ===================================================================== -->
+  <script>
+    const EPS = 1e-9;
+    let currentFilter = 'all';
+    let isMaskMode = false;
+
+    // ---------- 1. COLLAPSE / EXPAND / MASK / FILTER / SEARCH ----------
+    function toggleNode(headerEl) {
+      headerEl.closest('.sub-card').classList.toggle('collapsed');
+    }
+    function toggleBranch(headerEl) {
+      headerEl.closest('.branch-card').classList.toggle('branch-collapsed');
+    }
+    function expandAll() {
+      document.querySelectorAll('.sub-card').forEach(el => el.classList.remove('collapsed'));
+      document.querySelectorAll('.branch-card').forEach(el => el.classList.remove('branch-collapsed'));
+    }
+    function collapseAll() {
+      document.querySelectorAll('.sub-card').forEach(el => el.classList.add('collapsed'));
+    }
+
+    function toggleMaskMode() {
+      isMaskMode = !isMaskMode;
+      document.body.classList.toggle('mask-mode', isMaskMode);
+      const btn = document.getElementById('btn-mask-toggle');
+      if (isMaskMode) {
+        btn.classList.add('active');
+        btn.textContent = '🙈 背誦遮罩：開';
+        resetRevealed();
+      } else {
+        btn.classList.remove('active');
+        btn.textContent = '🙈 背誦遮罩：關';
+      }
+    }
+    function resetRevealed() {
+      document.querySelectorAll('.mask-target.revealed').forEach(el => el.classList.remove('revealed'));
+    }
+    document.addEventListener('click', (e) => {
+      if (isMaskMode && e.target.classList.contains('mask-target')) {
+        e.target.classList.toggle('revealed');
+      }
+    });
+
+    function setFilter(key) {
+      currentFilter = key;
+      document.querySelectorAll('.filter-pill').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.filter === key);
+      });
+      applyFilters();
+    }
+    function clearSearch() {
+      document.getElementById('search-input').value = '';
+      applyFilters();
+    }
+    function applyFilters() {
+      const q = document.getElementById('search-input').value.trim().toLowerCase();
+      document.getElementById('search-clear').style.display = q ? 'block' : 'none';
+      let visibleTotal = 0;
+
+      document.querySelectorAll('.branch-card').forEach(branch => {
+        let visInBranch = 0;
+        branch.querySelectorAll('.sub-card').forEach(card => {
+          const tags = (card.dataset.tags || '').toLowerCase();
+          const text = card.innerText.toLowerCase();
+          const okFilter = currentFilter === 'all' || tags.includes(currentFilter);
+          const okSearch = !q || text.includes(q) || tags.includes(q);
+          card.classList.remove('search-match');
+
+          if (okFilter && okSearch) {
+            card.classList.remove('hidden');
+            if (q) {
+              card.classList.remove('collapsed');
+              branch.classList.remove('branch-collapsed');
+              card.classList.add('search-match');
+            }
+            visInBranch++;
+            visibleTotal++;
+          } else {
+            card.classList.add('hidden');
+          }
+        });
+        branch.classList.toggle('hidden', visInBranch === 0);
+      });
+      document.getElementById('empty-state').classList.toggle('hidden', visibleTotal > 0);
+    }
+
+    // ---------- 2. SIMULATOR PANEL & TABS ----------
+    let simOpen = true;
+    let activeSimTab = 1;
+
+    function toggleSimPanel() {
+      simOpen = !simOpen;
+      document.getElementById('sim-panel').classList.toggle('hidden', !simOpen);
+      document.getElementById('btn-sim-toggle').textContent = simOpen ? '收合模擬器 ▲' : '即時模擬器 ▼';
+      if (simOpen) setTimeout(redrawActiveCanvas, 30);
+    }
+    function switchSimTab(tab) {
+      activeSimTab = tab;
+      document.getElementById('sim-tab-1').classList.toggle('hidden', tab !== 1);
+      document.getElementById('sim-tab-2').classList.toggle('hidden', tab !== 2);
+      document.getElementById('sim-tab-btn-1').classList.toggle('active', tab === 1);
+      document.getElementById('sim-tab-btn-2').classList.toggle('active', tab === 2);
+      setTimeout(redrawActiveCanvas, 30);
+    }
+
+    function setupCanvasDPI(id) {
+      const canvas = document.getElementById(id);
+      if (!canvas) return null;
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return null;
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, w: rect.width, h: rect.height, canvas };
+    }
+
+    // ---------- 3. TAB 1: SLIDING LINE & LATTICE SIMULATOR ----------
+    const LP_PRESETS = {
+      1: {
+        name: '標準多邊形',
+        constraints: [
+          { a: 1, b: 0, op: '>=', c: 0 },
+          { a: 0, b: 1, op: '>=', c: 0 },
+          { a: 1, b: 2, op: '<=', c: 10 },
+          { a: 1, b: 1, op: '<=', c: 6 },
+          { a: 1, b: 0, op: '<=', c: 5 }
+        ],
+        vertices: [{ x: 0, y: 0 }, { x: 0, y: 5 }, { x: 2, y: 4 }, { x: 5, y: 1 }, { x: 5, y: 0 }],
+        edges: [
+          { p1: { x: 0, y: 0 }, p2: { x: 0, y: 5 }, dashed: false },
+          { p1: { x: 0, y: 5 }, p2: { x: 2, y: 4 }, dashed: false, a: 1, b: 2 },
+          { p1: { x: 2, y: 4 }, p2: { x: 5, y: 1 }, dashed: false, a: 1, b: 1 },
+          { p1: { x: 5, y: 1 }, p2: { x: 5, y: 0 }, dashed: false, a: 1, b: 0 },
+          { p1: { x: 5, y: 0 }, p2: { x: 0, y: 0 }, dashed: false }
+        ],
+        xMax: 7, yMax: 7
+      },
+      2: {
+        name: '非整數頂點',
+        constraints: [
+          { a: 1, b: 0, op: '>=', c: 0 },
+          { a: 0, b: 1, op: '>=', c: 0 },
+          { a: 2, b: 3, op: '<=', c: 14 },
+          { a: 3, b: 1, op: '<=', c: 11 }
+        ],
+        vertices: [{ x: 0, y: 0 }, { x: 0, y: 14/3 }, { x: 19/7, y: 20/7 }, { x: 11/3, y: 0 }],
+        edges: [
+          { p1: { x: 0, y: 0 }, p2: { x: 0, y: 14/3 }, dashed: false },
+          { p1: { x: 0, y: 14/3 }, p2: { x: 19/7, y: 20/7 }, dashed: false, a: 2, b: 3 },
+          { p1: { x: 19/7, y: 20/7 }, p2: { x: 11/3, y: 0 }, dashed: false, a: 3, b: 1 },
+          { p1: { x: 11/3, y: 0 }, p2: { x: 0, y: 0 }, dashed: false }
+        ],
+        roundedWarn: { x: 3, y: 3 },
+        xMax: 6, yMax: 6
+      },
+      3: {
+        name: '含虛線邊界',
+        constraints: [
+          { a: 1, b: 0, op: '>=', c: 0 },
+          { a: 0, b: 1, op: '>=', c: 0 },
+          { a: 1, b: 1, op: '<', c: 6 },
+          { a: 0, b: 1, op: '<=', c: 4 },
+          { a: 1, b: 0, op: '<=', c: 4 }
+        ],
+        vertices: [{ x: 0, y: 0 }, { x: 0, y: 4 }, { x: 2, y: 4 }, { x: 4, y: 2 }, { x: 4, y: 0 }],
+        edges: [
+          { p1: { x: 0, y: 0 }, p2: { x: 0, y: 4 }, dashed: false },
+          { p1: { x: 0, y: 4 }, p2: { x: 2, y: 4 }, dashed: false, a: 0, b: 1 },
+          { p1: { x: 2, y: 4 }, p2: { x: 4, y: 2 }, dashed: true, a: 1, b: 1 },
+          { p1: { x: 4, y: 2 }, p2: { x: 4, y: 0 }, dashed: false, a: 1, b: 0 },
+          { p1: { x: 4, y: 0 }, p2: { x: 0, y: 0 }, dashed: false }
+        ],
+        xMax: 6, yMax: 6
+      }
+    };
+
+    let lpRegionId = 1;
+    let lpGoal = 'max';
+    let lpOptimalP = 12;
+
+    function satisfiesConstraint(x, y, con) {
+      const lhs = con.a * x + con.b * y;
+      if (con.op === '<=') return lhs <= con.c + EPS;
+      if (con.op === '>=') return lhs >= con.c - EPS;
+      if (con.op === '<') return lhs < con.c - EPS;
+      if (con.op === '>') return lhs > con.c + EPS;
+      return false;
+    }
+    function isPointFeasible(x, y, region) {
+      return region.constraints.every(con => satisfiesConstraint(x, y, con));
+    }
+
+    function setLPPresetRegion(id) {
+      lpRegionId = id;
+      [1, 2, 3].forEach(k => {
+        document.getElementById('preset-lp-' + k).className = (k === id) ? 'btn btn-primary' : 'btn';
+      });
+      if (id === 3) document.getElementById('lp-lattice-chk').checked = true;
+      updateLP(true);
+    }
+
+    function setLPObjPreset(a, b, goal) {
+      document.getElementById('lp-a').value = a;
+      document.getElementById('lp-b').value = b;
+      setLPGoal(goal);
+      updateLP(true);
+    }
+
+    function setLPGoal(goal) {
+      lpGoal = goal;
+      document.getElementById('lp-mode-max').className = goal === 'max' ? 'btn btn-primary' : 'btn';
+      document.getElementById('lp-mode-min').className = goal === 'min' ? 'btn btn-primary' : 'btn';
+      updateLP(false);
+    }
+
+    function jumpToOptimal() {
+      document.getElementById('lp-p').value = lpOptimalP.toFixed(1);
+      updateLP(false);
+    }
+
+    function updateLPFromSlider() {
+      updateLP(false);
+    }
+
+    function updateLP(autoJump = false) {
+      const region = LP_PRESETS[lpRegionId];
+      const a = parseInt(document.getElementById('lp-a').value, 10);
+      const b = parseInt(document.getElementById('lp-b').value, 10);
+      const latticeOnly = document.getElementById('lp-lattice-chk').checked;
+
+      document.getElementById('lp-a-val').textContent = a;
+      document.getElementById('lp-b-val').textContent = b;
+
+      const bSign = b >= 0 ? `+ ${b}y` : `− ${Math.abs(b)}y`;
+      document.getElementById('lp-eq-display').textContent = `P = ${a}x ${bSign}`;
+
+      // Evaluate valid vertices
+      const vertexRows = region.vertices.map(v => {
+        const valid = isPointFeasible(v.x, v.y, region);
+        const val = a * v.x + b * v.y;
+        return { ...v, valid, val };
+      });
+
+      // Evaluate integer lattice points
+      const latticePts = [];
+      for (let ix = 0; ix <= region.xMax; ix++) {
+        for (let iy = 0; iy <= region.yMax; iy++) {
+          if (isPointFeasible(ix, iy, region)) {
+            latticePts.push({ x: ix, y: iy, val: a * ix + b * iy });
+          }
+        }
+      }
+
+      // Determine optimal value
+      let candidates = latticeOnly ? latticePts : vertexRows.filter(v => v.valid);
+      if (candidates.length === 0) candidates = vertexRows;
+      const vals = candidates.map(c => c.val);
+      lpOptimalP = lpGoal === 'max' ? Math.max(...vals) : Math.min(...vals);
+
+      const pSlider = document.getElementById('lp-p');
+      const allVals = [...vertexRows.map(v => v.val), ...latticePts.map(l => l.val)];
+      const minBound = Math.floor(Math.min(...allVals) - 4);
+      const maxBound = Math.ceil(Math.max(...allVals) + 4);
+      pSlider.min = minBound;
+      pSlider.max = maxBound;
+      if (autoJump) pSlider.value = Math.round(lpOptimalP * 2) / 2;
+      const pVal = parseFloat(pSlider.value);
+      document.getElementById('lp-p-val').textContent = pVal.toFixed(1);
+
+      // Check parallel edge
+      let isParallel = false;
+      if (!(a === 0 && b === 0)) {
+        region.edges.forEach(e => {
+          if (typeof e.a === 'number' && typeof e.b === 'number') {
+            if (Math.abs(a * e.b - b * e.a) < EPS) isParallel = true;
+          }
+        });
+      }
+
+      // Alert strip
+      const alertEl = document.getElementById('lp-alert-strip');
+      if (b < 0) {
+        alertEl.className = 'alert-strip alert-warn';
+        alertEl.innerHTML = '⚠️ 注意：<strong>b &lt; 0！</strong> y-截距越大，P 反而越「小」！（求 max 要推去最下方）';
+      } else if (isParallel) {
+        alertEl.className = 'alert-strip alert-parallel';
+        alertEl.innerHTML = '✨ 與邊界線斜率相同（互相平行）！有機會出現<strong>多個最優解</strong>。';
+      } else if (b === 0) {
+        alertEl.className = 'alert-strip alert-info';
+        alertEl.innerHTML = 'ℹ️ b = 0：目標線為<strong>垂直線 x = P/a</strong>，只需左右平移！';
+      } else {
+        alertEl.className = 'alert-strip alert-ok';
+        alertEl.innerHTML = '✓ b &gt; 0：y-截距越高，P 值越大（推到最上方找 max）。';
+      }
+
+      // Slope info
+      const slopeEl = document.getElementById('lp-slope-info');
+      if (b !== 0) {
+        const slope = (-a / b).toFixed(2);
+        const yInt = (pVal / b).toFixed(2);
+        slopeEl.innerHTML = `斜截式：y = (${slope})x + (${yInt}) &nbsp;|&nbsp; 當前 y-截距 P/b = <strong>${yInt}</strong>`;
+      } else if (a !== 0) {
+        slopeEl.innerHTML = `垂直線：x = ${(pVal / a).toFixed(2)} &nbsp;|&nbsp; 無 y-截距`;
+      } else {
+        slopeEl.innerHTML = `P 恆為 0 (請調整 a 或 b)`;
+      }
+
+      // Vertex Checking Table
+      const bestLabel = lpGoal === 'max' ? 'Max' : 'Min';
+      const optPts = candidates.filter(c => Math.abs(c.val - lpOptimalP) < 1e-6);
+      const optStr = optPts.slice(0, 2).map(p => `(${Number.isInteger(p.x) ? p.x : p.x.toFixed(2)}, ${Number.isInteger(p.y) ? p.y : p.y.toFixed(2)})`).join(', ');
+      document.getElementById('lp-best-badge').textContent = `${bestLabel} P = ${Number.isInteger(lpOptimalP) ? lpOptimalP : lpOptimalP.toFixed(2)} @ ${optStr}${optPts.length > 2 ? '…' : ''}`;
+
+      let tbody = '';
+      vertexRows.forEach(v => {
+        const xTxt = Number.isInteger(v.x) ? v.x : v.x.toFixed(2);
+        const yTxt = Number.isInteger(v.y) ? v.y : v.y.toFixed(2);
+        const isOpt = !latticeOnly && v.valid && Math.abs(v.val - lpOptimalP) < 1e-6;
+        const cls = !v.valid ? 'excluded-row' : (isOpt ? 'opt-row' : '');
+        const status = !v.valid ? '虛線排除' : (isOpt ? `★ 最優 (${bestLabel})` : '有效');
+        tbody += `<tr class="${cls}"><td>(${xTxt}, ${yTxt})</td><td>${status}</td><td style="text-align:right;">${Number.isInteger(v.val) ? v.val : v.val.toFixed(2)}</td></tr>`;
+      });
+      if (latticeOnly) {
+        optPts.slice(0, 3).forEach(p => {
+          tbody += `<tr class="opt-row"><td>(${p.x}, ${p.y})</td><td>★ 整數最優</td><td style="text-align:right;">${p.val}</td></tr>`;
+        });
+      }
+      document.getElementById('lp-vertex-tbody').innerHTML = tbody;
+
+      drawLPCanvas(region, a, b, pVal, latticeOnly, latticePts, optPts);
+    }
+
+    function drawLPCanvas(region, a, b, pVal, latticeOnly, latticePts, optPts) {
+      const info = setupCanvasDPI('canvas-lp');
+      if (!info) return;
+      const { ctx, w, h } = info;
+      ctx.clearRect(0, 0, w, h);
+
+      const pad = 34;
+      const xMax = region.xMax, yMax = region.yMax;
+      const toX = x => pad + (x / xMax) * (w - pad - 18);
+      const toY = y => (h - pad) - (y / yMax) * (h - pad - 18);
+
+      // Grid
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= xMax; i++) {
+        ctx.beginPath(); ctx.moveTo(toX(i), toY(0)); ctx.lineTo(toX(i), toY(yMax)); ctx.stroke();
+      }
+      for (let j = 0; j <= yMax; j++) {
+        ctx.beginPath(); ctx.moveTo(toX(0), toY(j)); ctx.lineTo(toX(xMax), toY(j)); ctx.stroke();
+      }
+
+      // Shaded Feasible Region
+      ctx.fillStyle = 'rgba(37, 99, 235, 0.14)';
+      ctx.beginPath();
+      region.vertices.forEach((v, i) => i === 0 ? ctx.moveTo(toX(v.x), toY(v.y)) : ctx.lineTo(toX(v.x), toY(v.y)));
+      ctx.closePath();
+      ctx.fill();
+
+      // Edges (solid vs dashed)
+      region.edges.forEach(e => {
+        ctx.beginPath();
+        ctx.strokeStyle = e.dashed ? '#e11d48' : '#2563eb';
+        ctx.lineWidth = e.dashed ? 2.5 : 2;
+        ctx.setLineDash(e.dashed ? [6, 4] : []);
+        ctx.moveTo(toX(e.p1.x), toY(e.p1.y));
+        ctx.lineTo(toX(e.p2.x), toY(e.p2.y));
+        ctx.stroke();
+      });
+      ctx.setLineDash([]);
+
+      // Axes
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(toX(0), toY(0)); ctx.lineTo(toX(xMax), toY(0)); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(toX(0), toY(0)); ctx.lineTo(toX(0), toY(yMax)); ctx.stroke();
+      ctx.fillStyle = '#475569';
+      ctx.font = 'bold 11px sans-serif';
+      for (let i = 0; i <= xMax; i++) ctx.fillText(i, toX(i) - 3, toY(0) + 15);
+      for (let j = 1; j <= yMax; j++) ctx.fillText(j, toX(0) - 16, toY(j) + 4);
+
+      // Lattice points if checked
+      if (latticeOnly) {
+        latticePts.forEach(p => {
+          const isOpt = optPts.some(o => o.x === p.x && o.y === p.y);
+          ctx.beginPath();
+          ctx.arc(toX(p.x), toY(p.y), isOpt ? 5.5 : 3.5, 0, Math.PI * 2);
+          ctx.fillStyle = isOpt ? '#059669' : '#64748b';
+          ctx.fill();
+          if (isOpt) {
+            ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+          }
+        });
+        // Show excluded boundary integer points for preset 3
+        if (lpRegionId === 3) {
+          [{x:2,y:4},{x:3,y:3},{x:4,y:2}].forEach(p => {
+            ctx.beginPath();
+            ctx.arc(toX(p.x), toY(p.y), 4.5, 0, Math.PI * 2);
+            ctx.fillStyle = '#fff'; ctx.fill();
+            ctx.strokeStyle = '#e11d48'; ctx.lineWidth = 2; ctx.stroke();
+          });
+        }
+        // Rounded out-of-bounds warning point (3,3) for preset 2
+        if (region.roundedWarn) {
+          const rw = region.roundedWarn;
+          ctx.strokeStyle = '#e11d48'; ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(toX(rw.x)-5, toY(rw.y)-5); ctx.lineTo(toX(rw.x)+5, toY(rw.y)+5);
+          ctx.moveTo(toX(rw.x)+5, toY(rw.y)-5); ctx.lineTo(toX(rw.x)-5, toY(rw.y)+5);
+          ctx.stroke();
+          ctx.fillStyle = '#9f1239'; ctx.font = 'bold 10px sans-serif';
+          ctx.fillText('(3,3)出界', toX(rw.x)+7, toY(rw.y)+3);
+        }
+      }
+
+      // Draw Sliding Objective Line ax + by = P
+      if (!(a === 0 && b === 0)) {
+        ctx.strokeStyle = b < 0 ? '#e11d48' : '#ea580c';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([8, 4]);
+        ctx.beginPath();
+        if (b !== 0) {
+          const yL = (pVal - a * 0) / b;
+          const yR = (pVal - a * xMax) / b;
+          ctx.moveTo(toX(0), toY(yL));
+          ctx.lineTo(toX(xMax), toY(yR));
+        } else {
+          const xv = pVal / a;
+          ctx.moveTo(toX(xv), toY(0));
+          ctx.lineTo(toX(xv), toY(yMax));
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // Vertex labels
+      region.vertices.forEach(v => {
+        const valid = isPointFeasible(v.x, v.y, region);
+        ctx.beginPath();
+        ctx.arc(toX(v.x), toY(v.y), 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = valid ? '#1e3a8a' : '#fff';
+        ctx.fill();
+        ctx.strokeStyle = valid ? '#fff' : '#e11d48';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      });
+    }
+
+    // ---------- 4. TAB 2: TEST POINT SANDBOX ----------
+    let tpOp = '<=';
+    let testPt = { x: 0, y: 0 };
+    let tpDragging = false;
+
+    function setTPOp(op) {
+      tpOp = op;
+      document.querySelectorAll('[data-tpop]').forEach(btn => {
+        btn.className = btn.dataset.tpop === op ? 'btn btn-primary' : 'btn';
+      });
+      updateTP();
+    }
+    function resetTestPoint() {
+      testPt = { x: 0, y: 0 };
+      updateTP();
+    }
+
+    function updateTP() {
+      let A = parseInt(document.getElementById('tp-a').value, 10);
+      let B = parseInt(document.getElementById('tp-b').value, 10);
+      const C = parseInt(document.getElementById('tp-c').value, 10);
+      if (A === 0 && B === 0) {
+        A = 1;
+        document.getElementById('tp-a').value = 1;
+      }
+      document.getElementById('tp-a-val').textContent = A;
+      document.getElementById('tp-b-val').textContent = B;
+      document.getElementById('tp-c-val').textContent = C;
+
+      const opSym = { '<=': '≤', '>=': '≥', '<': '<', '>': '>' }[tpOp];
+      const bStr = B >= 0 ? `+ ${B}y` : `− ${Math.abs(B)}y`;
+      document.getElementById('tp-eq-display').textContent = `${A}x ${bStr} ${opSym} ${C}`;
+
+      const lhs = A * testPt.x + B * testPt.y;
+      const ok = satisfiesConstraint(testPt.x, testPt.y, { a: A, b: B, op: tpOp, c: C });
+
+      document.getElementById('tp-calc-box').innerHTML =
+        `代入測試點 (${testPt.x.toFixed(1)}, ${testPt.y.toFixed(1)})：<br>` +
+        `左式 = ${A}(${testPt.x.toFixed(1)}) + ${B}(${testPt.y.toFixed(1)}) = <strong>${lhs.toFixed(2)}</strong> &nbsp;(右式 = ${C})`;
+
+      const strip = document.getElementById('tp-result-strip');
+      if (ok) {
+        strip.className = 'alert-strip alert-ok';
+        strip.textContent = `✓ ${lhs.toFixed(2)} ${opSym} ${C} 成立 → 測試點位於陰影區內！`;
+      } else {
+        strip.className = 'alert-strip alert-warn';
+        strip.textContent = `✗ ${lhs.toFixed(2)} ${opSym} ${C} 不成立 → 測試點位於非陰影區！`;
+      }
+
+      // Slope-intercept explanation
+      const slopeBox = document.getElementById('tp-slope-box');
+      if (B !== 0) {
+        const flip = B < 0;
+        const revOp = { '<=': '>=', '>=': '<=', '<': '>', '>': '<' }[tpOp];
+        const finalOp = flip ? revOp : tpOp;
+        const finalSym = { '<=': '≤', '>=': '≥', '<': '<', '>': '>' }[finalOp];
+        const dir = (finalOp === '>=' || finalOp === '>') ? '塗直線上方 (above)' : '塗直線下方 (below)';
+        slopeBox.innerHTML =
+          `化簡：<span class="mono"><strong>y ${finalSym} ${(-A/B).toFixed(2)}x + ${(C/B).toFixed(2)}</strong></span> → <strong>${dir}</strong>` +
+          (flip ? `<br><span style="color:#be123c;font-weight:700;">⚠️ 因 B = ${B} &lt; 0，兩邊除負數已反轉不等號！</span>` : '');
+      } else {
+        const flip = A < 0;
+        const revOp = { '<=': '>=', '>=': '<=', '<': '>', '>': '<' }[tpOp];
+        const finalOp = flip ? revOp : tpOp;
+        const finalSym = { '<=': '≤', '>=': '≥', '<': '<', '>': '>' }[finalOp];
+        const dir = (finalOp === '>=' || finalOp === '>') ? '塗垂直線右方' : '塗垂直線左方';
+        slopeBox.innerHTML = `垂直線：<span class="mono"><strong>x ${finalSym} ${(C/A).toFixed(2)}</strong></span> → <strong>${dir}</strong>`;
+      }
+
+      drawTPCanvas(A, B, tpOp, C, ok);
+    }
+
+    function drawTPCanvas(A, B, op, C, ptOk) {
+      const info = setupCanvasDPI('canvas-tp');
+      if (!info) return;
+      const { ctx, w, h } = info;
+      ctx.clearRect(0, 0, w, h);
+
+      const minV = -6, maxV = 6;
+      const toX = x => ((x - minV) / (maxV - minV)) * w;
+      const toY = y => h - ((y - minV) / (maxV - minV)) * h;
+
+      // Grid
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1;
+      for (let i = minV; i <= maxV; i++) {
+        ctx.beginPath(); ctx.moveTo(toX(i), 0); ctx.lineTo(toX(i), h); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, toY(i)); ctx.lineTo(w, toY(i)); ctx.stroke();
+      }
+
+      // Shade half-plane by fine grid sampling
+      ctx.fillStyle = 'rgba(37, 99, 235, 0.16)';
+      const step = 0.25;
+      for (let x = minV; x < maxV; x += step) {
+        for (let y = minV; y < maxV; y += step) {
+          if (satisfiesConstraint(x + step/2, y + step/2, { a: A, b: B, op, c: C })) {
+            const px = toX(x), py = toY(y + step);
+            ctx.fillRect(px, py, toX(x + step) - px + 0.6, toY(y) - py + 0.6);
+          }
+        }
+      }
+
+      // Axes
+      ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.moveTo(0, toY(0)); ctx.lineTo(w, toY(0)); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(toX(0), 0); ctx.lineTo(toX(0), h); ctx.stroke();
+      ctx.fillStyle = '#475569'; ctx.font = 'bold 10px sans-serif';
+      for (let i = -5; i <= 5; i++) {
+        if (i !== 0) {
+          ctx.fillText(i, toX(i) - 4, toY(0) + 12);
+          ctx.fillText(i, toX(0) + 4, toY(i) + 3);
+        }
+      }
+
+      // Boundary line
+      const isDashed = (op === '<' || op === '>');
+      ctx.strokeStyle = isDashed ? '#e11d48' : '#2563eb';
+      ctx.lineWidth = 2.6;
+      ctx.setLineDash(isDashed ? [7, 4] : []);
+      ctx.beginPath();
+      if (B !== 0) {
+        ctx.moveTo(toX(minV), toY((C - A * minV) / B));
+        ctx.lineTo(toX(maxV), toY((C - A * maxV) / B));
+      } else {
+        const xv = C / A;
+        ctx.moveTo(toX(xv), 0);
+        ctx.lineTo(toX(xv), h);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Draggable Test Point
+      const tx = toX(testPt.x), ty = toY(testPt.y);
+      ctx.beginPath();
+      ctx.arc(tx, ty, 8, 0, Math.PI * 2);
+      ctx.fillStyle = ptOk ? '#059669' : '#e11d48';
+      ctx.fill();
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 11px sans-serif';
+      ctx.fillText(`(${testPt.x.toFixed(1)}, ${testPt.y.toFixed(1)})`, tx + 10, ty - 8);
+    }
+
+    // Pointer/Touch dragging for Test Point
+    const tpCanvas = document.getElementById('canvas-tp');
+    function moveTestPointFromEvent(e) {
+      const rect = tpCanvas.getBoundingClientRect();
+      const cx = e.touches ? e.touches[0].clientX : e.clientX;
+      const cy = e.touches ? e.touches[0].clientY : e.clientY;
+      const rx = (cx - rect.left) / rect.width;
+      const ry = (cy - rect.top) / rect.height;
+      const gx = -6 + rx * 12;
+      const gy = 6 - ry * 12;
+      testPt.x = Math.max(-5.5, Math.min(5.5, Math.round(gx * 2) / 2));
+      testPt.y = Math.max(-5.5, Math.min(5.5, Math.round(gy * 2) / 2));
+      updateTP();
+    }
+    tpCanvas.addEventListener('pointerdown', (e) => {
+      tpDragging = true;
+      moveTestPointFromEvent(e);
+      tpCanvas.setPointerCapture(e.pointerId);
+    });
+    tpCanvas.addEventListener('pointermove', (e) => {
+      if (tpDragging) moveTestPointFromEvent(e);
+    });
+    tpCanvas.addEventListener('pointerup', () => { tpDragging = false; });
+
+    function redrawActiveCanvas() {
+      if (activeSimTab === 1) updateLP(false);
+      else updateTP();
+    }
+
+    window.addEventListener('resize', redrawActiveCanvas);
+    window.addEventListener('load', () => {
+      updateLP(true);
+      updateTP();
+    });
+  </script>
+</body>
+</html>
