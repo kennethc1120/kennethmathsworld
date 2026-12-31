@@ -714,8 +714,8 @@
               <span class="chevron text-emerald-600 text-xs font-bold no-print">▼</span>
             </div>
             <div class="node-body mt-1.5 text-[11px] bg-white rounded-lg p-2 border border-emerald-100 space-y-1">
-              <p>• <strong>符號分析：</strong><code>(x−α)(x−β) &gt; 0</code> ⇔ 同號 <code>(+,+) OR (−,−)</code>；<code>&lt; 0</code> ⇔ 異號 <code>(+,−) OR (−,+)</code>。</p>
-              <p>• <strong>分式安全轉換：</strong>切勿亂乘未知數分母！用 <code>A/B &gt; 0</code> ⇔ <span class="blur-target bg-emerald-100 text-emerald-900 border border-emerald-200" onclick="toggleReveal(this)">AB &gt; 0 (B ≠ 0)</span>；若遇 <code>≥ 0</code> 分子可為 0、分母<strong>不可為 0</strong>。</p>
+              <p>• <strong>符號分析：</strong><code>(x−α)(x−β) &gt; 0</code>（設 <code>α &lt; β</code>）⇔ 同號 <code>(+,+) OR (−,−)</code>；<code>(x−α)(x−β) &lt; 0</code> ⇔ 異號 <code>(+,−) OR (−,+)</code>。</p>
+              <p>• <strong>分式安全轉換：</strong>切勿亂乘未知數分母！用 <code>A/B &gt; 0</code> ⇔ <span class="blur-target bg-emerald-100 text-emerald-900 border border-emerald-200" onclick="toggleReveal(this)">AB &gt; 0 且 B ≠ 0</span>；<code>A/B ≥ 0</code> ⇔ <code>AB ≥ 0 且 B ≠ 0</code>（<code>≤ 0</code> 同理）。</p>
             </div>
           </div>
 
@@ -758,8 +758,8 @@
               <span class="chevron text-amber-600 text-xs font-bold no-print">▼</span>
             </div>
             <div class="node-body mt-1.5 text-[11.5px] bg-white rounded-lg p-2 border border-amber-100 space-y-1.5">
-              <p>• <code>ax² + bx + c &gt; 0</code> 恆成立 ⇔ <span class="blur-target bg-emerald-100 text-emerald-900 border border-emerald-200" onclick="toggleReveal(this)">a &gt; 0 AND Δ &lt; 0</span></p>
-              <p>• <code>ax² + bx + c &lt; 0</code> 恆成立 ⇔ <span class="blur-target bg-blue-100 text-blue-900 border border-blue-200" onclick="toggleReveal(this)">a &lt; 0 AND Δ &lt; 0</span></p>
+              <p>• <code>ax² + bx + c &gt; 0</code> 恆成立（確為二次式 <code>a ≠ 0</code>）⇔ <span class="blur-target bg-emerald-100 text-emerald-900 border border-emerald-200" onclick="toggleReveal(this)">a &gt; 0 AND Δ &lt; 0</span></p>
+              <p>• <code>ax² + bx + c &lt; 0</code> 恆成立（確為二次式 <code>a ≠ 0</code>）⇔ <span class="blur-target bg-blue-100 text-blue-900 border border-blue-200" onclick="toggleReveal(this)">a &lt; 0 AND Δ &lt; 0</span></p>
               <p class="text-[11px] text-slate-600">若沒指明是 "quadratic"，需另驗 <code>a = 0</code> 的退化情況。</p>
             </div>
           </div>
@@ -785,7 +785,7 @@
             </div>
             <div class="node-body mt-1.5 text-[11px] space-y-1.5">
               <div class="bg-white rounded-lg p-1.5 border border-rose-100">
-                <strong class="text-rose-800">✗ 亂寫無意義雙不等式：</strong>不可寫 <code>5 &lt; x &lt; 2</code>，應寫 <span class="blur-target bg-rose-100 text-rose-900 border border-rose-200" onclick="toggleReveal(this)">x &lt; 2 or x &gt; 5</span>
+                <strong class="text-rose-800">✗ 亂寫無意義雙不等式：</strong>若意思係 x 在 2 與 5 之外，應寫 <span class="blur-target bg-rose-100 text-rose-900 border border-rose-200" onclick="toggleReveal(this)">x &lt; 2 or x &gt; 5</span>，不可寫成 <code>2 &lt; x &lt; 5</code> 或 <code>5 &lt; x &lt; 2</code>（空集）。
               </div>
               <div class="bg-white rounded-lg p-1.5 border border-rose-100">
                 <strong class="text-rose-800">✗ 負係數忘記轉向：</strong><code>−x²+5x−6 &gt; 0</code> 先乘 −1 得 <code>x²−5x+6 &lt; 0</code> ⇒ <span class="blur-target bg-rose-100 text-rose-900 border border-rose-200" onclick="toggleReveal(this)">2 &lt; x &lt; 3</span>

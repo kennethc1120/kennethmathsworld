@@ -845,7 +845,7 @@
             <div class="ctrl-label"><span>1. 可行區域預設 (Feasible Region Presets)</span></div>
             <div class="btn-group">
               <button class="btn btn-primary" id="preset-lp-1" onclick="setLPPresetRegion(1)">預設 1：標準多邊形 (平行多解)</button>
-              <button class="btn" id="preset-lp-2" onclick="setLPPresetRegion(2)">預設 2：非整數頂點 (2.71, 2.86)</button>
+              <button class="btn" id="preset-lp-2" onclick="setLPPresetRegion(2)">預設 2：雙頂點極值與格點 (2.71, 2.86)</button>
               <button class="btn" id="preset-lp-3" onclick="setLPPresetRegion(3)">預設 3：含虛線邊界 (&lt; 6)</button>
             </div>
           </div>
@@ -1171,7 +1171,7 @@
               <div class="inner-box">
                 <p><strong>【Method 2：頂點代入法 Vertex Checking】</strong>（MC 最快 / 雙重驗算）</p>
                 <ul>
-                  <li>解聯立方程求所有頂點準確座標，逐一代入 <span class="math">P = ax + by</span> 比較。</li>
+                  <li>解聯立方程求所有頂點準確座標，逐一代入 <span class="math">P = ax + by</span> 比較。（前提：<strong>可行域非空、目標有界、最優值能達到</strong>；嚴格不等式開邊界不可直接套用！）</li>
                   <li>長題如要求「由圖/直線求極值」，必須畫平移線並以聯立方程覆核。</li>
                 </ul>
               </div>
@@ -1295,7 +1295,7 @@
             </div>
             <div class="node-body">
               <div class="inner-box">
-                <p>當目標直線斜率 <span class="math">-(a/b)</span> 與某條邊界線斜率相同（互相平行）時，該邊界上的<strong>所有點</strong>（或所有有效整數格點）皆達到相同極值 <span class="math">P</span>。</p>
+                <p>當目標直線斜率 <span class="math">-(a/b)</span> 與某條<strong>最優方向支撐邊</strong>斜率相同且該邊為<strong>實線包含邊界</strong>時，該邊上的<strong>所有點</strong>（或所有有效整數格點）皆達到相同極值 <span class="math">P</span>；若為虛線邊界，邊上點唔係可行解！</p>
               </div>
             </div>
           </div>
@@ -1472,7 +1472,7 @@
         xMax: 7, yMax: 7
       },
       2: {
-        name: '非整數頂點',
+        name: '雙頂點極值與格點',
         constraints: [
           { a: 1, b: 0, op: '>=', c: 0 },
           { a: 0, b: 1, op: '>=', c: 0 },
@@ -1587,11 +1587,17 @@
         }
       }
 
-      // Determine optimal value
-      let candidates = latticeOnly ? latticePts : vertexRows.filter(v => v.valid);
+      // Determine optimal value (handle strict / dashed excluded vertices accurately!)
+      const hasExcludedOpt = !latticeOnly && vertexRows.some(v => !v.valid);
+      let allVertexVals = vertexRows.map(v => v.val);
+      let supVal = lpGoal === 'max' ? Math.max(...allVertexVals) : Math.min(...allVertexVals);
+      let validVerts = vertexRows.filter(v => v.valid);
+      let candidates = latticeOnly ? latticePts : validVerts;
       if (candidates.length === 0) candidates = vertexRows;
       const vals = candidates.map(c => c.val);
-      lpOptimalP = lpGoal === 'max' ? Math.max(...vals) : Math.min(...vals);
+      const bestValidVal = lpGoal === 'max' ? Math.max(...vals) : Math.min(...vals);
+      const isStrictUnattained = !latticeOnly && hasExcludedOpt && (lpGoal === 'max' ? supVal > bestValidVal + 1e-6 : supVal < bestValidVal - 1e-6);
+      lpOptimalP = isStrictUnattained ? supVal : bestValidVal;
 
       const pSlider = document.getElementById('lp-p');
       const allVals = [...vertexRows.map(v => v.val), ...latticePts.map(l => l.val)];
@@ -1643,15 +1649,22 @@
 
       // Vertex Checking Table
       const bestLabel = lpGoal === 'max' ? 'Max' : 'Min';
-      const optPts = candidates.filter(c => Math.abs(c.val - lpOptimalP) < 1e-6);
+      const optPts = candidates.filter(c => Math.abs(c.val - bestValidVal) < 1e-6);
       const optStr = optPts.slice(0, 2).map(p => `(${Number.isInteger(p.x) ? p.x : p.x.toFixed(2)}, ${Number.isInteger(p.y) ? p.y : p.y.toFixed(2)})`).join(', ');
-      document.getElementById('lp-best-badge').textContent = `${bestLabel} P = ${Number.isInteger(lpOptimalP) ? lpOptimalP : lpOptimalP.toFixed(2)} @ ${optStr}${optPts.length > 2 ? '…' : ''}`;
+      if (isStrictUnattained) {
+        const supPts = vertexRows.filter(v => !v.valid && Math.abs(v.val - supVal) < 1e-6);
+        const supStr = supPts.map(p => `(${Number.isInteger(p.x) ? p.x : p.x.toFixed(2)}, ${Number.isInteger(p.y) ? p.y : p.y.toFixed(2)})`).join(', ');
+        document.getElementById('lp-best-badge').textContent = `無${lpGoal === 'max' ? '最大' : '最小'}值 · ${lpGoal === 'max' ? 'sup' : 'inf'} P = ${Number.isInteger(supVal) ? supVal : supVal.toFixed(2)} @ ${supStr} (虛線排除)`;
+      } else {
+        const lbl = latticeOnly ? `整數最優 ${bestLabel}` : bestLabel;
+        document.getElementById('lp-best-badge').textContent = `${lbl} P = ${Number.isInteger(bestValidVal) ? bestValidVal : bestValidVal.toFixed(2)} @ ${optStr}${optPts.length > 2 ? '…' : ''}`;
+      }
 
       let tbody = '';
       vertexRows.forEach(v => {
         const xTxt = Number.isInteger(v.x) ? v.x : v.x.toFixed(2);
         const yTxt = Number.isInteger(v.y) ? v.y : v.y.toFixed(2);
-        const isOpt = !latticeOnly && v.valid && Math.abs(v.val - lpOptimalP) < 1e-6;
+        const isOpt = !latticeOnly && !isStrictUnattained && v.valid && Math.abs(v.val - bestValidVal) < 1e-6;
         const cls = !v.valid ? 'excluded-row' : (isOpt ? 'opt-row' : '');
         const status = !v.valid ? '虛線排除' : (isOpt ? `★ 最優 (${bestLabel})` : '有效');
         tbody += `<tr class="${cls}"><td>(${xTxt}, ${yTxt})</td><td>${status}</td><td style="text-align:right;">${Number.isInteger(v.val) ? v.val : v.val.toFixed(2)}</td></tr>`;
@@ -1817,6 +1830,7 @@
       document.getElementById('tp-eq-display').textContent = `${A}x ${bStr} ${opSym} ${C}`;
 
       const lhs = A * testPt.x + B * testPt.y;
+      const onBoundary = Math.abs(lhs - C) < 1e-4;
       const ok = satisfiesConstraint(testPt.x, testPt.y, { a: A, b: B, op: tpOp, c: C });
 
       document.getElementById('tp-calc-box').innerHTML =
@@ -1824,7 +1838,12 @@
         `左式 = ${A}(${testPt.x.toFixed(1)}) + ${B}(${testPt.y.toFixed(1)}) = <strong>${lhs.toFixed(2)}</strong> &nbsp;(右式 = ${C})`;
 
       const strip = document.getElementById('tp-result-strip');
-      if (ok) {
+      if (onBoundary) {
+        strip.className = 'alert-strip alert-info';
+        strip.textContent = (tpOp === '<=' || tpOp === '>=')
+          ? `ℹ️ 測試點剛好在實線邊界上（不可用來判側，請移離邊界線；實線本身屬於解）`
+          : `⚠️ 測試點剛好在虛線邊界上（不可用來判側，請移離邊界線；虛線本身不包含）`;
+      } else if (ok) {
         strip.className = 'alert-strip alert-ok';
         strip.textContent = `✓ ${lhs.toFixed(2)} ${opSym} ${C} 成立 → 測試點位於陰影區內！`;
       } else {
@@ -1874,7 +1893,7 @@
       }
 
       // Shade half-plane by fine grid sampling
-      ctx.fillStyle = 'rgba(37, 99, 235, 0.16)';
+      ctx.fillStyle = 'rgba(37, 99, 235, 0.24)';
       const step = 0.25;
       for (let x = minV; x < maxV; x += step) {
         for (let y = minV; y < maxV; y += step) {

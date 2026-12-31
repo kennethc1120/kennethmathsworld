@@ -281,7 +281,7 @@
                 <span class="reason-tag bg-blue-100 text-blue-900 border border-blue-200 mt-1" onclick="toggleReveal(this)">⊥ from centre to chord bisects chord</span>
               </div>
               <div class="bg-white rounded-lg p-2 border border-blue-100">
-                <p class="font-bold text-slate-900">中點連線垂直</p>
+                <p class="font-bold text-slate-900">中點連線垂直 <span class="text-[11px] font-semibold text-slate-500">（弦不是直徑）</span></p>
                 <span class="reason-tag bg-blue-100 text-blue-900 border border-blue-200 mt-1" onclick="toggleReveal(this)">line joining centre to mid-pt. of chord ⊥ chord</span>
               </div>
               <div class="bg-white rounded-lg p-2 border border-blue-100">
@@ -289,7 +289,7 @@
                 <span class="reason-tag bg-blue-100 text-blue-900 border border-blue-200 mt-1" onclick="toggleReveal(this)">⊥ bisector of chord passes through centre</span>
               </div>
               <div class="bg-white rounded-lg p-2 border border-blue-100">
-                <p class="font-bold text-slate-900">等弦與弦心距</p>
+                <p class="font-bold text-slate-900">等弦與弦心距 <span class="text-[11px] font-semibold text-slate-500">（同圓或等圓內）</span></p>
                 <div class="flex flex-wrap gap-1 mt-1">
                   <span class="reason-tag bg-blue-100 text-blue-900 border border-blue-200" onclick="toggleReveal(this)">equal chords, equidistant from centre</span>
                   <span class="reason-tag bg-purple-100 text-purple-900 border border-purple-200" onclick="toggleReveal(this)">逆: chords equidistant from centre are equal</span>
@@ -357,7 +357,7 @@
             </div>
             <div class="node-body mt-2 space-y-2 text-xs">
               <div class="bg-white rounded-lg p-2 border border-blue-100">
-                <p class="font-bold text-slate-900">相等關係（三者互推）</p>
+                <p class="font-bold text-slate-900">相等關係（三者互推 · 同圓或等圓內）</p>
                 <div class="flex flex-wrap gap-1 mt-1">
                   <span class="reason-tag bg-blue-100 text-blue-900 border border-blue-200" onclick="toggleReveal(this)">equal angles, equal arcs</span>
                   <span class="reason-tag bg-blue-100 text-blue-900 border border-blue-200" onclick="toggleReveal(this)">equal chords, equal arcs</span>
@@ -415,7 +415,7 @@
             </div>
             <div class="node-body mt-2 space-y-1.5 text-xs">
               <div class="bg-white rounded-lg p-2 border border-purple-100">
-                <p class="font-bold text-slate-900">同側張角相等</p>
+                <p class="font-bold text-slate-900">同側張角相等 <span class="text-[11px] font-semibold text-slate-500">（同線段同側）</span></p>
                 <span class="reason-tag bg-purple-100 text-purple-900 border border-purple-200 mt-0.5" onclick="toggleReveal(this)">converse of ∠s in the same segment</span>
               </div>
               <div class="bg-white rounded-lg p-2 border border-purple-100">
@@ -455,7 +455,7 @@
               <!-- Tangent perp radius + SVG -->
               <div class="bg-white rounded-lg p-2 border border-emerald-100 flex items-center justify-between gap-2">
                 <div class="space-y-1">
-                  <p class="font-bold text-slate-900">切線垂直半徑</p>
+                  <p class="font-bold text-slate-900">切線垂直半徑 <span class="text-[11px] font-semibold text-slate-500">（半徑 OT ⊥ 切線於切點 T）</span></p>
                   <div class="flex flex-wrap gap-1">
                     <span class="reason-tag bg-emerald-100 text-emerald-900 border border-emerald-200" onclick="toggleReveal(this)">tangent ⊥ radius</span>
                     <span class="reason-tag bg-purple-100 text-purple-900 border border-purple-200" onclick="toggleReveal(this)">逆(證切線): converse of tangent ⊥ radius</span>
@@ -645,12 +645,14 @@
 
     function expandAll() {
       document.querySelectorAll('.sub-card').forEach(el => el.classList.remove('collapsed'));
+      document.querySelectorAll('section[data-branch] .tree-branch').forEach(el => el.classList.remove('hidden'));
     }
 
     function collapseAll() {
       document.querySelectorAll('.sub-card').forEach(el => {
         if (el.querySelector('.node-body')) el.classList.add('collapsed');
       });
+      document.querySelectorAll('section[data-branch="triggers"] .tree-branch').forEach(el => el.classList.add('hidden'));
     }
 
     // Memory Mask Mode (Blur DSE English Reason Tags)

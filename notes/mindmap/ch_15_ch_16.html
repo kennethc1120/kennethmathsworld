@@ -792,7 +792,7 @@
         <div class="search-box-wrap">
           <div class="search-wrap">
             <span class="search-icon">🔍</span>
-            <input type="text" id="search-input" class="search-input" oninput="applyFilters()" placeholder="搜尋：Heron, 兩解, bearing, 投影, APC, 俯角..." />
+            <input type="text" id="search-input" class="search-input" oninput="applyFilters()" placeholder="搜尋：Heron, 兩解, bearing, 投影..." />
             <button class="search-clear" id="search-clear" onclick="clearSearch()">✕</button>
           </div>
           <span class="search-count" id="search-count"></span>
@@ -850,12 +850,12 @@
         <div style="display:flex;flex-direction:column;gap:9px;">
           <div class="control-box">
             <div class="ctrl-label"><span>快速預設 (Presets)</span></div>
-            <div class="btn-group">
-              <button class="btn btn-dark" onclick="setSSAPreset(35, 10, 7.2)">經典 2 解 (h&lt;a&lt;b)</button>
-              <button class="btn" onclick="setSSAPreset(35, 10, 4.2)">無解 (a&lt;h)</button>
-              <button class="btn" onclick="setSSAPreset(30, 10, 5.0)">直角 1 解 (a=h)</button>
-              <button class="btn" onclick="setSSAPreset(35, 8, 10.5)">唯一解 (a&gt;b)</button>
-              <button class="btn" onclick="setSSAPreset(110, 9, 7.5)">鈍角無解 (A&gt;90°, a≤b)</button>
+            <div class="btn-group" id="ssa-presets">
+              <button class="btn btn-dark" data-ssa="0" onclick="setSSAPreset(35, 10, 7.2, 0)">經典 2 解 (h&lt;a&lt;b)</button>
+              <button class="btn" data-ssa="1" onclick="setSSAPreset(35, 10, 4.2, 1)">無解 (a&lt;h)</button>
+              <button class="btn" data-ssa="2" onclick="setSSAPreset(30, 10, 5.0, 2)">直角 1 解 (a=h)</button>
+              <button class="btn" data-ssa="3" onclick="setSSAPreset(35, 8, 10.5, 3)">唯一解 (a&gt;b)</button>
+              <button class="btn" data-ssa="4" onclick="setSSAPreset(110, 9, 7.5, 4)">鈍角無解 (A&gt;90°, a≤b)</button>
             </div>
           </div>
           <div class="control-box">
@@ -1137,7 +1137,7 @@
               <div class="inner-box">
                 <p><strong>求邊 (SAS)：</strong><span class="mask">a² = b² + c² − 2bc cos A</span></p>
                 <p><strong>求角 (SSS)：</strong><span class="mask">cos A = (b²+c²−a²) / (2bc)</span></p>
-                <p style="color:#065f46;font-weight:700;">✓ 優點：<span class="math">cos A &gt; 0</span> 銳角、<span class="math">cos A &lt; 0</span> 鈍角，<strong>永無兩解</strong>！</p>
+                <p style="color:#065f46;font-weight:700;">✓ 優點：<span class="math">cos A &gt; 0</span> 銳角、<span class="math">cos A = 0</span> 直角、<span class="math">cos A &lt; 0</span> 鈍角，<strong>永無兩解</strong>！</p>
               </div>
             </div>
           </div>
@@ -1153,7 +1153,7 @@
                 <ul>
                   <li><strong>真方位角 (True)：</strong>由正北 N 順時針量度，必寫<span class="mask">三位數</span>（例：<span class="mask">045°</span>, 210°）。</li>
                   <li><strong>羅盤方位角 (Compass)：</strong>由 N/S 轉向 E/W，0°–90°（如 N45°E）。</li>
-                  <li><strong>反方位角 (Reverse)：</strong>真方位角<span class="mask">± 180°</span>；羅盤 <span class="mask">N↔S、E↔W</span>。</li>
+                  <li><strong>反方位角 (Reverse)：</strong>真方位角<span class="mask">(θ ± 180°) mod 360°</span>（000°–359°）；羅盤 <span class="mask">N↔S、E↔W</span>。</li>
                   <li><strong>審題鐵律：</strong>"bearing of A from B" ➔ <span class="mask">企喺 B 點</span>畫十字！</li>
                 </ul>
               </div>
@@ -1248,7 +1248,7 @@
             </div>
             <div class="node-body">
               <div class="inner-box">
-                <p>直線 AB 與其在平面 π 上之<span class="mask">正射影 (projection)</span> BN 所夾銳角 <span class="mask">∠ABN</span>（AN ⊥ π）。</p>
+                <p>直線 AB（<strong>B 必須喺平面 π 上</strong>）與其在 π 上之<span class="mask">正射影 (projection)</span> BN 所夾銳角 <span class="mask">∠ABN</span>（AN ⊥ π）。</p>
                 <p>例：正四棱錐側棱 VA 與底面 ABCD 之交角 = <span class="mask">∠VAO</span>（VO ⊥ 底面）。</p>
               </div>
               <div class="svg-box">
@@ -1338,8 +1338,8 @@
             </div>
             <div class="node-body">
               <div class="inner-box">
-                <p>P 沿底面直線 AB 移動，高度 <span class="math">h</span> 固定：<span class="mask">tan θ = h / OP</span>。</p>
-                <p>OP 越短 ➔ tan θ 越大 ➔ <strong>最大傾角必出現於 O 到 AB 的<span class="mask">垂足位置 (OP ⊥ AB)</span></strong>。</p>
+                <p>點 O 在平面上，P 沿底面線段 AB 移動，垂高 <span class="math">h</span> 固定，仰角 θ 滿足 <span class="mask">tan θ = h / OP</span>。</p>
+                <p>OP 越短 ➔ tan θ 越大 ➔ <strong>最大傾角出現於 O 到 AB 的<span class="mask">垂足位置 (OP ⊥ AB)</span></strong>；若垂足在線段 AB 之外，最大值出現於<strong>較近端點</strong>。</p>
               </div>
             </div>
           </div>
@@ -1572,10 +1572,13 @@
     }
 
     // ---------- 3. TAB 1: AMBIGUOUS CASE SIMULATOR (SSA) ----------
-    function setSSAPreset(A, b, a) {
+    function setSSAPreset(A, b, a, btnIdx) {
       document.getElementById('ssa-A').value = A;
       document.getElementById('ssa-b').value = b;
       document.getElementById('ssa-a').value = a;
+      document.querySelectorAll('#ssa-presets button').forEach((btn, i) => {
+        btn.className = (i === btnIdx) ? 'btn btn-dark' : 'btn';
+      });
       updateSSA();
     }
     function updateSSA() {
@@ -1947,8 +1950,8 @@
             OM = ${OM.toFixed(2)}，tan ∠VMO = VO / OM = ${H}/${OM.toFixed(2)}<br>
             <div class="template-quote" style="margin-top:4px;">"Let M be the mid-point of BC. VM ⊥ BC and OM ⊥ BC. The angle is ∠VMO."</div>`;
         } else if (m3dMode === 'apc') {
-          // Exact foot P on VB: t = h^2 / (2s^2 + h^2) from B toward V
-          const t = (H * H) / (2 * s * s + H * H);
+          // Exact foot P on VB: vector BA = (0, -2s, 0), BV = (-s, -s, H) => t = (BA·BV)/|BV|^2 = 2s^2 / (2s^2 + H^2)
+          const t = (2 * s * s) / (2 * s * s + H * H);
           const P = { x: B.x + t * (V.x - B.x), y: B.y + t * (V.y - B.y), z: B.z + t * (V.z - B.z) };
           const AP = Math.hypot(A.x - P.x, A.y - P.y, A.z - P.z);
           const AC = Math.hypot(C.x - A.x, C.y - A.y);
