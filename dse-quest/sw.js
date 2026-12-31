@@ -1,10 +1,11 @@
-/* Service Worker for ?�DSE 討�???· Legend of DSE?? * - HTML/JS/CSS: Network-First (always gets latest version & cache-busted JS/CSS, offline fallback)
+/* Service Worker for 《DSE 討伐戰 · Legend of DSE》
+ * - HTML/JS/CSS: Network-First (always gets latest version & cache-busted JS/CSS, offline fallback)
  * - Heavy assets (.glb/.gltf/.bin/.webp/.png/.mp3/.svg/.json): Cache-First (near-instant 2nd load)
  * - Automatic invalidation of old dse-quest-* caches on version bump
  */
 "use strict";
 
-const CACHE_NAME = "dse-quest-v20261231m69";
+const CACHE_NAME = "dse-quest-v20261231m70";
 const CODE_EXT_RE = /\.(js|css)$/i;
 const ASSET_EXT_RE = /\.(glb|gltf|bin|webp|png|jpe?g|mp3|ogg|wav|json|svg)$/i;
 
