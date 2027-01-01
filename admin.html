@@ -730,18 +730,32 @@ function switchTab(id, btn) {
     document.getElementById("pane-" + id).classList.add("active");
 }
 
+function toHKDateStr(val) {
+    try {
+        const d = val ? new Date(val) : new Date();
+        if (isNaN(d.getTime())) return String(val || "").slice(0, 10);
+        // 轉為香港時間 (UTC+8) YYYY-MM-DD，避免 00:00–07:59 HKT 計錯日
+        const hk = new Date(d.getTime() + 8 * 3600 * 1000);
+        return hk.toISOString().slice(0, 10);
+    } catch (_) {
+        return String(val || "").slice(0, 10);
+    }
+}
+
 function renderKPIs() {
     const logs = adminData.logs || [];
+    const totals = adminData.totals || {};
     const scores = getActiveScores();
-    const todayStr = new Date().toISOString().slice(0, 10);
-    const todayCount = logs.filter(l => String(l.loginAt || l.serverTime || "").slice(0, 10) === todayStr).length;
-    const tcssCount = logs.filter(l => l.type === "tcss").length;
-    const visCount = logs.length - tcssCount;
+    const todayStr = toHKDateStr(new Date());
+    const todayCount = logs.filter(l => toHKDateStr(l.loginAt || l.serverTime) === todayStr).length;
+    const totalLogins = typeof totals.logins === "number" ? totals.logins : logs.length;
+    const tcssCount = typeof totals.tcssLogins === "number" ? totals.tcssLogins : logs.filter(l => l.type === "tcss").length;
+    const visCount = Math.max(0, totalLogins - tcssCount);
 
-    document.getElementById("kpi-logins").textContent = logs.length;
-    document.getElementById("kpi-today").textContent = "今日登入：" + todayCount + " 人次";
+    document.getElementById("kpi-logins").textContent = totalLogins;
+    document.getElementById("kpi-today").textContent = "今日登入 (HKT)：" + todayCount + " 人次";
     document.getElementById("kpi-ratio").textContent = tcssCount + " / " + visCount;
-    const pctTcss = logs.length ? Math.round((tcssCount / logs.length) * 100) : 0;
+    const pctTcss = totalLogins ? Math.round((tcssCount / totalLogins) * 100) : 0;
     document.getElementById("kpi-ratio-sub").textContent = "校內師生佔 " + pctTcss + "%";
 
     document.getElementById("kpi-matches").textContent = scores.length;
@@ -1097,8 +1111,9 @@ function renderArenaTab() {
     document.getElementById("arena-ur-list").textContent = urOwners.length ? urOwners.join("、") : "暫未有人抽中限定 UR";
     document.getElementById("arena-boss-count").textContent = bossSlayers.length + " 人";
     document.getElementById("arena-boss-list").textContent = bossSlayers.length ? bossSlayers.join("、") : "暫未有人擊敗終極魔王殿";
+    const totalBattles = (adminData.totals && typeof adminData.totals.battles === "number") ? adminData.totals.battles : battles.length;
     document.getElementById("arena-player-count").textContent = parsedGyms.length;
-    document.getElementById("arena-battle-count").textContent = "總對戰奪卡紀錄：" + battles.length + " 場";
+    document.getElementById("arena-battle-count").textContent = "總對戰奪卡紀錄：" + totalBattles + " 場" + (totalBattles > battles.length ? `（表列近 ${battles.length} 場）` : "");
 
     // 🐺 渲染數學狼人 2.0 控制台（支援雙狼＋守衛＋女巫＋預言家）
     const wf = adminData.werewolf;
@@ -1350,14 +1365,19 @@ function getFilteredActivities() {
 
 function renderActivityTab() {
     const acts = adminData.activities || [];
-    const byPage = {};
-    acts.forEach(a => {
-        const k = a.page || "未知頁面";
-        if (!byPage[k]) byPage[k] = { page: k, visits: 0, totalSec: 0 };
-        byPage[k].visits++;
-        byPage[k].totalSec += Number(a.durationSec) || 0;
-    });
-    const list = Object.values(byPage).sort((a, b) => b.totalSec - a.totalSec);
+    let list;
+    if (Array.isArray(adminData.activityByPage) && adminData.activityByPage.length) {
+        list = adminData.activityByPage.slice();
+    } else {
+        const byPage = {};
+        acts.forEach(a => {
+            const k = a.page || "未知頁面";
+            if (!byPage[k]) byPage[k] = { page: k, visits: 0, totalSec: 0 };
+            byPage[k].visits++;
+            byPage[k].totalSec += Number(a.durationSec) || 0;
+        });
+        list = Object.values(byPage).sort((a, b) => b.totalSec - a.totalSec);
+    }
     const maxSec = list.length ? Math.max(1, list[0].totalSec) : 1;
     const bars = document.getElementById("activity-bars");
     bars.innerHTML = list.length ? list.map(item => `
@@ -1547,7 +1567,7 @@ function renderDseQuestInvite() {
     const tester = ((document.getElementById("dq-invite-tester") || {}).value || "").trim();
     if (stEl) {
         if (!inv.code) {
-            stEl.textContent = "⚪ 尚未建立邀請連結";
+            stEl.textContent = "🟢 遊戲已全面正式開放（可選建專屬跳關邀請連結）";
             stEl.style.color = "var(--muted)";
         } else if (inv.enabled) {
             stEl.textContent = inv.unlockAllZones !== false ? "✅ 啟用中（全 5 區開放）" : "✅ 啟用中（嚴格 4 徽章鎖）";
@@ -1710,7 +1730,7 @@ function renderMath8Tab() {
         const gPct = st.att ? Math.round((st.graze / st.att) * 100) : 0;
         if (st.att > 0 && (!weakest || pct < weakest.pct)) weakest = { label, pct };
         const color = st.att === 0 ? "rgba(148,163,184,0.3)" : (pct < 60 ? "linear-gradient(90deg,#f43f8e,#fb7185)" : (pct < 80 ? "linear-gradient(90deg,#f59e0b,#fde047)" : "linear-gradient(90deg,#10b981,#38e8ff)"));
-        return `<div class="bar-row"><div class="bar-label">${escHtml(label)}</div><div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${color};"></div></div><div class="bar-val">${st.att ? `${pct}% · ${gPct}%傷 (${st.att}題)` : "暫無紀錄"}</div></div>`;
+        return `<div class="bar-item"><div style="font-weight:700;">${escHtml(label)}</div><div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${color};"></div></div><div style="text-align:right;font-weight:800;color:${pct < 60 ? '#ff6b9d' : (pct < 80 ? '#ffd166' : '#4ecca3')};">${st.att ? `${pct}% · ${gPct}%傷 (${st.att}題)` : "暫無紀錄"}</div></div>`;
     }).join("");
     document.getElementById("m8-kpi-weak").textContent = weakest ? weakest.label : "-";
     document.getElementById("m8-kpi-weak-sub").textContent = weakest ? `平均正確率 ${weakest.pct}%` : "尚無作答紀錄";

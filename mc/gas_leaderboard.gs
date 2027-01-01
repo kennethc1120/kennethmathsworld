@@ -121,6 +121,11 @@ function verifyAdminRequest(idToken, adminKey, ss) {
 function buildAdminSummary(ss) {
   var logSheet = getOrCreateLoginSheet();
   var logValues = logSheet.getDataRange().getValues();
+  var totalLogins = Math.max(0, logValues.length - 1);
+  var totalTcssLogins = 0;
+  for (var tl = 1; tl < logValues.length; tl++) {
+    if (cleanText(logValues[tl][2], 16) === "tcss") totalTcssLogins++;
+  }
   var logs = [];
   for (var j = logValues.length - 1; j >= 1 && logs.length < 500; j--) {
     var lr = logValues[j];
@@ -135,9 +140,18 @@ function buildAdminSummary(ss) {
   }
 
   var activities = [];
+  var totalActivities = 0;
+  var activityByPageMap = {};
   var actSheet = ss.getSheetByName("ActivityLogs");
   if (actSheet) {
     var aVals = actSheet.getDataRange().getValues();
+    totalActivities = Math.max(0, aVals.length - 1);
+    for (var ap = 1; ap < aVals.length; ap++) {
+      var pg = cleanText(aVals[ap][4], 120) || "未知頁面";
+      if (!activityByPageMap[pg]) activityByPageMap[pg] = { page: pg, visits: 0, totalSec: 0 };
+      activityByPageMap[pg].visits++;
+      activityByPageMap[pg].totalSec += Number(aVals[ap][5]) || 0;
+    }
     for (var a = aVals.length - 1; a >= 1 && activities.length < 500; a--) {
       var ar = aVals[a];
       activities.push({
@@ -151,6 +165,8 @@ function buildAdminSummary(ss) {
       });
     }
   }
+  var activityByPage = Object.keys(activityByPageMap).map(function (k) { return activityByPageMap[k]; })
+    .sort(function (a, b) { return b.totalSec - a.totalSec; });
 
   var arenaGyms = [];
   var shG = ss.getSheetByName("ArenaGyms");
@@ -210,9 +226,11 @@ function buildAdminSummary(ss) {
   }
 
   var arenaBattles = [];
+  var totalBattles = 0;
   var shB = ss.getSheetByName("ArenaBattles");
   if (shB) {
     var bv = shB.getDataRange().getValues();
+    totalBattles = Math.max(0, bv.length - 1);
     for (var bi = bv.length - 1; bi >= 1 && arenaBattles.length < 200; bi--) {
       arenaBattles.push({
         time: bv[bi][0],
@@ -244,9 +262,9 @@ function buildAdminSummary(ss) {
   var scores = [];
   var skipSheets = {
     LoginLogs: 1, ActivityLogs: 1, ArenaGyms: 1, ArenaBattles: 1,
-    ArenaRaid: 1, ArenaRaidHits: 1, ArenaWerewolf: 1,
+    ArenaRaid: 1, ArenaRaidHits: 1, ArenaWerewolf: 1, AdminAudit: 1,
     DSEQuestSaves: 1, DSEQuestSigns: 1, DSEQuestWorldBoss: 1,
-    Math8TypingSaves: 1,
+    Math8TypingSaves: 1, Royale: 1, RoyaleScores: 1,
     WorldBoss: 1, trigame: 1, trigameM2: 1, ffs4: 1, ffs4_3d: 1, locus_prelesson: 1
   };
   var sheets = ss.getSheets();
@@ -375,13 +393,39 @@ function buildAdminSummary(ss) {
     math8Saves.sort(function (a, b) { return b.bestArcadeScore - a.bestArcadeScore; });
   }
 
+  // 👾 數學家大亂鬥 — 世界王狀態（供後台直接顯示 HP 與啟用狀態）
+  var arenaWorldBoss = null;
+  var shRaid = ss.getSheetByName("ArenaRaid");
+  if (shRaid && shRaid.getLastRow() >= 2) {
+    var rr = shRaid.getRange(2, 1, 1, 9).getValues()[0];
+    arenaWorldBoss = {
+      bossId: cleanText(rr[0] || "boss_1", 24),
+      name: cleanText(rr[1] || "微積分巨龍 · 期考終極魔王", 60),
+      maxHp: Math.max(200, Number(rr[2]) || 3000),
+      hp: Math.max(0, Number(rr[3]) || 0),
+      el: cleanText(rr[4] || "calc", 10),
+      topics: cleanText(rr[5] || "ALL", 120),
+      atk: Math.max(15, Number(rr[6]) || 46),
+      active: rr[7] === true || String(rr[7]).toLowerCase() === "true",
+      updatedAt: rr[8]
+    };
+  }
+
   return jsonOut({
     ok: true,
+    totals: {
+      logins: totalLogins,
+      tcssLogins: totalTcssLogins,
+      activities: totalActivities,
+      battles: totalBattles
+    },
+    activityByPage: activityByPage,
     logs: logs,
     activities: activities,
     scores: scores,
     arenaGyms: arenaGyms,
     arenaBattles: arenaBattles,
+    worldBoss: arenaWorldBoss,
     werewolf: werewolfAdmin,
     dseQuest: {
       saves: dseQuestSaves,
@@ -1844,11 +1888,17 @@ function doPost(e) {
       var shRc = getOrCreateRaidSheet();
       var maxHp = Math.max(200, Math.round(Number(data.maxHp) || 3000));
       var bossName = cleanText(data.name || "微積分巨龍 · 期考終極魔王", 40);
+      var prevRow = shRc.getLastRow() >= 2 ? shRc.getRange(2, 1, 1, 9).getValues()[0] : null;
+      var doReset = Boolean(data.resetHp) || !prevRow;
+      var nextBossId = doReset
+        ? cleanText(data.bossId || ("boss_" + Date.now()), 24)
+        : cleanText(prevRow[0] || "boss_1", 24);
+      var nextCurHp = doReset ? maxHp : Math.max(0, Math.min(maxHp, Number(prevRow[3]) || maxHp));
       shRc.getRange(2, 1, 1, 9).setValues([[
-        cleanText(data.bossId || ("boss_" + Date.now()), 24),
+        nextBossId,
         bossName,
         maxHp,
-        maxHp,
+        nextCurHp,
         cleanText(data.el || "calc", 10),
         cleanText(data.topics || "ALL", 120),
         Math.max(15, Math.round(Number(data.atk) || 46)),
