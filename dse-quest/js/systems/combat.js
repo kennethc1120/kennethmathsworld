@@ -73,20 +73,34 @@
         }
 
         function isEnemyOccluded(camPos, tx, tz) {
-            if (!camPos || !world || !world.colliders) return false;
+            if (!camPos || !world) return false;
             const dx = tx - camPos.x, dz = tz - camPos.z;
             const lenSq = dx * dx + dz * dz;
-            if (lenSq < 1.2) return false;
-            const cols = world.colliders;
+            if (lenSq < 1.0) return false;
+            const cols = world.colliders || [];
             for (let i = 0; i < cols.length; i++) {
                 const c = cols[i];
-                if (!c || c.r < 1.55) continue;
+                if (!c || c.r < 0.85) continue;
                 const dTarget = Math.hypot(c.x - tx, c.z - tz);
-                if (dTarget < c.r + 0.55) continue;
+                if (dTarget < Math.max(0.35, c.r * 0.45)) continue;
                 const t = ((c.x - camPos.x) * dx + (c.z - camPos.z) * dz) / lenSq;
-                if (t <= 0.06 || t >= 0.94) continue;
+                if (t <= 0.03 || t >= 0.97) continue;
                 const px = camPos.x + dx * t, pz = camPos.z + dz * t;
-                if ((px - c.x) * (px - c.x) + (pz - c.z) * (pz - c.z) < (c.r * 0.92) * (c.r * 0.92)) return true;
+                const hr = c.r * 0.96;
+                if ((px - c.x) * (px - c.x) + (pz - c.z) * (pz - c.z) < hr * hr) return true;
+            }
+            const occs = world.getOccluders ? world.getOccluders() : [];
+            for (let i = 0; i < occs.length; i++) {
+                const oc = occs[i];
+                if (!oc || !oc.root || oc.r < 1.0) continue;
+                if (oc.root.userData && (oc.root.userData._dqIsNpc || oc.root.userData._dqIsEnemy)) continue;
+                const dTarget = Math.hypot(oc.x - tx, oc.z - tz);
+                if (dTarget < 0.6) continue;
+                const t = ((oc.x - camPos.x) * dx + (oc.z - camPos.z) * dz) / lenSq;
+                if (t <= 0.03 || t >= 0.97) continue;
+                const px = camPos.x + dx * t, pz = camPos.z + dz * t;
+                const hr = oc.r * 0.92;
+                if ((px - oc.x) * (px - oc.x) + (pz - oc.z) * (pz - oc.z) < hr * hr) return true;
             }
             return false;
         }

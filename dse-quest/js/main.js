@@ -1579,7 +1579,7 @@
             if (tutStep === 2) {
                 const sc = rpg.chests.find((c) => c.id === "starter_chest" && !opened.includes(c.id));
                 if (sc) {
-                    const d = Math.round(Math.hypot(sc.x - player.pos.x, sc.z - player.pos.z));
+                    const d = Math.max(0, Math.round(Math.hypot(sc.x - player.pos.x, sc.z - player.pos.z) - 1.3));
                     return { text: `③ 新手 3/4：行近按 E 開啟新手補給寶箱 · ${compassDir(sc.x - player.pos.x, sc.z - player.pos.z)} ${d}m`, targetX: sc.x, targetZ: sc.z };
                 }
             }

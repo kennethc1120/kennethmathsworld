@@ -228,11 +228,11 @@
                 const forwardDot = (dxCam * camNx + dzCam * camNz) / Math.max(0.001, dCam);
                 const hitT = segmentHitT(target.x, target.z, camera.position.x, camera.position.z, oc.x, oc.z, occR + 0.95, 0.0);
                 // 若遮擋物太貼近鏡頭（會切穿天空或操作區），整組平滑淡出而唔保留硬邊垂直切片
-                const nearLens = dCam < occR + 3.6 && forwardDot > 0.25 && dCam < camFLen + 1.2;
+                const nearLens = dCam < occR + 4.4 && forwardDot > 0.18 && dCam < camFLen + 1.5;
                 if (dCam < Math.min(occR + 0.65, 2.0) && forwardDot > 0.1) {
                     hideRoot(oc.root);
                 } else if (hitT !== null || nearLens) {
-                    const proxOpacity = Math.max(0.16, Math.min(0.32, (dCam / Math.max(2.5, occR + 4.0)) * 0.32));
+                    const proxOpacity = Math.max(0.10, Math.min(0.24, (dCam / Math.max(2.5, occR + 4.4)) * 0.24));
                     fadeRoot(oc.root, proxOpacity);
                 }
             }

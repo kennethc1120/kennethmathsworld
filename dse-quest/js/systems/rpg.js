@@ -394,7 +394,7 @@
 
         const ZONE_CHESTS = {
             zone1: [
-                { id: "starter_chest", name: "新手補給寶箱", x: -1.6, z: 4.6, rotY: 0.35, r: 3.7, rewards: { gold: 45, potions: 1, hints: 2 } },
+                { id: "starter_chest", name: "新手補給寶箱", x: -1.6, z: 4.6, rotY: 0.35, r: 4.5, rewards: { gold: 45, potions: 1, hints: 2 } },
                 { id: "shrine_alg", name: "代數神廟黃金寶箱", x: 3.8, z: -57.8, rotY: -0.5, r: 5.5, requireBoss: "orc_boss", rewards: { gold: 150, hints: 2, potions: 2, badge: "alg" } },
                 { id: "east_forest", name: "東林秘寶箱", x: 33.5, z: -7.5, rotY: -1.1, r: 5.5, rewards: { gold: 50, potions: 1 } },
                 { id: "west_stream", name: "西溪秘寶箱", x: -31.5, z: -31.5, rotY: 0.8, r: 5.5, rewards: { gold: 60, hints: 1 } }
@@ -879,8 +879,7 @@
         }
 
         function findNearestInteractable(pos, opts) {
-            // P0-3：戰鬥期間不彈出任何非戰鬥互動 [E] 提示（神廟／寶箱／NPC／營火）
-            if (opts && opts.inCombat) return null;
+            const inCombat = !!(opts && opts.inCombat);
             const hasYaw = !!(opts && typeof opts.yaw === "number");
             const fwdX = hasYaw ? Math.sin(opts.yaw) : 0;
             const fwdZ = hasYaw ? Math.cos(opts.yaw) : 0;
@@ -891,9 +890,17 @@
                 const locked = c.requireBoss && !bossesDefeated.includes(c.requireBoss);
                 if (locked) continue; // P0-3：已封印寶箱唔搶 [E] 提示，避免睇到 [E] 撳落去開唔到
                 const d = Math.hypot(pos.x - c.x, pos.z - c.z);
-                if (d < c.r) {
+                // P0：貼住已解封寶箱（≤ 3.2m）時即使遠處有怪拉到仇恨仍可按 E 開箱
+                const maxR = inCombat ? Math.min(c.r, 3.2) : c.r;
+                if (d < maxR) {
                     candidates.push({ kind: "chest", interactKey: "chest:" + c.id, dist: d, x: c.x, z: c.z, obj: c, title: `🎁 ${c.name}`, sub: "按 E 或點下方按鈕開啟寶箱！", btnLabel: "開啟寶箱" });
                 }
+            }
+            // P0-3：戰鬥期間不彈出 NPC／營火／神廟互動 [E] 提示
+            if (inCombat) {
+                if (!candidates.length) return null;
+                candidates.sort((a, b) => a.dist - b.dist);
+                return candidates[0];
             }
             for (let i = 0; i < npcs.length; i++) {
                 const n = npcs[i];
@@ -1159,20 +1166,34 @@
         }
 
         function isTagOccluded(camPos, tx, tz) {
-            if (!camPos || !world || !Array.isArray(world.colliders)) return false;
+            if (!camPos || !world) return false;
             const dx = tx - camPos.x, dz = tz - camPos.z;
             const lenSq = dx * dx + dz * dz;
             if (lenSq < 1.0) return false;
-            const cols = world.colliders;
+            const cols = world.colliders || [];
             for (let i = 0; i < cols.length; i++) {
                 const c = cols[i];
-                if (!c || c.r < 1.6) continue;
+                if (!c || c.r < 0.85) continue;
                 const dTarget = Math.hypot(c.x - tx, c.z - tz);
-                if (dTarget < c.r + 0.5) continue;
+                if (dTarget < Math.max(0.35, c.r * 0.45)) continue;
                 const t = ((c.x - camPos.x) * dx + (c.z - camPos.z) * dz) / lenSq;
-                if (t <= 0.08 || t >= 0.92) continue;
+                if (t <= 0.03 || t >= 0.97) continue;
                 const px = camPos.x + dx * t, pz = camPos.z + dz * t;
-                if ((px - c.x) * (px - c.x) + (pz - c.z) * (pz - c.z) < (c.r * 0.9) * (c.r * 0.9)) return true;
+                const hr = c.r * 0.96;
+                if ((px - c.x) * (px - c.x) + (pz - c.z) * (pz - c.z) < hr * hr) return true;
+            }
+            const occs = world.getOccluders ? world.getOccluders() : [];
+            for (let i = 0; i < occs.length; i++) {
+                const oc = occs[i];
+                if (!oc || !oc.root || oc.r < 1.0) continue;
+                if (oc.root.userData && (oc.root.userData._dqIsNpc || oc.root.userData._dqIsEnemy)) continue;
+                const dTarget = Math.hypot(oc.x - tx, oc.z - tz);
+                if (dTarget < 0.6) continue;
+                const t = ((oc.x - camPos.x) * dx + (oc.z - camPos.z) * dz) / lenSq;
+                if (t <= 0.03 || t >= 0.97) continue;
+                const px = camPos.x + dx * t, pz = camPos.z + dz * t;
+                const hr = oc.r * 0.92;
+                if ((px - oc.x) * (px - oc.x) + (pz - oc.z) * (pz - oc.z) < hr * hr) return true;
             }
             return false;
         }

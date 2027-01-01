@@ -791,9 +791,9 @@
                 poseBone("chest", -0.06, 0, 0, a);
                 poseBone("upperarml", -0.58, 0, -0.35, a);
                 poseBone("lowerarml", 0, 0, -0.52, a);
-                // 持武器右手向外下方舒展，杜絕跳躍時劍身穿過頭部／金髮
-                poseBone("upperarmr", 0.26, -0.22, -0.44, a);
-                poseBone("lowerarmr", 0, 0, -0.18, a);
+                // 持武器右手向外下方舒展，杜絕跳躍最高點劍身穿過頭部／金髮
+                poseBone("upperarmr", 0.34, -0.32, -0.58, a);
+                poseBone("lowerarmr", 0, 0, -0.10, a);
                 poseBone("upperlegl", -0.55, 0, 0, a);
                 poseBone("lowerlegl", 0.78, 0, 0, a);
                 poseBone("upperlegr", 0.38, 0, 0, a);

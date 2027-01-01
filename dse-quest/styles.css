@@ -1299,6 +1299,9 @@ body.is-touch .poi-banner {
     border-radius: 14px;
     background: rgba(12, 28, 52, 0.94);
     border: 1.5px solid var(--gold);
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    overflow-x: auto;
     font-size: 13.5px;
     line-height: 1.85;
     min-width: 0;
