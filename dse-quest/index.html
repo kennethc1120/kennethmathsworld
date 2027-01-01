@@ -38,8 +38,8 @@
             const code = rawCode || storedCode;
             const tester = rawTester || storedTester;
             if (!code) {
-                window.location.replace("../index.html?locked=dsequest");
-                window.DSE_QUEST_GATE_READY = Promise.resolve({ ok: false });
+                window.DSE_QUEST_UNLOCK_ALL_ZONES = false;
+                window.DSE_QUEST_GATE_READY = Promise.resolve({ ok: true, mode: "public" });
                 return;
             }
             const ep = (window.MATHSLAND_AUTH_CONFIG && window.MATHSLAND_AUTH_CONFIG.logEndpoint) || "";
