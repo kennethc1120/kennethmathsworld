@@ -139,6 +139,7 @@
     let score = 0;
     let combo = 0;
     let maxCombo = 0;
+    let currentRunId = 0;
     let fever = 0;
     let bulletTimeLeft = 0;
 
@@ -1114,11 +1115,13 @@
             } catch (_) {}
         }
         curStageKey = stageKey;
+        currentRunId++;
         waveIdx = 0;
         hp = maxHp;
         score = 0;
         combo = 0;
         maxCombo = 0;
+        if (mode !== "revenge") revengeQueue = [];
         fever = 0;
         bulletTimeLeft = 0;
         lockedId = null;
@@ -1667,6 +1670,7 @@
             ent.grazed = true;
             ent.stepWrongCount = (ent.stepWrongCount || 0) + 1;
             recordMistakeEntry(ent.problem);
+            combo = 0;
             SFX.graze();
             scene3d.fireBeamAt(ent.enemy, 0xfbbf24, false);
             scene3d.knockbackEnemy(ent.enemy, 6.5);
@@ -1710,7 +1714,7 @@
         runStats.mistakeCounts = runStats.mistakeCounts || {};
         runStats.mistakeCounts[pid] = (runStats.mistakeCounts[pid] || 0) + 1;
         if (!runStats.mistakes.some((m) => m.id === problem.id)) {
-            runStats.mistakes.push(problem);
+            runStats.mistakes.push(Object.assign({}, problem, { _runId: currentRunId }));
         }
     }
 
@@ -1962,7 +1966,7 @@
         if (mWrap && mList) {
             mList.innerHTML = "";
             const mCounts = runStats.mistakeCounts || {};
-            const sortedMistakes = (runStats.mistakes || []).slice().sort((a, b) => (mCounts[b.id] || 1) - (mCounts[a.id] || 1));
+            const sortedMistakes = (runStats.mistakes || []).filter((m) => m && m._runId === currentRunId).slice().sort((a, b) => (mCounts[b.id] || 1) - (mCounts[a.id] || 1));
             sortedMistakes.forEach((m) => {
                 const f = flavourById(m.flavour);
                 const cnt = mCounts[m.id] || 1;
