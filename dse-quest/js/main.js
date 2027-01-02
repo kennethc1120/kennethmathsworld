@@ -1775,7 +1775,7 @@
             // P1-6：心心數量按 HP 百分比四捨五入顯示（例如 54/100 → 3/5 心）
             const totalHearts = Math.max(5, Math.ceil(stats.maxHp / 20));
             const ratio = stats.maxHp > 0 ? stats.hp / stats.maxHp : 0;
-            const filled = stats.hp <= 0 ? 0 : stats.hp >= stats.maxHp ? totalHearts : Math.max(1, Math.min(totalHearts - 1, Math.round(ratio * totalHearts)));
+            const filled = stats.hp <= 0 ? 0 : Math.max(1, Math.min(totalHearts, Math.round(ratio * totalHearts)));
             heartsRow.textContent = "❤️".repeat(filled) + "🖤".repeat(Math.max(0, totalHearts - filled));
         }
         if (hpNumEl) hpNumEl.textContent = `${stats.hp}/${stats.maxHp}`;

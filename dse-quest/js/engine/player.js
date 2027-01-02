@@ -1044,7 +1044,7 @@
 
             root.position.copy(pos);
             root.rotation.y = yaw;
-            root.visible = (hurtFlash > 0 || invulnTimer <= 0) ? true : (Math.floor(invulnTimer * 16) % 2 === 0);
+            root.visible = true;
             if (footMarker && footMarker.position) {
                 footMarker.position.set(pos.x, groundY + 0.04, pos.z);
                 const airH = Math.max(0, pos.y - groundY);
@@ -1161,12 +1161,24 @@
                 hp = maxHp;
                 sp = 100;
                 invulnTimer = 3.0;
+                knockVx = 0;
+                knockVz = 0;
+                velY = 0;
+                rollTimer = 0;
+                attackTimer = 0;
+                hurtFlash = 0;
                 const zId = reviveInfo.zoneId;
                 const zCfg = DQ.ZONES && DQ.ZONES[zId];
                 const rx = (zCfg && zCfg.spawn) ? zCfg.spawn.x : -1.5;
                 const rz = (zCfg && zCfg.spawn) ? zCfg.spawn.z : 9.5;
                 pos.set(rx, world.getWalkableHeight(rx, rz), rz);
                 if (zCfg && zCfg.spawn && zCfg.spawn.yaw !== undefined) yaw = zCfg.spawn.yaw;
+                root.position.copy(pos);
+                root.rotation.y = yaw;
+                root.visible = true;
+                if (footMarker && footMarker.position) {
+                    footMarker.position.set(pos.x, pos.y + 0.04, pos.z);
+                }
                 vfx.spawnFloatText(new THREE.Vector3(pos.x, pos.y + 2.5, pos.z), "🔥 於營火安全復活！", "crit");
                 if (onReviveCb) onReviveCb(reviveInfo);
             }

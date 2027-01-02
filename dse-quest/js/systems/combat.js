@@ -398,6 +398,22 @@
             return wave;
         }
 
+        function isCitadelDragonSealed(e) {
+            return !!(e && e.tpl && e.tpl.id === "dragon_final" && world.isCitadelSealOpen && !world.isCitadelSealOpen());
+        }
+
+        function applyEnemyDamage(target, dmg) {
+            let nextHp = target.hp - dmg;
+            if (target.tpl && target.tpl.id === "dragon_final") {
+                if (!target.phase2ShieldDone) {
+                    nextHp = Math.max(Math.floor(target.maxHp * 0.66), nextHp);
+                } else if (!target.phase3ShieldDone) {
+                    nextHp = Math.max(Math.floor(target.maxHp * 0.33), nextHp);
+                }
+            }
+            target.hp = Math.max(0, nextHp);
+        }
+
         function checkBossPhases(target, tp) {
             if (!target || target.tpl.kind !== "boss" || target.hp <= 0) return;
             if (target.tpl.id === "dragon_final") {
@@ -553,7 +569,7 @@
                     const curWepDmg = player.getWeaponDamage ? player.getWeaponDamage() : (CFG.WEAPONS[player.getStats().weaponId].dmg || 18);
                     const baseDmg = Math.round(curWepDmg * 2.2);
                     const dmg = Math.round((res.linkTime ? baseDmg * critMult : baseDmg) * streakMult);
-                    target.hp = Math.max(0, target.hp - dmg);
+                    applyEnemyDamage(target, dmg);
                     target.flash = 0.35;
                     target.stunTimer = res.linkTime ? 3.8 : 2.1;
                     target.state = "stunned";
@@ -613,6 +629,7 @@
         }
 
         function applyWeaponHitToEnemy(e, step, weaponSpec, knockX, knockZ) {
+            if (isCitadelDragonSealed(e)) return { hit: false, breakTarget: null };
             const hpPos = new THREE.Vector3(e.x, world.getWalkableHeight(e.x, e.z) + e.tpl.height * 0.65, e.z);
             const baseWepDmg = player.getWeaponDamage ? player.getWeaponDamage(weaponSpec.id) : weaponSpec.dmg;
             const rawDmg = Math.round(baseWepDmg * (step === 3 ? 1.85 : step === 2 ? 1.15 : 1.0));
@@ -633,7 +650,7 @@
             } else {
                 const mult = e.state === "stunned" ? 1.5 : 1.0;
                 const dmg = Math.round(rawDmg * mult);
-                e.hp -= dmg;
+                applyEnemyDamage(e, dmg);
                 e.flash = 0.22;
                 e.hitSquashTimer = 0.26;
                 // 新手教學史萊姆：需 2 次明確揮擊（真實遊玩加入 0.35s 防連點去抖）展開藍色護盾引導按 F 答第一題
@@ -696,7 +713,7 @@
                 let bestD = 14.5;
                 for (let i = 0; i < enemies.length; i++) {
                     const e = enemies[i];
-                    if (!e.alive || e.friendly) continue;
+                    if (!e.alive || e.friendly || isCitadelDragonSealed(e)) continue;
                     const dx = e.x - pPos.x, dz = e.z - pPos.z, d = Math.hypot(dx, dz);
                     if (d < 0.2 || d >= bestD) continue;
                     const dot = (dx / d) * fwdX + (dz / d) * fwdZ;
@@ -754,7 +771,7 @@
 
             for (let i = 0; i < enemies.length; i++) {
                 const e = enemies[i];
-                if (!e.alive) continue;
+                if (!e.alive || isCitadelDragonSealed(e)) continue;
                 const dx = e.x - pPos.x, dz = e.z - pPos.z, dist = Math.hypot(dx, dz);
                 if (!alignTarget && dist < 5.0) alignTarget = e;
                 if (dist > reach + e.tpl.radius) continue;
@@ -853,7 +870,7 @@
             let best = null, bestD = maxDist || 18;
             for (let i = 0; i < enemies.length; i++) {
                 const e = enemies[i];
-                if (!e.alive) continue;
+                if (!e.alive || isCitadelDragonSealed(e)) continue;
                 const d = Math.hypot(e.x - pPos.x, e.z - pPos.z);
                 if (d < bestD) { best = e; bestD = d; }
             }
@@ -865,7 +882,7 @@
             let best = null, bestD = maxDist || 22;
             for (let i = 0; i < enemies.length; i++) {
                 const e = enemies[i];
-                if (!e.alive || e.friendly) continue;
+                if (!e.alive || e.friendly || isCitadelDragonSealed(e)) continue;
                 const d = Math.hypot(e.x - pPos.x, e.z - pPos.z);
                 if (d >= bestD) continue;
                 if (!hasLineOfSight(pPos.x, pPos.z, e.x, e.z)) continue;
@@ -948,19 +965,26 @@
                 }
 
                 if (e.mixer) e.mixer.update(dt);
+                const dragonSealed = isCitadelDragonSealed(e);
                 const dx = pPos.x - e.x, dz = pPos.z - e.z, dist = Math.hypot(dx, dz);
-                if (e.tpl.kind === "boss" && dist < 30) activeBoss = e;
-                if (e.tpl.kind === "boss" && spawnSafeTimer <= 0 && !e.bossIntroShown && dist < 24) {
+                if (!dragonSealed && e.tpl.kind === "boss" && dist < 30) activeBoss = e;
+                if (!dragonSealed && e.tpl.kind === "boss" && spawnSafeTimer <= 0 && !e.bossIntroShown && dist < 24) {
                     e.bossIntroShown = true;
                     if (cb.onActionFeedback) cb.onActionFeedback(`👹 首領戰：【${e.tpl.name}】登場！先按 F 答題擊破護盾結界！`, 3600);
                 }
-                if (e.tpl.kind === "boss" && dist < (bossEngaged ? 34 : 28)) nearBossForMusic = true;
+                if (!dragonSealed && e.tpl.kind === "boss" && dist < (bossEngaged ? 34 : 28)) nearBossForMusic = true;
 
                 e.x += e.vx * dt; e.z += e.vz * dt;
                 e.vx *= Math.pow(0.015, dt); e.vz *= Math.pow(0.015, dt);
 
-                // 出生／傳送後首 5 秒安全保護：敵人保持距離、絕不偷襲
-                if (spawnSafeTimer > 0 && dist < 4.2 && dist > 0.05) {
+                // 出生／傳送後首 5 秒安全保護或魔王城封印未解：敵人保持待機、絕不隔牆偷襲
+                if (dragonSealed) {
+                    if (lockedEnemy === e) lockedEnemy = null;
+                    e.state = "patrol";
+                    if (e.warnRing) e.warnRing.visible = false;
+                    e.warnFlash = false;
+                    e.playAnim("idle", 1, false);
+                } else if (spawnSafeTimer > 0 && dist < 4.2 && dist > 0.05) {
                     const push = (4.2 - dist) * Math.min(1, dt * 8);
                     e.x -= (dx / dist) * push;
                     e.z -= (dz / dist) * push;
@@ -1025,7 +1049,8 @@
                                 e.vx -= dx * invD * kb;
                                 e.vz -= dz * invD * kb;
                                 const cDmg = Math.round((player.getWeaponDamage ? player.getWeaponDamage() : 18) * (e.shields > 0 ? 0.35 : 1.25));
-                                e.hp = Math.max(e.shields > 0 ? 1 : 0, e.hp - cDmg);
+                                applyEnemyDamage(e, cDmg);
+                                if (e.shields > 0 && e.hp < 1) e.hp = 1;
                                 e.flash = 0.3;
                                 const ep = new THREE.Vector3(e.x, world.getWalkableHeight(e.x, e.z) + e.tpl.height * 0.7, e.z);
                                 vfx.spawnFloatText(ep, `⚡ 反震 -${cDmg}`, "crit");
@@ -1263,7 +1288,7 @@
                 if (!remove) {
                     for (let ei = 0; ei < enemies.length; ei++) {
                         const e = enemies[ei];
-                        if (!e.alive || a.hitIds.has(e.id)) continue;
+                        if (!e.alive || isCitadelDragonSealed(e) || a.hitIds.has(e.id)) continue;
                         const hitR = e.tpl.radius + 0.45;
                         const dCur = Math.hypot(e.x - a.x, e.z - a.z);
                         if (dCur <= hitR || segHitsCol(prevX, prevZ, a.x, a.z, e.x, e.z, hitR)) {
@@ -1330,15 +1355,15 @@
                 } else if (!removeOrb && orb.reflected) {
                     for (let ei = 0; ei < enemies.length; ei++) {
                         const en = enemies[ei];
-                        if (!en.alive) continue;
+                        if (!en.alive || isCitadelDragonSealed(en)) continue;
                         if (Math.hypot(en.x - orb.x, en.z - orb.z) <= en.tpl.radius + 0.6) {
                             const rDmg = Math.round((player.getWeaponDamage ? player.getWeaponDamage() : 18) * 2.4);
                             if (en.shields > 0) {
                                 en.shields = Math.max(0, en.shields - 1);
                                 setShieldVisual(en);
-                                en.hp = Math.max(1, en.hp - Math.round(rDmg * 0.5));
+                                applyEnemyDamage(en, Math.round(rDmg * 0.5));
                             } else {
-                                en.hp = Math.max(0, en.hp - rDmg);
+                                applyEnemyDamage(en, rDmg);
                             }
                             en.stunTimer = 2.4;
                             en.state = "stunned";

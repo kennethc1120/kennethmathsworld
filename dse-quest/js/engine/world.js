@@ -1496,8 +1496,8 @@
                     placeProp(P.RTS + "RTS_CastleGate.glb", 0.0, 12.0, 8.5, 0, -0.05, 0);
                     addCollider(-5.2, 12.0, 1.5);
                     addCollider(5.2, 12.0, 1.5);
-                    placeProp(P.RTS + "RTS_StoneTower.glb", -18.0, -20.0, 12.0, 0, -0.1, 2.6);
-                    placeProp(P.RTS + "RTS_StoneTower.glb", 18.0, -20.0, 12.0, 0, -0.1, 2.6);
+                    placeProp(P.RTS + "RTS_StoneTower.glb", -18.0, -20.0, 12.0, 0, -0.1, 0);
+                    placeProp(P.RTS + "RTS_StoneTower.glb", 18.0, -20.0, 12.0, 0, -0.1, 0);
                 }
                 const citGroup = new THREE.Group();
                 const citStone = new THREE.MeshStandardMaterial({ color: 0x2d1f47, roughness: 0.86, metalness: 0.12 });
@@ -1585,7 +1585,7 @@
                     if (Math.abs(Math.sin(ang + Math.PI / 2)) < 0.25 && Math.cos(ang) > 0) continue;
                     const wx = Math.cos(ang) * 20;
                     const wz = -34 + Math.sin(ang) * 20;
-                    placeProp(P.DUNGEON + "pillar_decorated.gltf", wx, wz, 7.2, -ang, 0, 1.0);
+                    placeProp(P.DUNGEON + "pillar_decorated.gltf", wx, wz, 7.2, -ang, 0, 0);
                     if (i % 2 === 0) {
                         placeProp(P.DUNGEON + "wall_arched.gltf", wx, wz, 5.4, -ang + Math.PI / 2, 0, 0);
                     }
@@ -3333,17 +3333,33 @@
             return preset;
         }
 
+        function clampZone4Lava(pos) {
+            // 熔岩護城河安全邊界：視覺 Ring(18.0, 32.0)，僅允許踏上西／東／南 3 座石橋
+            const dxC = pos.x, dzC = pos.z - 4;
+            const rC = Math.hypot(dxC, dzC);
+            if (rC > 17.4 && rC < 32.6) {
+                const onSideBridge = Math.abs(dzC) < 2.8 && Math.abs(dxC) > 16.5;
+                const onSouthBridge = Math.abs(dxC) < 2.8 && pos.z > 18.0;
+                if (!onSideBridge && !onSouthBridge) {
+                    const targetR = rC < 25.0 ? 17.4 : 32.6;
+                    const k = targetR / Math.max(0.001, rC);
+                    pos.x = dxC * k;
+                    pos.z = 4 + dzC * k;
+                }
+            }
+        }
+
         function resolveColliders(pos, radius) {
             if (activeZoneId === "zone5") {
                 // 雙護法紫色封印光牆擋板（解除前不可越過 z = -14.2 進入魔王圓殿）
                 if (citadelSealActive && pos.z < -14.2 && pos.z > -16.8 && Math.abs(pos.x) <= 6.2) {
                     pos.z = -14.2;
                 }
-                // 限制於石橋 + 圓形大殿範圍內，不跌落虛空
+                // 限制於石橋 + 圓形大殿範圍內，並收內至 18.8 避免貼邊卡入外圍柱／碎石
                 const inBridge = Math.abs(pos.x) <= 5.4 && pos.z >= -16 && pos.z <= 26;
                 const dArena = Math.hypot(pos.x, pos.z + 34);
-                if (!inBridge && dArena > 19.6) {
-                    const k = 19.6 / dArena;
+                if (!inBridge && dArena > 18.8) {
+                    const k = 18.8 / dArena;
                     pos.x *= k;
                     pos.z = -34 + (pos.z + 34) * k;
                 }
@@ -3382,19 +3398,7 @@
                 }
             }
             if (activeZoneId === "zone4") {
-                // 熔岩護城河安全邊界：不在 3 座石橋內就不能踩入熔岩
-                const dxC = pos.x, dzC = pos.z - 4;
-                const rC = Math.hypot(dxC, dzC);
-                if (rC > 18.8 && rC < 31.2) {
-                    const onSideBridge = Math.abs(dzC) < 3.1 && Math.abs(dxC) > 17;
-                    const onSouthBridge = Math.abs(dxC) < 3.1 && pos.z > 19;
-                    if (!onSideBridge && !onSouthBridge) {
-                        const targetR = rC < 25.0 ? 18.8 : 31.2;
-                        const k = targetR / Math.max(0.001, rC);
-                        pos.x = dxC * k;
-                        pos.z = 4 + dzC * k;
-                    }
-                }
+                clampZone4Lava(pos);
             }
             for (let i = 0; i < colliders.length; i++) {
                 const c = colliders[i];
@@ -3404,6 +3408,10 @@
                     const d = Math.sqrt(dSq), push = minDist - d;
                     pos.x += (dx / d) * push; pos.z += (dz / d) * push;
                 }
+            }
+            if (activeZoneId === "zone4") {
+                // 圓形碰撞體推擠後再夾緊一次熔岩護城河邊界，防止主角或怪物被推落熔岩
+                clampZone4Lava(pos);
             }
             if (activeZoneId === "zone1") {
                 // 圓形碰撞體（尤其水車）推擠後再夾緊一次溪流空氣牆，防止被推上河岸斜坡浮空卡位
@@ -3487,19 +3495,7 @@
                         pos.z = zCfg.lake.z + dz * inv;
                     }
                 } else if (activeZoneId === "zone4" && zCfg.caldera) {
-                    const dx = pos.x - zCfg.caldera.x;
-                    const dz = pos.z - zCfg.caldera.z;
-                    if (Math.abs(dx) >= 3.4 && Math.abs(dz) >= 3.4) {
-                        const d = Math.hypot(dx, dz);
-                        const lo = zCfg.caldera.innerR - r;
-                        const hi = zCfg.caldera.outerR + r;
-                        if (d > lo && d < hi) {
-                            const targetR = (d - lo) < (hi - d) ? lo : hi;
-                            const inv = d > 0.001 ? targetR / d : 1;
-                            pos.x = zCfg.caldera.x + dx * inv;
-                            pos.z = zCfg.caldera.z + dz * inv;
-                        }
-                    }
+                    clampZone4Lava(pos);
                 }
             },
             findNearestPOI,

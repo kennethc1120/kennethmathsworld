@@ -5,7 +5,7 @@
  */
 "use strict";
 
-const CACHE_NAME = "dse-quest-v20270102m74";
+const CACHE_NAME = "dse-quest-v20270102m75";
 const CODE_EXT_RE = /\.(js|css)$/i;
 const ASSET_EXT_RE = /\.(glb|gltf|bin|webp|png|jpe?g|mp3|ogg|wav|json|svg)$/i;
 

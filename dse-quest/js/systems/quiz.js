@@ -206,6 +206,18 @@
         }
 
         function updateTimerUI() {
+            if (usedRetry && !gauntlet && !isReviewMode) {
+                if (timerBar) {
+                    timerBar.style.width = "0%";
+                    timerBar.classList.remove("warn");
+                    timerBar.classList.add("over");
+                }
+                if (timerText) {
+                    timerText.textContent = "🔁 補考模式：答對正常破防（無 Simon 減速暴擊）";
+                    timerText.classList.add("over");
+                }
+                return;
+            }
             const pct = Math.max(0, Math.min(100, (remaining / activeLimit) * 100));
             if (timerBar) {
                 timerBar.style.width = pct + "%";
@@ -438,7 +450,12 @@
                 hintUsed = false;
                 if (explainBox) explainBox.classList.add("hidden");
                 renderCurrent();
-                startTimer();
+                if (usedRetry && !gauntlet && !isReviewMode) {
+                    stopTimer();
+                    updateTimerUI();
+                } else {
+                    startTimer();
+                }
             });
         }
 
