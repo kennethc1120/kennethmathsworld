@@ -1400,6 +1400,7 @@
             consumeSp,
             addSp,
             healFull,
+            grantInvuln: (sec) => { invulnTimer = Math.max(invulnTimer, Math.max(0.2, Number(sec) || 0.65)); },
             addRewards,
             spendGold,
             addConsumable,

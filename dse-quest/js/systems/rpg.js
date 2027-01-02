@@ -13,6 +13,13 @@
         const onSaveRequest = cb.onSaveRequest || (() => {});
         const onBountyReady = cb.onBountyReady || (() => {});
         const onOpenStats = cb.onOpenStats || null;
+        const onStartWeakTrial = cb.onStartWeakTrial || null;
+
+        const TOPIC_NAME_MAP = {
+            alg: "基礎代數", vary: "變分法", poly: "多項式", geo: "平面幾何", mens: "求積法",
+            coord: "坐標幾何", quad: "二次函數", log: "指數對數", trig: "三角學",
+            ineq: "不等式", seq: "數列", stats: "統計", prob: "概率"
+        };
 
         const BOUNTY_POOL = [
             { id: "kill_3", icon: "⚔️", title: "討伐巡邏", desc: "擊倒任意 3 隻魔物", event: "kill_any", target: 3, reward: { gold: 65, exp: 45 }, rewardLabel: "🪙 65 G · ✨ 45 EXP" },
@@ -199,6 +206,47 @@
         let bountiesCompleted = 0;
         let bountyCursor = 0;
         let trialRecords = {};
+        let weakTrialDate = "";
+
+        function getTodayKey() {
+            try { return new Date().toISOString().slice(0, 10); } catch (_) { return "2027-01-01"; }
+        }
+
+        function getWeakTopicChallenge() {
+            const ranked = Object.keys(topicStats)
+                .map((tid) => {
+                    const s = topicStats[tid] || { ok: 0, total: 0 };
+                    const wrong = Math.max(0, (Number(s.total) || 0) - (Number(s.ok) || 0));
+                    const acc = s.total > 0 ? s.ok / s.total : 1;
+                    return { tid, wrong, total: Number(s.total) || 0, acc };
+                })
+                .filter((x) => x.wrong > 0)
+                .sort((a, b) => (b.wrong - a.wrong) || (a.acc - b.acc));
+
+            let topics = ranked.slice(0, 2).map((x) => x.tid);
+            let isFallback = false;
+            if (!topics.length) {
+                isFallback = true;
+                const zCfg = DQ.ZONES && DQ.ZONES[currentZoneId];
+                topics = (zCfg && Array.isArray(zCfg.topics) ? zCfg.topics : ["alg", "poly"]).slice(0, 2);
+            }
+            const todayKey = getTodayKey();
+            const labels = topics.map((t) => TOPIC_NAME_MAP[t] || t).join("・");
+            return { topics, labels, isFallback, doubleReady: weakTrialDate !== todayKey, todayKey };
+        }
+
+        function recordWeakTrialComplete(correctCount) {
+            const ok = Math.max(0, Number(correctCount) || 0);
+            const todayKey = getTodayKey();
+            const wasDouble = weakTrialDate !== todayKey;
+            const gold = wasDouble ? (120 + ok * 20) : (60 + ok * 10);
+            const exp = wasDouble ? (60 + ok * 15) : (35 + ok * 10);
+            const hints = wasDouble ? (ok >= 2 ? 2 : 1) : (ok >= 3 ? 1 : 0);
+            weakTrialDate = todayKey;
+            player.addRewards(exp, gold, hints);
+            onSaveRequest(true);
+            return { gold, exp, hints, wasDouble };
+        }
 
         function getBountyDef(id) {
             return BOUNTY_POOL.find((b) => b.id === id) || null;
@@ -621,6 +669,14 @@
                     onClick: () => { closeAllModals(); onOpenStats("trials"); }
                 });
             }
+            if (npc.id === "elder" && onStartWeakTrial) {
+                const wk = getWeakTopicChallenge();
+                actions.unshift({
+                    label: `🎯 今日弱點試煉：${wk.labels}（${wk.doubleReady ? "雙倍金幣＋💡" : "重溫強化"}）`,
+                    cls: "gold",
+                    onClick: () => { closeAllModals(); onStartWeakTrial(wk); }
+                });
+            }
 
             actions.unshift({
                 label: "🔥 休息回滿 HP/SP 並雲端存檔",
@@ -666,6 +722,22 @@
             shopTabs.forEach((b) => b.classList.toggle("active", b.getAttribute("data-shop-tab") === currentShopTab));
             if (!shopBodyEl) return;
             shopBodyEl.innerHTML = "";
+
+            if (onStartWeakTrial) {
+                const wk = getWeakTopicChallenge();
+                const wBanner = document.createElement("div");
+                wBanner.className = "weak-bounty-banner";
+                const wInfo = document.createElement("div");
+                wInfo.className = "weak-bounty-info";
+                wInfo.innerHTML = `<div class="wb-title">🎯 今日弱點試煉：${wk.labels}</div><div class="wb-sub">${wk.doubleReady ? "每日首戰雙倍獎勵：120+ G · 💡 提示卡" : "今日已領雙倍 · 可繼續重溫賺金幣"}</div>`;
+                const wBtn = document.createElement("button");
+                wBtn.type = "button";
+                wBtn.className = "shop-btn gold";
+                wBtn.textContent = wk.doubleReady ? "挑戰賺雙倍" : "重溫弱點";
+                wBtn.addEventListener("click", () => { closeAllModals(); onStartWeakTrial(wk); });
+                wBanner.append(wInfo, wBtn);
+                shopBodyEl.appendChild(wBanner);
+            }
 
             function makeBtn(label, cls, disabled, fn) {
                 const btn = document.createElement("button");
@@ -932,8 +1004,17 @@
             if (zCfg && zCfg.id !== "zone5" && sd < 9.5) {
                 candidates.push({ kind: "shrine", interactKey: "shrine", dist: sd, x: zCfg.shrinePos.x, z: zCfg.shrinePos.z, title: `🏛️ ${zCfg.name}神廟`, sub: "完成 1 題試煉，全滿回復 HP/SP ＋ 送 💡×1", btnLabel: "開啟試煉" });
             }
+            if (zCfg && zCfg.id !== "zone5" && zCfg.badgeId && badges.includes(zCfg.badgeId) && world.getChallengePillarPos) {
+                const cp = world.getChallengePillarPos();
+                if (cp) {
+                    const cpd = Math.hypot(pos.x - cp.x, pos.z - cp.z);
+                    if (cpd < 5.2) {
+                        candidates.push({ kind: "rematch", interactKey: "rematch", dist: cpd, x: cp.x, z: cp.z, title: "⚔️ 首領挑戰碑", sub: "🔁 重戰 Boss 刷分・挑戰 5** 限時評級", btnLabel: "開始重戰" });
+                    }
+                }
+            }
             if (!candidates.length) return null;
-            const KIND_BIAS = { chest: -1.15, npc: -0.35, campfire: 0.0, shrine: 1.5 };
+            const KIND_BIAS = { chest: -1.15, rematch: -0.5, npc: -0.35, campfire: 0.0, shrine: 1.5 };
             let best = null, bestScore = Infinity;
             for (let i = 0; i < candidates.length; i++) {
                 const cand = candidates[i];
@@ -945,10 +1026,11 @@
             return best;
         }
 
-        function interactWith(inter, triggerShrineFn) {
+        function interactWith(inter, triggerShrineFn, triggerRematchFn) {
             if (!inter) return false;
             if (inter.kind === "chest") return openChest(inter.obj);
             if (inter.kind === "npc") { openDialog(inter.obj); return true; }
+            if (inter.kind === "rematch" && triggerRematchFn) { return !!triggerRematchFn(); }
             if (inter.kind === "campfire") {
                 player.healFull(); onSaveRequest(true);
                 vfx.spawnBurst(new THREE.Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z), { color: 0x4dff9e, count: 22, speed: 6 });
@@ -1337,7 +1419,8 @@
                 bounties: bounties.map((b) => ({ id: b.id, progress: b.progress })),
                 bountiesCompleted,
                 bountyCursor,
-                trialRecords: JSON.parse(JSON.stringify(trialRecords))
+                trialRecords: JSON.parse(JSON.stringify(trialRecords)),
+                weakTrialDate
             };
         }
 
@@ -1405,6 +1488,7 @@
                 });
                 trialRecords = cleanTr;
             }
+            if (typeof data.weakTrialDate === "string") weakTrialDate = data.weakTrialDate;
             syncChestVisuals();
         }
 
@@ -1433,6 +1517,8 @@
             getTrialRecords: () => JSON.parse(JSON.stringify(trialRecords)),
             getTrialCrownStats,
             recordTrialResult,
+            getWeakTopicChallenge,
+            recordWeakTrialComplete,
             celebrate: showBadgeCelebration,
             completeBlacksmithTutorial,
             exportState,

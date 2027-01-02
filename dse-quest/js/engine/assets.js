@@ -8,6 +8,14 @@
     const inflight = new Map();
     const sharedTexCache = new Map();
     let procTexCache = null;
+    let bgPreloadCtrl = null;
+
+    function cancelPreload() {
+        if (bgPreloadCtrl) {
+            try { bgPreloadCtrl.abort(); } catch (_) {}
+            bgPreloadCtrl = null;
+        }
+    }
 
     const TEX_SLOTS = ["map", "normalMap", "roughnessMap", "metalnessMap", "aoMap", "emissiveMap"];
     let maxAniso = 8;
@@ -237,19 +245,72 @@
         });
     }
 
-    async function preloadList(urls, onProgress, concurrencyOverride) {
+    function loadModelAbortable(url, signal) {
+        if (cache.has(url)) return Promise.resolve(cache.get(url));
+        if (signal && signal.aborted) return Promise.resolve(null);
+        // 僅對自足二進位 .glb 使用 fetch + parse 以支援無警告 AbortController 取消
+        if (!/\.glb(\?|$)/i.test(url) || typeof fetch !== "function" || typeof loader.parse !== "function") {
+            return loadModel(url);
+        }
+        if (inflight.has(url)) return inflight.get(url);
+        const p = new Promise((resolve) => {
+            let settled = false;
+            const finish = (val) => {
+                if (settled) return;
+                settled = true;
+                inflight.delete(url);
+                resolve(val);
+            };
+            const basePath = url.slice(0, url.lastIndexOf("/") + 1);
+            fetch(url, { signal })
+                .then((res) => {
+                    if (!res || !res.ok) return null;
+                    return res.arrayBuffer();
+                })
+                .then((buf) => {
+                    if (!buf || (signal && signal.aborted)) { finish(null); return; }
+                    loader.parse(
+                        buf,
+                        basePath,
+                        (gltf) => {
+                            if (gltf && gltf.scene) deduplicateTextures(gltf.scene);
+                            cache.set(url, gltf);
+                            finish(gltf);
+                        },
+                        () => finish(null)
+                    );
+                })
+                .catch((err) => {
+                    if (err && err.name === "AbortError") { finish(null); return; }
+                    finish(null);
+                });
+        });
+        inflight.set(url, p);
+        return p;
+    }
+
+    async function preloadList(urls, onProgress, concurrencyOverride, opts) {
         let done = 0;
         const total = Math.max(1, urls.length);
         const isMob = Boolean(DQ.CONFIG && DQ.CONFIG.IS_MOBILE);
+        const isBg = !!(opts && opts.background);
+        let signal = null;
+        if (isBg && typeof AbortController !== "undefined") {
+            cancelPreload();
+            bgPreloadCtrl = new AbortController();
+            signal = bgPreloadCtrl.signal;
+        }
         const concurrency = concurrencyOverride || (isMob ? 2 : 8);
         const results = new Array(urls.length);
         let cursor = 0;
 
         async function worker() {
             while (cursor < urls.length) {
+                if (signal && signal.aborted) return;
                 const idx = cursor++;
                 const u = urls[idx];
-                results[idx] = await loadModel(u);
+                results[idx] = isBg ? await loadModelAbortable(u, signal) : await loadModel(u);
+                if (signal && signal.aborted) return;
                 done++;
                 if (onProgress) onProgress(done / total, u, done, total);
                 // iOS Safari 喘氣機制：每解析完一個模型讓出主執行緒繪製進度條，防止 Hang 機
@@ -259,6 +320,9 @@
         const workers = [];
         for (let i = 0; i < Math.min(concurrency, urls.length); i++) workers.push(worker());
         await Promise.all(workers);
+        if (isBg && bgPreloadCtrl && bgPreloadCtrl.signal === signal) {
+            bgPreloadCtrl = null;
+        }
         return results;
     }
 
@@ -1463,6 +1527,7 @@
         loadModel,
         loadTexture,
         preloadList,
+        cancelPreload,
         cloneStatic,
         cloneSkinned,
         stylizeObject,

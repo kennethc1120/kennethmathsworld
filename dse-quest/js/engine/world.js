@@ -342,6 +342,7 @@
         let sunShafts = [];
         let waterShaderUniforms = null;
         let campfirePos = null;
+        let challengePillarPos = null;
         let citadelSealActive = false;
         let citadelSealMesh = null;
         let grassUniforms = null;
@@ -661,6 +662,7 @@
             sunShafts = [];
             waterShaderUniforms = null;
             campfirePos = null;
+            challengePillarPos = null;
             shrineRune = null;
             shrineBeam = null;
             fireLight = null;
@@ -708,6 +710,7 @@
                     );
             };
             grassMesh = new THREE.InstancedMesh(tuftGeo, gMat, count);
+            grassMesh.frustumCulled = false;
             const dummy = new THREE.Object3D();
             const gColor = new THREE.Color();
             let placed = 0;
@@ -716,9 +719,9 @@
                 const x = (gr() - 0.5) * 128;
                 const z = (gr() - 0.5) * 128;
                 if (Math.hypot(x, z) > 64) continue;
-                if (getPathDist(x, z) < 3.4) continue;
+                if (getPathDist(x, z) < 3.85) continue;
                 if (Math.abs(z - getStreamZ(x)) < 4.5) continue;
-                if (Math.hypot(x - CFG.WORLD.VILLAGE_POS.x, z - CFG.WORLD.VILLAGE_POS.z) < 8.5) continue;
+                if (Math.hypot(x - CFG.WORLD.VILLAGE_POS.x, z - CFG.WORLD.VILLAGE_POS.z) < 10.6) continue;
                 if (Math.hypot(x - shr.x, z - shr.z) < 8.8) continue;
                 const y = getTerrainHeight(x, z) - 0.05;
                 dummy.position.set(x, y, z);
@@ -1280,6 +1283,37 @@
             const shrLight = new THREE.PointLight(beamCol, 2.4, 22, 1.3);
             shrLight.position.set(0, 4.4, -1.4);
             shrGroup.add(shrLight);
+
+            // 升級 #3：神廟旁「⚔️ 首領挑戰碑」（獲徽章後可互動重戰 Boss 挑戰 5** 限時評級）
+            if (zCfg.id !== "zone5") {
+                const pxL = -5.2, pzL = 5.0;
+                const [cpWx, cpWz] = toWorld(pxL, pzL);
+                challengePillarPos = new THREE.Vector3(cpWx, getTerrainHeight(cpWx, cpWz), cpWz);
+                const pillarGrp = new THREE.Group();
+                pillarGrp.position.set(pxL, 0.02, pzL);
+                const stoneBase = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.68, 0.84, 0.34, 6),
+                    new THREE.MeshStandardMaterial({ color: 0x3b4256, roughness: 0.78, metalness: 0.2 })
+                );
+                stoneBase.position.y = 0.17;
+                pillarGrp.add(stoneBase);
+                const obelisk = new THREE.Mesh(
+                    new THREE.OctahedronGeometry(0.42, 0),
+                    new THREE.MeshStandardMaterial({ color: 0xf5d061, emissive: 0xd97706, emissiveIntensity: 0.72, roughness: 0.25, metalness: 0.65 })
+                );
+                obelisk.scale.set(0.85, 2.05, 0.85);
+                obelisk.position.y = 1.42;
+                pillarGrp.add(obelisk);
+                spinningProps.push({ obj: obelisk, rx: 0, ry: 0.9, rz: 0, bob: true, baseY: 1.42 });
+                const cpRing = new THREE.Mesh(
+                    new THREE.RingGeometry(0.88, 1.08, 24).rotateX(-Math.PI / 2),
+                    new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.62, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+                );
+                cpRing.position.y = 0.08;
+                pillarGrp.add(cpRing);
+                shrGroup.add(trackDyn(pillarGrp));
+                addCollider(cpWx, cpWz, 0.78);
+            }
         }
 
         function buildDistantCastle() {
@@ -1400,15 +1434,43 @@
                 occluderMeshes.push({ root: st, x: sx, z: sz, r: 1.8 });
             }
 
-            // 共用：暖琥珀石環營火（供第 1–4 關營地使用，含碰撞與 Contact AO）
+            // 共用：暖琥珀石環營火（供第 1–4 關營地使用，含石底座平台、交叉木柴、碰撞與 Contact AO）
             function buildCampfireRing(cx, cz, lightHex, intensity) {
                 campfirePos = new THREE.Vector3(cx, getTerrainHeight(cx, cz), cz);
+                // 升級 #4：平穩石底座平台（斜坡亦穩固貼合地面）
+                const baseMat = new THREE.MeshStandardMaterial({ color: 0x4b4844, roughness: 0.92, metalness: 0.06 });
+                const baseDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.12, 0.28, 12), baseMat);
+                baseDisc.position.set(campfirePos.x, campfirePos.y - 0.04, campfirePos.z);
+                zoneGroup.add(trackDyn(baseDisc));
+                // 炭火餘燼床
+                const emberBed = new THREE.Mesh(
+                    new THREE.CircleGeometry(0.56, 12).rotateX(-Math.PI / 2),
+                    new THREE.MeshStandardMaterial({ color: 0x2a140d, emissive: 0xff4500, emissiveIntensity: 0.85, roughness: 0.95 })
+                );
+                emberBed.position.set(campfirePos.x, campfirePos.y + 0.11, campfirePos.z);
+                zoneGroup.add(trackDyn(emberBed));
+                // 3 根立體交叉木柴
+                const logMat = new THREE.MeshStandardMaterial({ color: 0x4f311c, roughness: 0.94, metalness: 0.02 });
+                const logGeo = new THREE.CylinderGeometry(0.08, 0.095, 0.94, 7);
+                for (let li = 0; li < 3; li++) {
+                    const log = new THREE.Mesh(logGeo, logMat);
+                    const ang = (li / 3) * Math.PI * 2 + 0.35;
+                    log.position.set(
+                        campfirePos.x + Math.cos(ang) * 0.10,
+                        campfirePos.y + 0.25,
+                        campfirePos.z + Math.sin(ang) * 0.10
+                    );
+                    log.rotation.order = "YXZ";
+                    log.rotation.y = ang;
+                    log.rotation.z = Math.PI / 2 - 0.44;
+                    zoneGroup.add(trackDyn(log));
+                }
                 for (let i = 0; i < 6; i++) {
                     const a = (i / 6) * Math.PI * 2;
-                    placeProp(P.NATURE + "Pebble_Round_2.gltf", campfirePos.x + Math.cos(a) * 0.68, campfirePos.z + Math.sin(a) * 0.68, 0.32, a, 0, 0);
+                    placeProp(P.NATURE + "Pebble_Round_2.gltf", campfirePos.x + Math.cos(a) * 0.72, campfirePos.z + Math.sin(a) * 0.72, 0.32, a, 0.02, 0);
                 }
                 addCollider(campfirePos.x, campfirePos.z, 0.9);
-                addContactAO(campfirePos.x, campfirePos.z, 2.4, 2.4, 0.42);
+                addContactAO(campfirePos.x, campfirePos.z, 2.5, 2.5, 0.44);
                 // P1：發光上限 — 營火光暈柔和唔洗掉旁邊角色輪廓
                 fireLight = new THREE.PointLight(lightHex || 0xff9b3e, Math.min(1.25, intensity || 1.25), 11, 1.8);
                 fireLight.position.set(campfirePos.x, campfirePos.y + 1.15, campfirePos.z);
@@ -2085,7 +2147,7 @@
                     if (!tile) return;
                     const jx = tx + (rand() - 0.5) * 0.26;
                     const jz = tz + (rand() - 0.5) * 0.26;
-                    tile.position.set(jx, getTerrainHeight(jx, jz) + 0.018 + (rand() - 0.5) * 0.018, jz);
+                    tile.position.set(jx, getTerrainHeight(jx, jz) + 0.042 + (rand() - 0.5) * 0.010, jz);
                     tile.rotation.y = Math.floor(rand() * 4) * (Math.PI / 2) + (rand() - 0.5) * 0.12;
                     const sx = 1.09 + rand() * 0.08;
                     const sz = 1.09 + rand() * 0.08;
@@ -2095,6 +2157,9 @@
                     tile.traverse((o) => {
                         if (o.isMesh && o.material && !Array.isArray(o.material) && o.material.color) {
                             o.material = o.material.clone();
+                            o.material.polygonOffset = true;
+                            o.material.polygonOffsetFactor = -1;
+                            o.material.polygonOffsetUnits = -1;
                             o.material.color.setRGB(
                                 Math.min(1, Math.max(0, o.material.color.r * (shade + warmShift))),
                                 Math.min(1, Math.max(0, o.material.color.g * shade)),
@@ -3509,6 +3574,7 @@
             },
             isCitadelSealOpen: () => !citadelSealActive,
             getCampfirePos: () => (campfirePos ? { x: campfirePos.x, y: campfirePos.y, z: campfirePos.z } : null),
+            getChallengePillarPos: () => (challengePillarPos ? { x: challengePillarPos.x, y: challengePillarPos.y, z: challengePillarPos.z } : null),
             getMinimapMeta,
             getVisualStats: () => ({
                 qualityKey: visualQualityKey,

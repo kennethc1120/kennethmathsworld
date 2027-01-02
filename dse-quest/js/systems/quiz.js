@@ -10,6 +10,7 @@
         const o = opts || {};
         const onOpen = o.onOpen || (() => {});
         const onClose = o.onClose || (() => {});
+        const onRetry = o.onRetry || (() => {});
         const getHints = o.getHints || (() => 0);
         const consumeHint = o.consumeHint || (() => false);
 
@@ -51,6 +52,7 @@
         let hintUsed = false;
         let wrongInSession = 0;   // 單次破防內累計連錯題數（滿 3 題扣 1 粒心）
         let usedRetry = false;    // 是否按過「再練 1 題」補考（補中無 Simon 減速暴擊）
+        let retryTransitionLock = false;
 
         function getBank() {
             if (typeof DSE_MC_BANK !== "undefined" && Array.isArray(DSE_MC_BANK)) return DSE_MC_BANK;
@@ -433,28 +435,38 @@
             retryBtn.addEventListener("click", () => {
                 if (!active || !currentQ) return;
                 if (!gauntlet && !isReviewMode && wrongInSession >= 3) return;
-                const drillTopic = [currentQ.topic];
-                const lo = (lastQuizCfg && lastQuizCfg.minDiff) || 1;
-                const hi = (lastQuizCfg && lastQuizCfg.maxDiff) || 2;
-                const nextQ = pickQuestion(drillTopic, lo, hi);
-                if (!nextQ) return;
-                if (!gauntlet && !isReviewMode) {
-                    usedRetry = true;
-                    if (titleEl) titleEl.textContent = `${(lastQuizCfg && lastQuizCfg.title) || "✨ DSE 數學破防挑戰"}（補考・無暴擊 · 錯 ${wrongInSession}/3）`;
-                }
-                currentQ = nextQ;
-                const prep = prepareOptions(nextQ);
-                currentDisplayOpts = prep.displayOpts;
-                correctDisplayIdx = prep.correctIdx;
-                answered = false;
-                hintUsed = false;
-                if (explainBox) explainBox.classList.add("hidden");
-                renderCurrent();
-                if (usedRetry && !gauntlet && !isReviewMode) {
-                    stopTimer();
-                    updateTimerUI();
-                } else {
-                    startTimer();
+                retryTransitionLock = true;
+                try {
+                    onRetry();
+                    const drillTopic = [currentQ.topic];
+                    const lo = (lastQuizCfg && lastQuizCfg.minDiff) || 1;
+                    const hi = (lastQuizCfg && lastQuizCfg.maxDiff) || 2;
+                    const nextQ = pickQuestion(drillTopic, lo, hi);
+                    if (!nextQ) return;
+                    if (!gauntlet && !isReviewMode) {
+                        usedRetry = true;
+                        if (titleEl) titleEl.textContent = `${(lastQuizCfg && lastQuizCfg.title) || "✨ DSE 數學破防挑戰"}（補考・無暴擊 · 錯 ${wrongInSession}/3）`;
+                    }
+                    currentQ = nextQ;
+                    const prep = prepareOptions(nextQ);
+                    currentDisplayOpts = prep.displayOpts;
+                    correctDisplayIdx = prep.correctIdx;
+                    answered = false;
+                    hintUsed = false;
+                    if (explainBox) explainBox.classList.add("hidden");
+                    renderCurrent();
+                    if (usedRetry && !gauntlet && !isReviewMode) {
+                        stopTimer();
+                        updateTimerUI();
+                    } else {
+                        startTimer();
+                    }
+                } finally {
+                    if (typeof requestAnimationFrame === "function") {
+                        requestAnimationFrame(() => { retryTransitionLock = false; });
+                    } else {
+                        setTimeout(() => { retryTransitionLock = false; }, 120);
+                    }
                 }
             });
         }
@@ -628,7 +640,7 @@
             openQuiz,
             openTrialGauntlet,
             computeTrialRank,
-            isOpen: () => active,
+            isOpen: () => active || retryTransitionLock,
             isReviewOpen: () => active && isReviewMode,
             cancelReview,
             getQuestionSummary,

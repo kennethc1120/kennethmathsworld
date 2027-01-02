@@ -61,6 +61,7 @@
         let globalAttackStaggerTimer = 0;
         let spawnSafeTimer = 5.0;
         let bossEngaged = false;
+        let bossRematch = null;
         let inCombatNow = false;
         let time = 0;
 
@@ -142,6 +143,7 @@
             });
             enemies = [];
             lockedEnemy = null;
+            bossRematch = null;
             if (bossEngaged) {
                 bossEngaged = false;
                 if (cb.onBossEngage) cb.onBossEngage(false);
@@ -402,6 +404,48 @@
             return !!(e && e.tpl && e.tpl.id === "dragon_final" && world.isCitadelSealOpen && !world.isCitadelSealOpen());
         }
 
+        function isBossPeaceful(e) {
+            return !!(
+                e && e.alive && e.tpl && e.tpl.kind === "boss" && e.tpl.id !== "dragon_final"
+                && cb.isBossBadgeEarned && cb.isBossBadgeEarned(e.tpl.id)
+                && !(bossRematch && bossRematch.active && bossRematch.bossId === e.tpl.id)
+            );
+        }
+
+        function startBossRematch(targetBoss) {
+            const boss = targetBoss || enemies.find((e) => e.tpl && e.tpl.kind === "boss");
+            if (!boss) return false;
+            boss.alive = true;
+            boss.hp = boss.maxHp;
+            boss.deathFade = 0;
+            boss.shields = boss.tpl.id === "dragon_final" ? 1 : (boss.tpl.shields || 1);
+            boss.phase2ShieldDone = false;
+            boss.phase3ShieldDone = false;
+            boss.bossIntroShown = true;
+            boss.shieldHits = 0;
+            boss.rangedCd = 3.0;
+            boss.waveCd = 5.2;
+            boss.x = boss.homeX;
+            boss.z = boss.homeZ;
+            boss.vx = 0;
+            boss.vz = 0;
+            boss.state = "chase";
+            boss.stunTimer = 0;
+            if (boss.root) {
+                boss.root.visible = true;
+                boss.root.position.set(boss.x, world.getWalkableHeight(boss.x, boss.z), boss.z);
+            }
+            boss.mats.forEach(({ mat }) => { if (mat) mat.opacity = 1; });
+            setShieldVisual(boss);
+            boss.playAnim("idle", 1, false);
+            bossRematch = { bossId: boss.tpl.id, startTime: performance.now(), active: true };
+            spawnSafeTimer = 0;
+            if (SFX.warn) SFX.warn();
+            vfx.spawnBurst(new THREE.Vector3(boss.x, world.getWalkableHeight(boss.x, boss.z) + boss.tpl.height * 0.6, boss.z), { color: 0xfde047, count: 28, speed: 8.5, size: 0.24 });
+            if (cb.onActionFeedback) cb.onActionFeedback(`⚔️ 首領限時重戰開始：【${boss.tpl.name}】！衝擊 5** 評級！`, 3800);
+            return true;
+        }
+
         function applyEnemyDamage(target, dmg) {
             let nextHp = target.hp - dmg;
             if (target.tpl && target.tpl.id === "dragon_final") {
@@ -485,6 +529,14 @@
                 }
             }
             if (e.tpl.id === "tutorial_slime" && cb.onTutorialEvent) cb.onTutorialEvent("slime_defeated");
+            if (bossRematch && bossRematch.active && bossRematch.bossId === e.tpl.id) {
+                const elapsed = Math.max(0.1, (performance.now() - bossRematch.startTime) / 1000);
+                const grade = elapsed <= 45 ? "5**" : elapsed <= 75 ? "5*" : elapsed <= 110 ? "5" : "4";
+                const bonusGold = grade === "5**" ? 120 : grade === "5*" ? 80 : grade === "5" ? 50 : 30;
+                bossRematch = null;
+                player.addRewards(0, bonusGold, grade === "5**" ? 1 : 0);
+                if (cb.onBossRematchDone) cb.onBossRematchDone({ bossName: e.tpl.name, elapsed, grade, bonusGold });
+            }
             if (e.tpl.id === "dragon_final" && cb.onFinalVictory) cb.onFinalVictory(e);
         }
 
@@ -630,6 +682,7 @@
 
         function applyWeaponHitToEnemy(e, step, weaponSpec, knockX, knockZ) {
             if (isCitadelDragonSealed(e)) return { hit: false, breakTarget: null };
+            if (isBossPeaceful(e)) startBossRematch(e);
             const hpPos = new THREE.Vector3(e.x, world.getWalkableHeight(e.x, e.z) + e.tpl.height * 0.65, e.z);
             const baseWepDmg = player.getWeaponDamage ? player.getWeaponDamage(weaponSpec.id) : weaponSpec.dmg;
             const rawDmg = Math.round(baseWepDmg * (step === 3 ? 1.85 : step === 2 ? 1.15 : 1.0));
@@ -966,20 +1019,21 @@
 
                 if (e.mixer) e.mixer.update(dt);
                 const dragonSealed = isCitadelDragonSealed(e);
+                const bossPeaceful = isBossPeaceful(e);
                 const dx = pPos.x - e.x, dz = pPos.z - e.z, dist = Math.hypot(dx, dz);
-                if (!dragonSealed && e.tpl.kind === "boss" && dist < 30) activeBoss = e;
-                if (!dragonSealed && e.tpl.kind === "boss" && spawnSafeTimer <= 0 && !e.bossIntroShown && dist < 24) {
+                if (!dragonSealed && !bossPeaceful && e.tpl.kind === "boss" && dist < 30) activeBoss = e;
+                if (!dragonSealed && !bossPeaceful && e.tpl.kind === "boss" && spawnSafeTimer <= 0 && !e.bossIntroShown && dist < 24) {
                     e.bossIntroShown = true;
                     if (cb.onActionFeedback) cb.onActionFeedback(`👹 首領戰：【${e.tpl.name}】登場！先按 F 答題擊破護盾結界！`, 3600);
                 }
-                if (!dragonSealed && e.tpl.kind === "boss" && dist < (bossEngaged ? 34 : 28)) nearBossForMusic = true;
+                if (!dragonSealed && !bossPeaceful && e.tpl.kind === "boss" && dist < (bossEngaged ? 34 : 28)) nearBossForMusic = true;
 
                 e.x += e.vx * dt; e.z += e.vz * dt;
                 e.vx *= Math.pow(0.015, dt); e.vz *= Math.pow(0.015, dt);
 
-                // 出生／傳送後首 5 秒安全保護或魔王城封印未解：敵人保持待機、絕不隔牆偷襲
-                if (dragonSealed) {
-                    if (lockedEnemy === e) lockedEnemy = null;
+                // 出生／傳送後首 5 秒安全保護、魔王城封印未解或已獲徽章和平首領：保持待機、不騷擾玩家
+                if (dragonSealed || bossPeaceful) {
+                    if (dragonSealed && lockedEnemy === e) lockedEnemy = null;
                     e.state = "patrol";
                     if (e.warnRing) e.warnRing.visible = false;
                     e.warnFlash = false;
@@ -1475,6 +1529,7 @@
             isBossEngaged: () => bossEngaged,
             spawnEnemyOrb,
             spawnBossShockwave,
+            startBossRematch,
             loadZone,
             update,
             setSpawnGrace,

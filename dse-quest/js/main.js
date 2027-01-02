@@ -380,6 +380,7 @@
     let adjacentPreloadTimer = null;
     function scheduleAdjacentPreload(currentZoneId) {
         if (adjacentPreloadTimer) { clearTimeout(adjacentPreloadTimer); adjacentPreloadTimer = null; }
+        if (DQ.Assets && DQ.Assets.cancelPreload) DQ.Assets.cancelPreload();
         // iOS／手機避免喺行路中途背景解析下一王國 GLTF 引致窒頓（傳送時已有進度條按需載入）
         if (CFG.IS_MOBILE) return;
         const order = DQ.ZONE_ORDER || ["zone1", "zone2", "zone3", "zone4", "zone5"];
@@ -389,7 +390,7 @@
         adjacentPreloadTimer = setTimeout(() => {
             const urls = DQ.World.getZoneUrls(nextZone).filter((u) => !DQ.Assets.has || !DQ.Assets.has(u));
             if (!urls.length) return;
-            const run = () => { DQ.Assets.preloadList(urls, null, 1).catch(() => {}); };
+            const run = () => { DQ.Assets.preloadList(urls, null, 1, { background: true }).catch(() => {}); };
             if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(run, { timeout: 2500 });
             else run();
         }, 4200);
@@ -397,6 +398,7 @@
 
     async function switchZone(zoneId) {
         if (switchingZone || !DQ.ZONES[zoneId]) return;
+        if (DQ.Assets && DQ.Assets.cancelPreload) DQ.Assets.cancelPreload();
         const zCfg = DQ.ZONES[zoneId];
         const unlockAll = !!(window.DSE_QUEST_UNLOCK_ALL_ZONES) || !!(window.MathslandAuth && MathslandAuth.isAdmin && MathslandAuth.isAdmin());
         if (zCfg.requiresAllBadges && rpg.getBadges().length < 4 && !unlockAll) {
@@ -620,6 +622,33 @@
         if (statsBountyTab) {
             statsBountyTab.textContent = ready > 0 ? `📜 懸賞 (${ready}!)` : "📜 懸賞";
         }
+    }
+
+    function startWeakTopicTrial(weakInfo) {
+        if (!quiz || !rpg || !weakInfo || !Array.isArray(weakInfo.topics) || !weakInfo.topics.length) return;
+        quiz.openTrialGauntlet({
+            tierId: "weak_daily",
+            recordKey: "weak_daily",
+            title: `🎯 今日弱點試煉 · ${weakInfo.labels}`,
+            count: 3,
+            topics: weakInfo.topics,
+            minDiff: 1,
+            maxDiff: 3,
+            onStepResult: (stepRes) => {
+                rpg.recordQuizResult(stepRes);
+                if (stepRes.correct && social) social.contributeWorldBoss(stepRes.linkTime ? 60 : 30);
+            }
+        }, (res) => {
+            if (!res || !res.completed) return;
+            const rw = rpg.recordWeakTrialComplete(res.correctCount);
+            syncStatsBadgeHUD();
+            const dblTag = rw.wasDouble ? "（雙倍獎勵！）" : "";
+            const hTag = rw.hints > 0 ? ` · 💡×${rw.hints}` : "";
+            if (rpg.celebrate) {
+                rpg.celebrate("🎯", `弱點試煉完成（${res.correctCount}/${res.total}）`, `獲得 🪙 ${rw.gold} G · ✨ ${rw.exp} EXP${hTag}${dblTag}`);
+            }
+            showActionFeedback(`🎯 弱點試煉完成：+${rw.gold} G · +${rw.exp} EXP${hTag}${dblTag}`, 4200);
+        });
     }
 
     function startStarTrial(course) {
@@ -958,7 +987,12 @@
             getHints: () => player.getStats().hints,
             consumeHint: () => player.consumeHint(),
             onOpen: () => { updateInputLock(); if (DQ.SFX && DQ.SFX.duckBGM) DQ.SFX.duckBGM(true); },
-            onClose: () => { updateInputLock(); if (DQ.SFX && DQ.SFX.duckBGM) DQ.SFX.duckBGM(false); }
+            onRetry: () => { if (player && player.grantInvuln) player.grantInvuln(0.65); },
+            onClose: () => {
+                if (player && player.grantInvuln) player.grantInvuln(0.65);
+                updateInputLock();
+                if (DQ.SFX && DQ.SFX.duckBGM) DQ.SFX.duckBGM(false);
+            }
         });
 
         rpg = DQ.createRPGSystem(rSys.scene, world, player, vfx, {
@@ -973,7 +1007,8 @@
                 syncStatsBadgeHUD();
                 showActionFeedback(`📜 懸賞達成：【${def.icon} ${def.title}】！按 N 打開戰績書領取獎勵！`, 3800);
             },
-            onOpenStats: (tab) => openStatsModal(tab)
+            onOpenStats: (tab) => openStatsModal(tab),
+            onStartWeakTrial: (weakInfo) => startWeakTopicTrial(weakInfo)
         });
 
         combat = DQ.createCombatSystem(rSys.scene, world, player, vfx, quiz, {
@@ -1001,6 +1036,20 @@
             onKill: (enemy) => { if (rpg) rpg.recordKill(enemy); },
             onCombatFeat: (feat) => { if (rpg && rpg.recordBountyEvent) rpg.recordBountyEvent(feat, 1); },
             onBossDefeated: (bossId) => { if (rpg) rpg.markBossDefeated(bossId); },
+            isBossBadgeEarned: (bossId) => {
+                if (!rpg) return false;
+                const map = { orc_boss: "alg", crystal_golem_boss: "geo", yeti_boss: "trig", wizard_boss: "prob" };
+                const bid = map[bossId];
+                return !!(bid && rpg.getBadges().includes(bid));
+            },
+            onBossRematchDone: (info) => {
+                if (!info) return;
+                const tag = info.grade === "5**" ? "👑" : info.grade === "5*" ? "🥇" : "⚔️";
+                if (rpg && rpg.celebrate) {
+                    rpg.celebrate(tag, `${info.bossName} 重戰 ${info.grade} 評級！`, `通關用時 ${info.elapsed.toFixed(1)}s · 獲得 🪙 +${info.bonusGold} G${info.grade === "5**" ? " · 💡×1" : ""}`);
+                }
+                showActionFeedback(`${tag} 首領重戰 ${info.grade}（${info.elapsed.toFixed(1)}s）+${info.bonusGold} G`, 4200);
+            },
             onBossEngage: (active) => {
                 if (DQ.SFX && DQ.SFX.setBossBattle) DQ.SFX.setBossBattle(active);
                 if (rSys && rSys.setBossMood) rSys.setBossMood(active);
@@ -1107,7 +1156,7 @@
             poiActionBtn.addEventListener("click", (e) => {
                 e.stopPropagation();
                 if (currentInteract && rpg) {
-                    rpg.interactWith(currentInteract, () => combat.triggerMathSkill());
+                    rpg.interactWith(currentInteract, () => combat.triggerMathSkill(), () => combat.startBossRematch());
                     refreshCurrentInteract();
                 }
             });
@@ -1522,6 +1571,54 @@
             });
         }
 
+        // 升級 #5：偵測窄屏／寬屏切換時提供一鍵提示開關觸控掣
+        const touchSuggest = document.getElementById("touch-suggest-banner");
+        const touchSuggestBtn = document.getElementById("touch-suggest-btn");
+        const touchSuggestClose = document.getElementById("touch-suggest-close");
+        let touchSuggestTimer = null;
+        let lastSuggestState = null;
+        function hideTouchSuggest() {
+            if (touchSuggestTimer) { clearTimeout(touchSuggestTimer); touchSuggestTimer = null; }
+            if (touchSuggest) touchSuggest.classList.add("hidden");
+        }
+        function checkViewportTouchSuggest() {
+            if (!started || !touchSuggest || !touchSuggestBtn) return;
+            const w = window.innerWidth || 1024;
+            const isNarrow = w <= 820;
+            const isWide = w >= 960;
+            const isCoarse = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+            let nextAction = null;
+            if (isNarrow && !touchHudVisible) nextAction = "show";
+            else if (isWide && touchHudVisible && !isCoarse) nextAction = "hide";
+            if (!nextAction) {
+                hideTouchSuggest();
+                lastSuggestState = null;
+                return;
+            }
+            if (lastSuggestState === nextAction) return;
+            lastSuggestState = nextAction;
+            touchSuggestBtn.textContent = nextAction === "show"
+                ? "📱 偵測到窄屏 · 一鍵開啟觸控掣"
+                : "🖥️ 偵測到寬屏 · 隱藏觸控掣";
+            touchSuggestBtn.onclick = () => {
+                DQ.SFX.unlock();
+                if (DQ.SFX.uiClick) DQ.SFX.uiClick();
+                applyTouchHud(nextAction === "show");
+                hideTouchSuggest();
+            };
+            touchSuggest.classList.remove("hidden");
+            if (touchSuggestTimer) clearTimeout(touchSuggestTimer);
+            touchSuggestTimer = setTimeout(hideTouchSuggest, 7000);
+        }
+        if (touchSuggestClose) touchSuggestClose.addEventListener("click", hideTouchSuggest);
+        let resizeSuggestTimer = null;
+        const onViewportCheck = () => {
+            if (resizeSuggestTimer) clearTimeout(resizeSuggestTimer);
+            resizeSuggestTimer = setTimeout(checkViewportTouchSuggest, 250);
+        };
+        window.addEventListener("resize", onViewportCheck);
+        window.addEventListener("orientationchange", onViewportCheck);
+
         const mBtn = document.getElementById("mute-btn");
         if (mBtn) {
             mBtn.textContent = (DQ.SFX.isMuted && DQ.SFX.isMuted()) ? "🔇 靜音" : "🔊 音效";
@@ -1900,7 +1997,7 @@
             if (inp.interactJustPressed) {
                 const interNow = refreshCurrentInteract();
                 if (interNow && rpg) {
-                    rpg.interactWith(interNow, () => combat.triggerMathSkill());
+                    rpg.interactWith(interNow, () => combat.triggerMathSkill(), () => combat.startBossRematch());
                     refreshCurrentInteract();
                 } else {
                     showActionFeedback("💬 附近未有可互動的寶箱或 NPC");
