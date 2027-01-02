@@ -24,6 +24,7 @@
         --accent: #7fd4ff;
         --gold: #e8c476;
         --green: #8fe3a8;
+        --danger: #fb7185;
       }
       * { box-sizing: border-box; }
       html, body { margin: 0; padding: 0; }
@@ -171,8 +172,7 @@
       .col { display: flex; flex-direction: column; gap: 12px; min-height: 0; min-width: 0; }
       @media (min-width: 768px) {
         .grid { grid-template-columns: 1fr 1fr; }
-        .col-c { grid-column: span 2; flex-direction: row; }
-        .col-c > .ff-panel { flex: 1; }
+        .col-c { grid-column: span 2; flex-direction: column; }
       }
       @media (min-width: 1024px) {
         .wrap { height: 100dvh; overflow: hidden; }
@@ -234,27 +234,58 @@
       .panel-foot { margin-top: auto; padding-top: 12px; font-size: 12px; color: var(--dim); }
       .panel-foot .sep { margin: 0 6px; opacity: .5; }
 
-      /* news */
-      .tabs { display: flex; gap: 8px; margin-bottom: 8px; }
-      .tabs .ff-btn { font-size: 14px; padding: 2px 16px; }
-      ul.news-list, ul.todo-list { list-style: none; margin: 0; padding: 0; }
-      ul.news-list li + li { border-top: 1px solid rgba(255,255,255,.08); }
-      ul.news-list a {
-        display: flex; align-items: baseline; gap: 12px;
-        padding: 9px 2px; min-height: 36px;
+      /* schedule (Google Calendar) */
+      .cal-section-head {
+        display: flex; align-items: center; gap: 8px;
+        margin: 12px 0 8px; font-size: 12px; letter-spacing: .2em; color: var(--accent);
       }
-      ul.news-list a:active .news-title { color: var(--accent); }
-      .news-time {
-        font-family: "Cinzel", "Songti TC", serif; width: 64px; flex-shrink: 0;
-        font-size: 12px; letter-spacing: .08em; color: var(--accent);
+      .cal-section-head:first-child { margin-top: 0; }
+      .cal-section-head .sub { color: var(--dim); letter-spacing: .08em; font-size: 11px; }
+      ul.cal-list, ul.todo-list { list-style: none; margin: 0; padding: 0; }
+      .cal-item {
+        display: flex; gap: 10px; padding: 9px 10px; margin-bottom: 6px;
+        border: 1px solid rgba(180,210,245,.14);
+        background: rgba(8,14,26,.55);
+        transition: border-color .2s, opacity .2s;
+      }
+      .cal-item.is-now {
+        border-color: var(--accent);
+        background: rgba(20,50,82,.55);
+        box-shadow: 0 0 16px rgba(127,212,255,.22);
+      }
+      .cal-item.is-next { border-color: rgba(232,196,118,.5); }
+      .cal-item.is-past { opacity: .52; }
+      .cal-bar { width: 3px; flex-shrink: 0; border-radius: 2px; background: var(--accent); }
+      .cal-time {
+        width: 78px; flex-shrink: 0; font-family: "Cinzel", "Songti TC", serif;
+        font-size: 12px; line-height: 1.45; color: var(--accent);
         font-variant-numeric: tabular-nums;
       }
-      .news-title {
-        flex: 1; min-width: 0; font-size: 14px; line-height: 1.45;
-        color: rgba(255,255,255,.92);
-        display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+      .cal-time .end { display: block; font-size: 11px; color: var(--dim); }
+      .cal-allday {
+        display: inline-block; padding: 1px 6px; font-size: 11px;
+        border: 1px solid rgba(127,212,255,.45); color: var(--accent);
+        font-family: "Noto Sans TC", sans-serif; letter-spacing: .08em;
       }
-      .news-source { flex-shrink: 0; font-size: 12px; color: var(--dim); }
+      .cal-main { flex: 1; min-width: 0; }
+      .cal-title {
+        margin: 0; font-size: 14px; line-height: 1.45; color: rgba(255,255,255,.95);
+        overflow-wrap: anywhere;
+      }
+      .cal-meta {
+        margin-top: 3px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+        font-size: 11px; color: var(--dim);
+      }
+      .cal-badge-now {
+        padding: 1px 6px; font-size: 10px; letter-spacing: .1em;
+        background: rgba(127,212,255,.2); border: 1px solid var(--accent); color: var(--accent);
+      }
+      .cal-calname { display: inline-flex; align-items: center; gap: 4px; }
+      .cal-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+      .cal-empty {
+        padding: 12px 10px; font-size: 13px; color: var(--dim);
+        border: 1px dashed rgba(180,210,245,.16); margin-bottom: 8px;
+      }
       .empty-box {
         flex: 1; display: flex; flex-direction: column; align-items: flex-start;
         justify-content: center; gap: 12px; padding: 16px 0;
@@ -263,7 +294,7 @@
       .empty-box p { margin: 0; }
       .empty-box .row { display: flex; flex-wrap: wrap; gap: 8px; }
 
-      /* bars (MP / HP) */
+      /* bars (MP) */
       .bar-row { display: flex; align-items: center; gap: 8px; }
       .bar-label {
         font-family: "Cinzel", "Songti TC", serif; width: 28px; font-size: 11px;
@@ -276,26 +307,65 @@
         font-size: 11px; color: var(--dim); font-variant-numeric: tabular-nums;
       }
 
-      /* todo */
-      .todo-form, .playlist-form-row { display: flex; gap: 8px; }
-      .text-input {
+      /* todo + tags */
+      .tag-bar {
+        display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px;
+      }
+      .tag-chip {
+        display: inline-flex; align-items: center; gap: 5px;
+        border: 1px solid var(--border); background: rgba(10,18,34,.55);
+        color: rgba(255,255,255,.85); padding: 3px 9px; font-size: 12px;
+        min-height: 1.75rem; letter-spacing: .04em;
+        transition: border-color .2s, background .2s, box-shadow .2s;
+      }
+      .tag-chip[aria-pressed="true"] {
+        border-color: var(--accent); background: rgba(20,40,70,.85);
+        color: #fff; box-shadow: 0 0 10px rgba(127,212,255,.35);
+      }
+      .tag-chip .cnt { font-size: 11px; color: var(--dim); font-variant-numeric: tabular-nums; }
+      .tag-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+      .todo-form { display: flex; flex-direction: column; gap: 6px; }
+      .todo-form-row { display: flex; gap: 6px; }
+      .todo-form-meta { display: flex; flex-wrap: wrap; gap: 6px; }
+      .text-input, .select-input {
         flex: 1; min-width: 0; border: 1px solid var(--border);
-        background: rgba(0,0,0,.5); padding: 8px 12px;
-        font-size: 16px; color: #fff; border-radius: 0;
+        background: rgba(0,0,0,.5); padding: 6px 10px;
+        font-size: 14px; color: #fff; border-radius: 0;
         -webkit-appearance: none; appearance: none;
       }
+      .select-input {
+        background-image: linear-gradient(45deg, transparent 50%, var(--accent) 50%),
+          linear-gradient(135deg, var(--accent) 50%, transparent 50%);
+        background-position: calc(100% - 14px) 50%, calc(100% - 9px) 50%;
+        background-size: 5px 5px, 5px 5px;
+        background-repeat: no-repeat;
+        padding-right: 26px;
+      }
+      .select-input option { background: #0a101e; color: #fff; }
+      .date-input { flex: 1.25; min-width: 122px; color-scheme: dark; }
+      .time-input { flex: 0.9; min-width: 92px; color-scheme: dark; }
       .text-input::placeholder { color: var(--dim); }
-      .text-input:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 12px rgba(127,212,255,.35); }
-      .form-error { margin: 8px 0 0; font-size: 14px; color: var(--gold); }
-      .todo-count { margin: 4px 0 12px; font-size: 12px; color: var(--dim); }
-      ul.todo-list li { display: flex; align-items: center; gap: 8px; }
+      .text-input:focus, .select-input:focus {
+        border-color: var(--accent); outline: none; box-shadow: 0 0 12px rgba(127,212,255,.35);
+      }
+      .form-error { margin: 6px 0 0; font-size: 13px; color: var(--gold); }
+      .todo-count { margin: 4px 0 8px; font-size: 12px; color: var(--dim); }
+      ul.todo-list li {
+        display: flex; align-items: flex-start; gap: 8px;
+        padding: 7px 6px; border-bottom: 1px solid rgba(255,255,255,.07);
+      }
+      ul.todo-list li.is-overdue {
+        border-left: 2px solid var(--danger);
+        background: rgba(251,113,133,.07);
+        padding-left: 8px;
+      }
       .todo-label {
-        display: flex; flex: 1; min-width: 0; align-items: center; gap: 12px;
-        padding: 7px 0; cursor: pointer; min-height: 36px;
+        display: flex; flex: 1; min-width: 0; align-items: flex-start; gap: 10px;
+        padding: 2px 0; cursor: pointer;
       }
       .todo-label input { position: absolute; opacity: 0; width: 1px; height: 1px; }
       .todo-diamond {
-        width: 20px; height: 20px; flex-shrink: 0; transform: rotate(45deg);
+        width: 18px; height: 18px; margin-top: 2px; flex-shrink: 0; transform: rotate(45deg);
         border: 1px solid rgba(255,255,255,.4); background: rgba(0,0,0,.4);
         display: flex; align-items: center; justify-content: center;
         transition: border-color .2s, background .2s;
@@ -303,35 +373,69 @@
       .todo-diamond span { transform: rotate(-45deg); font-size: 11px; line-height: 1; color: var(--gold); }
       .todo-label input:checked + .todo-diamond { border-color: var(--gold); background: rgba(232,196,118,.25); }
       .todo-label input:focus-visible + .todo-diamond { box-shadow: 0 0 10px rgba(127,212,255,.7); }
-      .todo-text { min-width: 0; font-size: 15px; line-height: 1.6; color: rgba(255,255,255,.95); overflow-wrap: anywhere; }
+      .todo-body { flex: 1; min-width: 0; }
+      .todo-text {
+        display: block; font-size: 14px; line-height: 1.5;
+        color: rgba(255,255,255,.95); overflow-wrap: anywhere;
+      }
       .todo-text.done { color: var(--dim); text-decoration: line-through; }
+      .todo-sub {
+        margin-top: 3px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+        font-size: 11px;
+      }
+      .todo-due { color: var(--dim); font-variant-numeric: tabular-nums; }
+      .todo-due.is-overdue { color: var(--danger); font-weight: 500; }
+      .todo-due.is-today { color: var(--accent); font-weight: 500; }
+      .todo-due.is-tomorrow { color: var(--gold); }
+      .todo-tag-pill {
+        display: inline-flex; align-items: center; gap: 4px;
+        padding: 1px 6px; font-size: 11px; border: 1px solid rgba(255,255,255,.22);
+        background: rgba(0,0,0,.35); color: rgba(255,255,255,.9);
+      }
       .todo-del {
         flex-shrink: 0; background: none; border: none; color: var(--dim);
-        font-size: 20px; line-height: 1; padding: 4px 8px; min-width: 36px; min-height: 36px;
+        font-size: 20px; line-height: 1; padding: 2px 6px; min-width: 32px; min-height: 32px;
       }
       .todo-empty { padding: 24px 0; text-align: center; font-size: 14px; line-height: 1.8; color: var(--dim); }
+      .todo-foot-row {
+        margin-top: auto; padding-top: 10px; display: flex; align-items: center;
+        justify-content: space-between; gap: 8px; flex-wrap: wrap;
+        font-size: 12px; color: var(--dim);
+      }
       .clear-done {
-        margin-top: 8px; align-self: flex-end; background: none; border: none;
-        font-size: 12px; letter-spacing: .18em; color: var(--dim);
-        text-decoration: underline; text-underline-offset: 4px; padding: 6px 2px;
+        background: none; border: none; font-size: 12px; letter-spacing: .12em;
+        color: var(--dim); text-decoration: underline; text-underline-offset: 4px;
+        padding: 4px 2px; min-height: auto;
       }
 
-      /* music */
-      .music-frame {
-        position: relative; width: 100%; aspect-ratio: 16 / 9;
-        overflow: hidden; background: rgba(0,0,0,.6);
+      /* modals (settings & tag manager) */
+      .modal-backdrop {
+        position: fixed; inset: 0; z-index: 60;
+        background: rgba(2,5,12,.78);
+        display: flex; align-items: center; justify-content: center;
+        padding: 16px;
       }
-      @media (min-width: 1024px) { .music-frame { aspect-ratio: auto; height: 168px; } }
-      @media (min-width: 1280px) { .music-frame { height: 196px; } }
-      .music-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
-      .music-actions { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 8px; }
-      .playlist-note { margin: 0 0 10px; font-size: 14px; line-height: 1.7; color: var(--dim); }
-      .playlist-sub { margin-top: 10px; display: flex; gap: 16px; }
-      .link-btn {
-        background: none; border: none; padding: 6px 2px; font-size: 12px;
-        letter-spacing: .18em; color: var(--dim);
-        text-decoration: underline; text-underline-offset: 4px;
+      .modal-backdrop[hidden] { display: none; }
+      .modal-card { width: 100%; max-width: 480px; max-height: 88dvh; overflow-y: auto; }
+      .modal-field { margin-bottom: 12px; }
+      .modal-field label {
+        display: block; margin-bottom: 5px; font-size: 12px;
+        letter-spacing: .12em; color: var(--accent);
       }
+      .modal-note { margin: 0 0 12px; font-size: 13px; line-height: 1.65; color: var(--dim); }
+      .modal-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+      .tag-mgr-list { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+      .tag-mgr-list li {
+        display: flex; align-items: center; justify-content: space-between; gap: 8px;
+        padding: 6px 10px; border: 1px solid rgba(180,210,245,.16); background: rgba(0,0,0,.35);
+      }
+      .tag-mgr-name { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; }
+      .color-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+      .color-swatch {
+        width: 26px; height: 26px; min-height: 26px; padding: 0; border-radius: 50%;
+        border: 2px solid transparent;
+      }
+      .color-swatch[aria-pressed="true"] { border-color: #fff; box-shadow: 0 0 10px rgba(255,255,255,.7); }
     </style>
   </head>
   <body>
@@ -346,6 +450,7 @@
         <span class="dash-name">Kenneth Dashboard</span>
         <span class="ff-rule" aria-hidden="true"></span>
         <span class="top-status" id="topStatus" role="status" aria-live="polite"></span>
+        <button type="button" class="ff-btn" id="syncCfgBtn" aria-label="Google 同步設定">⚙ 同步設定</button>
         <button type="button" class="ff-btn" id="fsBtn" aria-label="全屏顯示" aria-pressed="false">⛶ 全屏</button>
         <button type="button" class="ff-btn" id="wakeBtn" aria-label="保持螢幕常亮" aria-pressed="false">常亮：關</button>
         <button type="button" class="ff-btn" id="dimBtn" aria-label="夜間調暗" aria-pressed="false">夜間調暗</button>
@@ -390,36 +495,33 @@
           </section>
         </div>
 
-        <!-- news -->
+        <!-- google calendar -->
         <div class="col col-b">
-          <section class="ff-panel grow" aria-label="新聞">
+          <section class="ff-panel grow" aria-label="今日行程">
             <header class="panel-head">
-              <span class="en">NEWS</span>
-              <h2>新聞</h2>
+              <span class="en">SCHEDULE</span>
+              <h2>今日行程</h2>
               <span class="ff-rule" aria-hidden="true"></span>
-              <button type="button" class="ff-btn mini" id="refreshNewsBtn" aria-label="更新新聞">↻ 更新</button>
+              <button type="button" class="ff-btn mini" id="refreshCalBtn" aria-label="更新行程">↻ 更新</button>
               <span class="crystal" aria-hidden="true"></span>
             </header>
-            <div class="tabs" role="tablist" aria-label="新聞分類">
-              <button type="button" class="ff-btn" role="tab" id="tabLocal" aria-selected="true">本港</button>
-              <button type="button" class="ff-btn" role="tab" id="tabWorld" aria-selected="false">國際</button>
-            </div>
-            <div class="scroll-area grow" id="newsScroll">
-              <div class="empty-box"><p>載入緊新聞…</p></div>
+            <div class="scroll-area grow" id="calScroll">
+              <div class="empty-box"><p>未設定 Google 同步，撳右上角「⚙ 同步設定」貼入網址就睇到今日行程。</p></div>
             </div>
             <div class="panel-foot">
-              <span id="newsSource">香港電台</span><span class="sep">·</span><span id="newsStatus">載入緊…</span>
+              <span>Google Calendar</span><span class="sep">·</span><span id="calStatus">未連接</span>
             </div>
           </section>
         </div>
 
-        <!-- todo + music -->
+        <!-- todo -->
         <div class="col col-c">
           <section class="ff-panel grow" aria-label="待辦事項">
             <header class="panel-head">
               <span class="en">QUESTS</span>
               <h2>待辦事項</h2>
               <span class="ff-rule" aria-hidden="true"></span>
+              <button type="button" class="ff-btn mini" id="manageTagsBtn" aria-label="管理標籤">+ 標籤</button>
               <span class="crystal" aria-hidden="true"></span>
             </header>
             <div class="bar-row">
@@ -430,28 +532,87 @@
               <span class="bar-pct" id="mpPct">0%</span>
             </div>
             <p class="todo-count" id="todoCount">未有任務</p>
+            <div class="tag-bar" id="tagBar" role="group" aria-label="標籤篩選"></div>
             <form class="todo-form" id="todoForm">
-              <input class="text-input" id="todoInput" type="text" maxlength="120"
-                     aria-label="新待辦事項" placeholder="新任務…" autocomplete="off" />
-              <button type="submit" class="ff-btn big" aria-label="加待辦事項">加</button>
+              <div class="todo-form-row">
+                <input class="text-input" id="todoInput" type="text" maxlength="120"
+                       aria-label="新待辦事項" placeholder="新任務…" autocomplete="off" />
+                <button type="submit" class="ff-btn big" aria-label="加待辦事項">加</button>
+              </div>
+              <div class="todo-form-meta">
+                <input class="text-input date-input" id="todoDate" type="date" aria-label="截止日期" />
+                <input class="text-input time-input" id="todoTime" type="time" aria-label="截止時間（可選）" />
+                <select class="select-input" id="todoTagSelect" aria-label="選擇標籤"></select>
+              </div>
             </form>
             <p class="form-error" id="todoError" role="alert" hidden></p>
             <div class="scroll-area grow" style="margin-top:8px">
               <ul class="todo-list" id="todoList"></ul>
               <p class="todo-empty" id="todoEmpty">未有待辦事項。<br />打上面加第一個任務啦。</p>
             </div>
-            <button type="button" class="clear-done" id="clearDone" hidden>清除已完成</button>
+            <div class="todo-foot-row">
+              <span id="todoSyncStatus">本機儲存</span>
+              <button type="button" class="clear-done" id="clearDone" hidden>清除已完成</button>
+            </div>
           </section>
+        </div>
+      </div>
+    </div>
 
-          <section class="ff-panel" aria-label="音樂" style="flex-shrink:0">
-            <header class="panel-head">
-              <span class="en">MUSIC</span>
-              <h2>音樂</h2>
-              <span class="ff-rule" aria-hidden="true"></span>
-              <span class="crystal" aria-hidden="true"></span>
-            </header>
-            <div id="musicBody"></div>
-          </section>
+    <!-- Google Apps Script 同步設定視窗 -->
+    <div class="modal-backdrop" id="syncModal" hidden>
+      <div class="ff-panel modal-card" role="dialog" aria-modal="true" aria-labelledby="syncModalTitle">
+        <header class="panel-head">
+          <span class="en">SYNC</span>
+          <h2 id="syncModalTitle">Google 同步設定</h2>
+          <span class="ff-rule" aria-hidden="true"></span>
+          <span class="crystal" aria-hidden="true"></span>
+        </header>
+        <p class="modal-note">
+          貼入你部署好嘅 Google Apps Script Web App 網址同自訂密鑰，就可以同步 <strong>Google Calendar（所有可見日曆）</strong> 同 <strong>Google Sheet 待辦清單</strong>。設定只會存喺呢部裝置，唔會寫入 GitHub。
+        </p>
+        <form id="syncForm">
+          <div class="modal-field">
+            <label for="gasUrlInput">APPS SCRIPT 網址（/exec）</label>
+            <input class="text-input" id="gasUrlInput" type="url" autocomplete="off"
+                   placeholder="https://script.google.com/macros/s/…/exec" />
+          </div>
+          <div class="modal-field">
+            <label for="gasTokenInput">自訂密鑰（SECRET_TOKEN）</label>
+            <input class="text-input" id="gasTokenInput" type="password" autocomplete="off"
+                   placeholder="喺 Apps Script 寫好嘅密鑰" />
+          </div>
+          <p class="form-error" id="syncFormError" role="alert" hidden></p>
+          <div class="modal-actions">
+            <button type="submit" class="ff-btn big" id="syncSaveBtn">儲存並同步</button>
+            <button type="button" class="ff-btn" id="syncDisconnectBtn">斷開連線</button>
+            <button type="button" class="ff-btn" id="syncCancelBtn">關閉</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- 標籤管理視窗 -->
+    <div class="modal-backdrop" id="tagModal" hidden>
+      <div class="ff-panel modal-card" role="dialog" aria-modal="true" aria-labelledby="tagModalTitle">
+        <header class="panel-head">
+          <span class="en">TAGS</span>
+          <h2 id="tagModalTitle">管理工作標籤</h2>
+          <span class="ff-rule" aria-hidden="true"></span>
+          <span class="crystal" aria-hidden="true"></span>
+        </header>
+        <form id="addTagForm">
+          <div class="todo-form-row">
+            <input class="text-input" id="newTagName" type="text" maxlength="20"
+                   placeholder="新標籤名（例如：家長日、考試）" autocomplete="off" />
+            <button type="submit" class="ff-btn big">新增</button>
+          </div>
+          <div class="color-row" id="tagColorRow" role="group" aria-label="標籤顏色"></div>
+          <p class="form-error" id="tagFormError" role="alert" hidden></p>
+        </form>
+        <ul class="tag-mgr-list" id="tagMgrList"></ul>
+        <div class="modal-actions">
+          <button type="button" class="ff-btn" id="tagModalClose">完成</button>
         </div>
       </div>
     </div>
@@ -592,11 +753,16 @@
         function hkToday() { return fmtHkYmd(new Date()); }
 
         /* Timeout-protected fetch compatible with older iPadOS Safari */
-        function fetchWithTimeout(url, timeoutMs) {
+        function fetchWithTimeout(url, timeoutMs, extraOpts) {
           var ms = timeoutMs || 10000;
           var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
           var timer = null;
           var opts = { cache: "no-store" };
+          if (extraOpts) {
+            for (var k in extraOpts) {
+              if (Object.prototype.hasOwnProperty.call(extraOpts, k)) opts[k] = extraOpts[k];
+            }
+          }
           if (controller) opts.signal = controller.signal;
           return new Promise(function (resolve, reject) {
             timer = setTimeout(function () {
@@ -800,215 +966,345 @@
         }
         $("refreshWeatherBtn").addEventListener("click", function () { fetchWeather(true); });
 
-        /* ---------- news（即時 RSS：香港電台 / Yahoo 香港 / DW 中文） ---------- */
-        var NEWS_FEEDS = {
-          local: {
-            source: "香港電台",
-            urls: [
-              { url: "https://rthk.hk/rthk/news/rss/c_expressnews_clocal.xml", source: "香港電台" },
-              { url: "https://hk.news.yahoo.com/rss/hong-kong", source: "Yahoo 新聞" }
-            ],
-            fallbackLink: "https://news.rthk.hk/rthk/ch/latest-news/local.htm",
-            fallbackLabel: "開香港電台新聞"
-          },
-          world: {
-            source: "香港電台",
-            urls: [
-              { url: "https://rthk.hk/rthk/news/rss/c_expressnews_cinternational.xml", source: "香港電台" },
-              { url: "https://rss.dw.com/rdf/rss-chi-all", source: "DW 中文" }
-            ],
-            fallbackLink: "https://news.rthk.hk/rthk/ch/latest-news/world.htm",
-            fallbackLabel: "開國際新聞"
+        /* ---------- Google Apps Script 同步設定 ---------- */
+        var gasCfg = store.get("kd.gas.v1", { url: "", token: "" });
+        if (!gasCfg || typeof gasCfg !== "object") gasCfg = { url: "", token: "" };
+        function hasGas() { return !!(gasCfg.url && gasCfg.url.trim()); }
+
+        /* ---------- Google Calendar（今日行程 + 聽日預告） ---------- */
+        var calCache = store.get("kd.cal.v1", null);
+        var calState = hasGas() ? (calCache ? "ok" : "loading") : "unconfigured";
+        var lastGasFetchAt = 0;
+
+        function hkNowHm() {
+          return fmtHkTime(new Date());
+        }
+        function hkTomorrow() {
+          var d = new Date(Date.now() + 24 * 60 * 60 * 1000);
+          return fmtHkYmd(d);
+        }
+
+        function renderCalEventList(events, isToday) {
+          if (!events || !events.length) {
+            return el("div", "cal-empty", isToday ? "今日暫時冇安排行程。" : "聽日暫時冇安排行程。");
           }
-        };
-        var newsCache = store.get("kd.news.v1", { local: [], world: [], sources: {}, fetchedAt: null });
-        if (!newsCache || typeof newsCache !== "object") newsCache = { local: [], world: [], sources: {}, fetchedAt: null };
-        if (!newsCache.sources) newsCache.sources = {};
-        var newsTab = "local";
-        var newsState = (newsCache.local && newsCache.local.length) ? "ok" : "loading";
-        var lastNewsFetchAt = 0;
-
-        function parseRssXml(xmlText, defaultSource) {
-          var doc = new DOMParser().parseFromString(xmlText, "text/xml");
-          var nodes = doc.querySelectorAll("item, entry");
-          var out = [];
-          for (var i = 0; i < nodes.length && out.length < 15; i++) {
-            var node = nodes[i];
-            var titleEl = node.querySelector("title");
-            var linkEl = node.querySelector("link");
-            var dateEl = node.querySelector("pubDate, updated, published, date");
-            var title = titleEl ? titleEl.textContent.trim() : "";
-            var link = "";
-            if (linkEl) {
-              link = (linkEl.getAttribute("href") || linkEl.textContent || "").trim();
+          var ul = el("ul", "cal-list");
+          var nowMs = Date.now();
+          var foundNext = false;
+          events.forEach(function (ev) {
+            var li = el("li", "cal-item");
+            var startMs = ev.startIso ? (parseDateSafe(ev.startIso) ? parseDateSafe(ev.startIso).getTime() : 0) : 0;
+            var endMs = ev.endIso ? (parseDateSafe(ev.endIso) ? parseDateSafe(ev.endIso).getTime() : 0) : 0;
+            var isNow = false;
+            if (isToday && !ev.allDay && startMs && endMs) {
+              if (nowMs >= startMs && nowMs < endMs) {
+                li.className += " is-now";
+                isNow = true;
+              } else if (nowMs >= endMs) {
+                li.className += " is-past";
+              } else if (!foundNext) {
+                li.className += " is-next";
+                foundNext = true;
+              }
             }
-            var pub = dateEl ? dateEl.textContent.trim() : "";
-            if (title && link) {
-              out.push({ title: title, link: link, source: defaultSource, publishedAt: pub });
-            }
-          }
-          if (!out.length) throw new Error("empty rss");
-          return out;
-        }
+            var bar = el("span", "cal-bar");
+            if (ev.color) bar.style.background = ev.color;
+            li.appendChild(bar);
 
-        function fetchSingleFeed(feedUrl, sourceName) {
-          var rss2jsonUrl = "https://api.rss2json.com/v1/api.json?rss_url=" + encodeURIComponent(feedUrl);
-          return fetchWithTimeout(rss2jsonUrl, 9000).then(function (r) { return r.json(); }).then(function (data) {
-            if (!data || data.status !== "ok" || !Array.isArray(data.items) || !data.items.length) {
-              throw new Error("rss2json empty");
-            }
-            return {
-              source: sourceName,
-              items: data.items.slice(0, 15).map(function (it) {
-                return {
-                  title: (it.title || "").trim(),
-                  link: it.link || "",
-                  source: sourceName,
-                  publishedAt: it.pubDate || ""
-                };
-              }).filter(function (it) { return it.title && it.link; })
-            };
-          }).catch(function () {
-            return fetchTextWithCorsFallback(feedUrl).then(function (xml) {
-              return { source: sourceName, items: parseRssXml(xml, sourceName) };
-            });
-          });
-        }
-
-        function fetchCategoryNews(key) {
-          var list = NEWS_FEEDS[key].urls;
-          var idx = 0;
-          function next() {
-            if (idx >= list.length) return Promise.reject(new Error("no feed available"));
-            var entry = list[idx++];
-            return fetchSingleFeed(entry.url, entry.source).catch(next);
-          }
-          return next();
-        }
-
-        function newsTimeLabel(iso) {
-          var d = parseDateSafe(iso);
-          if (!d) return "";
-          var day = fmtHkYmd(d);
-          var hm = fmtHkTime(d);
-          return day === hkToday() ? hm : (Number(day.slice(5, 7)) + "/" + Number(day.slice(8, 10)) + " " + hm);
-        }
-        function renderNews() {
-          $("tabLocal").setAttribute("aria-selected", newsTab === "local" ? "true" : "false");
-          $("tabWorld").setAttribute("aria-selected", newsTab === "world" ? "true" : "false");
-          var btn = $("refreshNewsBtn");
-          if (btn) btn.disabled = newsState === "loading";
-          var scroll = $("newsScroll");
-          scroll.innerHTML = "";
-          var items = newsCache && newsCache[newsTab] ? newsCache[newsTab] : [];
-          if (!items.length) {
-            var box = el("div", "empty-box");
-            if (newsState === "loading") {
-              box.appendChild(el("p", null, "載入緊即時新聞…"));
+            var timeCol = el("div", "cal-time");
+            if (ev.allDay) {
+              timeCol.appendChild(el("span", "cal-allday", "全日"));
             } else {
-              box.appendChild(el("p", null, "新聞暫時攞唔到，可以撳「更新」再試或者直接開網頁睇。"));
+              timeCol.appendChild(document.createTextNode(ev.startHm || fmtHkTime(ev.startIso) || "--:--"));
+              var endTxt = ev.endHm || fmtHkTime(ev.endIso);
+              if (endTxt) timeCol.appendChild(el("span", "end", "– " + endTxt));
+            }
+            li.appendChild(timeCol);
+
+            var main = el("div", "cal-main");
+            main.appendChild(el("p", "cal-title", ev.title || "（無標題）"));
+            var meta = el("div", "cal-meta");
+            if (isNow) meta.appendChild(el("span", "cal-badge-now", "進行中"));
+            if (ev.calendarName) {
+              var cn = el("span", "cal-calname");
+              var dot = el("span", "cal-dot");
+              dot.style.background = ev.color || "var(--accent)";
+              cn.appendChild(dot);
+              cn.appendChild(document.createTextNode(ev.calendarName));
+              meta.appendChild(cn);
+            }
+            if (ev.location) {
+              meta.appendChild(el("span", null, "📍 " + ev.location));
+            }
+            if (meta.childNodes.length) main.appendChild(meta);
+            li.appendChild(main);
+            ul.appendChild(li);
+          });
+          return ul;
+        }
+
+        function renderCalendar() {
+          var scroll = $("calScroll");
+          scroll.innerHTML = "";
+          var btn = $("refreshCalBtn");
+          if (btn) btn.disabled = calState === "loading";
+          var statusEl = $("calStatus");
+
+          if (!hasGas()) {
+            var box = el("div", "empty-box");
+            box.appendChild(el("p", null, "未連接 Google Calendar。貼入你嘅 Google Apps Script 網址，就會自動顯示今日行程、聽日預告，同埋雲端同步待辦清單。"));
+            var cfgBtn = el("button", "ff-btn big", "⚙ 立即設定");
+            cfgBtn.type = "button";
+            cfgBtn.addEventListener("click", openSyncModal);
+            box.appendChild(cfgBtn);
+            scroll.appendChild(box);
+            statusEl.textContent = "未連接";
+            return;
+          }
+
+          if (!calCache) {
+            var box2 = el("div", "empty-box");
+            if (calState === "loading") {
+              box2.appendChild(el("p", null, "讀取緊 Google Calendar 行程…"));
+              statusEl.textContent = "更新緊…";
+            } else {
+              box2.appendChild(el("p", null, "暫時讀唔到 Google Calendar，請檢查 Apps Script 網址／密鑰或 Wi-Fi。"));
               var row = el("div", "row");
               var retry = el("button", "ff-btn big", "再試");
               retry.type = "button";
-              retry.addEventListener("click", function () { fetchNews(true); });
-              var open = el("a", "ff-btn big", NEWS_FEEDS[newsTab].fallbackLabel);
-              open.href = NEWS_FEEDS[newsTab].fallbackLink;
-              open.target = "_blank";
-              open.rel = "noopener noreferrer";
+              retry.addEventListener("click", function () { syncFromGas(true); });
+              var editCfg = el("button", "ff-btn big", "檢查設定");
+              editCfg.type = "button";
+              editCfg.addEventListener("click", openSyncModal);
               row.appendChild(retry);
-              row.appendChild(open);
-              box.appendChild(row);
+              row.appendChild(editCfg);
+              box2.appendChild(row);
+              statusEl.textContent = "連接失敗";
             }
-            scroll.appendChild(box);
-          } else {
-            var ul = el("ul", "news-list");
-            items.forEach(function (n) {
-              var li = el("li");
-              var a = el("a");
-              a.href = n.link;
-              a.target = "_blank";
-              a.rel = "noopener noreferrer";
-              a.setAttribute("aria-label", n.source ? n.title + "（" + n.source + "）" : n.title);
-              a.appendChild(el("span", "news-time", newsTimeLabel(n.publishedAt)));
-              a.appendChild(el("span", "news-title", n.title));
-              if (n.source) a.appendChild(el("span", "news-source", n.source));
-              li.appendChild(a);
-              ul.appendChild(li);
-            });
-            scroll.appendChild(ul);
+            scroll.appendChild(box2);
+            return;
           }
-          $("newsSource").textContent = (newsCache.sources && newsCache.sources[newsTab]) || NEWS_FEEDS[newsTab].source;
-          var status = $("newsStatus");
-          if (newsState === "loading") status.textContent = "更新緊…";
-          else if (newsState === "error" && items.length) status.textContent = "更新唔到，顯示緊之前嘅新聞";
-          else if (newsState === "error") status.textContent = "暫時攞唔到";
-          else if (newsCache && newsCache.fetchedAt) status.textContent = "更新於 " + fmtHkDateTime(newsCache.fetchedAt);
-          else status.textContent = "";
+
+          var todayHead = el("div", "cal-section-head");
+          todayHead.appendChild(el("span", null, "今日行程"));
+          todayHead.appendChild(el("span", "sub", calCache.todayDate || hkToday()));
+          scroll.appendChild(todayHead);
+          scroll.appendChild(renderCalEventList(calCache.today || [], true));
+
+          var tmrHead = el("div", "cal-section-head");
+          tmrHead.appendChild(el("span", null, "聽日預告"));
+          tmrHead.appendChild(el("span", "sub", calCache.tomorrowDate || hkTomorrow()));
+          scroll.appendChild(tmrHead);
+          scroll.appendChild(renderCalEventList(calCache.tomorrow || [], false));
+
+          if (calState === "loading") statusEl.textContent = "更新緊…";
+          else if (calState === "error") statusEl.textContent = "更新失敗，顯示緊上次資料";
+          else if (calCache.updatedAt) statusEl.textContent = "更新於 " + fmtHkDateTime(calCache.updatedAt);
+          else statusEl.textContent = "已同步";
         }
 
-        function fetchNews(force) {
-          if (newsState === "loading" && !force) return;
-          newsState = "loading";
-          renderNews();
-          Promise.all([
-            fetchCategoryNews("local").then(function (r) { return { ok: true, data: r }; }, function () { return { ok: false }; }),
-            fetchCategoryNews("world").then(function (r) { return { ok: true, data: r }; }, function () { return { ok: false }; })
-          ]).then(function (results) {
-            var anyOk = false;
-            if (results[0].ok) {
-              newsCache.local = results[0].data.items;
-              newsCache.sources.local = results[0].data.source;
-              anyOk = true;
-            }
-            if (results[1].ok) {
-              newsCache.world = results[1].data.items;
-              newsCache.sources.world = results[1].data.source;
-              anyOk = true;
-            }
-            if (anyOk) {
-              newsCache.fetchedAt = new Date().toISOString();
-              newsState = "ok";
-              lastNewsFetchAt = Date.now();
-              store.set("kd.news.v1", newsCache);
-            } else {
-              newsState = "error";
-            }
-            renderNews();
-          });
-        }
-        $("tabLocal").addEventListener("click", function () { newsTab = "local"; renderNews(); });
-        $("tabWorld").addEventListener("click", function () { newsTab = "world"; renderNews(); });
-        $("refreshNewsBtn").addEventListener("click", function () { fetchNews(true); });
-
-        renderWeather();
-        renderNews();
-        fetchWeather(true);
-        fetchNews(true);
-        setInterval(function () { fetchWeather(false); }, 10 * 60 * 1000);
-        setInterval(function () { fetchNews(false); }, 15 * 60 * 1000);
-
-        /* ---------- to-do (localStorage) ---------- */
+        /* ---------- to-do + 標籤 + 排序 + Google Sheet 同步 ---------- */
+        var TAG_COLORS = ["#7fd4ff", "#f472b6", "#fbbf24", "#34d399", "#a78bfa", "#fb923c", "#f87171", "#2dd4bf"];
+        var DEFAULT_TAGS = [
+          { name: "CCA", color: "#7fd4ff" },
+          { name: "校園電視台", color: "#f472b6" },
+          { name: "校慶", color: "#fbbf24" },
+          { name: "S5 Maths", color: "#34d399" },
+          { name: "M2", color: "#a78bfa" },
+          { name: "中六數學", color: "#fb923c" }
+        ];
+        var tags = store.get("kd.tags.v1", null);
+        if (!Array.isArray(tags) || !tags.length) tags = DEFAULT_TAGS.slice();
         var todos = store.get("kd.todos.v1", []);
         if (!Array.isArray(todos)) todos = [];
-        function saveTodos() { store.set("kd.todos.v1", todos); }
+        var activeTagFilter = "ALL";
+        var todoSyncState = hasGas() ? "idle" : "local";
+        var todoLastSyncedAt = null;
+        var saveSyncTimer = null;
+        var pendingPush = false;
+
+        function getTagColor(name) {
+          for (var i = 0; i < tags.length; i++) {
+            if (tags[i].name === name) return tags[i].color;
+          }
+          return "#8fa3bf";
+        }
+
+        function updateTodoSyncLabel() {
+          var elSync = $("todoSyncStatus");
+          if (!elSync) return;
+          if (!hasGas()) { elSync.textContent = "僅本機儲存（未連接 Google）"; return; }
+          if (todoSyncState === "saving") elSync.textContent = "同步緊去 Google Sheet…";
+          else if (todoSyncState === "error") elSync.textContent = "同步失敗（已暫存本機，稍後重試）";
+          else if (todoLastSyncedAt) elSync.textContent = "已同步 Google Sheet · " + fmtHkTime(todoLastSyncedAt);
+          else elSync.textContent = "已連接 Google Sheet";
+        }
+
+        function persistLocal() {
+          store.set("kd.todos.v1", todos);
+          store.set("kd.tags.v1", tags);
+        }
+
+        function pushTodosToGas() {
+          if (!hasGas()) { updateTodoSyncLabel(); return; }
+          pendingPush = false;
+          todoSyncState = "saving";
+          updateTodoSyncLabel();
+          var payload = JSON.stringify({
+            token: gasCfg.token || "",
+            action: "save_todos",
+            todos: todos,
+            tags: tags
+          });
+          fetchWithTimeout(gasCfg.url.trim(), 12000, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: payload,
+            redirect: "follow"
+          }).then(function (r) { return r.json(); }).then(function (res) {
+            if (!res || !res.ok) throw new Error((res && res.error) || "sync failed");
+            todoSyncState = "ok";
+            todoLastSyncedAt = res.savedAt || new Date().toISOString();
+            updateTodoSyncLabel();
+          }).catch(function () {
+            pendingPush = true;
+            todoSyncState = "error";
+            updateTodoSyncLabel();
+          });
+        }
+
+        function saveTodosAndSync() {
+          persistLocal();
+          if (!hasGas()) { updateTodoSyncLabel(); return; }
+          pendingPush = true;
+          if (saveSyncTimer) clearTimeout(saveSyncTimer);
+          saveSyncTimer = setTimeout(pushTodosToGas, 450);
+        }
+
+        function isTodoOverdue(t, todayStr, nowHmStr) {
+          if (t.done || !t.dueDate) return false;
+          if (t.dueDate < todayStr) return true;
+          if (t.dueDate === todayStr && t.dueTime && t.dueTime < nowHmStr) return true;
+          return false;
+        }
+
+        function dueSortKey(t) {
+          if (!t.dueDate) return "9999-99-99 99:99";
+          return t.dueDate + " " + (t.dueTime ? t.dueTime : "23:59");
+        }
+
+        function formatDueBadge(t, todayStr, tmrStr, nowHmStr) {
+          if (!t.dueDate) return { text: "", cls: "" };
+          var overdue = isTodoOverdue(t, todayStr, nowHmStr);
+          var parts = t.dueDate.split("-");
+          var shortDate = parts.length === 3 ? (Number(parts[1]) + "/" + Number(parts[2])) : t.dueDate;
+          var label = shortDate;
+          var cls = "";
+          if (t.dueDate === todayStr) { label = "今日"; cls = "is-today"; }
+          else if (t.dueDate === tmrStr) { label = "聽日"; cls = "is-tomorrow"; }
+          if (t.dueTime) label += " " + t.dueTime;
+          if (overdue) { label = "已過期 · " + label; cls = "is-overdue"; }
+          return { text: label, cls: cls };
+        }
+
+        function renderTagSelect() {
+          var sel = $("todoTagSelect");
+          var prev = sel.value;
+          sel.innerHTML = "";
+          var noneOpt = document.createElement("option");
+          noneOpt.value = "";
+          noneOpt.textContent = "標籤：無";
+          sel.appendChild(noneOpt);
+          tags.forEach(function (tg) {
+            var opt = document.createElement("option");
+            opt.value = tg.name;
+            opt.textContent = tg.name;
+            sel.appendChild(opt);
+          });
+          if (prev) sel.value = prev;
+        }
+
+        function renderTagBar() {
+          var bar = $("tagBar");
+          bar.innerHTML = "";
+          var openCounts = {};
+          var totalOpen = 0;
+          todos.forEach(function (t) {
+            if (!t.done) {
+              totalOpen++;
+              if (t.tag) openCounts[t.tag] = (openCounts[t.tag] || 0) + 1;
+            }
+          });
+          var allBtn = el("button", "tag-chip");
+          allBtn.type = "button";
+          allBtn.setAttribute("aria-pressed", activeTagFilter === "ALL" ? "true" : "false");
+          allBtn.appendChild(document.createTextNode("全部"));
+          allBtn.appendChild(el("span", "cnt", String(totalOpen)));
+          allBtn.addEventListener("click", function () { activeTagFilter = "ALL"; renderTodos(); });
+          bar.appendChild(allBtn);
+
+          tags.forEach(function (tg) {
+            var b = el("button", "tag-chip");
+            b.type = "button";
+            b.setAttribute("aria-pressed", activeTagFilter === tg.name ? "true" : "false");
+            var dot = el("span", "tag-dot");
+            dot.style.background = tg.color;
+            b.appendChild(dot);
+            b.appendChild(document.createTextNode(tg.name));
+            var c = openCounts[tg.name] || 0;
+            if (c > 0) b.appendChild(el("span", "cnt", String(c)));
+            b.addEventListener("click", function () {
+              activeTagFilter = activeTagFilter === tg.name ? "ALL" : tg.name;
+              renderTodos();
+            });
+            bar.appendChild(b);
+          });
+        }
+
         function renderTodos() {
+          renderTagBar();
+          renderTagSelect();
           var list = $("todoList");
           list.innerHTML = "";
-          var done = 0;
-          todos.forEach(function (t) { if (t.done) done++; });
-          var pct = todos.length ? Math.round(done / todos.length * 100) : 0;
+          var todayStr = hkToday();
+          var tmrStr = hkTomorrow();
+          var nowHmStr = hkNowHm();
+
+          var doneCount = 0;
+          todos.forEach(function (t) { if (t.done) doneCount++; });
+          var pct = todos.length ? Math.round(doneCount / todos.length * 100) : 0;
           $("mpFill").style.width = pct + "%";
           $("mpPct").textContent = pct + "%";
           $("mpTrack").setAttribute("aria-label", "待辦完成率 " + pct + "%");
           $("todoCount").textContent = todos.length === 0
             ? "未有任務"
-            : "完成 " + done + " / " + todos.length + " 個任務";
-          $("todoEmpty").hidden = todos.length > 0;
+            : "待完成 " + (todos.length - doneCount) + " 個 · 已完成 " + doneCount + " / " + todos.length;
+
+          var filtered = todos.filter(function (t) {
+            if (activeTagFilter === "ALL") return true;
+            return t.tag === activeTagFilter;
+          });
+
+          filtered.sort(function (a, b) {
+            if (!!a.done !== !!b.done) return a.done ? 1 : -1;
+            var ka = dueSortKey(a), kb = dueSortKey(b);
+            if (ka !== kb) return ka < kb ? -1 : 1;
+            return (a.createdAt || 0) - (b.createdAt || 0);
+          });
+
+          $("todoEmpty").hidden = filtered.length > 0;
+          if (!filtered.length) {
+            $("todoEmpty").innerHTML = activeTagFilter === "ALL"
+              ? "未有待辦事項。<br />打上面加第一個任務啦。"
+              : "「" + activeTagFilter + "」暫時未有任務。";
+          }
           var clear = $("clearDone");
-          clear.hidden = done === 0;
-          clear.textContent = "清除已完成（" + done + "）";
-          todos.forEach(function (t) {
-            var li = el("li");
+          clear.hidden = doneCount === 0;
+          clear.textContent = "清除已完成（" + doneCount + "）";
+
+          filtered.forEach(function (t) {
+            var overdue = isTodoOverdue(t, todayStr, nowHmStr);
+            var li = el("li", overdue ? "is-overdue" : "");
             var label = el("label", "todo-label");
             var input = document.createElement("input");
             input.type = "checkbox";
@@ -1016,29 +1312,53 @@
             input.setAttribute("aria-label", "完成「" + t.text + "」");
             input.addEventListener("change", function () {
               t.done = input.checked;
-              saveTodos();
+              saveTodosAndSync();
               renderTodos();
             });
             var diamond = el("span", "todo-diamond");
             diamond.setAttribute("aria-hidden", "true");
             if (t.done) diamond.appendChild(el("span", null, "✓"));
-            var text = el("span", "todo-text" + (t.done ? " done" : ""), t.text);
+
+            var body = el("div", "todo-body");
+            body.appendChild(el("span", "todo-text" + (t.done ? " done" : ""), t.text));
+
+            var due = formatDueBadge(t, todayStr, tmrStr, nowHmStr);
+            if (due.text || t.tag) {
+              var sub = el("div", "todo-sub");
+              if (t.tag) {
+                var pill = el("span", "todo-tag-pill");
+                var c = getTagColor(t.tag);
+                pill.style.borderColor = c;
+                var td = el("span", "tag-dot");
+                td.style.background = c;
+                pill.appendChild(td);
+                pill.appendChild(document.createTextNode(t.tag));
+                sub.appendChild(pill);
+              }
+              if (due.text) {
+                sub.appendChild(el("span", "todo-due " + due.cls, "⏰ " + due.text));
+              }
+              body.appendChild(sub);
+            }
+
             label.appendChild(input);
             label.appendChild(diamond);
-            label.appendChild(text);
+            label.appendChild(body);
             var del = el("button", "todo-del", "×");
             del.type = "button";
             del.setAttribute("aria-label", "刪除「" + t.text + "」");
             del.addEventListener("click", function () {
               todos = todos.filter(function (x) { return x.id !== t.id; });
-              saveTodos();
+              saveTodosAndSync();
               renderTodos();
             });
             li.appendChild(label);
             li.appendChild(del);
             list.appendChild(li);
           });
+          updateTodoSyncLabel();
         }
+
         $("todoForm").addEventListener("submit", function (e) {
           e.preventDefault();
           var input = $("todoInput");
@@ -1050,134 +1370,211 @@
             return;
           }
           err.hidden = true;
-          todos.push({ id: Date.now() + "-" + Math.floor(Math.random() * 1e6), text: text.slice(0, 120), done: false });
+          var dueDate = $("todoDate").value || "";
+          var dueTime = $("todoTime").value || "";
+          if (dueTime && !dueDate) dueDate = hkToday();
+          var chosenTag = $("todoTagSelect").value || (activeTagFilter !== "ALL" ? activeTagFilter : "");
+          todos.push({
+            id: Date.now() + "-" + Math.floor(Math.random() * 1e6),
+            text: text.slice(0, 120),
+            done: false,
+            dueDate: dueDate,
+            dueTime: dueTime,
+            tag: chosenTag,
+            createdAt: Date.now()
+          });
           input.value = "";
-          saveTodos();
+          $("todoDate").value = "";
+          $("todoTime").value = "";
+          saveTodosAndSync();
           renderTodos();
         });
         $("clearDone").addEventListener("click", function () {
           todos = todos.filter(function (t) { return !t.done; });
-          saveTodos();
+          saveTodosAndSync();
           renderTodos();
         });
-        renderTodos();
 
-        /* ---------- music playlist (localStorage) ---------- */
-        var PLAYLIST_ID_RE = /^[A-Za-z0-9_-]{10,64}$/;
-        function parsePlaylistId(input) {
-          var text = (input || "").trim();
-          if (PLAYLIST_ID_RE.test(text)) return text;
-          try {
-            var url = new URL(text);
-            var host = url.hostname.replace(/^www\.|^m\./, "");
-            if (host !== "youtube.com" && host !== "music.youtube.com" && host !== "youtu.be") return null;
-            var id = url.searchParams.get("list") || "";
-            return PLAYLIST_ID_RE.test(id) ? id : null;
-          } catch (e) { return null; }
+        /* ---------- Google Apps Script 雙向同步（Calendar + To-Do + Tags） ---------- */
+        function syncFromGas(force) {
+          if (!hasGas()) {
+            calState = "unconfigured";
+            renderCalendar();
+            updateTodoSyncLabel();
+            return Promise.resolve();
+          }
+          if (calState === "loading" && !force) return Promise.resolve();
+          calState = "loading";
+          renderCalendar();
+          var sep = gasCfg.url.indexOf("?") >= 0 ? "&" : "?";
+          var url = gasCfg.url.trim() + sep + "action=all&token=" + encodeURIComponent(gasCfg.token || "") + "&_t=" + Date.now();
+          return fetchWithTimeout(url, 15000, { redirect: "follow" }).then(function (r) {
+            return r.json();
+          }).then(function (data) {
+            if (!data || !data.ok) throw new Error((data && data.error) || "Apps Script 回傳錯誤");
+            if (data.calendar) {
+              calCache = data.calendar;
+              store.set("kd.cal.v1", calCache);
+            }
+            calState = "ok";
+            lastGasFetchAt = Date.now();
+            if (!pendingPush) {
+              if (Array.isArray(data.tags) && data.tags.length) {
+                tags = data.tags;
+                store.set("kd.tags.v1", tags);
+              }
+              if (Array.isArray(data.todos)) {
+                todos = data.todos;
+                store.set("kd.todos.v1", todos);
+              }
+              todoSyncState = "ok";
+              todoLastSyncedAt = new Date().toISOString();
+            } else {
+              pushTodosToGas();
+            }
+            renderCalendar();
+            renderTodos();
+            return data;
+          }).catch(function (err) {
+            calState = "error";
+            renderCalendar();
+            throw err;
+          });
         }
-        var playlistId = store.get("kd.playlist.v1", null);
-        if (typeof playlistId !== "string" || !PLAYLIST_ID_RE.test(playlistId)) playlistId = null;
-        var editingPlaylist = false;
+        $("refreshCalBtn").addEventListener("click", function () { syncFromGas(true).catch(function () {}); });
 
-        function renderMusic() {
-          var body = $("musicBody");
-          body.innerHTML = "";
-          if (playlistId && !editingPlaylist) {
-            var frame = el("div", "music-frame");
-            var iframe = document.createElement("iframe");
-            iframe.src = "https://www.youtube.com/embed/videoseries?list=" + encodeURIComponent(playlistId) + "&rel=0";
-            iframe.title = "YouTube Music 播放清單";
-            iframe.setAttribute("sandbox", "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox");
-            iframe.setAttribute("referrerpolicy", "no-referrer");
-            iframe.setAttribute("loading", "lazy");
-            iframe.setAttribute("allow", "accelerometer; autoplay; encrypted-media; picture-in-picture");
-            iframe.setAttribute("allowfullscreen", "");
-            frame.appendChild(iframe);
-            body.appendChild(frame);
-            var actions = el("div", "music-actions");
-            var open = el("a", "ff-btn", "喺 YouTube Music 開");
-            open.href = "https://music.youtube.com/playlist?list=" + encodeURIComponent(playlistId);
-            open.target = "_blank";
-            open.rel = "noopener noreferrer";
-            open.setAttribute("aria-label", "喺 YouTube Music 開播放清單");
-            var change = el("button", "ff-btn", "換清單");
-            change.type = "button";
-            change.setAttribute("aria-label", "換播放清單");
-            change.addEventListener("click", function () { editingPlaylist = true; renderMusic(); });
-            var remove = el("button", "ff-btn", "移除清單");
-            remove.type = "button";
-            remove.setAttribute("aria-label", "移除播放清單");
-            remove.addEventListener("click", function () {
-              playlistId = null;
-              editingPlaylist = false;
-              store.remove("kd.playlist.v1");
-              renderMusic();
-            });
-            actions.appendChild(open);
-            actions.appendChild(change);
-            actions.appendChild(remove);
-            body.appendChild(actions);
+        /* ---------- 同步設定視窗 ---------- */
+        function openSyncModal() {
+          $("gasUrlInput").value = gasCfg.url || "";
+          $("gasTokenInput").value = gasCfg.token || "";
+          $("syncFormError").hidden = true;
+          $("syncDisconnectBtn").hidden = !hasGas();
+          $("syncModal").hidden = false;
+        }
+        function closeSyncModal() { $("syncModal").hidden = true; }
+        $("syncCfgBtn").addEventListener("click", openSyncModal);
+        $("syncCancelBtn").addEventListener("click", closeSyncModal);
+        $("syncModal").addEventListener("click", function (e) {
+          if (e.target === $("syncModal")) closeSyncModal();
+        });
+        $("syncDisconnectBtn").addEventListener("click", function () {
+          gasCfg = { url: "", token: "" };
+          calCache = null;
+          calState = "unconfigured";
+          todoSyncState = "local";
+          store.remove("kd.gas.v1");
+          store.remove("kd.cal.v1");
+          renderCalendar();
+          updateTodoSyncLabel();
+          closeSyncModal();
+        });
+        $("syncForm").addEventListener("submit", function (e) {
+          e.preventDefault();
+          var u = $("gasUrlInput").value.trim();
+          var tk = $("gasTokenInput").value.trim();
+          var errEl = $("syncFormError");
+          if (!u || u.indexOf("https://script.google.com/") !== 0) {
+            errEl.textContent = "請貼入正確嘅 Google Apps Script 網址（https://script.google.com/macros/s/…/exec）";
+            errEl.hidden = false;
             return;
           }
-          var form = el("form");
-          form.appendChild(el("p", "playlist-note",
-            "貼你 YouTube Music 播放清單嘅分享連結，之後開儀表板就播到。要用公開或者「知道連結嘅人」嘅清單，私人清單播唔到。"));
-          var row = el("div", "playlist-form-row");
-          var input = el("input", "text-input");
-          input.type = "url";
-          input.placeholder = "https://music.youtube.com/playlist?list=…";
-          input.setAttribute("aria-label", "YouTube Music 播放清單連結");
-          input.setAttribute("autocomplete", "off");
-          var save = el("button", "ff-btn big", "儲存");
-          save.type = "submit";
-          save.setAttribute("aria-label", "儲存播放清單");
-          row.appendChild(input);
-          row.appendChild(save);
-          form.appendChild(row);
-          var err = el("p", "form-error");
-          err.setAttribute("role", "alert");
-          err.hidden = true;
-          form.appendChild(err);
-          if (playlistId) {
-            var sub = el("div", "playlist-sub");
-            var cancel = el("button", "link-btn", "取消");
-            cancel.type = "button";
-            cancel.addEventListener("click", function () { editingPlaylist = false; renderMusic(); });
-            var remove2 = el("button", "link-btn", "移除清單");
-            remove2.type = "button";
-            remove2.setAttribute("aria-label", "移除播放清單");
-            remove2.addEventListener("click", function () {
-              playlistId = null;
-              editingPlaylist = false;
-              store.remove("kd.playlist.v1");
-              renderMusic();
-            });
-            sub.appendChild(cancel);
-            sub.appendChild(remove2);
-            form.appendChild(sub);
-          }
-          form.addEventListener("submit", function (e) {
-            e.preventDefault();
-            var value = input.value.trim();
-            if (!value) {
-              err.textContent = "貼條播放清單連結先啦";
-              err.hidden = false;
-              return;
-            }
-            var id = parsePlaylistId(value);
-            if (!id) {
-              err.textContent = "認唔到呢條連結，貼 YouTube Music 播放清單嘅分享連結啦";
-              err.hidden = false;
-              return;
-            }
-            playlistId = id;
-            editingPlaylist = false;
-            store.set("kd.playlist.v1", playlistId);
-            renderMusic();
+          errEl.hidden = true;
+          gasCfg = { url: u, token: tk };
+          store.set("kd.gas.v1", gasCfg);
+          var saveBtn = $("syncSaveBtn");
+          saveBtn.disabled = true;
+          saveBtn.textContent = "測試連線緊…";
+          syncFromGas(true).then(function () {
+            saveBtn.disabled = false;
+            saveBtn.textContent = "儲存並同步";
+            closeSyncModal();
+          }).catch(function (err) {
+            saveBtn.disabled = false;
+            saveBtn.textContent = "儲存並同步";
+            errEl.textContent = "連接唔到：" + (err && err.message ? err.message : "請檢查網址、密鑰同部署權限（任何人）");
+            errEl.hidden = false;
           });
-          body.appendChild(form);
+        });
+
+        /* ---------- 標籤管理視窗 ---------- */
+        var pickedTagColor = TAG_COLORS[0];
+        function renderTagManager() {
+          var crow = $("tagColorRow");
+          crow.innerHTML = "";
+          TAG_COLORS.forEach(function (hex) {
+            var sw = el("button", "color-swatch");
+            sw.type = "button";
+            sw.style.background = hex;
+            sw.setAttribute("aria-label", "顏色 " + hex);
+            sw.setAttribute("aria-pressed", pickedTagColor === hex ? "true" : "false");
+            sw.addEventListener("click", function () {
+              pickedTagColor = hex;
+              renderTagManager();
+            });
+            crow.appendChild(sw);
+          });
+          var ul = $("tagMgrList");
+          ul.innerHTML = "";
+          tags.forEach(function (tg) {
+            var li = el("li");
+            var left = el("span", "tag-mgr-name");
+            var dot = el("span", "tag-dot");
+            dot.style.background = tg.color;
+            left.appendChild(dot);
+            left.appendChild(document.createTextNode(tg.name));
+            var del = el("button", "ff-btn mini", "刪除");
+            del.type = "button";
+            del.addEventListener("click", function () {
+              tags = tags.filter(function (x) { return x.name !== tg.name; });
+              if (activeTagFilter === tg.name) activeTagFilter = "ALL";
+              saveTodosAndSync();
+              renderTodos();
+              renderTagManager();
+            });
+            li.appendChild(left);
+            li.appendChild(del);
+            ul.appendChild(li);
+          });
         }
-        renderMusic();
+        $("manageTagsBtn").addEventListener("click", function () {
+          $("newTagName").value = "";
+          $("tagFormError").hidden = true;
+          renderTagManager();
+          $("tagModal").hidden = false;
+        });
+        $("tagModalClose").addEventListener("click", function () { $("tagModal").hidden = true; });
+        $("tagModal").addEventListener("click", function (e) {
+          if (e.target === $("tagModal")) $("tagModal").hidden = true;
+        });
+        $("addTagForm").addEventListener("submit", function (e) {
+          e.preventDefault();
+          var name = $("newTagName").value.trim();
+          var errEl = $("tagFormError");
+          if (!name) { errEl.textContent = "請輸入標籤名稱"; errEl.hidden = false; return; }
+          for (var i = 0; i < tags.length; i++) {
+            if (tags[i].name === name) { errEl.textContent = "呢個標籤已經存在"; errEl.hidden = false; return; }
+          }
+          errEl.hidden = true;
+          tags.push({ name: name.slice(0, 20), color: pickedTagColor });
+          $("newTagName").value = "";
+          saveTodosAndSync();
+          renderTodos();
+          renderTagManager();
+        });
+
+        renderWeather();
+        renderCalendar();
+        renderTodos();
+        fetchWeather(true);
+        if (hasGas()) syncFromGas(true).catch(function () {});
+        setInterval(function () { fetchWeather(false); }, 10 * 60 * 1000);
+        setInterval(function () {
+          if (hasGas()) syncFromGas(false).catch(function () {});
+        }, 10 * 60 * 1000);
+        setInterval(function () {
+          if (calCache) renderCalendar();
+          renderTodos();
+        }, 60 * 1000);
 
         /* ---------- wake lock （常亮） ---------- */
         var wakeWanted = false;
@@ -1221,7 +1618,7 @@
           if (document.visibilityState === "visible") {
             tickClock();
             if (Date.now() - lastWeatherFetchAt > 5 * 60 * 1000) fetchWeather(false);
-            if (Date.now() - lastNewsFetchAt > 10 * 60 * 1000) fetchNews(false);
+            if (hasGas() && Date.now() - lastGasFetchAt > 5 * 60 * 1000) syncFromGas(false).catch(function () {});
             if (wakeWanted && !wakeLockObj) {
               requestWake().catch(function () {});
             }
