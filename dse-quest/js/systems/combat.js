@@ -80,7 +80,7 @@
             const cols = world.colliders || [];
             for (let i = 0; i < cols.length; i++) {
                 const c = cols[i];
-                if (!c || c.r < 0.85) continue;
+                if (!c || c.r < 0.5) continue;
                 const dTarget = Math.hypot(c.x - tx, c.z - tz);
                 if (dTarget < Math.max(0.35, c.r * 0.45)) continue;
                 const t = ((c.x - camPos.x) * dx + (c.z - camPos.z) * dz) / lenSq;
@@ -92,7 +92,7 @@
             const occs = world.getOccluders ? world.getOccluders() : [];
             for (let i = 0; i < occs.length; i++) {
                 const oc = occs[i];
-                if (!oc || !oc.root || oc.r < 1.0) continue;
+                if (!oc || !oc.root || oc.r < 0.55) continue;
                 if (oc.root.userData && (oc.root.userData._dqIsNpc || oc.root.userData._dqIsEnemy)) continue;
                 const dTarget = Math.hypot(oc.x - tx, oc.z - tz);
                 if (dTarget < 0.6) continue;
@@ -843,7 +843,7 @@
             const cols = world.colliders || [];
             for (let i = 0; i < cols.length; i++) {
                 const c = cols[i];
-                if (!c || c.r < 0.85) continue;
+                if (!c || c.r < 0.5) continue;
                 if (segHitsCol(ax, az, bx, bz, c.x, c.z, c.r)) return false;
             }
             return true;

@@ -1617,7 +1617,7 @@
         const goldChest = rpg.chests.find((c) => c.requireBoss === zCfg.bossId && !opened.includes(c.id));
         if (goldChest) {
             const d = Math.round(Math.hypot(goldChest.x - player.pos.x, goldChest.z - player.pos.z));
-            return { text: `🎁 開啟黃金寶箱奪取徽章 · ${compassDir(goldChest.x - player.pos.x, goldChest.z - player.pos.z)} ${d}m${expTag}`, targetX: goldChest.x, targetZ: goldChest.z };
+            return { text: `🎁 開啟黃金寶箱領取額外獎勵 · ${compassDir(goldChest.x - player.pos.x, goldChest.z - player.pos.z)} ${d}m${expTag}`, targetX: goldChest.x, targetZ: goldChest.z };
         }
         if (gotBadges.length >= 4 && !rpg.hasClearedCitadel()) {
             return { text: `🗺️ 按「地圖」前往終極 5** 魔王城！${expTag}`, targetX: null, targetZ: null };
@@ -1821,6 +1821,7 @@
                         let rx = Math.max(pad, Math.min(winW - pad, sx));
                         let ry = Math.max(82, Math.min(winH - 140, sy));
                         if (rx < 285 && ry < 228) ry = 228;
+                        if (rx > winW - 220 && ry < 215) ry = 215;
                         questArrowEl.style.left = rx + "px";
                         questArrowEl.style.top = ry + "px";
                         qaDirEl.style.transform = `rotate(${ang * 180 / Math.PI}deg)`;

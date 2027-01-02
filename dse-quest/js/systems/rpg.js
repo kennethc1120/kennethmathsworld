@@ -386,7 +386,7 @@
                 { id: "elder", name: "村長Hugo", role: "草原長老 · 主線指引", avatar: "🧙", file: P.HERO + "Mage.glb", x: -5.0, z: 11.8, rotY: 1.35, r: 4.1 },
                 { id: "scout", name: "斥候Joyce", role: "先鋒斥候 · 破盾教學", avatar: "🏹", file: P.HERO + "Ranger.glb", x: 3.6, z: -13.5, rotY: -0.38, r: 4.6 }
             ],
-            zone2: [{ id: "sage", name: "探險家 智敏", role: "回血補給 · 鍛造傳送", avatar: "🧭", file: P.HERO + "NPC_Explorer_Anne.glb", x: -30.5, z: 34.5, rotY: -0.55, r: 5.2 }],
+            zone2: [{ id: "sage", name: "探險家 智敏", role: "回血補給 · 鍛造傳送", avatar: "🧭", file: P.HERO + "NPC_Explorer_Anne.glb", x: -32.2, z: 35.2, rotY: -0.55, r: 5.2 }],
             zone3: [{ id: "sage", name: "博士・馬田", role: "回血補給 · 鍛造傳送", avatar: "🪓", file: P.HERO + "Barbarian.glb", x: 29.0, z: 25.5, rotY: -0.65, r: 5.2 }],
             zone4: [{ id: "sage", name: "特效師Kenny", role: "回血補給 · 鍛造傳送", avatar: "🗡️", file: P.HERO + "NPC_Bard_Henry.glb", x: 5.5, z: -46.0, rotY: -2.35, r: 5.2 }],
             zone5: [{ id: "sage", name: "莊子Kaka", role: "最終決戰補給", avatar: "🔮", file: P.HERO + "Mage.glb", x: -4.4, z: 18.2, rotY: 0.45, r: 5.2 }]
@@ -584,7 +584,7 @@
                 if (!hasBossKill) {
                     message = `${heroShort}，歡迎來到「代數翠綠草原」！\n\n🎄 呢場勇者冒險係獻給「2026–27 年度 5D 班聖誕天才匯演」嘅精彩演出！北面神廟前的【代數巨獸酋長】正守住「代數賢者徽章」。集齊四大王國的 4 枚賢者徽章，即可開啟【🏰 終極 5** 魔王城】！${betaNote}`;
                 } else if (!hasAlgBadge) {
-                    message = `太叻啦 ${heroShort}！你已經擊敗【代數巨獸酋長】，為 5D 班聖誕天才匯演打響頭炮！\n\n快去神廟右邊開啟【黃金寶箱】領取「🌿 代數賢者徽章」，然後點右上「🗺️ 世界地圖」前往其餘三大王國！${betaNote}`;
+                    message = `太叻啦 ${heroShort}！你已經擊敗【代數巨獸酋長】，為 5D 班聖誕天才匯演打響頭炮！\n\n你已獲得「🌿 代數賢者徽章」！亦可以去神廟右邊開啟【黃金寶箱】領取額外金幣與藥水獎勵，然後點右上「🗺️ 世界地圖」前往其餘三大王國！${betaNote}`;
                 } else {
                     message = `目前賢者徽章進度：${badges.length} / 4！5D 班聖誕天才匯演勇者團全力進發！\n\n點右上角「🗺️ 世界地圖」即可自由傳送去幾何遺跡、三角雪山、概率火山或終極魔王城！${betaNote}`;
                 }

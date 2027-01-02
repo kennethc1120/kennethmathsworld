@@ -2441,8 +2441,8 @@
                 buildWeather(zCfg.weather);
             } else if (activeZoneId === "zone2") {
                 // ===== Zone 2：幾何古代遺跡（西南綠洲營地 + 中央圓形鬥獸場 + 東方太陽神廟大道） =====
-                // 西南綠洲探險營地（開闊乾沙平台，與綠洲水邊保持 ≥3.6m 距離防卡位）
-                buildCampfireRing(-39.5, 34.5, 0xffb347, 1.95);
+                // 西南綠洲探險營地（開闊平坦高台內側，與綠洲水邊及帳篷保持安全淨空）
+                buildCampfireRing(-37.8, 35.4, 0xffb347, 1.95);
                 placeProp(P.DUNGEON + "crates_stacked.gltf", -25.0, 36.2, 1.5, 0.5, 0, 0.9);
                 placeProp(P.DUNGEON + "barrel_large_decorated.gltf", -29.2, 39.4, 1.1, 0.2, 0, 0.6);
 
@@ -2569,7 +2569,7 @@
                 [[-44, 18], [-25, 16], [-38, 13]].forEach(([ox, oz]) => placeProp(P.LANDMARKS + "Ruins_PalmTree.glb", ox, oz, 8.6 + rand() * 1.4, rand() * Math.PI * 2, -0.38, 0.65));
                 for (let i = 0; i < 24; i++) {
                     const x = (rand() - 0.5) * 138, z = (rand() - 0.5) * 138;
-                    if (Math.hypot(x, z) > 70 || Math.hypot(x, z - 4) < 18 || Math.hypot(x + 34, z - 22) < 11) continue;
+                    if (Math.hypot(x, z) > 70 || Math.hypot(x, z - 4) < 18 || Math.hypot(x + 34, z - 22) < 11 || Math.hypot(x + 35, z - 36) < 10.5) continue;
                     const h = 1.6 + rand() * 2.5;
                     placeProp(P.NATURE + `Rock_Medium_${1 + (i % 3)}.gltf`, x, z, h, rand() * Math.PI * 2, -0.18, h * 0.55);
                 }
@@ -2577,13 +2577,13 @@
                 for (let i = 0; i < 32; i++) {
                     const x = -38 + rand() * 26;
                     const z = 16 + rand() * 24;
-                    if (Math.hypot(x + 36, z - 38) < 3.5 || Math.hypot(x + 34, z - 22) < 10.5) continue;
+                    if (Math.hypot(x + 36, z - 38) < 3.5 || Math.hypot(x + 34, z - 22) < 10.5 || Math.hypot(x + 35, z - 36) < 10.5) continue;
                     placeProp(P.NATURE + (i % 2 === 0 ? "Pebble_Round_1.gltf" : "Pebble_Round_2.gltf"), x, z, 0.28 + rand() * 0.24, rand() * Math.PI * 2, -0.02, 0, { castShadow: false });
                 }
                 for (let i = 0; i < 10; i++) {
                     const x = -38 + rand() * 26;
                     const z = 16 + rand() * 24;
-                    if (Math.hypot(x + 36, z - 38) < 4.5 || Math.hypot(x + 34, z - 22) < 11.2) continue;
+                    if (Math.hypot(x + 36, z - 38) < 4.5 || Math.hypot(x + 34, z - 22) < 11.2 || Math.hypot(x + 35, z - 36) < 10.5) continue;
                     const h = 0.55 + rand() * 0.55;
                     placeProp(P.NATURE + `Rock_Medium_${1 + (i % 3)}.gltf`, x, z, h, rand() * Math.PI * 2, -0.08, h * 0.5);
                 }
@@ -2804,7 +2804,7 @@
                 [[39.2, 20.5, 8.2, 0.5], [25.0, 17.5, 7.6, 1.9], [19.8, 25.2, 8.0, 2.8]].forEach(([px, pz, ph, pr]) => {
                     placeProp(P.LANDMARKS + "Snow_Pine.glb", px, pz, ph, pr, -0.42, 0.72);
                 });
-                [[29.0, 27.8, 1.15], [26.8, 26.2, 1.4], [22.4, 22.8, 1.65], [18.8, 19.6, 1.2], [31.6, 23.4, 0.95]].forEach(([rx, rz, rh], idx) => {
+                [[26.2, 29.6, 1.15], [26.8, 26.2, 1.4], [22.4, 22.8, 1.65], [18.8, 19.6, 1.2], [31.6, 23.4, 0.95]].forEach(([rx, rz, rh], idx) => {
                     placeProp(P.NATURE + `Rock_Medium_${1 + (idx % 3)}.gltf`, rx, rz, rh, idx * 1.1, -0.12, rh * 0.5);
                 });
                 for (let pi = 0; pi < 16; pi++) {
@@ -3403,6 +3403,19 @@
                 if (dSq < minDist * minDist && dSq > 0.0001) {
                     const d = Math.sqrt(dSq), push = minDist - d;
                     pos.x += (dx / d) * push; pos.z += (dz / d) * push;
+                }
+            }
+            if (activeZoneId === "zone1") {
+                // 圓形碰撞體（尤其水車）推擠後再夾緊一次溪流空氣牆，防止被推上河岸斜坡浮空卡位
+                const isMonster = (radius || 0) >= 0.7;
+                const bridgeHalf = isMonster ? 2.55 : 2.75;
+                const bankMargin = isMonster ? 5.35 : 5.15;
+                if (Math.abs(pos.x) > bridgeHalf) {
+                    const sz = getStreamZ(pos.x);
+                    const dS = pos.z - sz;
+                    if (Math.abs(dS) < bankMargin) {
+                        pos.z = sz + (dS >= 0 ? bankMargin : -bankMargin);
+                    }
                 }
             }
             const r = Math.hypot(pos.x, pos.z);
