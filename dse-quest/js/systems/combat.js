@@ -34,13 +34,15 @@
             wizard_boss:     { color: 0xff5500, speed: 11.5, cd: 4.0 },
             ghost_skull_mini:{ color: 0xc084fc, speed: 11.2, cd: 4.5 },
             citadel_mage_mini:{ color: 0x38bdf8, speed: 11.4, cd: 4.4 },
-            dragon_final:    { color: 0xf43f5e, speed: 12.2, cd: 3.8 }
+            dragon_final:    { color: 0xf43f5e, speed: 12.2, cd: 3.8 },
+            kenneth_chan:    { color: 0xfde047, speed: 12.8, cd: 3.4 }
         };
         const SHOCKWAVE_BOSSES = {
             orc_boss:           { color: 0xf97316, maxR: 7.8, cd: 7.5 },
             crystal_golem_boss: { color: 0x38bdf8, maxR: 8.4, cd: 7.2 },
             yeti_boss:          { color: 0xbae6fd, maxR: 8.4, cd: 7.0 },
-            dragon_final:       { color: 0xd946ef, maxR: 9.6, cd: 6.5 }
+            dragon_final:       { color: 0xd946ef, maxR: 9.6, cd: 6.5 },
+            kenneth_chan:       { color: 0xf59e0b, maxR: 11.5, cd: 6.0 }
         };
         let enemies = [];
         let arrows = [];
@@ -454,13 +456,51 @@
                 } else if (!target.phase3ShieldDone) {
                     nextHp = Math.max(Math.floor(target.maxHp * 0.33), nextHp);
                 }
+            } else if (target.tpl && target.tpl.id === "kenneth_chan") {
+                if (!target.phase2ShieldDone) {
+                    nextHp = Math.max(Math.floor(target.maxHp * 0.50), nextHp);
+                } else if (!target.phase3ShieldDone) {
+                    nextHp = Math.max(Math.floor(target.maxHp * 0.25), nextHp);
+                }
             }
             target.hp = Math.max(0, nextHp);
         }
 
         function checkBossPhases(target, tp) {
             if (!target || target.tpl.kind !== "boss" || target.hp <= 0) return;
-            if (target.tpl.id === "dragon_final") {
+            if (target.tpl.id === "kenneth_chan") {
+                if (!target.phase2ShieldDone && target.hp <= target.maxHp * 0.50) {
+                    target.phase2ShieldDone = true;
+                    target.shields = 2;
+                    target.speedMult = 1.22;
+                    setShieldVisual(target);
+                    vfx.addShake(0.36);
+                    SFX.warn();
+                    target.telegraphTimer = 1.35;
+                    target.telegraphKind = "phase2";
+                    if (target.warnRing) {
+                        target.warnRing.visible = true;
+                        target.warnRing.scale.setScalar(2.1);
+                    }
+                    vfx.spawnFloatText(new THREE.Vector3(tp.x, tp.y + 1.8, tp.z), "⚡ 第 2 階段：幾何聖陣・加速解放！", "crit");
+                    if (cb.onActionFeedback) cb.onActionFeedback("⚡ 第 2 階段：Kenneth Chan 加速並蓄力大招「幾何聖陣震波」！注意紅金警告圈跳躍／閃避！", 4200);
+                } else if (!target.phase3ShieldDone && target.hp <= target.maxHp * 0.25) {
+                    target.phase3ShieldDone = true;
+                    target.shields = 2;
+                    target.speedMult = 1.34;
+                    setShieldVisual(target);
+                    vfx.addShake(0.42);
+                    SFX.warn();
+                    target.telegraphTimer = 1.50;
+                    target.telegraphKind = "phase3";
+                    if (target.warnRing) {
+                        target.warnRing.visible = true;
+                        target.warnRing.scale.setScalar(2.55);
+                    }
+                    vfx.spawnFloatText(new THREE.Vector3(tp.x, tp.y + 2.0, tp.z), "🔥 終焉階段：最強大招蓄力中！", "crit");
+                    if (cb.onActionFeedback) cb.onActionFeedback("🔥 終焉階段：Kenneth Chan 蓄力最強招「終焉微積連環」！準備閃避三連法球與震波！", 4500);
+                }
+            } else if (target.tpl.id === "dragon_final") {
                 if (!target.phase2ShieldDone && target.hp <= target.maxHp * 0.66) {
                     target.phase2ShieldDone = true;
                     target.shields = 1;
@@ -538,6 +578,7 @@
                 if (cb.onBossRematchDone) cb.onBossRematchDone({ bossName: e.tpl.name, elapsed, grade, bonusGold });
             }
             if (e.tpl.id === "dragon_final" && cb.onFinalVictory) cb.onFinalVictory(e);
+            if (e.tpl.id === "kenneth_chan" && cb.onSecretBossDefeated) cb.onSecretBossDefeated(e);
         }
 
         function triggerLinkTime(target, dur) {
@@ -563,7 +604,9 @@
 
             const topics = target ? target.tpl.topics : (zCfg ? zCfg.topics : ["alg", "vary", "poly"]);
             let minDiff = 1, maxDiff = 2;
-            if (target && target.tpl.id === "dragon_final") {
+            if (target && target.tpl.id === "kenneth_chan") {
+                minDiff = 3; maxDiff = 4;
+            } else if (target && target.tpl.id === "dragon_final") {
                 minDiff = target.phase3ShieldDone ? 3 : 2;
                 maxDiff = target.phase3ShieldDone ? 4 : 3;
             } else if (target && target.tpl.id === "ghost_skull_mini") {
@@ -623,7 +666,7 @@
                     const dmg = Math.round((res.linkTime ? baseDmg * critMult : baseDmg) * streakMult);
                     applyEnemyDamage(target, dmg);
                     target.flash = 0.35;
-                    target.stunTimer = res.linkTime ? 3.8 : 2.1;
+                    target.stunTimer = res.linkTime ? (target.tpl.id === "kenneth_chan" ? 4.2 : 3.8) : (target.tpl.id === "kenneth_chan" ? 2.6 : 2.1);
                     target.state = "stunned";
                     target.warnRing.visible = false;
                     target.warnFlash = false;
@@ -1031,6 +1074,35 @@
                 e.x += e.vx * dt; e.z += e.vz * dt;
                 e.vx *= Math.pow(0.015, dt); e.vz *= Math.pow(0.015, dt);
 
+                // Kenneth Chan 階段大招前搖計時器（清楚紅金警告圈 → 爆發震波 / 三連法球）
+                if (e.telegraphTimer > 0) {
+                    e.telegraphTimer -= dt;
+                    e.yaw = Math.atan2(dx, dz);
+                    if (e.warnRing) {
+                        e.warnRing.visible = true;
+                        e.warnRing.material.opacity = 0.45 + Math.sin(time * 26) * 0.25;
+                    }
+                    e.warnFlash = true;
+                    if (e.telegraphTimer <= 0) {
+                        const kind = e.telegraphKind;
+                        e.telegraphKind = null;
+                        if (e.warnRing) { e.warnRing.visible = false; e.warnRing.scale.setScalar(1.0); }
+                        e.warnFlash = false;
+                        e.playAnim("attack", 1.35, true);
+                        const sw = SHOCKWAVE_BOSSES[e.tpl.id];
+                        if (sw) spawnBossShockwave(e, sw);
+                        if (kind === "phase3" && RANGED_CASTERS[e.tpl.id]) {
+                            const rc = RANGED_CASTERS[e.tpl.id];
+                            const baseAng = Math.atan2(dx, dz);
+                            [-0.32, 0, 0.32].forEach((off) => {
+                                const ang = baseAng + off;
+                                spawnEnemyOrb(e, { x: e.x + Math.sin(ang) * 10, z: e.z + Math.cos(ang) * 10 }, rc);
+                            });
+                        }
+                    }
+                    continue;
+                }
+
                 // 出生／傳送後首 5 秒安全保護、魔王城封印未解或已獲徽章和平首領：保持待機、不騷擾玩家
                 if (dragonSealed || bossPeaceful) {
                     if (dragonSealed && lockedEnemy === e) lockedEnemy = null;
@@ -1084,6 +1156,7 @@
                         if (spawnSafeTimer <= 0 && dist < e.tpl.attackRange + CFG.PLAYER.RADIUS) {
                             const dmgRes = player.takeDamage(e.tpl.atk, { x: dx, z: dz }, {
                                 isBoss: e.tpl.kind === "boss",
+                                maxHpRatioCap: e.tpl.id === "kenneth_chan" ? 0.42 : 0,
                                 bossPos: e.tpl.kind === "boss" ? { x: e.homeX, z: e.homeZ } : null,
                                 sourceName: e.tpl.name,
                                 sourceKind: e.tpl.kind === "boss" ? "boss" : "normal"
@@ -1150,7 +1223,9 @@
                                 attackingCount++;
                                 globalAttackStaggerTimer = 0.72;
                                 e.state = "windup";
-                                e.stateTimer = (curZoneId === "zone1" && e.tpl.kind === "normal") ? 0.84 : 0.68;
+                                e.stateTimer = e.tpl.id === "kenneth_chan"
+                                    ? (e.phase2ShieldDone ? 0.85 : 1.05)
+                                    : (curZoneId === "zone1" && e.tpl.kind === "normal") ? 0.84 : 0.68;
                                 e.playAnim("idle", 1, false);
                                 SFX.warn();
                             } else {
@@ -1395,6 +1470,7 @@
                             const isBossOrb = !!(orb.caster && orb.caster.tpl && orb.caster.tpl.kind === "boss");
                             const res = player.takeDamage(orb.dmg, { x: orb.dx, z: orb.dz }, {
                                 isBoss: isBossOrb,
+                                maxHpRatioCap: (orb.caster && orb.caster.tpl && orb.caster.tpl.id === "kenneth_chan") ? 0.38 : 0,
                                 bossPos: isBossOrb ? { x: orb.caster.homeX, z: orb.caster.homeZ } : null,
                                 sourceName: (orb.caster && orb.caster.tpl && orb.caster.tpl.name) ? `${orb.caster.tpl.name}（遠程法球）` : "遠程法球",
                                 sourceKind: "ranged"
@@ -1457,6 +1533,7 @@
                     } else {
                         const res = player.takeDamage(w.dmg, { x: pPos.x - w.x, z: pPos.z - w.z }, {
                             isBoss: true,
+                            maxHpRatioCap: (w.boss && w.boss.tpl && w.boss.tpl.id === "kenneth_chan") ? 0.40 : 0,
                             bossPos: w.boss ? { x: w.boss.homeX, z: w.boss.homeZ } : { x: w.x, z: w.z },
                             sourceName: (w.boss && w.boss.tpl && w.boss.tpl.name) ? `${w.boss.tpl.name}（地面震波）` : "首領震波",
                             sourceKind: "shockwave"

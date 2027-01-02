@@ -1104,10 +1104,13 @@
                 return "parry";
             }
             if (!bypass && invulnTimer > 0) return "invuln";
-            // P0-1：LV1 面對首領單擊傷害硬上限 15，確保新手至少有 6–8 下容錯
+            // P0-1：LV1 面對首領單擊傷害硬上限 15；隱藏首領等可指定 maxHpRatioCap 避免一招秒殺
             let finalDmg = Math.max(1, Math.round(Number(dmg) || 0));
             if (level <= 1 && opts && opts.isBoss) {
                 finalDmg = Math.min(finalDmg, 15);
+            }
+            if (opts && opts.isBoss && opts.maxHpRatioCap) {
+                finalDmg = Math.min(finalDmg, Math.max(15, Math.round(maxHp * opts.maxHpRatioCap)));
             }
             if (!bypass && shielding) {
                 const baseBlock = DQ.ITEMS && DQ.ITEMS.getShieldBlockRate

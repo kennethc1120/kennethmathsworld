@@ -159,6 +159,14 @@
             exp: 650, gold: 550, shields: 3, maxPhases: 3, respawnSec: 90,
             topics: ["alg","vary","poly","geo","mens","coord","quad","log","trig","ineq","seq","stats","prob"],
             minDiff: 2, kind: "boss", mapColor: "#f43f5e"
+        },
+        // ===== 隱藏終極 Boss：Kenneth Chan（雪山神秘之劍 → 黑暗競技場） =====
+        kenneth_chan: {
+            id: "kenneth_chan", name: "Kenneth Chan", file: "Kenneth.glb", fromQuestMon: true,
+            rotY: 0, height: 3.35, radius: 1.45, hp: 960, atk: 46, speed: 4.35, aggroRange: 30.0, attackRange: 4.4,
+            exp: 900, gold: 800, shields: 2, maxPhases: 3, respawnSec: 9999,
+            topics: ["alg","vary","poly","geo","mens","coord","quad","log","trig","ineq","seq","stats","prob"],
+            minDiff: 3, kind: "boss", secretBoss: true, mapColor: "#f5d061"
         }
     };
 
@@ -228,6 +236,9 @@
             { type: "citadel_mage_mini", x:  3.6, z: -11.5 },
             // 終段：3 階段終極魔龍祭壇
             { type: "dragon_final", x: 0.0, z: -38.0 }
+        ],
+        zone_secret: [
+            { type: "kenneth_chan", x: 0.0, z: -6.5 }
         ]
     };
 

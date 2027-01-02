@@ -14,6 +14,7 @@
         const onBountyReady = cb.onBountyReady || (() => {});
         const onOpenStats = cb.onOpenStats || null;
         const onStartWeakTrial = cb.onStartWeakTrial || null;
+        const onEnterSecretArena = cb.onEnterSecretArena || null;
 
         const TOPIC_NAME_MAP = {
             alg: "基礎代數", vary: "變分法", poly: "多項式", geo: "平面幾何", mens: "求積法",
@@ -207,6 +208,18 @@
         let bountyCursor = 0;
         let trialRecords = {};
         let weakTrialDate = "";
+        let secretBossDefeated = false;
+        let secretTitle = "";
+
+        function isSecretSwordUnlocked() {
+            return Boolean((clearedCitadel || bossesDefeated.includes("dragon_final")) && badges.length >= 4 && !secretBossDefeated);
+        }
+
+        function syncSecretSwordVisual() {
+            if (world && world.setSecretSwordVisible) {
+                world.setSecretSwordVisible(currentZoneId === "zone3" && isSecretSwordUnlocked());
+            }
+        }
 
         function getTodayKey() {
             try { return new Date().toISOString().slice(0, 10); } catch (_) { return "2027-01-01"; }
@@ -613,6 +626,7 @@
                 return Object.assign({}, d, { root, baseY: y, ring, beam, tagEl });
             });
             syncChestVisuals();
+            syncSecretSwordVisual();
         }
 
         function openDialog(npc) {
@@ -635,6 +649,9 @@
                     message = `太叻啦 ${heroShort}！你已經擊敗【代數巨獸酋長】，為 5D 班聖誕天才匯演打響頭炮！\n\n你已獲得「🌿 代數賢者徽章」！亦可以去神廟右邊開啟【黃金寶箱】領取額外金幣與藥水獎勵，然後點右上「🗺️ 世界地圖」前往其餘三大王國！${betaNote}`;
                 } else {
                     message = `目前賢者徽章進度：${badges.length} / 4！5D 班聖誕天才匯演勇者團全力進發！\n\n點右上角「🗺️ 世界地圖」即可自由傳送去幾何遺跡、三角雪山、概率火山或終極魔王城！${betaNote}`;
+                }
+                if (isSecretSwordUnlocked()) {
+                    message += "\n\n「……對了，我最近覺得雪山很特別。」";
                 }
             } else if (npc.id === "scout") {
                 if (!npcGifts.includes("scout_starter")) {
@@ -1013,8 +1030,17 @@
                     }
                 }
             }
+            if (zCfg && zCfg.id === "zone3" && isSecretSwordUnlocked() && world.getSecretSwordPos) {
+                const sp = world.getSecretSwordPos();
+                if (sp) {
+                    const spd = Math.hypot(pos.x - sp.x, pos.z - sp.z);
+                    if (spd < 4.8) {
+                        candidates.push({ kind: "secret_sword", interactKey: "secret_sword", dist: spd, x: sp.x, z: sp.z, title: "🗡️ 雪地神秘之劍", sub: "一股未知的強大氣息從劍身湧出…", btnLabel: "觸碰之劍" });
+                    }
+                }
+            }
             if (!candidates.length) return null;
-            const KIND_BIAS = { chest: -1.15, rematch: -0.5, npc: -0.35, campfire: 0.0, shrine: 1.5 };
+            const KIND_BIAS = { chest: -1.15, secret_sword: -0.8, rematch: -0.5, npc: -0.35, campfire: 0.0, shrine: 1.5 };
             let best = null, bestScore = Infinity;
             for (let i = 0; i < candidates.length; i++) {
                 const cand = candidates[i];
@@ -1031,6 +1057,7 @@
             if (inter.kind === "chest") return openChest(inter.obj);
             if (inter.kind === "npc") { openDialog(inter.obj); return true; }
             if (inter.kind === "rematch" && triggerRematchFn) { return !!triggerRematchFn(); }
+            if (inter.kind === "secret_sword" && onEnterSecretArena) { onEnterSecretArena(); return true; }
             if (inter.kind === "campfire") {
                 player.healFull(); onSaveRequest(true);
                 vfx.spawnBurst(new THREE.Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z), { color: 0x4dff9e, count: 22, speed: 6 });
@@ -1051,6 +1078,7 @@
             if (!bossesDefeated.includes(bossId)) bossesDefeated.push(bossId);
             if (bossId === "dragon_final") clearedCitadel = true;
             syncChestVisuals();
+            syncSecretSwordVisual();
             const BOSS_BADGE_MAP = {
                 orc_boss: "alg",
                 crystal_golem_boss: "geo",
@@ -1420,7 +1448,9 @@
                 bountiesCompleted,
                 bountyCursor,
                 trialRecords: JSON.parse(JSON.stringify(trialRecords)),
-                weakTrialDate
+                weakTrialDate,
+                secretBossDefeated,
+                secretTitle
             };
         }
 
@@ -1489,7 +1519,11 @@
                 trialRecords = cleanTr;
             }
             if (typeof data.weakTrialDate === "string") weakTrialDate = data.weakTrialDate;
+            if (data.secretBossDefeated) secretBossDefeated = true;
+            if (typeof data.secretTitle === "string") secretTitle = data.secretTitle;
+            if (secretBossDefeated && !secretTitle) secretTitle = "討伐老師者";
             syncChestVisuals();
+            syncSecretSwordVisual();
         }
 
         loadZone("zone1");
@@ -1576,6 +1610,17 @@
             isStylePreviewOpen: () => activeModal === "shop" && currentShopTab === "styles",
             getBadges: () => badges.slice(),
             hasClearedCitadel: () => clearedCitadel,
+            isSecretSwordUnlocked,
+            hasDefeatedSecretBoss: () => secretBossDefeated,
+            getSecretTitle: () => secretTitle,
+            markSecretBossDefeated: () => {
+                if (!secretBossDefeated) {
+                    secretBossDefeated = true;
+                    secretTitle = "討伐老師者";
+                }
+                syncSecretSwordVisual();
+                onSaveRequest(true);
+            },
             getWrongIds: () => wrongIds.slice(),
             getTopicStats: () => JSON.parse(JSON.stringify(topicStats)),
             getQuizStreak: () => ({ current: quizStreak, best: bestStreak })

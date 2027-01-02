@@ -262,6 +262,12 @@
     const wbHpFill = document.getElementById("wb-hp-fill");
     const wbSub = document.getElementById("wb-sub");
     const victoryModal = document.getElementById("victory-modal");
+    const secretIntroOverlay = document.getElementById("secret-intro-overlay");
+    const secretVictoryModal = document.getElementById("secret-victory-modal");
+    const secretVictoryCloseBtn = document.getElementById("secret-victory-close-btn");
+    const hudSecretTitleEl = document.getElementById("hud-secret-title");
+    let secretVictoryOpen = false;
+    let secretIntroActive = false;
     const victoryStats = document.getElementById("victory-stats");
     const victoryCloseBtn = document.getElementById("victory-close-btn");
     const defeatModal = document.getElementById("defeat-modal");
@@ -302,7 +308,7 @@
     }
 
     function isAnyModalOpen() {
-        return (quiz && quiz.isOpen()) || (rpg && rpg.isModalOpen()) || signOpen || mapOpen || statsOpen || victoryOpen || defeatOpen || renameOpen || switchingZone;
+        return (quiz && quiz.isOpen()) || (rpg && rpg.isModalOpen()) || signOpen || mapOpen || statsOpen || victoryOpen || secretVictoryOpen || secretIntroActive || defeatOpen || renameOpen || switchingZone;
     }
 
     function updateInputLock() {
@@ -322,6 +328,11 @@
             sp.textContent = earned ? b.icon : "◇";
             badgesRow.appendChild(sp);
         });
+        if (hudSecretTitleEl) {
+            const defeated = !!(rpg.hasDefeatedSecretBoss && rpg.hasDefeatedSecretBoss());
+            hudSecretTitleEl.classList.toggle("hidden", !defeated);
+            if (defeated) hudSecretTitleEl.textContent = `⚔️ ${rpg.getSecretTitle() || "討伐老師者"}`;
+        }
     }
 
     const bannerQueue = [];
@@ -558,6 +569,42 @@
         updateInputLock();
     }
 
+    async function enterSecretArena() {
+        if (switchingZone || secretIntroActive) return;
+        secretIntroActive = true;
+        updateInputLock();
+        if (secretIntroOverlay) {
+            secretIntroOverlay.classList.remove("hidden", "fade-out");
+        }
+        DQ.SFX.warn();
+        await new Promise((r) => setTimeout(r, 1500));
+        await switchZone("zone_secret");
+        if (DQ.SFX && DQ.SFX.setBossBattle) DQ.SFX.setBossBattle(true);
+        if (rSys && rSys.setBossMood) rSys.setBossMood(true);
+        if (secretIntroOverlay) {
+            secretIntroOverlay.classList.add("fade-out");
+            setTimeout(() => {
+                secretIntroOverlay.classList.add("hidden");
+                secretIntroOverlay.classList.remove("fade-out");
+                secretIntroActive = false;
+                updateInputLock();
+            }, 560);
+        } else {
+            secretIntroActive = false;
+            updateInputLock();
+        }
+    }
+
+    if (secretVictoryCloseBtn && secretVictoryModal) {
+        secretVictoryCloseBtn.addEventListener("click", () => {
+            if (DQ.SFX.uiClick) DQ.SFX.uiClick();
+            secretVictoryOpen = false;
+            secretVictoryModal.classList.add("hidden");
+            updateInputLock();
+            switchZone("zone3");
+        });
+    }
+
     if (mapCloseBtn && mapModal) mapCloseBtn.addEventListener("click", () => { mapOpen = false; mapModal.classList.add("hidden"); updateInputLock(); });
     if (victoryCloseBtn && victoryModal) victoryCloseBtn.addEventListener("click", () => { if (DQ.SFX.uiClose) DQ.SFX.uiClose(); victoryOpen = false; victoryModal.classList.add("hidden"); updateInputLock(); });
     function closeDefeatModal(openWrongTab) {
@@ -568,6 +615,17 @@
         if (openWrongTab) {
             if (DQ.SFX.uiClick) DQ.SFX.uiClick();
             openStatsModal("wrong");
+            return;
+        }
+        const curZoneAfterDefeat = world && world.getCurrentZone ? world.getCurrentZone() : "zone1";
+        if (curZoneAfterDefeat === "zone_secret") {
+            if (defeatContinueBtn) defeatContinueBtn.textContent = "🔥 繼續冒險";
+            if (defeatWrongBtn) defeatWrongBtn.textContent = "📕 重溫錯題";
+            if (openWrongTab) {
+                enterSecretArena();
+                return;
+            }
+            switchZone("zone3");
             return;
         }
         if (DQ.SFX.uiClick) DQ.SFX.uiClick();
@@ -717,7 +775,7 @@
                 const missingText = prog.missingBadges.length > 0
                     ? `尚差 ${prog.missingBadges.length} 枚徽章（${prog.missingBadges.join("、")}）解封終極 5** 魔王城`
                     : "已集齊 4 枚賢者徽章，終極 5** 魔王城已解封！";
-                banner.innerHTML = `<div><div class="stats-banner-title">🏅 賢者徽章 ${prog.badgesEarned} / ${prog.badgesTotal} ｜ 📖 魔物圖鑑 ${discCount} / ${prog.bestiary.length}</div><div class="stats-banner-sub">${missingText}</div></div>`;
+                banner.innerHTML = `<div><div class="stats-banner-title">🏅 賢者徽章 ${prog.badgesEarned} / ${prog.badgesTotal} ｜ 📖 魔物圖鑑 ${discCount} / ${prog.bestiary.length}</div><div class="stats-banner-sub">${missingText}</div>${(rpg.hasDefeatedSecretBoss && rpg.hasDefeatedSecretBoss()) ? `<div class="stats-secret-badge">⚔️ 隱藏稱號：${rpg.getSecretTitle() || "討伐老師者"} ｜ 👑 暗影終焉印記（已解鎖）</div>` : ""}</div>`;
                 statsBody.appendChild(banner);
 
                 const zHead = document.createElement("div");
@@ -1008,7 +1066,8 @@
                 showActionFeedback(`📜 懸賞達成：【${def.icon} ${def.title}】！按 N 打開戰績書領取獎勵！`, 3800);
             },
             onOpenStats: (tab) => openStatsModal(tab),
-            onStartWeakTrial: (weakInfo) => startWeakTopicTrial(weakInfo)
+            onStartWeakTrial: (weakInfo) => startWeakTopicTrial(weakInfo),
+            onEnterSecretArena: () => enterSecretArena()
         });
 
         combat = DQ.createCombatSystem(rSys.scene, world, player, vfx, quiz, {
@@ -1078,6 +1137,14 @@
                 if (victoryModal) victoryModal.classList.remove("hidden");
                 updateInputLock();
                 DQ.SFX.chime();
+            },
+            onSecretBossDefeated: () => {
+                if (rpg && rpg.markSecretBossDefeated) rpg.markSecretBossDefeated();
+                renderBadgesHUD();
+                secretVictoryOpen = true;
+                if (secretVictoryModal) secretVictoryModal.classList.remove("hidden");
+                updateInputLock();
+                DQ.SFX.chime();
             }
         });
 
@@ -1114,7 +1181,14 @@
                 }
                 if (defeatCauseEl) defeatCauseEl.textContent = `死因：${causeName}${lastDmg}`;
                 if (defeatTipEl) defeatTipEl.textContent = `💡 建議：${advice}`;
-                if (defeatStatusEl) defeatStatusEl.textContent = "✅ HP / SP 已於營火回滿｜裝備、金幣、徽章與寶箱進度全部保留";
+                if (defeatStatusEl) defeatStatusEl.textContent = "✅ HP / SP 已回滿｜裝備、金幣、徽章與寶箱進度全部保留";
+                if (inf.zoneId === "zone_secret") {
+                    if (defeatContinueBtn) defeatContinueBtn.textContent = "❄️ 返回雪山（可再戰）";
+                    if (defeatWrongBtn) defeatWrongBtn.textContent = "⚔️ 立即重試";
+                } else {
+                    if (defeatContinueBtn) defeatContinueBtn.textContent = "🔥 繼續冒險";
+                    if (defeatWrongBtn) defeatWrongBtn.textContent = "📕 重溫錯題";
+                }
                 defeatOpen = true;
                 if (defeatModal) defeatModal.classList.remove("hidden");
                 if (combat && combat.setSpawnGrace) combat.setSpawnGrace(4.5);

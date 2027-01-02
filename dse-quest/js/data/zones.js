@@ -152,6 +152,33 @@
             hasGrass: false,
             weather: "arcane",
             banner: "banner_patternA_red.gltf"
+        },
+        zone_secret: {
+            id: "zone_secret",
+            code: "SECRET ARENA · ECLIPSE",
+            icon: "🌑",
+            name: "黑暗競技場",
+            biome: "eclipse",
+            hidden: true,
+            recLevel: "LV 12+",
+            recLvNum: 12,
+            topics: ["alg","vary","poly","geo","mens","coord","quad","log","trig","ineq","seq","stats","prob"],
+            topicLabel: "全 13 課題 · 終焉極限戰",
+            badgeId: null,
+            bossId: "kenneth_chan",
+            bossName: "Kenneth Chan",
+            minDiff: 3,
+            requiresAllBadges: false,
+            spawn: { x: 0, z: 13.5, yaw: Math.PI },
+            shrinePos: { x: 0, z: -42, rotY: 0 },
+            waterKind: "void",
+            sky: { top: 0x020205, mid: 0x04040a, horizon: 0x090814, fog: 0x020205, cloudTint: 0x0a0a14, sun: 0xfde68a, sunInt: 1.55, hemiTop: 0x2a243d, hemiBot: 0x040408, hemiInt: 0.30, exposure: 0.94 },
+            palette: { primary: 0x0a0a10, secondary: 0x1a1826, accent: 0xf5d061, rimColor: 0xfde68a, rimInt: 0.38, fogTiers: [0x020205, 0x06060f, 0x0c0a1a] },
+            terrain: { c1: 0x090910, c2: 0x12111d, path: 0x1a1826, bank: 0xf5d061, cliff: 0x050508 },
+            water: { color: 0xf5d061, emissive: 0xd97706, emissiveInt: 0.5, opacity: 0.8 },
+            hasGrass: false,
+            weather: "arcane",
+            banner: "banner_patternA_red.gltf"
         }
     };
 })();

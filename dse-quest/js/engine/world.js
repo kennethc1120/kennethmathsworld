@@ -49,6 +49,7 @@
     }
 
     function getTerrainHeight(x, z) {
+        if (activeZoneId === "zone_secret") return 0.0;
         if (activeZoneId === "zone5") return 0.5;
 
         // Zone 2：金色沙漠沙丘 + 風蝕沙脊 + 西南綠洲盆地 + 中央鬥獸場 + 東方抬高太陽神廟
@@ -166,6 +167,7 @@
     }
 
     function getWalkableHeight(x, z) {
+        if (activeZoneId === "zone_secret") return 0.0;
         if (activeZoneId === "zone5") return 0.5;
         const th = getTerrainHeight(x, z);
         if (activeZoneId === "zone1") {
@@ -252,9 +254,12 @@
                 P.DUNGEON + "barrel_large_decorated.gltf", P.DUNGEON + "crates_stacked.gltf",
                 P.CHAR + "animal-eagle.glb", P.CHAR + "animal-crab.glb"
             );
+        } else if (zoneId === "zone_secret") {
+            return [P.QUEST_MON + "Kenneth.glb"];
         } else if (zoneId === "zone3") {
             zExtras.push(
                 P.HERO + "Barbarian.glb",
+                P.PROPS + "boss_sword.glb",
                 P.RTS + "RTS_WatchTower.glb", P.RTS + "RTS_Mine.glb",
                 P.LANDMARKS + "Snow_Pine.glb",
                 P.LANDMARKS + "Snow_WatchTower.glb",
@@ -343,6 +348,8 @@
         let waterShaderUniforms = null;
         let campfirePos = null;
         let challengePillarPos = null;
+        let secretSwordGroup = null;
+        let secretSwordPos = null;
         let citadelSealActive = false;
         let citadelSealMesh = null;
         let grassUniforms = null;
@@ -663,6 +670,8 @@
             waterShaderUniforms = null;
             campfirePos = null;
             challengePillarPos = null;
+            secretSwordGroup = null;
+            secretSwordPos = null;
             shrineRune = null;
             shrineBeam = null;
             fireLight = null;
@@ -1507,6 +1516,73 @@
                 softAmb.userData = { isCampAmb: true };
                 zoneGroup.add(softAmb);
                 fireSprites.push(softAmb);
+            }
+
+            // ===== 隱藏區域：黑暗競技場（Kenneth Chan 終焉對決） =====
+            if (activeZoneId === "zone_secret") {
+                const abyssS = new THREE.Mesh(
+                    new THREE.PlaneGeometry(320, 320).rotateX(-Math.PI / 2),
+                    new THREE.MeshBasicMaterial({ color: 0x020205 })
+                );
+                abyssS.position.y = -0.35;
+                zoneGroup.add(trackDyn(abyssS));
+
+                const arenaDisk = new THREE.Mesh(
+                    new THREE.CylinderGeometry(22.0, 23.0, 0.7, 48),
+                    new THREE.MeshStandardMaterial({ color: 0x0b0b14, roughness: 0.42, metalness: 0.35 })
+                );
+                arenaDisk.position.y = -0.35;
+                arenaDisk.receiveShadow = true;
+                zoneGroup.add(trackDyn(arenaDisk));
+
+                // 金色幾何魔法陣（同心圓＋內接六芒三角）
+                const goldLineMat = new THREE.MeshBasicMaterial({ color: 0xf5d061, transparent: true, opacity: 0.72, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+                const goldDimMat = new THREE.MeshBasicMaterial({ color: 0xd97706, transparent: true, opacity: 0.42, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+                [[5.4, 5.65, goldLineMat], [10.8, 11.05, goldDimMat], [16.2, 16.48, goldLineMat], [19.4, 19.85, goldLineMat]].forEach(([rIn, rOut, mt]) => {
+                    const ring = new THREE.Mesh(new THREE.RingGeometry(rIn, rOut, 64).rotateX(-Math.PI / 2), mt);
+                    ring.position.y = 0.03;
+                    zoneGroup.add(trackDyn(ring));
+                });
+                const triMat = new THREE.LineBasicMaterial({ color: 0xfde68a, transparent: true, opacity: 0.65 });
+                [0, Math.PI / 3].forEach((offset) => {
+                    const pts = [];
+                    for (let k = 0; k <= 3; k++) {
+                        const a = offset + (k / 3) * Math.PI * 2;
+                        pts.push(new THREE.Vector3(Math.cos(a) * 16.2, 0.04, Math.sin(a) * 16.2));
+                    }
+                    const geo = new THREE.BufferGeometry().setFromPoints(pts);
+                    zoneGroup.add(trackDyn(new THREE.Line(geo, triMat)));
+                });
+
+                // 頂置戲劇聚光燈錐（零額外陰影貼圖，確保 iPhone 穩定）
+                const spotCone = new THREE.Mesh(
+                    new THREE.CylinderGeometry(2.2, 12.2, 28, 28, 1, true),
+                    new THREE.MeshBasicMaterial({ color: 0xfde68a, transparent: true, opacity: 0.075, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })
+                );
+                spotCone.position.set(0, 14, -2);
+                zoneGroup.add(trackDyn(spotCone));
+                const spotCore = new THREE.PointLight(0xfde68a, 2.35, 38, 1.15);
+                spotCore.position.set(0, 16, -2);
+                zoneGroup.add(spotCore);
+                const heroRim = new THREE.PointLight(0xc084fc, 0.85, 22, 1.5);
+                heroRim.position.set(0, 5.5, 14);
+                zoneGroup.add(heroRim);
+
+                // 外環懸浮幾何微粒（輕量 96 粒）
+                const dustPos = new Float32Array(96 * 3);
+                for (let di = 0; di < 96; di++) {
+                    const a = rand() * Math.PI * 2;
+                    const rr = 6 + rand() * 19;
+                    dustPos[di * 3] = Math.cos(a) * rr;
+                    dustPos[di * 3 + 1] = 0.8 + rand() * 12;
+                    dustPos[di * 3 + 2] = Math.sin(a) * rr;
+                }
+                const dustGeo = new THREE.BufferGeometry();
+                dustGeo.setAttribute("position", new THREE.BufferAttribute(dustPos, 3));
+                const dustPts = new THREE.Points(dustGeo, new THREE.PointsMaterial({ color: 0xfde68a, size: 0.22, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+                zoneGroup.add(trackDyn(dustPts));
+                weatherPts = dustPts;
+                return;
             }
 
             // ===== Zone 5：終極 5** 魔王城星穹大殿 =====
@@ -2498,6 +2574,57 @@
                     if (Math.hypot(x, z) > 68 || Math.hypot(x, z - 14) < 17.5 || getPathDist(x, z) < 4.5 || Math.abs(z - getStreamZ(x)) < 5.5) continue;
                     placeProp(rand() > 0.45 ? P.NATURE + "Bush_Common_Flowers.gltf" : P.NATURE + "Bush_Common.gltf", x, z, 1.15 + rand() * 0.5, rand() * Math.PI * 2, -0.06, 0);
                 }
+                // 隱藏神秘之劍（雪山大屋後方 (24.0, 54.0)，未達條件時保持 hidden === false！）
+                const swX = 24.0, swZ = 54.0;
+                const swY = getTerrainHeight(swX, swZ);
+                secretSwordPos = new THREE.Vector3(swX, swY, swZ);
+                secretSwordGroup = new THREE.Group();
+                secretSwordGroup.position.set(swX, swY, swZ);
+                secretSwordGroup.visible = false;
+                // 小雪石冢底座
+                const swMound = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.68, 1.25, 0.42, 10),
+                    new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.90, metalness: 0.02 })
+                );
+                swMound.position.y = 0.08;
+                secretSwordGroup.add(swMound);
+                // 劍身本體（boss_sword.glb 頂部刀尖位於 -Z/+Y 側，轉正為劍尖插入雪地、劍柄朝上）
+                const swRaw = Assets.cloneStatic(P.PROPS + "boss_sword.glb");
+                if (swRaw) {
+                    const swHolder = new THREE.Group();
+                    swRaw.rotation.set(-0.78, 0.0, 0.14);
+                    swHolder.add(swRaw);
+                    const swNorm = Assets.normalizeToGround(swHolder, 2.95, 0.4);
+                    swNorm.position.set(0, -0.22, 0);
+                    secretSwordGroup.add(swNorm);
+                } else {
+                    const fbBlade = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.4, 0.08), new THREE.MeshStandardMaterial({ color: 0xf5d061, emissive: 0xd97706, emissiveIntensity: 0.7, metalness: 0.85, roughness: 0.2 }));
+                    fbBlade.position.y = 1.25;
+                    secretSwordGroup.add(fbBlade);
+                }
+                // 柔和金光符紋圈＋暖金光暈
+                const swRing = new THREE.Mesh(
+                    new THREE.RingGeometry(1.05, 1.28, 32).rotateX(-Math.PI / 2),
+                    new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.68, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+                );
+                swRing.position.y = 0.16;
+                secretSwordGroup.add(swRing);
+                const swGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+                    map: procTex.glowSprite,
+                    color: 0xfde68a,
+                    transparent: true,
+                    opacity: 0.36,
+                    blending: THREE.AdditiveBlending,
+                    depthWrite: false
+                }));
+                swGlow.position.y = 1.55;
+                swGlow.scale.set(2.4, 2.9, 1);
+                secretSwordGroup.add(swGlow);
+                const swLight = new THREE.PointLight(0xfde68a, 1.55, 11, 1.6);
+                swLight.position.y = 1.7;
+                secretSwordGroup.add(swLight);
+                zoneGroup.add(trackDyn(secretSwordGroup));
+
                 spawnZoneAnimals([
                     [P.CHAR + "animal-deer.glb", -16, -8, 1.9, 3.4], [P.CHAR + "animal-fox.glb", 14, -12, 0.95, 4.5], [P.CHAR + "animal-bunny.glb", 9, -4, 0.65, 4.0]
                 ]);
@@ -2703,6 +2830,57 @@
                     const isRubble = i % 2 === 0;
                     placeProp(isRubble ? P.DUNGEON + "rubble_large.gltf" : P.NATURE + `Rock_Medium_${1 + (i % 3)}.gltf`, x, z, isRubble ? 1.2 + rand() * 0.6 : 1.0 + rand() * 0.7, rand() * Math.PI * 2, -0.1, 0.75);
                 }
+                // 隱藏神秘之劍（雪山大屋後方 (24.0, 54.0)，未達條件時保持 hidden === false！）
+                const swX = 24.0, swZ = 54.0;
+                const swY = getTerrainHeight(swX, swZ);
+                secretSwordPos = new THREE.Vector3(swX, swY, swZ);
+                secretSwordGroup = new THREE.Group();
+                secretSwordGroup.position.set(swX, swY, swZ);
+                secretSwordGroup.visible = false;
+                // 小雪石冢底座
+                const swMound = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.68, 1.25, 0.42, 10),
+                    new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.90, metalness: 0.02 })
+                );
+                swMound.position.y = 0.08;
+                secretSwordGroup.add(swMound);
+                // 劍身本體（boss_sword.glb 頂部刀尖位於 -Z/+Y 側，轉正為劍尖插入雪地、劍柄朝上）
+                const swRaw = Assets.cloneStatic(P.PROPS + "boss_sword.glb");
+                if (swRaw) {
+                    const swHolder = new THREE.Group();
+                    swRaw.rotation.set(-0.78, 0.0, 0.14);
+                    swHolder.add(swRaw);
+                    const swNorm = Assets.normalizeToGround(swHolder, 2.95, 0.4);
+                    swNorm.position.set(0, -0.22, 0);
+                    secretSwordGroup.add(swNorm);
+                } else {
+                    const fbBlade = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.4, 0.08), new THREE.MeshStandardMaterial({ color: 0xf5d061, emissive: 0xd97706, emissiveIntensity: 0.7, metalness: 0.85, roughness: 0.2 }));
+                    fbBlade.position.y = 1.25;
+                    secretSwordGroup.add(fbBlade);
+                }
+                // 柔和金光符紋圈＋暖金光暈
+                const swRing = new THREE.Mesh(
+                    new THREE.RingGeometry(1.05, 1.28, 32).rotateX(-Math.PI / 2),
+                    new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.68, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+                );
+                swRing.position.y = 0.16;
+                secretSwordGroup.add(swRing);
+                const swGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+                    map: procTex.glowSprite,
+                    color: 0xfde68a,
+                    transparent: true,
+                    opacity: 0.36,
+                    blending: THREE.AdditiveBlending,
+                    depthWrite: false
+                }));
+                swGlow.position.y = 1.55;
+                swGlow.scale.set(2.4, 2.9, 1);
+                secretSwordGroup.add(swGlow);
+                const swLight = new THREE.PointLight(0xfde68a, 1.55, 11, 1.6);
+                swLight.position.y = 1.7;
+                secretSwordGroup.add(swLight);
+                zoneGroup.add(trackDyn(secretSwordGroup));
+
                 spawnZoneAnimals([
                     [P.CHAR + "animal-eagle.glb", -14, -18, 1.5, 4.2], [P.CHAR + "animal-crab.glb", -27, 25, 0.85, 3.2]
                 ]);
@@ -2885,6 +3063,7 @@
                     if (Math.hypot(x, z) > 72) continue;
                     if (Math.hypot((x - 4) / 21, (z - 2) / 17) < 1.05) continue;
                     if (Math.hypot(x - 34, z - 30) < 13 || Math.hypot(x - 42, z - 38) < 11 || Math.hypot(x + 44, z + 40) < 14) continue;
+                    if (Math.hypot(x - 24.0, z - 54.0) < 6.5) continue;
                     placeProp(P.LANDMARKS + "Snow_Pine.glb", x, z, 6.4 + rand() * 4.4, rand() * Math.PI * 2, -0.42, 0.78);
                 }
                 // 10 座露岩雪崖塊（打破大面積純白平地感）
@@ -2894,11 +3073,13 @@
                     const x = Math.cos(ang) * rad, z = Math.sin(ang) * rad;
                     if (Math.hypot((x - 4) / 22, (z - 2) / 18) < 1.06) continue;
                     if (Math.hypot(x - 34, z - 30) < 14 || Math.hypot(x + 44, z + 40) < 15) continue;
+                    if (Math.hypot(x - 24.0, z - 54.0) < 7.0) continue;
                     placeProp(P.LANDMARKS + "Snow_ExposedCliff.glb", x, z, 5.2 + rand() * 3.8, rand() * Math.PI * 2, -0.25, 2.2);
                 }
                 for (let i = 0; i < 20; i++) {
                     const x = (rand() - 0.5) * 138, z = (rand() - 0.5) * 138;
                     if (Math.hypot(x, z) > 70 || Math.hypot((x - 4) / 20, (z - 2) / 16) < 1.02) continue;
+                    if (Math.hypot(x - 24.0, z - 54.0) < 6.0) continue;
                     const h = 1.6 + rand() * 2.4;
                     placeProp(P.NATURE + `Rock_Medium_${1 + (i % 3)}.gltf`, x, z, h, rand() * Math.PI * 2, -0.18, h * 0.55);
                 }
@@ -2942,6 +3123,57 @@
                     zoneGroup.add(trackDyn(cluster));
                     addCollider(cx, cz, 0.72);
                 }
+                // 隱藏神秘之劍（雪山大屋後方 (24.0, 54.0)，未達條件時保持 hidden === false！）
+                const swX = 24.0, swZ = 54.0;
+                const swY = getTerrainHeight(swX, swZ);
+                secretSwordPos = new THREE.Vector3(swX, swY, swZ);
+                secretSwordGroup = new THREE.Group();
+                secretSwordGroup.position.set(swX, swY, swZ);
+                secretSwordGroup.visible = false;
+                // 小雪石冢底座
+                const swMound = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.68, 1.25, 0.42, 10),
+                    new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.90, metalness: 0.02 })
+                );
+                swMound.position.y = 0.08;
+                secretSwordGroup.add(swMound);
+                // 劍身本體（boss_sword.glb 頂部刀尖位於 -Z/+Y 側，轉正為劍尖插入雪地、劍柄朝上）
+                const swRaw = Assets.cloneStatic(P.PROPS + "boss_sword.glb");
+                if (swRaw) {
+                    const swHolder = new THREE.Group();
+                    swRaw.rotation.set(-0.78, 0.0, 0.14);
+                    swHolder.add(swRaw);
+                    const swNorm = Assets.normalizeToGround(swHolder, 2.95, 0.4);
+                    swNorm.position.set(0, -0.22, 0);
+                    secretSwordGroup.add(swNorm);
+                } else {
+                    const fbBlade = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.4, 0.08), new THREE.MeshStandardMaterial({ color: 0xf5d061, emissive: 0xd97706, emissiveIntensity: 0.7, metalness: 0.85, roughness: 0.2 }));
+                    fbBlade.position.y = 1.25;
+                    secretSwordGroup.add(fbBlade);
+                }
+                // 柔和金光符紋圈＋暖金光暈
+                const swRing = new THREE.Mesh(
+                    new THREE.RingGeometry(1.05, 1.28, 32).rotateX(-Math.PI / 2),
+                    new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.68, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+                );
+                swRing.position.y = 0.16;
+                secretSwordGroup.add(swRing);
+                const swGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+                    map: procTex.glowSprite,
+                    color: 0xfde68a,
+                    transparent: true,
+                    opacity: 0.36,
+                    blending: THREE.AdditiveBlending,
+                    depthWrite: false
+                }));
+                swGlow.position.y = 1.55;
+                swGlow.scale.set(2.4, 2.9, 1);
+                secretSwordGroup.add(swGlow);
+                const swLight = new THREE.PointLight(0xfde68a, 1.55, 11, 1.6);
+                swLight.position.y = 1.7;
+                secretSwordGroup.add(swLight);
+                zoneGroup.add(trackDyn(secretSwordGroup));
+
                 spawnZoneAnimals([
                     [P.CHAR + "animal-polar.glb", -24, 18, 1.55, 3.2], [P.CHAR + "animal-penguin.glb", 14, 12, 0.9, 3.6]
                 ]);
@@ -3415,6 +3647,15 @@
         }
 
         function resolveColliders(pos, radius) {
+            if (activeZoneId === "zone_secret") {
+                const dS = Math.hypot(pos.x, pos.z);
+                if (dS > 19.2) {
+                    const k = 19.2 / dS;
+                    pos.x *= k;
+                    pos.z *= k;
+                }
+                return;
+            }
             if (activeZoneId === "zone5") {
                 // 雙護法紫色封印光牆擋板（解除前不可越過 z = -14.2 進入魔王圓殿）
                 if (citadelSealActive && pos.z < -14.2 && pos.z > -16.8 && Math.abs(pos.x) <= 6.2) {
@@ -3515,7 +3756,7 @@
             if (activeZoneId === "zone2") return { kind: "oasis", oasis: zCfg.oasis, colosseum: zCfg.colosseum };
             if (activeZoneId === "zone3") return { kind: "ice_lake", lake: zCfg.lake };
             if (activeZoneId === "zone4") return { kind: "lava_moat", caldera: zCfg.caldera };
-            if (activeZoneId === "zone5") return { kind: "void" };
+            if (activeZoneId === "zone5" || activeZoneId === "zone_secret") return { kind: "void" };
             return { kind: "stream" };
         }
 
@@ -3575,6 +3816,8 @@
             isCitadelSealOpen: () => !citadelSealActive,
             getCampfirePos: () => (campfirePos ? { x: campfirePos.x, y: campfirePos.y, z: campfirePos.z } : null),
             getChallengePillarPos: () => (challengePillarPos ? { x: challengePillarPos.x, y: challengePillarPos.y, z: challengePillarPos.z } : null),
+            setSecretSwordVisible: (vis) => { if (secretSwordGroup) secretSwordGroup.visible = !!vis; },
+            getSecretSwordPos: () => (secretSwordPos ? { x: secretSwordPos.x, y: secretSwordPos.y, z: secretSwordPos.z } : null),
             getMinimapMeta,
             getVisualStats: () => ({
                 qualityKey: visualQualityKey,
