@@ -97,6 +97,12 @@
         return a;
     }
 
+    // 小工具：數字轉 Unicode 上標（消除裸 ^ 符號）
+    function toSup(n) {
+        const map = { "-": "⁻", "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹" };
+        return String(n).split("").map(ch => map[ch] || ch).join("");
+    }
+
     // 小工具：把合數分解為簡短乘式（用於質數題解釋）
     function factorHint(n) {
         for (let d = 2; d * d <= n; d++) {
@@ -221,11 +227,11 @@
             const exp = a + b - c;
             const distractors = new Set([exp, a * b - c, a + b + c, Math.max(1, a + b - c - 2)]);
             while (distractors.size < 4) distractors.add(exp + randInt(1, 6));
-            const opts = shuffle(Array.from(distractors).slice(0, 4)).map(e => `x^${e}`);
+            const opts = shuffle(Array.from(distractors).slice(0, 4)).map(e => `x${toSup(e)}`);
             return {
-                q: isZh ? `化簡：x^${a} × x^${b} ÷ x^${c}` : `Simplify: x^${a} × x^${b} ÷ x^${c}`,
-                opts, ans: opts.indexOf(`x^${exp}`),
-                exp: isZh ? `同底乘加除減：${a}+${b}−${c} = ${exp}，故為 x^${exp}。` : `Same base: ${a}+${b}−${c} = ${exp}.`,
+                q: isZh ? `化簡：x${toSup(a)} × x${toSup(b)} ÷ x${toSup(c)}` : `Simplify: x${toSup(a)} × x${toSup(b)} ÷ x${toSup(c)}`,
+                opts, ans: opts.indexOf(`x${toSup(exp)}`),
+                exp: isZh ? `同底乘加除減：${a}+${b}−${c} = ${exp}，故為 x${toSup(exp)}。` : `Same base: ${a}+${b}−${c} = ${exp}.`,
                 topic: "num", minG: 2
             };
         }
@@ -287,8 +293,8 @@
             const base = pick([2, 3, 4, 5]), exp = pick([2, 3]);
             const real = Math.pow(base, exp);
             const shown = isTrue ? real : base * exp;
-            if (!isTrue && shown === real) return { text: `2^3 = 6`, isTrue: false, exp: isZh ? `2³ = 2×2×2 = 8，不是 2×3 = 6。` : `2³ = 8, not 6.` };
-            return { text: `${base}^${exp} = ${shown}`, isTrue, exp: isZh ? `${base}^${exp} = ${real}。` : `${base}^${exp} = ${real}.` };
+            if (!isTrue && shown === real) return { text: `2³ = 6`, isTrue: false, exp: isZh ? `2³ = 2×2×2 = 8，不是 2×3 = 6。` : `2³ = 8, not 6.` };
+            return { text: `${base}${toSup(exp)} = ${shown}`, isTrue, exp: isZh ? `${base}${toSup(exp)} = ${real}。` : `${base}${toSup(exp)} = ${real}.` };
         }
         if (t === 2) {
             const n = pick([2, 3, 5, 7, 11, 13, 17, 19, 23]);
@@ -462,7 +468,7 @@
         ];
         const basicSafe = [
             ["6 × 6", 36], ["4 × 8", 32], ["50 − 12", 38], ["9 + 6", 15], ["3 × 8", 24],
-            ["30 + 6", 36], ["9 × 6", 54], ["25 − 6", 19], ["100 − 36", 64], ["18 + 24", 42 - 1]
+            ["30 + 6", 36], ["9 × 6", 54], ["25 − 6", 19], ["100 − 36", 64], ["18 + 23", 41]
         ];
         const [text, val] = pick(wantSeven ? basicSeven : basicSafe);
         const sf = isClapSeven(val);
@@ -567,15 +573,15 @@
             return r * r === n;
         };
         const rules = [
-            { zh: "雙數格（Even）無敵！", en: "Even tiles are SAFE!", hintZh: "2, 4, 6, 8... 踩著不會碎！", hintEn: "2, 4, 6, 8... stay solid!", match: n => n % 2 === 0 },
-            { zh: "單數格（Odd）無敵！", en: "Odd tiles are SAFE!", hintZh: "1, 3, 5, 7... 踩著不會碎！", hintEn: "1, 3, 5, 7... stay solid!", match: n => n % 2 === 1 },
-            { zh: "3 的倍數格無敵！", en: "Multiples of 3 are SAFE!", hintZh: "3, 6, 9, 12... 踩著加速！", hintEn: "3, 6, 9, 12... boost!", match: n => n % 3 === 0 },
-            { zh: "4 的倍數格無敵！", en: "Multiples of 4 are SAFE!", hintZh: "4, 8, 12, 16... 穩如泰山！", hintEn: "4, 8, 12, 16... rock solid!", match: n => n % 4 === 0 },
-            { zh: "5 的倍數格無敵！", en: "Multiples of 5 are SAFE!", hintZh: "5, 10, 15, 20... 快搶！", hintEn: "5, 10, 15, 20... grab fast!", match: n => n % 5 === 0 },
-            { zh: "質數格（Prime）無敵！", en: "Prime tiles are SAFE!", hintZh: "2, 3, 5, 7, 11, 13, 17...", hintEn: "2, 3, 5, 7, 11, 13, 17...", match: isPrime },
-            { zh: "完全平方數格無敵！", en: "Perfect squares are SAFE!", hintZh: "1, 4, 9, 16, 25, 36！", hintEn: "1, 4, 9, 16, 25, 36!", match: isSquare },
-            { zh: "大於 20 的格（n > 20）無敵！", en: "Tiles > 20 are SAFE!", hintZh: "21 到 36 不會碎裂！", hintEn: "21 to 36 never break!", match: n => n > 20 },
-            { zh: "小於 15 的格（n < 15）無敵！", en: "Tiles < 15 are SAFE!", hintZh: "1 到 14 不會碎裂！", hintEn: "1 to 14 never break!", match: n => n < 15 }
+            { zh: "雙數格（Even）無敵！", en: "Even tiles are SAFE!", hintZh: "找出能被 2 整除的格！踩中安全並加速！", hintEn: "Find numbers divisible by 2 to stay solid!", match: n => n % 2 === 0 },
+            { zh: "單數格（Odd）無敵！", en: "Odd tiles are SAFE!", hintZh: "找出不能被 2 整除的格！踩中安全並加速！", hintEn: "Find numbers NOT divisible by 2 to stay solid!", match: n => n % 2 === 1 },
+            { zh: "3 的倍數格無敵！", en: "Multiples of 3 are SAFE!", hintZh: "找出可被 3 整除的格！踩中加速！", hintEn: "Find multiples of 3 (divisible by 3)!", match: n => n % 3 === 0 },
+            { zh: "4 的倍數格無敵！", en: "Multiples of 4 are SAFE!", hintZh: "找出可被 4 整除的格！穩如泰山！", hintEn: "Find multiples of 4 (divisible by 4)!", match: n => n % 4 === 0 },
+            { zh: "5 的倍數格無敵！", en: "Multiples of 5 are SAFE!", hintZh: "找出個位是 0 或 5 的倍數格！", hintEn: "Find multiples of 5 (ending in 0 or 5)!", match: n => n % 5 === 0 },
+            { zh: "質數格（Prime）無敵！", en: "Prime tiles are SAFE!", hintZh: "找出只有 1 和自身兩個正因數的數！", hintEn: "Find numbers with exactly 2 factors: 1 & itself!", match: isPrime },
+            { zh: "完全平方數格無敵！", en: "Perfect squares are SAFE!", hintZh: "找出可寫成整數平方（k²）的數！", hintEn: "Find numbers equal to k² for integer k!", match: isSquare },
+            { zh: "大於 20 的格（n > 20）無敵！", en: "Tiles > 20 are SAFE!", hintZh: "留意嚴格大於 20 的數字（不含 20）！", hintEn: "Stand strictly above 20 (20 itself breaks)!", match: n => n > 20 },
+            { zh: "小於 15 的格（n < 15）無敵！", en: "Tiles < 15 are SAFE!", hintZh: "留意嚴格小於 15 的數字（不含 15）！", hintEn: "Stand strictly below 15 (15 itself breaks)!", match: n => n < 15 }
         ];
         const pool = (wave || 1) <= 1 ? rules.slice(0, 5) : rules;
         const r = pick(pool);

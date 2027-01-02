@@ -112,7 +112,7 @@ window.ROYALE_Q_BANK = {
         { minG: 1, maxG: 3, topic: "num", zh: "0 是偶數", en: "0 is an even number", isTrue: true, expZh: "0 能被 2 整除（0 = 2×0），所以是偶數。", expEn: "0 is divisible by 2, so it is even." },
         { minG: 1, maxG: 4, topic: "num", zh: "2 是唯一的偶質數", en: "2 is the only even prime", isTrue: true, expZh: "其他大於 2 的偶數都能被 2 整除，屬於合數。", expEn: "All even numbers > 2 are divisible by 2." },
         { minG: 2, maxG: 6, topic: "num", zh: "任何非零數的 0 次方等於 1", en: "Any non-zero number to power 0 is 1", isTrue: true, expZh: "零指數律：a⁰ = 1（a ≠ 0）。", expEn: "Zero exponent law: a⁰ = 1 for a ≠ 0." },
-        { minG: 1, maxG: 3, topic: "geo", zh: "三角形內角和是 180°", en: "Sum of angles in a triangle is 180°", isTrue: true, expZh: "平面上任意三角形三隻內角之和恆為 180°。", expEn: "Interior angles of any triangle sum to 180°." },
+        { minG: 1, maxG: 3, topic: "geo", zh: "三角形內角和是 180°", en: "Sum of angles in a triangle is 180°", isTrue: true, expZh: "平面上任意三角形三個內角之和恆為 180°。", expEn: "Interior angles of any triangle sum to 180°." },
         { minG: 2, maxG: 5, topic: "geo", zh: "四邊形外角和是 360°", en: "Sum of exterior angles of a quad is 360°", isTrue: true, expZh: "任何凸多邊形的外角和均為 360°。", expEn: "Exterior angle sum of any convex polygon is 360°." },
         { minG: 3, maxG: 6, topic: "trig", zh: "sin 30° = 0.5", en: "sin 30° = 0.5", isTrue: true, expZh: "特別角比值：sin 30° = ½ = 0.5。", expEn: "Special angle: sin 30° = 1/2." },
         { minG: 3, maxG: 6, topic: "trig", zh: "cos 60° = 0.5", en: "cos 60° = 0.5", isTrue: true, expZh: "cos 60° = sin 30° = 0.5（互餘角）。", expEn: "cos 60° = sin 30° = 0.5." },

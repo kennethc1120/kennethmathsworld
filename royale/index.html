@@ -8,7 +8,8 @@
     <script>
         (function () {
             const inviteRoom = (new URLSearchParams(window.location.search).get("room") || "").trim().replace(/[^0-9]/g, "");
-            if (MathslandAuth.isAdmin()) {
+            const isLocalPreview = window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost";
+            if (MathslandAuth.isAdmin() || isLocalPreview) {
                 window.ROYALE_INVITE_ONLY = false;
                 window.ROYALE_INVITE_ROOM = inviteRoom.length === 4 ? inviteRoom : "";
             } else if (inviteRoom.length === 4) {
@@ -27,8 +28,8 @@
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
     <script src="./firebase-config.js"></script>
-    <script src="./questions_bank.js?v=20261229a"></script>
-    <script src="./questions.js?v=20261229a"></script>
+    <script src="./questions_bank.js?v=20270102a"></script>
+    <script src="./questions.js?v=20270102a"></script>
     <style>
         :root {
             --gold: #ffd166;
@@ -265,11 +266,12 @@
             transition: width 0.08s linear;
         }
         #banner-flash {
-            position: fixed; top: 44%; left: 50%; transform: translate(-50%, -50%) scale(0.8);
+            position: fixed; top: 38%; left: 50%; transform: translate(-50%, -50%) scale(0.8);
             z-index: 35; pointer-events: none; opacity: 0;
-            padding: 14px 28px; border-radius: 20px;
+            max-width: min(680px, 90vw); line-height: 1.35;
+            padding: 12px 24px; border-radius: 20px;
             background: rgba(11, 16, 38, 0.92); border: 3px solid var(--gold);
-            font-size: clamp(22px, 4.5vw, 38px); font-weight: 900; text-align: center;
+            font-size: clamp(19px, 3.8vw, 32px); font-weight: 900; text-align: center;
             color: #fff6cc; text-shadow: 0 4px 16px rgba(0,0,0,0.85);
             transition: opacity 0.2s, transform 0.25s cubic-bezier(0.22,1,0.36,1);
         }
@@ -277,12 +279,14 @@
 
         #spectate-bar {
             position: fixed; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%);
-            z-index: 25; display: none; gap: 10px; align-items: center;
+            z-index: 26; display: none; gap: 10px; align-items: center;
             padding: 10px 16px; border-radius: 999px;
-            background: rgba(11,16,38,0.88); border: 1.5px solid var(--pink);
+            background: rgba(11,16,38,0.92); border: 1.5px solid var(--pink);
             font-size: 13px; font-weight: 900; pointer-events: auto;
+            white-space: nowrap;
         }
         #spectate-bar.show { display: flex; }
+        body.is-spectating .controls-hint { display: none; }
 
         /* ===== 手機虛擬搖桿與跳躍鍵 ===== */
         #touch-controls {
@@ -452,10 +456,10 @@
             cursor: pointer; line-height: 1.5;
         }
         #hud-rule-card {
-            position: fixed; top: 156px; left: 50%; transform: translateX(-50%);
-            z-index: 28; width: min(560px, 92vw); padding: 10px 14px; border-radius: 14px;
-            background: rgba(11, 16, 38, 0.92); border: 2px solid var(--sky);
-            text-align: center; font-size: 13px; line-height: 1.5; color: #e0f2fe;
+            position: fixed; top: auto; bottom: calc(58px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%);
+            z-index: 28; width: min(560px, 92vw); max-width: min(560px, 92vw); padding: 9px 14px; border-radius: 14px;
+            background: rgba(11, 16, 38, 0.94); border: 2px solid var(--sky);
+            text-align: center; font-size: 13px; line-height: 1.48; color: #e0f2fe;
             box-shadow: 0 10px 26px rgba(0,0,0,0.55); display: none; pointer-events: none;
         }
         #hud-rule-card.show { display: block; }
@@ -685,7 +689,7 @@
                     • <strong>WASD / 方向鍵</strong>：移動角色<br>
                     • <strong>Space</strong>：跳躍（拍 7 / 木頭人錯題 / 跳欄）<br>
                     • <strong>Shift / E / 滑鼠點擊</strong>：💥 衝撞對手（搶位、傳炸彈、撞牌）<br>
-                    • <strong>拖動畫面 / Q E</strong>：微調鏡頭方向
+                    • <strong>拖動畫面 / Q C</strong>：微調鏡頭方向
                 </div>
                 <div class="rule-box">
                     <strong style="color:var(--mint);">📱 手機／平板操作</strong><br>
@@ -806,6 +810,6 @@
 
 <button type="button" id="btn-exit-preview" class="btn btn-gold" onclick="toggleSkinPreview()">🔙 返回大廳換裝</button>
 
-<script src="./game.js?v=20261230a"></script>
+<script src="./game.js?v=20270102a"></script>
 </body>
 </html>
